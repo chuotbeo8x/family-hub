@@ -784,30 +784,63 @@ class _SeasonalAmbientPainter extends CustomPainter {
         _stroke,
       );
     }
-    // Smoke: each wisp is a wavy line whose shape drifts upward.
-    _stroke.strokeWidth = 1.6;
+    // Ba nén hương cắm hơi xòe nhẹ từ mép dưới lên, nén giữa nhỉnh hơn một chút.
+    final centerX = size.width * 0.78;
+    final baseY = size.height * 1.02;
     for (var w = 0; w < 3; w++) {
-      final baseX = size.width * (0.70 + w * 0.06);
-      final baseY = size.height * 0.98;
-      final height = size.height * 0.75;
+      final offset = w - 1;
+      final baseX = centerX + offset * 5.0;
+      final tipX = centerX + offset * 14.0;
+      final tipY = size.height * (w == 1 ? 0.70 : 0.74);
+
+      // Chân tăm đỏ (phần dưới cùng).
+      final stemSplitX = baseX + (tipX - baseX) * 0.28;
+      final stemSplitY = baseY + (tipY - baseY) * 0.28;
+      _stroke
+        ..strokeWidth = 1.5
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xFFFCA5A5).withValues(alpha: 0.34);
+      canvas.drawLine(
+        Offset(baseX, baseY),
+        Offset(stemSplitX, stemSplitY),
+        _stroke,
+      );
+
+      // Thân cây hương màu trầm ấm.
+      _stroke
+        ..strokeWidth = 2.2
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xFFFDE68A).withValues(alpha: 0.30);
+      canvas.drawLine(
+        Offset(stemSplitX, stemSplitY),
+        Offset(tipX, tipY),
+        _stroke,
+      );
+
+      // Làn khói mảnh uốn lượn bắt đầu đúng từ đầu đốm lửa.
+      final smokeHeight = tipY * 0.85;
       _path.reset();
       const steps = 24;
       for (var k = 0; k <= steps; k++) {
         final f = k / steps;
-        final y = baseY - f * height;
-        final x = baseX +
-            math.sin(_tau * (f * 1.4 - t / (5 + w)) + w) * (2 + f * 14);
+        final y = tipY - f * smokeHeight;
+        final x = tipX +
+            math.sin(_tau * (f * 1.4 - t / (5 + w)) + w) * (f * 14);
         k == 0 ? _path.moveTo(x, y) : _path.lineTo(x, y);
       }
-      _stroke.color = const Color(0xFFFFFBEB).withValues(alpha: 0.10 + 0.03 * w);
+      _stroke
+        ..strokeWidth = 1.5
+        ..color = const Color(0xFFFFFBEB).withValues(alpha: 0.12 + 0.03 * w);
       canvas.drawPath(_path, _stroke);
-    }
-    // Glowing incense tips.
-    for (var w = 0; w < 3; w++) {
+
+      // Đốm than hồng + quầng sáng ấm nhẹ ở đầu hương.
       final glow = 0.5 + 0.5 * math.sin(_tau * t / 2 + w);
-      _fill.color = const Color(0xFFF97316).withValues(alpha: 0.25 + 0.2 * glow);
-      canvas.drawCircle(
-          Offset(size.width * (0.70 + w * 0.06), size.height * 0.98), 1.8, _fill);
+      _fill.color =
+          const Color(0xFFFB923C).withValues(alpha: 0.14 + 0.12 * glow);
+      canvas.drawCircle(Offset(tipX, tipY), 4.2, _fill);
+      _fill.color =
+          const Color(0xFFF97316).withValues(alpha: 0.45 + 0.30 * glow);
+      canvas.drawCircle(Offset(tipX, tipY), 1.9, _fill);
     }
   }
 

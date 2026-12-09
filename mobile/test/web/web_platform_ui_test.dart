@@ -505,7 +505,7 @@ void main() {
         var sosCalls = 0;
         SosService.debugCallOverride = (_) async {
           sosCalls++;
-          return SosCallResult.called;
+          return SosCallResult.dialer;
         };
 
         final state = FamilyHubState.sample();
@@ -538,14 +538,14 @@ void main() {
           findsOneWidget,
         );
 
-        // 2. Mở trực tiếp SosScreen trên Web cũng không đếm ngược quay số
+        // 2. Mở trực tiếp SosScreen trên Web cũng không quay số
         await tester.pumpWidget(
           FamilyHubScope(
             state: state,
             child: MaterialApp(
               key: UniqueKey(),
               theme: AppTheme.lightTheme,
-              home: const SosScreen(countdownSeconds: 1),
+              home: const SosScreen(),
             ),
           ),
         );

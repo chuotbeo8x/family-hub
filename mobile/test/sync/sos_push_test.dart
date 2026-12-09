@@ -111,13 +111,12 @@ void main() {
   });
 
   testWidgets(
-    'SosScreen._callFirst gửi ngay bản ghi vào families/{fid}/sosAlerts trước khi đóng màn hình',
+    'SosScreen gửi bản ghi vào families/{fid}/sosAlerts khi bấm Báo khẩn cho cả nhà (không tự gọi)',
     (t) async {
-      final callCompleter = Completer<SosCallResult>();
       final calls = <String>[];
-      SosService.debugCallOverride = (phone) {
+      SosService.debugCallOverride = (phone) async {
         calls.add(phone);
-        return callCompleter.future;
+        return SosCallResult.dialer;
       };
 
       final backend = MemoryBackend();
@@ -153,18 +152,19 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 400));
 
-      // Trước khi hết đếm ngược, chưa được gửi SOS lên server.
+      // Mở màn hình không tự gửi SOS hay tự gọi.
+      expect(calls, isEmpty);
       expect(
         await _await(t, reader.fetchAll('families/$fid/sosAlerts')),
         isEmpty,
       );
 
-      // Bấm "Gọi ngay" -> gửi ngay bản ghi sosAlerts khi cuộc gọi còn chưa xong.
-      await t.tap(find.text('Gọi ngay'));
-      await t.pump();
-      await t.runAsync(() => Future<void>.delayed(Duration.zero));
+      // Bấm "Báo khẩn cho cả nhà" -> gửi bản ghi sosAlerts lên server, vẫn không tự gọi.
+      await t.tap(find.byKey(const ValueKey('sos-send-alert')));
+      await _settle(t);
 
-      expect(calls, ['0987654321']);
+      expect(calls, isEmpty);
+      expect(find.text('Đã báo khẩn cho cả nhà'), findsOneWidget);
       final docs = await _await(t, reader.fetchAll('families/$fid/sosAlerts'));
       expect(docs, hasLength(1));
       final alert = docs.values.single;
@@ -177,9 +177,6 @@ void main() {
       expect(alert['calledName'], 'Anh Hùng');
       expect(alert['calledPhone'], '0987654321');
       expect((alert['atIso'] as String?)?.isNotEmpty, isTrue);
-
-      callCompleter.complete(SosCallResult.called);
-      await _settle(t);
 
       await t.ensureVisible(find.text('Xong', skipOffstage: false));
       await t.pumpAndSettle();
@@ -194,7 +191,7 @@ void main() {
       final calls = <String>[];
       SosService.debugCallOverride = (phone) async {
         calls.add(phone);
-        return SosCallResult.called;
+        return SosCallResult.dialer;
       };
 
       final backend = MemoryBackend();
@@ -230,7 +227,7 @@ void main() {
       await t.tap(find.text('open_test'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 400));
-      await t.tap(find.text('Gọi ngay'));
+      await t.tap(find.byKey(const ValueKey('sos-send-alert')));
       await _settle(t);
 
       expect(calls, isEmpty);
@@ -426,12 +423,12 @@ void main() {
   );
 
   testWidgets(
-    'hết 5 giây đếm ngược SOS tự gọi _callFirst() và gửi sosAlerts lên server',
+    'mở SosScreen không tự đếm ngược hay tự gọi; chỉ mở bàn phím khi người dùng bấm gọi',
     (t) async {
       final calls = <String>[];
       SosService.debugCallOverride = (phone) async {
         calls.add(phone);
-        return SosCallResult.called;
+        return SosCallResult.dialer;
       };
 
       final backend = MemoryBackend();
@@ -453,7 +450,7 @@ void main() {
                   body: Center(
                     child: TextButton(
                       onPressed: () => SosScreen.open(ctx),
-                      child: const Text('open_countdown'),
+                      child: const Text('open_sos'),
                     ),
                   ),
                 ),
@@ -463,36 +460,19 @@ void main() {
         ),
       );
 
-      await t.tap(find.text('open_countdown'));
+      await t.tap(find.text('open_sos'));
       await t.pump();
-      await t.pump(const Duration(milliseconds: 400));
-      expect(find.text('5'), findsOneWidget);
+      await t.pump(const Duration(seconds: 6));
 
-      // Trước khi hết 5 giây: chưa gọi và chưa ghi sosAlerts.
-      for (var i = 0; i < 4; i++) {
-        await t.pump(const Duration(seconds: 1));
-      }
-      expect(find.text('1'), findsOneWidget);
       expect(calls, isEmpty);
       expect(
         await _await(t, reader.fetchAll('families/$fid/sosAlerts')),
         isEmpty,
       );
 
-      // Giây thứ 5 -> tự gọi _callFirst() và đẩy bản ghi sosAlerts.
-      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.text('Gọi Anh Hùng'));
       await t.pump();
-      await t.runAsync(() => Future<void>.delayed(Duration.zero));
-
       expect(calls, ['0987654321']);
-      expect(find.text('Đã gọi Anh Hùng'), findsOneWidget);
-      final docs = await _await(t, reader.fetchAll('families/$fid/sosAlerts'));
-      expect(docs, hasLength(1));
-      final alert = docs.values.single;
-      expect(alert['familyId'], fid);
-      expect(alert['senderName'], 'Bà Hoa');
-      expect(alert['calledPhone'], '0987654321');
-      expect(alert['isTest'], isFalse);
 
       await t.ensureVisible(find.text('Xong', skipOffstage: false));
       await t.pumpAndSettle();

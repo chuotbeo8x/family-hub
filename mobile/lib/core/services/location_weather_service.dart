@@ -56,11 +56,24 @@ class DeviceLocationResult {
       'https://maps.google.com/?q=${lat.toStringAsFixed(6)},${lng.toStringAsFixed(6)}';
 }
 
+/// Kết quả xin quyền vị trí trực tiếp từ hệ điều hành.
+enum LocationPermissionOutcome {
+  granted,
+  denied,
+  deniedForever,
+  serviceDisabled,
+  unsupported,
+}
+
 /// Real device GPS service (geolocator) + Open-Meteo weather fetcher with 4-hour in-memory cache.
 /// Safely no-ops on non-mobile test environments without hanging or throwing.
 class LocationWeatherService {
   static final Map<String, WeatherSnapshot> _weatherCache = {};
   static DeviceLocationResult? _lastMemoryLocation;
+
+  /// Test hook: thay kết quả xin quyền vị trí của hệ điều hành trong widget/unit test.
+  static Future<LocationPermissionOutcome> Function()?
+      debugRequestPermissionOverride;
 
   static DeviceLocationResult? get lastKnownMemoryLocation =>
       _lastMemoryLocation;
@@ -74,6 +87,38 @@ class LocationWeatherService {
           p == LocationPermission.whileInUse;
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Xin quyền vị trí trực tiếp bằng hộp thoại của hệ điều hành (không dựng popup app).
+  /// Luôn hỏi OS trước khi kiểm tra trạng thái GPS bật/tắt để hộp thoại OS không bị bỏ qua.
+  static Future<LocationPermissionOutcome> requestLocationPermission() async {
+    final override = debugRequestPermissionOverride;
+    if (override != null) return override();
+    if (!isMobileNative) {
+      return _lastMemoryLocation != null
+          ? LocationPermissionOutcome.granted
+          : LocationPermissionOutcome.unsupported;
+    }
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.deniedForever) {
+        return LocationPermissionOutcome.deniedForever;
+      }
+      if (permission != LocationPermission.always &&
+          permission != LocationPermission.whileInUse) {
+        return LocationPermissionOutcome.denied;
+      }
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        return LocationPermissionOutcome.serviceDisabled;
+      }
+      return LocationPermissionOutcome.granted;
+    } catch (_) {
+      return LocationPermissionOutcome.denied;
     }
   }
 
@@ -194,5 +239,6 @@ class LocationWeatherService {
   static void clearTestOverrides() {
     _weatherCache.clear();
     _lastMemoryLocation = null;
+    debugRequestPermissionOverride = null;
   }
 }

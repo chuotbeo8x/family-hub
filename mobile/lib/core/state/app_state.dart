@@ -9435,6 +9435,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return prov == null ? null : _provinceWeather[prov.name];
   }
 
+  WeatherSnapshot? get hereWeather => _hereWeather;
+  String? get hereProvince => _hereProvince;
+  bool get hasHereWeather =>
+      locationEnabled && _hereWeather != null && _hereProvince != null;
+
   bool get locationEnabled => _appSettings.locationConsent == 'on';
   bool get shouldAskLocation => _appSettings.locationConsent == 'ask';
 
@@ -9449,16 +9454,29 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
-  /// Records the user's choice from the one-time location sheet or the
-  /// Settings switch, then refreshes (asking the OS only when turning on).
-  Future<void> setLocationConsent(bool on) async {
-    _appSettings = _appSettings.copyWith(locationConsent: on ? 'on' : 'off');
+  /// Bật/tắt vị trí theo thao tác chủ động của người dùng (bấm cập nhật thời
+  /// tiết ở Hero Hôm nay hoặc công tắc trong Cài đặt). Khi bật sẽ gọi thẳng
+  /// hộp xin quyền của hệ điều hành và chỉ giữ trạng thái bật khi được cấp.
+  Future<LocationPermissionOutcome> setLocationConsent(bool on) async {
     if (!on) {
+      _appSettings = _appSettings.copyWith(locationConsent: 'off');
       _hereWeather = null;
       _hereProvince = null;
+      _commit();
+      return LocationPermissionOutcome.denied;
     }
+    final outcome = await LocationWeatherService.requestLocationPermission();
+    if (outcome != LocationPermissionOutcome.granted) {
+      _appSettings = _appSettings.copyWith(locationConsent: 'off');
+      _hereWeather = null;
+      _hereProvince = null;
+      _commit();
+      return outcome;
+    }
+    _appSettings = _appSettings.copyWith(locationConsent: 'on');
     _commit();
-    if (on) await refreshLocationAndWeather(requestPermissionIfNeeded: true);
+    await refreshLocationAndWeather(requestPermissionIfNeeded: false);
+    return LocationPermissionOutcome.granted;
   }
 
   /// Called when the app comes back to the foreground: refresh only if the

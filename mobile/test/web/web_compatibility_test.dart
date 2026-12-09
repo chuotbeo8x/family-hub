@@ -1110,11 +1110,14 @@ const rawStr = r'C:\\path\\to\\file // không phải comment';
         expect(isMobileNative, isFalse);
 
         expect(await FirebaseBootstrap.init(), isFalse);
-        expect(await SosService.hasCallPermission(), isFalse);
-        expect(await SosService.requestCallPermission(), isFalse);
+        expect(await SosService.openAppSettings(), isFalse);
         expect(await SosService.batteryLevel(), isNull);
 
         LocationWeatherService.clearTestOverrides();
+        expect(
+          await LocationWeatherService.requestLocationPermission(),
+          LocationPermissionOutcome.unsupported,
+        );
         expect(await LocationWeatherService.getCurrentPositionSafe(), isNull);
         expect(
           await LocationWeatherService.fetchWeatherForCoords(21.0285, 105.8542),

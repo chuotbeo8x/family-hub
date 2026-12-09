@@ -559,16 +559,13 @@ void main() {
         expect(t.takeException(), isNull);
         expect(find.text('Không gian đang mở'), findsOneWidget);
 
-        // Kiem tra 3 MouseRegion co SystemMouseCursors.click quanh nut thoi tiet, pending count va pill thuoc.
-        if (state.currentUserWeather != null ||
-            state.currentWeatherPlace.isNotEmpty) {
-          final weatherLabel = state.currentUserWeather != null
-              ? '${state.currentUserWeather!.tempC.round()}°C'
-              : state.currentWeatherPlace;
-          final weatherPill = find.textContaining(weatherLabel).first;
+        // Kiem tra MouseRegion co SystemMouseCursors.click quanh nut thoi tiet (khi co), pending count va pill thuoc.
+        final weatherPillFinder =
+            find.byKey(const ValueKey('today_hero_weather_pill'));
+        if (weatherPillFinder.evaluate().isNotEmpty) {
           final weatherMouseRegion = find
               .ancestor(
-                of: weatherPill,
+                of: weatherPillFinder.first,
                 matching: find.byType(MouseRegion),
               )
               .first;

@@ -1,133 +1,158 @@
-// L-006: màn xin quyền một lần ở cuối luồng bắt đầu.
+// Luồng xin quyền trực tiếp bằng hộp thoại hệ điều hành (không dựng popup app):
+// 1. Lần đầu vào chỉ xin quyền Thông báo đúng 1 lần, không hỏi quyền khác.
+// 2. Hero Today không hiện thời tiết giả khi chưa có quyền vị trí; bấm vào mới xin vị trí.
 import 'package:family_hub/core/notifications/local_alarm_service.dart';
+import 'package:family_hub/core/services/sos_service.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/theme/app_theme.dart';
-import 'package:family_hub/features/onboarding/presentation/permission_primer_screen.dart';
+import 'package:family_hub/features/onboarding/presentation/onboarding_screen.dart';
+import 'package:family_hub/features/today/presentation/today_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _Fake {
-  _Fake({this.notif = false, this.loc = false, this.grant = true});
-  bool notif;
-  bool loc;
-  final bool grant;
-  int notifRequests = 0;
-  int locRequests = 0;
+class _CountingAlarmService extends MockLocalAlarmService {
+  int requestCalls = 0;
 
-  PermissionPrimerActions get actions => PermissionPrimerActions(
-        hasNotification: () async => notif,
-        requestNotification: () async {
-          notifRequests++;
-          notif = grant;
-          return grant;
-        },
-        hasLocation: () async => loc,
-        requestLocation: () async {
-          locRequests++;
-          loc = grant;
-          return grant;
-        },
-      );
-}
-
-Future<({FamilyHubState state, List<int> done})> _pump(
-  WidgetTester t,
-  _Fake fake,
-) async {
-  final state = FamilyHubState(
-    storage: MemoryKeyValueStore(),
-    alarmService: MockLocalAlarmService(),
-  );
-  final done = <int>[];
-  await t.pumpWidget(
-    FamilyHubScope(
-      state: state,
-      child: MaterialApp(
-        theme: AppTheme.lightTheme,
-        home: Scaffold(
-          body: PermissionPrimerScreen(
-            actions: fake.actions,
-            onDone: () => done.add(1),
-          ),
-        ),
-      ),
-    ),
-  );
-  await t.pumpAndSettle();
-  return (state: state, done: done);
+  @override
+  Future<bool> requestNotificationPermission() async {
+    requestCalls++;
+    return super.requestNotificationPermission();
+  }
 }
 
 void main() {
-  testWidgets('chỉ hiện quyền chưa cho phép', (t) async {
-    final r = await _pump(t, _Fake(notif: true));
-    expect(find.text('Để Gia Ký nhắc đúng lúc'), findsOneWidget);
-    expect(find.text('Vị trí'), findsOneWidget);
-    expect(find.text('Thông báo'), findsNothing);
-    r.state.dispose();
+  setUp(() {
+    LocationWeatherService.clearTestOverrides();
+    SosService.debugTrackOpenSettings = false;
+    SosService.debugOpenSettingsCount = 0;
   });
 
-  testWidgets('Cho phép vị trí: xin 1 lần, dòng đổi thành Đã bật', (t) async {
-    final fake = _Fake(notif: true);
-    final r = await _pump(t, fake);
-    await t.tap(find.text('Cho phép'));
+  tearDown(() {
+    LocationWeatherService.clearTestOverrides();
+    SosService.debugTrackOpenSettings = false;
+    SosService.debugOpenSettingsCount = 0;
+  });
+
+  testWidgets(
+      'luồng bắt đầu không hiện màn xin quyền tự dựng, chỉ xin Thông báo 1 lần',
+      (t) async {
+    var locationRequests = 0;
+    LocationWeatherService.debugRequestPermissionOverride = () async {
+      locationRequests++;
+      return LocationPermissionOutcome.granted;
+    };
+
+    final alarm = _CountingAlarmService();
+    final state = FamilyHubState(
+      storage: MemoryKeyValueStore(),
+      alarmService: alarm,
+    );
+    addTearDown(state.dispose);
+
+    await t.pumpWidget(
+      FamilyHubScope(
+        state: state,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const OnboardingScreen(),
+        ),
+      ),
+    );
     await t.pumpAndSettle();
-    expect(fake.locRequests, 1);
-    expect(find.text('Đã bật'), findsOneWidget);
-    expect(find.text('Cho phép'), findsNothing);
-    // Đã bật hết: nút dưới là Tiếp tục.
-    expect(find.text('Tiếp tục'), findsOneWidget);
+
+    await t.tap(find.text('Bắt đầu'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'Nguyễn Văn An');
     await t.tap(find.text('Tiếp tục'));
     await t.pumpAndSettle();
-    expect(r.done, [1]);
-    expect(r.state.permissionPrimerSeen, isTrue);
-    r.state.dispose();
+
+    // Không hiện màn xin quyền tự dựng.
+    expect(find.text('Để Gia Ký nhắc đúng lúc'), findsNothing);
+    expect(state.needsOnboarding, isFalse);
+    // Chỉ xin quyền thông báo 1 lần, tuyệt đối không xin vị trí.
+    expect(alarm.requestCalls, 1);
+    expect(locationRequests, 0);
   });
 
-  testWidgets('Từ chối: ghi Chưa bật, vẫn Để sau được', (t) async {
-    final fake = _Fake(grant: false);
-    final r = await _pump(t, fake);
-    expect(find.text('Thông báo'), findsOneWidget);
-    expect(find.text('Vị trí'), findsOneWidget);
-    await t.tap(find.text('Cho phép').first);
-    await t.pumpAndSettle();
-    expect(fake.notifRequests, 1);
-    expect(find.text('Chưa bật'), findsOneWidget);
-    await t.tap(find.text('Để sau'));
-    await t.pumpAndSettle();
-    expect(r.done, [1]);
-    expect(r.state.permissionPrimerSeen, isTrue);
-    expect(fake.locRequests, 0);
-    r.state.dispose();
-  });
+  testWidgets(
+      'Hero Today không tự bật sheet vị trí và không hiện thời tiết giả; bấm vào mới xin quyền vị trí',
+      (t) async {
+    var locationRequests = 0;
+    LocationWeatherService.debugRequestPermissionOverride = () async {
+      locationRequests++;
+      LocationWeatherService.seedLocationForTest(16.0544, 108.2022); // Đà Nẵng
+      LocationWeatherService.seedWeatherForTest(
+        16.0544,
+        108.2022,
+        WeatherSnapshot(tempC: 29, weatherCode: 1, fetchedAt: DateTime.now()),
+      );
+      return LocationPermissionOutcome.granted;
+    };
 
-  testWidgets('Để sau: gọi onDone một lần dù bấm hai lần', (t) async {
-    final r = await _pump(t, _Fake());
-    await t.tap(find.text('Để sau'));
-    await t.tap(find.text('Để sau'), warnIfMissed: false);
-    await t.pumpAndSettle();
-    expect(r.done, [1]);
-    r.state.dispose();
-  });
-
-  test('shouldShowPermissionPrimer', () async {
-    expect(
-      await shouldShowPermissionPrimer(_Fake().actions, isMobileNative: false),
-      isFalse,
+    final state = FamilyHubState.sample();
+    state.setProvinceWeatherForTest(
+      state.currentUserProvince,
+      WeatherSnapshot(tempC: 35, weatherCode: 1, fetchedAt: DateTime.now()),
     );
-    expect(
-      await shouldShowPermissionPrimer(
-        _Fake(notif: true, loc: true).actions,
-        isMobileNative: true,
+    addTearDown(state.dispose);
+
+    await t.pumpWidget(
+      FamilyHubScope(
+        state: state,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(body: TodayScreen()),
+        ),
       ),
-      isFalse,
     );
-    expect(
-      await shouldShowPermissionPrimer(
-        _Fake(notif: true).actions,
-        isMobileNative: true,
+    await t.pumpAndSettle();
+
+    // Không tự hiện sheet xin vị trí tự dựng.
+    expect(find.text('Thời tiết nơi bạn đang ở'), findsNothing);
+    // Không hiện thời tiết giả từ tỉnh trong hồ sơ (35°C).
+    expect(find.textContaining('35°C'), findsNothing);
+    // Hiện lời nhắc bấm để cập nhật thời tiết.
+    expect(find.text('Bấm để cập nhật thời tiết'), findsOneWidget);
+    expect(locationRequests, 0);
+
+    // Bấm vào pill -> xin quyền vị trí trực tiếp và hiện thời tiết thật.
+    await t.tap(find.byKey(const ValueKey('today_hero_weather_pill')));
+    await t.pumpAndSettle();
+
+    expect(locationRequests, 1);
+    expect(state.locationEnabled, isTrue);
+    expect(find.text('29°C • Đà Nẵng'), findsOneWidget);
+  });
+
+  testWidgets(
+      'bấm cập nhật thời tiết khi quyền bị chặn vĩnh viễn: không bật giả, hiện nút Mở cài đặt',
+      (t) async {
+    SosService.debugTrackOpenSettings = true;
+    LocationWeatherService.debugRequestPermissionOverride =
+        () async => LocationPermissionOutcome.deniedForever;
+
+    final state = FamilyHubState.sample();
+    addTearDown(state.dispose);
+
+    await t.pumpWidget(
+      FamilyHubScope(
+        state: state,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(body: TodayScreen()),
+        ),
       ),
-      isTrue,
     );
+    await t.pumpAndSettle();
+
+    await t.tap(find.byKey(const ValueKey('today_hero_weather_pill')));
+    await t.pumpAndSettle();
+
+    expect(state.locationEnabled, isFalse);
+    expect(find.text('Mở cài đặt'), findsOneWidget);
+    await t.tap(find.text('Mở cài đặt'));
+    await t.pumpAndSettle();
+    expect(SosService.debugOpenSettingsCount, 1);
   });
 }

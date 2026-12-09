@@ -6,6 +6,7 @@ import '../../hub/presentation/clan_start.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/platform/platform_runtime.dart';
 import '../../../core/services/native_actions_service.dart';
+import '../../../core/services/sos_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/seasonal_theme.dart';
@@ -71,75 +72,6 @@ class _TodayScreenState extends State<TodayScreen> {
   AppSpace? _spaceFilter; // null = Tất cả không gian cho ngày hôm nay
   bool _onlyMyTasks = false;
   bool _refreshingCare = false;
-  bool _locationSheetShown = false;
-
-  /// Asks once, in context, before the OS prompt (DEC-028). Only on phones:
-  /// there is no device location elsewhere.
-  void _maybeAskLocation(FamilyHubState state) {
-    if (_locationSheetShown || !state.shouldAskLocation) return;
-    // Đã qua màn xin quyền của luồng bắt đầu: không hỏi lại ở đây (L-006).
-    if (state.permissionPrimerSeen) return;
-    if (!isMobileNative) return;
-    _locationSheetShown = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      // Máy đã cho phép vị trí từ trước: ghi nhận luôn, không hỏi lại (L-002).
-      if (await LocationWeatherService.hasLocationPermission()) {
-        if (mounted) await state.setLocationConsent(true);
-        return;
-      }
-      if (!mounted) return;
-      final allow = await showHubAdaptiveSheet<bool>(
-        context: context,
-        useSafeArea: true,
-        barrierDismissible: false,
-        builder: (ctx) => SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-                HubSpacing.md, HubSpacing.sm, HubSpacing.md, HubSpacing.md),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!ctx.hubUsesDialogOverlay) ...[
-                  const HubSheetHandle(),
-                  HubGap.md,
-                ] else
-                  HubGap.xs,
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: SoftIconBadge(
-                    icon: Icons.location_on_rounded,
-                    color: AppTheme.accentSky,
-                    size: 48,
-                  ),
-                ),
-                HubGap.sm,
-                Text('Thời tiết nơi bạn đang ở', style: HubText.heading(ctx)),
-                HubGap.xs,
-                Text(
-                  'Cho phép vị trí để xem thời tiết đúng chỗ và khoảng cách tới người thân.',
-                  style: HubText.body(ctx).copyWith(color: AppTheme.muted(ctx)),
-                ),
-                HubGap.lg,
-                FilledButton(
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                  child: const Text('Cho phép'),
-                ),
-                HubGap.xs,
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: const Text('Để sau'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-      await state.setLocationConsent(allow ?? false);
-    });
-  }
 
   // Rebuilt when the width changes so the current card lines up with the
   // page margins and both neighbours peek in (see _carePager).
@@ -181,7 +113,7 @@ class _TodayScreenState extends State<TodayScreen> {
   }) async {
     if (_refreshingCare) return;
     setState(() => _refreshingCare = true);
-    await state.refreshLocationAndWeather(requestPermissionIfNeeded: true);
+    await state.refreshLocationAndWeather(requestPermissionIfNeeded: false);
     if (!mounted) return;
     setState(() => _refreshingCare = false);
     if (!context.mounted || !showFeedback) return;
@@ -191,6 +123,56 @@ class _TodayScreenState extends State<TodayScreen> {
       icon: Icons.my_location_rounded,
       duration: const Duration(seconds: 2),
     );
+  }
+
+  Future<void> _requestLocationAndRefreshWeather(
+    BuildContext context,
+    FamilyHubState state,
+  ) async {
+    if (_refreshingCare) return;
+    setState(() => _refreshingCare = true);
+    final outcome = await state.setLocationConsent(true);
+    if (!mounted) return;
+    setState(() => _refreshingCare = false);
+    if (!context.mounted) return;
+    switch (outcome) {
+      case LocationPermissionOutcome.granted:
+        showHubSnackBar(
+          context,
+          state.hasHereWeather
+              ? 'Đã cập nhật thời tiết.'
+              : 'Đã bật vị trí, chưa lấy được dữ liệu thời tiết lúc này.',
+          icon: Icons.my_location_rounded,
+          duration: const Duration(seconds: 2),
+        );
+      case LocationPermissionOutcome.deniedForever:
+        showHubSnackBar(
+          context,
+          'Quyền vị trí đang bị chặn. Mở Cài đặt để bật.',
+          icon: Icons.location_off_rounded,
+          actionLabel: isAndroidNative || SosService.debugTrackOpenSettings
+              ? 'Mở cài đặt'
+              : null,
+          onAction: isAndroidNative || SosService.debugTrackOpenSettings
+              ? () => SosService.openAppSettings()
+              : null,
+        );
+      case LocationPermissionOutcome.serviceDisabled:
+        showHubSnackBar(
+          context,
+          'Hãy bật dịch vụ vị trí (GPS) trên máy để xem thời tiết.',
+          icon: Icons.location_off_rounded,
+        );
+      case LocationPermissionOutcome.denied:
+        showHubSnackBar(
+          context,
+          'Chưa bật quyền vị trí.',
+          icon: Icons.location_off_rounded,
+          duration: const Duration(seconds: 2),
+        );
+      case LocationPermissionOutcome.unsupported:
+        break;
+    }
   }
 
   Color _careTagColor(String tag) {
@@ -1013,7 +995,6 @@ class _TodayScreenState extends State<TodayScreen> {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
-    _maybeAskLocation(state);
     final now = hubNow();
     final todaySolar = SolarDate.fromDateTime(now);
     final todayLunar = VietnameseLunarCalendar.solarToLunar(todaySolar);
@@ -1071,7 +1052,11 @@ class _TodayScreenState extends State<TodayScreen> {
     }
 
     // Dynamic Hero Theme (Event / Weather / Time of Day)
-    final userWeather = state.currentUserWeather;
+    // Chỉ dùng thời tiết thật từ vị trí máy (không dùng vị trí/thời tiết giả từ hồ sơ).
+    final userWeather = state.hasHereWeather ? state.hereWeather : null;
+    final weatherPlace = state.hasHereWeather ? (state.hereProvince ?? '') : '';
+    final canRequestWeatherLocation = isMobileNative ||
+        LocationWeatherService.debugRequestPermissionOverride != null;
     final isAnnivToday =
         nextAnniversary != null && nextAnniversary.daysUntil == 0;
     final isFestive = heroIsFestive(
@@ -1125,7 +1110,7 @@ class _TodayScreenState extends State<TodayScreen> {
             ? 'Chào buổi trưa'
             : (now.hour < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'));
     final IconData weatherIcon = userWeather == null
-        ? Icons.cloud_queue_rounded
+        ? Icons.my_location_rounded
         : weatherIconFor(userWeather.weatherCode,
             night: now.hour < 6 || now.hour >= 18);
 
@@ -1180,7 +1165,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             if (userWeather != null ||
-                                state.currentWeatherPlace.isNotEmpty) ...[
+                                canRequestWeatherLocation) ...[
                               Flexible(
                                 child: Semantics(
                                   container: true,
@@ -1188,8 +1173,16 @@ class _TodayScreenState extends State<TodayScreen> {
                                   child: MouseRegion(
                                     cursor: SystemMouseCursors.click,
                                     child: GestureDetector(
-                                      onTap: () =>
-                                          _refreshCareSignals(context, state),
+                                      key: const ValueKey(
+                                          'today_hero_weather_pill'),
+                                      onTap: userWeather != null
+                                          ? () => _refreshCareSignals(
+                                              context, state)
+                                          : () =>
+                                              _requestLocationAndRefreshWeather(
+                                                context,
+                                                state,
+                                              ),
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 10,
@@ -1212,8 +1205,8 @@ class _TodayScreenState extends State<TodayScreen> {
                                             Flexible(
                                               child: Text(
                                                 userWeather != null
-                                                    ? '${userWeather.tempC.round()}°C • ${state.currentWeatherPlace}'
-                                                    : state.currentWeatherPlace,
+                                                    ? '${userWeather.tempC.round()}°C • $weatherPlace'
+                                                    : 'Bấm để cập nhật thời tiết',
                                                 style: const TextStyle(
                                                   fontSize: 12,
                                                   fontWeight: FontWeight.w700,
@@ -1490,7 +1483,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'Thời tiết ${state.currentWeatherPlace} đang ${userWeather.conditionLabel} — nhớ giữ ấm & nhắc Ông Bà cẩn thận khi ra ngoài.',
+                                    'Thời tiết $weatherPlace đang ${userWeather.conditionLabel} — nhớ giữ ấm & nhắc Ông Bà cẩn thận khi ra ngoài.',
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
