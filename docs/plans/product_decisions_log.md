@@ -434,3 +434,8 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - Mọi con số để trong một tài liệu cấu hình trên Firestore, có kiểm tra ở máy chủ.
   - Chủ dự án tự đặt cảnh báo ngân sách Google Cloud ở 2, 5 và 10 USD mỗi tháng.
 - **Thứ tự:** làm sau phần bố cục màn rộng. Chi tiết ở mục 14 của đặc tả gói.
+- **Ghi chú kỹ thuật (09/12/2026, phần máy chủ):**
+  - Thêm 2 số cấu hình mới không có trong đặc tả: dung lượng Két mỗi tài khoản **200 MB** (Két giờ theo tài khoản, không theo nhà) và gói Gia đình/Dòng họ bật tay dùng mức "không giới hạn" người.
+  - Quản trị nhà/họ không còn tự thêm thành viên thẳng từ app; chỉ vào qua mã mời để Cloud Function đếm được.
+  - Chưa chặn ở máy chủ: số đời sơ đồ nhà, duyệt thành viên, ghép nhánh (không tốn tiền, để app chặn).
+  - Cách bật và chỉnh số: `docs/gioi-han-mien-phi.md`.

@@ -308,7 +308,11 @@ describe('Quản trị', () => {
   it('ghi và xoá được members của người khác, không tự xoá hay tự hạ quyền chính mình', async () => {
     const f = db('admin');
     await assertSucceeds(updateDoc(doc(f, 'families/F1/members/member'), { level: 'senior', ...stamp() }));
-    await assertSucceeds(setDoc(doc(f, 'families/F1/members/newbie'), { ...member('member'), ...stamp() }));
+    // Thêm người chỉ qua mã mời (Cloud Function đếm giới hạn, DEC-034), admin không tự thêm được.
+    await assertFails(setDoc(doc(f, 'families/F1/members/newbie'), { ...member('member'), ...stamp() }));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore() as unknown as Firestore, 'families/F1/members/newbie'), member('member'));
+    });
     await assertSucceeds(deleteDoc(doc(f, 'families/F1/members/newbie')));
 
     // Chặn admin tự xoá mình hoặc tự hạ quyền để né luật admin cuối.

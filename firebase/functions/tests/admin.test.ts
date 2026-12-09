@@ -247,6 +247,8 @@ describe('systemAdmin: trang quản trị hệ thống', () => {
       indexStale: false,
     });
     expect((await call('boss', { action: 'getConfig' })).qrLoginOnly).toBe(true);
+    // Nhật ký xếp theo giờ: cho lần đổi cấu hình muộn hơn lần dựng chỉ mục, không thì hai dòng trùng giờ xếp ngẫu nhiên.
+    deps.nowMs = NOW + 1000;
     await call('boss', { action: 'setConfig', qrLoginOnly: false });
     expect((await db.doc('appConfig/web').get()).data()).toEqual({ qrLoginOnly: false });
     expect((await call('boss', { action: 'getConfig' })).qrLoginOnly).toBe(false);

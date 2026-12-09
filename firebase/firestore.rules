@@ -136,13 +136,107 @@ service cloud.firestore {
              .data.get('closed', false) != true;
     }
 
+    // --- Giới hạn miễn phí (DEC-034, functions/src/limits.ts) ---
+    // Con số ở appConfig/limits; thiếu số nào thì lấy số mặc định dưới đây.
+    // Số mặc định phải khớp DEFAULT_LIMITS trong functions/src/limits.ts
+    // (functions/tests/limits.test.ts so hai bản). Số âm = không giới hạn.
+    function defaultLimits() {
+      return {
+        'free': {
+          'familyMembers': 8,
+          'familyStorageMb': 500,
+          'familyGenerations': 4,
+          'clanMembers': 30,
+          'clanPersons': 300,
+          'clanStorageMb': 1024
+        },
+        'plus': {
+          'familyMembers': -1,
+          'familyStorageMb': 10240,
+          'familyGenerations': 5,
+          'clanMembers': -1,
+          'clanPersons': -1,
+          'clanStorageMb': 51200
+        },
+        'account': {
+          'familiesCreated': 2,
+          'clansCreated': 1,
+          'vaultDocs': 10,
+          'vaultStorageMb': 200
+        }
+      };
+    }
+
+    function docOrEmpty(p) {
+      return exists(p) ? get(p).data : {};
+    }
+
+    function limitOf(tier, key) {
+      return docOrEmpty(/databases/$(database)/documents/appConfig/limits)
+        .get([tier, key], defaultLimits()[tier][key]);
+    }
+
+    // Gói bật tay ở trang quản trị: spacePlans/{kind}_{id}, plan 'plus' còn hạn.
+    function tierOf(kind, id) {
+      let plan = docOrEmpty(/databases/$(database)/documents/spacePlans/$(kind + '_' + id));
+      return plan.get('plan', 'free') == 'plus'
+          && (plan.get('untilMs', 0) == 0 || request.time.toMillis() < plan.get('untilMs', 0))
+        ? 'plus' : 'free';
+    }
+
+    function underLimit(used, limit) {
+      return limit < 0 || used < limit;
+    }
+
+    function spaceUsed(kind, id, key) {
+      return docOrEmpty(/databases/$(database)/documents/spaceUsage/$(kind + '_' + id))
+        .get(key, 0);
+    }
+
+    function myUsage(key) {
+      return docOrEmpty(/databases/$(database)/documents/userUsage/$(request.auth.uid))
+        .get(key, 0);
+    }
+
+    function isSysAdminUser() {
+      return exists(/databases/$(database)/documents/sysAdmins/$(request.auth.uid));
+    }
+
+    // Mỗi tài khoản tạo tối đa N nhà / N họ (đếm bởi Cloud Function).
+    function canCreateSpace(key) {
+      return isSysAdminUser() || underLimit(myUsage(key), limitOf('account', key));
+    }
+
+    // Quỹ họ và Khuyến học chỉ ghi được khi họ có gói Dòng họ. Đọc và xoá vẫn được.
+    function clanPaid(cid) {
+      return tierOf('clans', cid) == 'plus';
+    }
+
+    function clanPersonRoom(cid) {
+      return underLimit(spaceUsed('clans', cid, 'persons'),
+                        limitOf(tierOf('clans', cid), 'clanPersons'));
+    }
+
+    // Két: tối đa N giấy tờ mỗi tài khoản; nhà đang có gói Gia đình thì không giới hạn.
+    function myFamilyPaid(uid) {
+      let f = docOrEmpty(/databases/$(database)/documents/users/$(uid)).get('familyId', '');
+      return f is string && f != '' && tierOf('families', f) == 'plus';
+    }
+
+    function vaultRoom(uid) {
+      return isSysAdminUser()
+        || myFamilyPaid(uid)
+        || underLimit(myUsage('vaultDocs'), limitOf('account', 'vaultDocs'));
+    }
+
     match /families/{fid} {
       allow read: if isMember(fid);
 
       // Tạo nhà: cùng lô với members/{mình} (level admin).
       allow create: if signedIn()
         && request.resource.data.createdBy == request.auth.uid
-        && getAfter(memberPath(fid, request.auth.uid)).data.level == 'admin';
+        && getAfter(memberPath(fid, request.auth.uid)).data.level == 'admin'
+        && canCreateSpace('familiesCreated');
 
       allow update: if isAdmin(fid);
       // Không xoá nhà: xoá rồi tạo lại cùng mã sẽ chiếm được nhà cũ
@@ -156,9 +250,8 @@ service cloud.firestore {
           || (signedIn() && uid == request.auth.uid);
         allow list: if isMember(fid);
 
-        // Quản trị thêm và sửa thành viên (chặn tự hạ quyền mình để né luật admin cuối).
-        allow create: if isAdmin(fid)
-          && validLevel(request.resource.data.level);
+        // Quản trị sửa thành viên (chặn tự hạ quyền mình để né luật admin cuối).
+        // Thêm người chỉ qua mã mời (Cloud Function đếm giới hạn người, DEC-034).
         allow update: if isAdmin(fid)
           && validLevel(request.resource.data.level)
           && !(uid == request.auth.uid
@@ -282,7 +375,8 @@ service cloud.firestore {
 
       allow create: if signedIn()
         && request.resource.data.createdBy == request.auth.uid
-        && getAfter(clanMemberPath(cid, request.auth.uid)).data.level == 'admin';
+        && getAfter(clanMemberPath(cid, request.auth.uid)).data.level == 'admin'
+        && canCreateSpace('clansCreated');
 
       allow update: if isClanMember(cid) && clanLevel(cid) == 'admin';
       allow delete: if false;
@@ -294,11 +388,7 @@ service cloud.firestore {
 
         // Quản trị viên số gán cấp, nhiệm vụ, chi, personId cho thành viên
         // (chặn tự hạ quyền mình để né luật admin cuối).
-        allow create: if isClanMember(cid)
-          && clanLevel(cid) == 'admin'
-          && validClanLevel(request.resource.data.level)
-          && validClanDuties(request.resource.data)
-          && request.resource.data.get('branchKey', '') is string;
+        // Thêm người chỉ qua mã mời (Cloud Function đếm giới hạn người, DEC-034).
         allow update: if isClanMember(cid)
           && clanLevel(cid) == 'admin'
           && validClanLevel(request.resource.data.level)
@@ -339,12 +429,13 @@ service cloud.firestore {
 
       match /clanPersons/{pid} {
         allow read: if isClanMember(cid);
-        allow create: if hasDuty(cid, 'secretary')
+        allow create: if (hasDuty(cid, 'secretary')
           || (isClanMember(cid)
               && clanLevel(cid) == 'manager'
               && myBranch(cid) is string
               && myBranch(cid) != ''
-              && request.resource.data.get('branchKey', '') == myBranch(cid));
+              && request.resource.data.get('branchKey', '') == myBranch(cid)))
+          && clanPersonRoom(cid);
         allow update: if hasDuty(cid, 'secretary')
           || (isClanMember(cid)
               && clanLevel(cid) == 'manager'
@@ -433,34 +524,40 @@ service cloud.firestore {
 
       match /fundAccount/{id} {
         allow read: if isClanMember(cid);
-        allow write: if hasDuty(cid, 'treasurer');
+        allow create, update: if hasDuty(cid, 'treasurer') && clanPaid(cid);
+        allow delete: if hasDuty(cid, 'treasurer');
       }
 
       match /fundCampaigns/{id} {
         allow read: if isClanMember(cid);
-        allow write: if hasDuty(cid, 'treasurer');
+        allow create, update: if hasDuty(cid, 'treasurer') && clanPaid(cid);
+        allow delete: if hasDuty(cid, 'treasurer');
       }
 
       match /expenses/{id} {
         allow read: if isClanMember(cid);
-        allow write: if hasDuty(cid, 'treasurer');
+        allow create, update: if hasDuty(cid, 'treasurer') && clanPaid(cid);
+        allow delete: if hasDuty(cid, 'treasurer');
       }
 
       match /categoryBudgets/{id} {
         allow read: if isClanMember(cid);
-        allow write: if hasDuty(cid, 'treasurer');
+        allow create, update: if hasDuty(cid, 'treasurer') && clanPaid(cid);
+        allow delete: if hasDuty(cid, 'treasurer');
       }
 
       match /fundEntries/{id} {
         allow read: if isClanMember(cid);
-        allow create: if hasDuty(cid, 'treasurer')
-          || (hasDuty(cid, 'scholarship')
-              && request.resource.data.get('kind', '') == 'out')
-          || (isNonViewerClan(cid)
-              && request.resource.data.get('kind', '') == 'in'
-              && request.resource.data.get('confirmed', null) == false
-              && campaignOpen(cid, request.resource.data.get('campaignId', '')));
-        allow update: if hasDuty(cid, 'treasurer')
+        allow create: if clanPaid(cid)
+          && (hasDuty(cid, 'treasurer')
+              || (hasDuty(cid, 'scholarship')
+                  && request.resource.data.get('kind', '') == 'out')
+              || (isNonViewerClan(cid)
+                  && request.resource.data.get('kind', '') == 'in'
+                  && request.resource.data.get('confirmed', null) == false
+                  && campaignOpen(cid, request.resource.data.get('campaignId', ''))));
+        allow update: if clanPaid(cid)
+          && hasDuty(cid, 'treasurer')
           && resource.data.get('confirmed', null) == false
           && request.resource.data.get('confirmed', null) == true
           && request.resource.data.diff(resource.data).affectedKeys()
@@ -470,12 +567,14 @@ service cloud.firestore {
 
       match /scholarshipRounds/{id} {
         allow read: if isClanMember(cid);
-        allow write: if hasDuty(cid, 'scholarship');
+        allow create, update: if hasDuty(cid, 'scholarship') && clanPaid(cid);
+        allow delete: if hasDuty(cid, 'scholarship');
       }
 
       match /scholarshipAwards/{id} {
         allow read: if isClanMember(cid);
-        allow write: if hasDuty(cid, 'scholarship');
+        allow create, update: if hasDuty(cid, 'scholarship') && clanPaid(cid);
+        allow delete: if hasDuty(cid, 'scholarship');
       }
 
       match /scholarshipSubmissions/{id} {
@@ -486,26 +585,28 @@ service cloud.firestore {
               && myPerson(cid) is string
               && myPerson(cid) != ''
               && resource.data.submittedById == myPerson(cid));
-        allow create: if hasDuty(cid, 'scholarship')
-          || (isNonViewerClan(cid)
-              && myPerson(cid) is string
-              && myPerson(cid) != ''
-              && request.resource.data.get('submittedById', '') == myPerson(cid)
-              && request.resource.data.get('status', '') == 'pending');
-        allow update: if hasDuty(cid, 'scholarship')
-          || (isNonViewerClan(cid)
-              && myPerson(cid) is string
-              && myPerson(cid) != ''
-              && resource.data.get('submittedById', '') == myPerson(cid)
-              && resource.data.get('status', '') == 'rejected'
-              && request.resource.data.get('status', '') == 'pending'
-              && request.resource.data.get('submittedById', '') == resource.data.get('submittedById', '')
-              && request.resource.data.diff(resource.data).affectedKeys()
-                   .hasOnly([
-                     'achievement', 'category', 'photoPath',
-                     'status', 'reviewNote', 'submittedAtIso',
-                     '_by', '_at'
-                   ]));
+        allow create: if clanPaid(cid)
+          && (hasDuty(cid, 'scholarship')
+              || (isNonViewerClan(cid)
+                  && myPerson(cid) is string
+                  && myPerson(cid) != ''
+                  && request.resource.data.get('submittedById', '') == myPerson(cid)
+                  && request.resource.data.get('status', '') == 'pending'));
+        allow update: if clanPaid(cid)
+          && (hasDuty(cid, 'scholarship')
+              || (isNonViewerClan(cid)
+                  && myPerson(cid) is string
+                  && myPerson(cid) != ''
+                  && resource.data.get('submittedById', '') == myPerson(cid)
+                  && resource.data.get('status', '') == 'rejected'
+                  && request.resource.data.get('status', '') == 'pending'
+                  && request.resource.data.get('submittedById', '') == resource.data.get('submittedById', '')
+                  && request.resource.data.diff(resource.data).affectedKeys()
+                       .hasOnly([
+                         'achievement', 'category', 'photoPath',
+                         'status', 'reviewNote', 'submittedAtIso',
+                         '_by', '_at'
+                       ])));
         allow delete: if hasDuty(cid, 'scholarship')
           || (isNonViewerClan(cid)
               && myPerson(cid) is string
@@ -719,7 +820,10 @@ service cloud.firestore {
         allow read, delete: if signedIn() && uid == request.auth.uid;
         allow create, update: if signedIn()
           && uid == request.auth.uid
-          && validVaultDocWrite(docId);
+          && validVaultDocWrite(docId)
+          && (request.resource.data.get('deleted', false) == true
+              || (resource != null && resource.data.get('deleted', false) == false)
+              || vaultRoom(uid));
       }
     }
 
@@ -737,6 +841,19 @@ service cloud.firestore {
     }
     match /spacePlans/{id} {
       allow read, write: if false;
+    }
+    // Số đã dùng (DEC-034): chỉ Cloud Function ghi. Người trong nhà/họ đọc được
+    // số của nhà/họ mình, mỗi người đọc được số của tài khoản mình.
+    match /spaceUsage/{key} {
+      allow read: if (key.matches('^families_.+')
+                      && isMember(key.replace('^families_', '')))
+                  || (key.matches('^clans_.+')
+                      && isClanMember(key.replace('^clans_', '')));
+      allow write: if false;
+    }
+    match /userUsage/{uid} {
+      allow read: if signedIn() && uid == request.auth.uid;
+      allow write: if false;
     }
     match /adminAudit/{id} {
       allow read, write: if false;

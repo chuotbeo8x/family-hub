@@ -37,7 +37,16 @@ import {
   type RebuildStage,
 } from './admin_index';
 
+import {
+  defaultBucketLister,
+  isSysAdmin,
+  recountSpaceUsage,
+  recountUserUsage,
+  type BucketLister,
+} from './limits';
+
 export { fold } from './admin_index';
+export { isSysAdmin } from './limits';
 
 export const PLANS = ['free', 'plus'] as const;
 export type Plan = (typeof PLANS)[number];
@@ -86,6 +95,8 @@ export interface AdminDeps {
   auth: AdminAuthApi;
   storageDeleter: StoragePrefixDeleter;
   authDeleter: AuthUserDeleter;
+  /** Đếm dung lượng Storage khi đếm lại số đã dùng (test thay được). */
+  bucket?: BucketLister;
   nowMs?: number;
 }
 
@@ -132,10 +143,6 @@ function isNotFound(err: unknown): boolean {
   return (err as { code?: unknown })?.code === 'auth/user-not-found';
 }
 
-export async function isSysAdmin(db: Firestore, uid: string | undefined): Promise<boolean> {
-  if (!uid) return false;
-  return (await db.doc(`sysAdmins/${uid}`).get()).exists;
-}
 
 async function audit(
   deps: AdminDeps,
@@ -527,6 +534,8 @@ export async function handleSystemAdmin(
         spaceId: id,
         plan,
         until: plan === 'free' ? '' : until,
+        // Luật Firestore/Storage so giờ bằng số này: hết ngày `until` theo giờ VN.
+        untilMs: plan === 'free' || !until ? 0 : endOfDayVnMs(until),
         updatedAtMs: deps.nowMs ?? Date.now(),
         updatedBy: callerUid,
       });
@@ -561,9 +570,66 @@ export async function handleSystemAdmin(
       return r;
     }
 
+    case 'recountUsage': {
+      // Đếm lại số đã dùng của một nhà/họ (kind + id) hoặc một tài khoản (uid).
+      // Dùng lần đầu bật giới hạn (dữ liệu cũ chưa được đếm) hoặc khi số lệch.
+      const bucket = deps.bucket ?? defaultBucketLister();
+      if (data.uid !== undefined) {
+        const uid = docId(data.uid);
+        const usage = await recountUserUsage(db, bucket, uid);
+        await audit(deps, callerUid, 'recountUsage', `users/${uid}`, usage);
+        return { usage };
+      }
+      const kind = kindOf(data.kind);
+      const id = docId(data.id);
+      const usage = await recountSpaceUsage(db, bucket, kind, id);
+      await audit(deps, callerUid, 'recountUsage', `${kind}/${id}`, usage);
+      return { usage };
+    }
+
+    case 'recountAllUsage': {
+      // Mỗi lần gọi đếm lại một đợt (nhà, rồi họ, rồi tài khoản); gọi tiếp tới khi `done`.
+      return recountAllStep(deps, callerUid, str(data.stage) || 'families', str(data.cursor));
+    }
+
     default:
       throw new HttpsError('invalid-argument', 'Lệnh không hợp lệ.');
   }
+}
+
+const RECOUNT_STAGES = ['families', 'clans', 'users'] as const;
+const RECOUNT_BATCH = 20;
+
+/** Hết ngày YYYY-MM-DD theo giờ Việt Nam (UTC+7), tính bằng mili giây. */
+export function endOfDayVnMs(ymd: string): number {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return Date.UTC(y, m - 1, d + 1) - 7 * 60 * 60 * 1000;
+}
+
+async function recountAllStep(
+  deps: AdminDeps,
+  callerUid: string,
+  stage: string,
+  cursor: string,
+): Promise<Record<string, unknown>> {
+  const idx = (RECOUNT_STAGES as readonly string[]).indexOf(stage);
+  if (idx < 0) throw new HttpsError('invalid-argument', 'Bước không hợp lệ.');
+  const { db } = deps;
+  const bucket = deps.bucket ?? defaultBucketLister();
+  let q = db.collection(stage).orderBy(FieldPath.documentId()).limit(RECOUNT_BATCH);
+  if (cursor) q = q.startAfter(cursor);
+  const snap = await q.get();
+  for (const d of snap.docs) {
+    if (stage === 'users') await recountUserUsage(db, bucket, d.id);
+    else await recountSpaceUsage(db, bucket, stage as SpaceKind, d.id);
+  }
+  if (snap.size === RECOUNT_BATCH) {
+    return { done: false, stage, cursor: snap.docs[snap.size - 1].id };
+  }
+  const next = RECOUNT_STAGES[idx + 1];
+  if (next) return { done: false, stage: next, cursor: '' };
+  await audit(deps, callerUid, 'recountAllUsage', 'usage');
+  return { done: true };
 }
 
 function ensureApp(): void {

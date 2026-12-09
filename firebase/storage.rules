@@ -171,6 +171,42 @@ service firebase.storage {
             && isMyUnapprovedSubmission(cid, recordId));
     }
 
+    // --- Giới hạn dung lượng (DEC-034, functions/src/limits.ts) ---
+    // Luật Storage chỉ được đọc tối đa 2 tài liệu Firestore mỗi lần kiểm, nên
+    // Cloud Function ghi sẵn trần (byte) cạnh số đã dùng. Chưa có số thì lấy
+    // trần miễn phí mặc định, phải khớp DEFAULT_LIMITS (test so). Số âm = không giới hạn.
+    // Ảnh dòng họ không kiểm ở đây (quyền đã dùng hết 2 lần đọc); Cloud Function
+    // xoá tệp làm vượt trần.
+    function defaultFamilyStorageBytes() {
+      return 500 * 1024 * 1024;
+    }
+
+    function defaultVaultStorageBytes() {
+      return 200 * 1024 * 1024;
+    }
+
+    function usageOf(path) {
+      return firestore.exists(path) ? firestore.get(path).data : {};
+    }
+
+    // Ghi đè tệp cũ cùng chỗ: chỉ tính phần chênh lệch.
+    function roomFor(used, limit) {
+      let replaced = resource == null ? 0 : resource.size;
+      return limit < 0 || used - replaced + request.resource.size <= limit;
+    }
+
+    function familyStorageRoom(fid) {
+      let u = usageOf(/databases/(default)/documents/spaceUsage/$('families_' + fid));
+      return roomFor(u.get('storageBytes', 0),
+                     u.get('storageLimitBytes', defaultFamilyStorageBytes()));
+    }
+
+    function vaultStorageRoom(uid) {
+      let u = usageOf(/databases/(default)/documents/userUsage/$(uid));
+      return roomFor(u.get('vaultBytes', 0),
+                     u.get('vaultLimitBytes', defaultVaultStorageBytes()));
+    }
+
     // --- Ảnh Gia đình ---
     match /families/{fid}/media/{category}/{recordId}/{file} {
       allow read: if validFamilyMediaCategory(category)
@@ -179,7 +215,8 @@ service firebase.storage {
       allow create, update: if validFamilyMediaCategory(category)
         && isFamilyMember(fid)
         && familyLevel(fid) in ['admin', 'member']
-        && isImageUpload();
+        && isImageUpload()
+        && familyStorageRoom(fid);
 
       allow delete: if validFamilyMediaCategory(category)
         && isFamilyMember(fid)
@@ -213,7 +250,8 @@ service firebase.storage {
 
       allow create, update: if signedIn()
         && request.auth.uid == uid
-        && isVaultBlobUpload();
+        && isVaultBlobUpload()
+        && vaultStorageRoom(uid);
     }
 
     // Mọi đường dẫn khác: chặn (mặc định).
