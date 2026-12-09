@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/widgets/usage_limit_sheet.dart';
+import '../../../core/cloud/usage_limits.dart';
 import '../../../core/auth/auth_service.dart';
 import '../../../core/cloud/cloud_family_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
@@ -392,6 +394,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           await _goPermissionsOrFinish(state);
           return;
         }
+        if (await stopIfOverLimit(
+            context, (l) => l.checkCreateSpace(LimitSpace.family))) {
+          return;
+        }
+        if (!mounted) return;
         try {
           await cloud.family.createFamily(user, displayName: name);
         } catch (e) {

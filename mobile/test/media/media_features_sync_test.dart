@@ -855,6 +855,13 @@ void main() {
         });
         final fid = await _awaitFuture(t, cloud.family.createFamily(user));
         final cid = await _awaitFuture(t, cloud.clan!.createClan(user));
+        // Khuyến học chỉ ghi được khi họ đã bật gói Dòng họ (DEC-034).
+        await _awaitFuture(
+          t,
+          MemoryRemoteStore.client(backend, 'server').apply([
+            UpsertOp('spacePlans', 'clans_$cid', {'plan': 'plus', 'untilMs': 0}),
+          ], deviceId: 'server'),
+        );
 
         state.saveScholarshipRound(
           const ScholarshipRound(

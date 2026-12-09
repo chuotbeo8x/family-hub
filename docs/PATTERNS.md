@@ -18,6 +18,7 @@ Một vấn đề — một cách giải. Trước khi viết mới, xem bảng 
 | Bảng trượt / hộp thoại | `showHubSheet`, `showHubDialog` | `core/widgets/hub_kit.dart` |
 | Ô nhập | `HubTextField(optional: true)` | `core/widgets/hub_kit.dart` |
 | Đang tải / mất mạng / chạm giới hạn gói | `HubSkeleton`, `HubOfflineBar`, `showHubUpgradeSheet` | `core/widgets/hub_kit.dart` |
+| Báo trước khi chạm giới hạn miễn phí (DEC-034) | `if (await stopIfOverLimit(context, (l) => l.checkXxx(...))) return;`; Quỹ họ/Khuyến học: `stopIfClanModuleLocked`, `ClanModuleLockedBanner`. Không đọc được thì không chặn | `core/widgets/usage_limit_sheet.dart`, `core/cloud/usage_limits.dart` |
 | Chuyển động | `HubMotion.of(context, HubMotion.normal)` | `core/theme/app_theme.dart` |
 | Màu nhấn dùng làm chữ (đọc được ở chế độ tối) | `AppTheme.accentText(context, color)` | `core/theme/app_theme.dart` |
 | Chữ trên nền nhạt cùng màu (nhãn, nút tonal) | `AppTheme.onAccentTint(context, color)` | `core/theme/app_theme.dart` |

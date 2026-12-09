@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/widgets/usage_limit_sheet.dart';
+import '../../../core/cloud/usage_limits.dart';
 import '../../../core/cloud/cloud_family_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/state/app_state.dart';
@@ -97,6 +99,14 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
             break;
           }
         }
+      }
+      // Máy ông bà không tính vào số người của nhà.
+      final fid = state.cloudFamilyId;
+      if (!isSenior &&
+          fid != null &&
+          await stopIfOverLimit(
+              context, (l) => l.checkInvite(LimitSpace.family, fid))) {
+        return;
       }
       if (isSenior) {
         await cloud.family.createInviteCode(

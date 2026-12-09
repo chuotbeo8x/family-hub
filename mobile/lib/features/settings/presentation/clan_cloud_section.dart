@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/widgets/usage_limit_sheet.dart';
+import '../../../core/cloud/usage_limits.dart';
 import '../../../core/auth/auth_service.dart';
 import '../../../core/cloud/cloud_clan_service.dart';
 import '../../../core/cloud/cloud_family_service.dart' show inviteCodeLength;
@@ -131,6 +133,10 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
     HubHaptics.selection();
     setState(() => _busy = true);
     try {
+      if (await stopIfOverLimit(
+          context, (l) => l.checkCreateSpace(LimitSpace.clan))) {
+        return;
+      }
       await cloud.clan!.createClan(user);
       if (mounted) {
         unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
@@ -255,6 +261,12 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
     if (_busy || cloud.clan == null) return;
     setState(() => _busy = true);
     try {
+      final cid = FamilyHubScope.of(context).cloudClanId;
+      if (cid != null &&
+          await stopIfOverLimit(
+              context, (l) => l.checkInvite(LimitSpace.clan, cid))) {
+        return;
+      }
       await cloud.clan!.createClanInvite(presetLevel: _invitePresetLevel);
     } catch (e) {
       _snack(cloudErrorMessage(e));

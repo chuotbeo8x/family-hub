@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/usage_limit_sheet.dart';
+import '../../../core/cloud/usage_limits.dart';
 import '../../../core/auth/auth_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/state/app_state.dart';
@@ -180,6 +182,16 @@ Future<void> showCreateClanForm(
     onSave: (pageCtx, setFormState) async {
       if (nameCtrl.text.trim().isEmpty) {
         showHubSnackBar(pageCtx, 'Nhập tên dòng họ.');
+        return false;
+      }
+      // Sắp lập họ trên máy chủ: tài khoản đã tạo đủ số họ thì báo trước.
+      final willCreateOnServer = !state.cloudSessionExpired &&
+          !state.isClanCloudBound &&
+          CloudScope.maybeOf(pageCtx)?.clan != null &&
+          CloudScope.maybeOf(pageCtx)?.auth.currentUser != null;
+      if (willCreateOnServer &&
+          await stopIfOverLimit(
+              pageCtx, (l) => l.checkCreateSpace(LimitSpace.clan))) {
         return false;
       }
       state.createClan(

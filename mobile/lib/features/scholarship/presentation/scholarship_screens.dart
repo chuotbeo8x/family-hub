@@ -10,6 +10,7 @@ import '../../../core/services/platform_file_share.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/money_format.dart';
+import '../../../core/widgets/usage_limit_sheet.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
@@ -304,6 +305,7 @@ class _ScholarshipViewState extends State<ScholarshipView> {
           return ListView(
             padding: hubPagePadding(listCtx, top: 12, bottom: 32),
             children: [
+              const ClanModuleLockedBanner(moduleName: 'Khuyến học'),
               ClanDutyHoldersLine(state: state, duty: ClanDuty.scholarship),
               HubGap.sm,
               if (round != null)
@@ -386,6 +388,7 @@ class _ScholarshipViewState extends State<ScholarshipView> {
             32,
           ),
           children: [
+            const ClanModuleLockedBanner(moduleName: 'Khuyến học'),
             ClanDutyHoldersLine(state: state, duty: ClanDuty.scholarship),
             HubGap.sm,
             if (round != null)
@@ -1286,7 +1289,11 @@ void showAwardDetail(BuildContext context, ScholarshipAward a) {
 
 /// Send an achievement, or fix and resend a returned one.
 Future<void> showScholarshipSubmitForm(BuildContext context,
-    {ScholarshipSubmission? resubmit, String? personId, String? personName, String? photoPath}) {
+    {ScholarshipSubmission? resubmit, String? personId, String? personName, String? photoPath}) async {
+  if (await stopIfClanModuleLocked(context, 'Khuyến học') ||
+      !context.mounted) {
+    return;
+  }
   final state = FamilyHubScope.of(context);
   if (resubmit == null) {
     final closed = state.scholarshipSubmitClosedReason();
@@ -1522,7 +1529,11 @@ Future<void> showScholarshipReview(BuildContext context, ScholarshipSubmission s
 }
 
 /// The board writes straight onto the golden board, or edits an entry.
-Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) {
+Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) async {
+  if (await stopIfClanModuleLocked(context, 'Khuyến học') ||
+      !context.mounted) {
+    return;
+  }
   final state = FamilyHubScope.of(context);
   final awardId = existing?.id ??
       state.newUniqueId(
@@ -1642,7 +1653,11 @@ Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) {
 }
 
 /// Open or edit a round: school year, dates, the fund that pays, rates.
-Future<void> showRoundForm(BuildContext context, {ScholarshipRound? existing}) {
+Future<void> showRoundForm(BuildContext context, {ScholarshipRound? existing}) async {
+  if (await stopIfClanModuleLocked(context, 'Khuyến học') ||
+      !context.mounted) {
+    return;
+  }
   final state = FamilyHubScope.of(context);
   final thisYear = schoolYearOf(hubNow());
   final startY = int.parse(thisYear.substring(0, 4));

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/widgets/usage_limit_sheet.dart';
+import '../../../core/cloud/usage_limits.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -40,6 +42,13 @@ Future<void> invitePersonToClan(BuildContext context, ClanMember member) async {
     showHubSnackBar(context, 'Cần đăng nhập và vào họ trên mạng trước.');
     return;
   }
+  final cid = FamilyHubScope.of(context).cloudClanId;
+  if (cid != null &&
+      await stopIfOverLimit(
+          context, (l) => l.checkInvite(LimitSpace.clan, cid))) {
+    return;
+  }
+  if (!context.mounted) return;
   String code;
   try {
     code = await clan.createClanInvite(

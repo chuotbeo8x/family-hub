@@ -10,6 +10,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/utils/vietqr.dart';
+import '../../../core/widgets/usage_limit_sheet.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_remote_image.dart';
@@ -92,6 +93,7 @@ class _ClanFundScreenState extends State<ClanFundScreen> {
                 )
               : hubPagePadding(innerCtx, top: 8, bottom: HubSpacing.fabSafe),
           children: [
+            const ClanModuleLockedBanner(moduleName: 'Quỹ họ'),
             ClanDutyHoldersLine(state: state, duty: ClanDuty.treasurer),
             const SizedBox(height: HubSpacing.sm),
             if (isSplit && state.canManageFund) ...[
@@ -744,7 +746,11 @@ class _LedgerRow extends StatelessWidget {
 
 /// Đóng góp: pick how many hộ/đinh (or type an amount), then scan the QR.
 /// [cash] is the treasurer recording money handed over in person.
-Future<void> showContributeForm(BuildContext context, FundCampaign c, {bool cash = false}) {
+Future<void> showContributeForm(BuildContext context, FundCampaign c, {bool cash = false}) async {
+  if (await stopIfClanModuleLocked(context, 'Quỹ họ') ||
+      !context.mounted) {
+    return;
+  }
   final state = FamilyHubScope.of(context);
   final nameCtrl = TextEditingController(text: cash ? '' : state.actingDisplayName);
   final amountCtrl = TextEditingController();
@@ -969,7 +975,11 @@ Future<void> showFundQrSheet(
   );
 }
 
-Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}) {
+Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}) async {
+  if (await stopIfClanModuleLocked(context, 'Quỹ họ') ||
+      !context.mounted) {
+    return;
+  }
   final state = FamilyHubScope.of(context);
   final titleCtrl = TextEditingController(text: existing?.title ?? '');
   final goalCtrl = TextEditingController(text: (existing?.goal ?? 0) > 0 ? '${existing!.goal}' : '');
@@ -1207,7 +1217,11 @@ Future<void> showFundExpenseForm(BuildContext context, FundCampaign c) {
   );
 }
 
-Future<void> showFundAccountForm(BuildContext context) {
+Future<void> showFundAccountForm(BuildContext context) async {
+  if (await stopIfClanModuleLocked(context, 'Quỹ họ') ||
+      !context.mounted) {
+    return;
+  }
   final state = FamilyHubScope.of(context);
   final cur = state.fundAccount;
   var bin = cur.bankBin.isEmpty ? null : cur.bankBin;

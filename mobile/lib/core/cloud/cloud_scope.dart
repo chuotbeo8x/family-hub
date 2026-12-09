@@ -21,6 +21,7 @@ import 'cloud_vault_sync_service.dart';
 import 'invite_redeem_client.dart';
 import 'sos_alert_service.dart';
 import 'space_membership_client.dart';
+import 'usage_limits.dart';
 import 'web_login_client.dart';
 
 class CloudServices {
@@ -37,6 +38,7 @@ class CloudServices {
     this.media,
     this.vaultSync,
     this.webLogin,
+    this.usageLimits,
   });
 
   final AuthService auth;
@@ -53,6 +55,9 @@ class CloudServices {
 
   /// Đăng nhập bản web bằng QR quét từ app.
   final WebLoginClient? webLogin;
+
+  /// Đọc giới hạn miễn phí để báo trước khi chạm (DEC-034).
+  final UsageLimitsService? usageLimits;
 
   /// Dọn máy khi đăng xuất. Các bước cần mạng hoặc phụ (gỡ máy nhận thông
   /// báo, Két, dòng họ, ảnh) chỉ làm hết sức trong giới hạn thời gian: lỗi

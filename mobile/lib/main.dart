@@ -16,6 +16,7 @@ import 'core/cloud/web_login_client.dart';
 import 'core/cloud/invite_redeem_client.dart';
 import 'core/cloud/sos_alert_service.dart';
 import 'core/cloud/space_membership_client.dart';
+import 'core/cloud/usage_limits.dart';
 import 'core/media/cloud_media_service.dart';
 import 'core/media/firebase_storage_backend.dart';
 import 'core/media/media_local_cache.dart';
@@ -248,6 +249,10 @@ Future<CloudServices> buildCloudServicesWith({
     media: resolvedMedia,
     vaultSync: resolvedVaultSync,
     webLogin: webLogin,
+    usageLimits: UsageLimitsService(
+      remote: remote,
+      uid: () => state.authAccount.cloudUid ?? auth.currentUser?.uid,
+    ),
   );
 }
 

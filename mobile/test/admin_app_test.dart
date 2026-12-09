@@ -11,6 +11,7 @@ class FakeAdminApi implements AdminApi {
   bool qrOnly = true;
   bool minhDisabled = false;
   String plan = 'free';
+  Map<String, dynamic>? savedLimits;
   final List<String> calls = [];
   final List<Map<String, dynamic>> args = [];
 
@@ -170,6 +171,41 @@ class FakeAdminApi implements AdminApi {
       case 'setSpacePlan':
         plan = a['plan'] as String;
         return {'ok': true};
+      case 'getLimits':
+        const defaults = {
+          'free': {
+            'familyMembers': 8,
+            'familyStorageMb': 500,
+            'familyGenerations': 4,
+            'clanMembers': 30,
+            'clanPersons': 300,
+            'clanStorageMb': 1024,
+          },
+          'plus': {
+            'familyMembers': -1,
+            'familyStorageMb': 10240,
+            'familyGenerations': 5,
+            'clanMembers': -1,
+            'clanPersons': -1,
+            'clanStorageMb': 51200,
+          },
+          'account': {
+            'familiesCreated': 2,
+            'clansCreated': 1,
+            'vaultDocs': 10,
+            'vaultStorageMb': 200,
+          },
+        };
+        return {'limits': savedLimits ?? defaults, 'defaults': defaults};
+      case 'setLimits':
+        savedLimits = asMap(a['limits']);
+        return {'limits': savedLimits};
+      case 'recountAllUsage':
+        return switch (a['stage']) {
+          'families' => {'done': false, 'stage': 'clans', 'cursor': ''},
+          'clans' => {'done': false, 'stage': 'users', 'cursor': ''},
+          _ => {'done': true},
+        };
       case 'auditLog':
         return _page([
           {
@@ -402,5 +438,50 @@ void main() {
     await t.tap(find.text('Nhật ký'));
     await _settle(t);
     expect(find.text('Đổi cấu hình'), findsOneWidget);
+  });
+
+  testWidgets('giới hạn miễn phí: sửa số, chặn số sai, lưu; đếm lại', (t) async {
+    final api = FakeAdminApi();
+    await _pump(t, await _signedIn(), api);
+    await t.tap(find.text('Giới hạn miễn phí'));
+    await _settle(t);
+    final members = find.byKey(const ValueKey('limit_free_familyMembers'));
+    expect(t.widget<TextField>(members).controller!.text, '8');
+
+    await t.enterText(members, 'tám');
+    await t.tap(find.byKey(const ValueKey('limits_save')));
+    await _settle(t);
+    expect(find.text('Nhập số nguyên'), findsOneWidget);
+    expect(api.calls, isNot(contains('setLimits')));
+
+    await t.enterText(members, '12');
+    await t.enterText(
+        find.byKey(const ValueKey('limit_account_vaultDocs')), '-1');
+    // Ô Két ở cuối trang: bỏ chọn ô rồi cuộn về đầu để bấm Lưu.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await t.pumpAndSettle();
+    await t.drag(find.byType(ListView).first, const Offset(0, 3000));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('limits_save')));
+    await _settle(t);
+    expect(api.savedLimits?['free']['familyMembers'], 12);
+    expect(api.savedLimits?['account']['vaultDocs'], -1);
+    expect(api.savedLimits?['account']['clansCreated'], 1);
+    expect(find.text('Đã lưu. Số mới có hiệu lực ngay.'), findsOneWidget);
+
+    await t.ensureVisible(find.text('Đếm lại tất cả'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Đếm lại tất cả'));
+    await _settle(t);
+    expect(api.calls.where((c) => c == 'recountAllUsage').length, 3);
+    expect(find.text('Đã đếm lại xong.'), findsOneWidget);
+  });
+
+  test('ô số giới hạn: chỉ nhận số nguyên từ -1', () {
+    expect(limitInputError('0'), isNull);
+    expect(limitInputError(' -1 '), isNull);
+    expect(limitInputError('-2'), isNotNull);
+    expect(limitInputError('1.5'), isNotNull);
+    expect(limitInputError(''), isNotNull);
   });
 }

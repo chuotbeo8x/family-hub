@@ -38,11 +38,15 @@ import {
 } from './admin_index';
 
 import {
+  DEFAULT_LIMITS,
+  LIMITS_DOC,
   defaultBucketLister,
   isSysAdmin,
+  mergeLimits,
   recountSpaceUsage,
   recountUserUsage,
   type BucketLister,
+  type Limits,
 } from './limits';
 
 export { fold } from './admin_index';
@@ -587,6 +591,24 @@ export async function handleSystemAdmin(
       return { usage };
     }
 
+    case 'getLimits': {
+      // Số đang dùng (đã ghép số mặc định) và số mặc định, cho trang chỉnh số.
+      const raw = (await db.doc(LIMITS_DOC).get()).data();
+      return { limits: mergeLimits(raw), defaults: DEFAULT_LIMITS };
+    }
+
+    case 'setLimits': {
+      const limits = parseLimits(data.limits);
+      // Ghi đè cả tài liệu: luôn đủ mọi số, không còn số cũ sai kiểu sót lại.
+      await db.doc(LIMITS_DOC).set({
+        ...limits,
+        updatedAtMs: deps.nowMs ?? Date.now(),
+        updatedBy: callerUid,
+      });
+      await audit(deps, callerUid, 'setLimits', LIMITS_DOC, { ...limits });
+      return { limits };
+    }
+
     case 'recountAllUsage': {
       // Mỗi lần gọi đếm lại một đợt (nhà, rồi họ, rồi tài khoản); gọi tiếp tới khi `done`.
       return recountAllStep(deps, callerUid, str(data.stage) || 'families', str(data.cursor));
@@ -595,6 +617,36 @@ export async function handleSystemAdmin(
     default:
       throw new HttpsError('invalid-argument', 'Lệnh không hợp lệ.');
   }
+}
+
+/** Trần cho một con số giới hạn: đủ lớn mà không tràn khi đổi MB ra byte. */
+const LIMIT_MAX = 10_000_000;
+
+/**
+ * Kiểm bộ số gửi từ trang quản trị: phải đủ mọi số của [DEFAULT_LIMITS],
+ * mỗi số là số nguyên từ -1 (không giới hạn) tới [LIMIT_MAX].
+ */
+export function parseLimits(raw: unknown): Limits {
+  const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const out: Record<string, Record<string, number>> = {};
+  for (const [group, defaults] of Object.entries(DEFAULT_LIMITS)) {
+    const g = (src[group] && typeof src[group] === 'object' ? src[group] : {}) as Record<
+      string,
+      unknown
+    >;
+    out[group] = {};
+    for (const key of Object.keys(defaults)) {
+      const v = g[key];
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < -1 || v > LIMIT_MAX) {
+        throw new HttpsError(
+          'invalid-argument',
+          `Số "${group}.${key}" phải là số nguyên từ -1 tới ${LIMIT_MAX}.`,
+        );
+      }
+      out[group][key] = v;
+    }
+  }
+  return out as unknown as Limits;
 }
 
 const RECOUNT_STAGES = ['families', 'clans', 'users'] as const;
