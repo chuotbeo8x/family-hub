@@ -32,6 +32,12 @@ Một vấn đề — một cách giải. Trước khi viết mới, xem bảng 
 | Chữ cái avatar | `personInitials(name)` / `PersonMonogramAvatar` | `core/widgets/hub_components.dart` |
 | Tiền | `formatVnd(x)` → "21.030.000 đ"; `formatVndDigits(x)` → "21.030.000" | `core/utils/money_format.dart` |
 
+## Máy chủ
+
+| Vấn đề | Cách giải chuẩn | File |
+|---|---|---|
+| Giới hạn theo gói (số người, dung lượng, số nhà tạo…) | Số ở `appConfig/limits` + `DEFAULT_LIMITS`; đếm vào `spaceUsage` / `userUsage` bằng trigger; luật đọc số đã đếm. Thêm giới hạn mới: thêm số ở cả `DEFAULT_LIMITS` và `defaultLimits()` của luật (test so hai bản) | `firebase/functions/src/limits.ts`, `docs/gioi-han-mien-phi.md` |
+
 ## Thuật ngữ (đã chốt 29/11/2026)
 
 | Khái niệm | Dùng | Không dùng |

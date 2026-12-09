@@ -4,6 +4,8 @@ import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
+import { assertRoomForMember } from './limits';
+
 function ensureApp(): void {
   ensureDefaultApp();
 }
@@ -317,6 +319,8 @@ export const redeemFamilyInvite = onCall<
       return { status: 'used' };
     }
 
+    await assertRoomForMember(db, tx, 'families', familyId);
+
     const targetPersonId = cleanString(invite.targetPersonId);
     // Hồ sơ gắn sẵn đã có tài khoản khác nối vào thì không nối thêm (L-006):
     // tạo người mới thay vì để hai tài khoản dùng chung một hồ sơ.
@@ -486,6 +490,8 @@ export const redeemClanInvite = onCall<
       );
     }
     const presetLevel: 'member' | 'viewer' = rawPreset;
+
+    await assertRoomForMember(db, tx, 'clans', clanId);
 
     const rawTarget = cleanString(invite.targetPersonId);
     const targetPersonId = isValidDocId(rawTarget) ? rawTarget : null;

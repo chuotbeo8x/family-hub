@@ -142,6 +142,8 @@ beforeEach(async () => {
       createdBy: 'admin',
       createdAt: at,
     });
+    // C1 có gói Dòng họ để thử Quỹ họ, Khuyến học (họ miễn phí: tests/limits_rules.test.ts).
+    await setDoc(doc(f, 'spacePlans/clans_C1'), { plan: 'plus', untilMs: 0 });
     await setDoc(
       doc(f, 'clans/C1/members/admin'),
       clanMemberDoc('admin', { personId: 'p_admin', branchKey: 'chi 1' }),
@@ -1684,12 +1686,19 @@ describe('Nhiệm vụ, quản trị thành viên và tài liệu họ', () => {
         ...stamp(),
       }),
     );
-    await assertSucceeds(
+    // Thêm người chỉ qua mã mời (Cloud Function đếm giới hạn, DEC-034).
+    await assertFails(
       setDoc(doc(a, 'clans/C1/members/newbie'), {
         ...clanMemberDoc('viewer', { personId: 'p_newbie' }),
         ...stamp(),
       }),
     );
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(
+        doc(ctx.firestore() as unknown as Firestore, 'clans/C1/members/newbie'),
+        clanMemberDoc('viewer', { personId: 'p_newbie' }),
+      );
+    });
     await assertSucceeds(deleteDoc(doc(a, 'clans/C1/members/newbie')));
 
     // Cấp hoặc nhiệm vụ lạ bị chặn.
@@ -1949,15 +1958,12 @@ describe('Con trỏ users/{uid} hai không gian', () => {
 
     // dual vẫn xoá clanId (rời họ giữ familyId stale) hoặc nối sang C2 (sau khi được adminC2/callable thêm vào C2) qua merge: true được.
     const d = db('dual');
-    await assertSucceeds(
-      setDoc(
-        doc(db('adminC2'), 'clans/C2/members/dual'),
-        {
-          ...clanMemberDoc('member', { personId: 'p_dual_c2' }),
-          ...stamp(),
-        },
-      ),
-    );
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(
+        doc(ctx.firestore() as unknown as Firestore, 'clans/C2/members/dual'),
+        clanMemberDoc('member', { personId: 'p_dual_c2' }),
+      );
+    });
     await assertSucceeds(
       setDoc(
         doc(d, 'users/dual'),
