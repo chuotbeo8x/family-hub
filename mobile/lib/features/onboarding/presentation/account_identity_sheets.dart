@@ -21,8 +21,9 @@ import 'sign_in_screen.dart';
 import '../../../core/utils/hub_clock.dart';
 import '../../genealogy/presentation/person_account_link.dart';
 
-/// Xin quyền thông báo và đăng ký token FCM ngay sau khi vào/tạo nhà hoặc họ
-/// thành công (chạy không chặn UI, bỏ qua khi đang ở bản Dùng thử).
+/// Xin quyền thông báo trực tiếp bằng hộp thoại của hệ điều hành (đúng 1 lần)
+/// và đăng ký token FCM sau khi vào/tạo nhà hoặc bắt đầu dùng app.
+/// Bỏ qua khi đang ở bản Dùng thử.
 Future<void> requestNotificationPermissionAfterCloudJoin(
   CloudServices? cloud,
   FamilyHubState state,
@@ -37,7 +38,9 @@ Future<void> requestNotificationPermissionAfterCloudJoin(
     if (granted) {
       await state.requestNotificationPermissionIfNeeded();
     }
+    return;
   }
+  await state.requestNotificationPermissionIfNeeded();
 }
 
 /// Compact semantic badge showing a Person's lifecycle state (Claimed / Invited / Managed / Deceased).

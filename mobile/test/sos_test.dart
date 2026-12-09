@@ -51,7 +51,7 @@ void main() {
     calls.clear();
     SosService.debugCallOverride = (n) async {
       calls.add(n);
-      return SosCallResult.called;
+      return SosCallResult.dialer;
     };
     SosService.debugBatteryOverride = 18;
   });
@@ -125,68 +125,64 @@ void main() {
   });
 
   group('screen', () {
-    testWidgets('calls the first person after 5 seconds, then offers next steps',
+    testWidgets(
+        'opens directly without countdown or auto-call; tapping contact opens dialer and logs on close',
         (t) async {
       final s = stateWith([mai, hung]);
       await pumpSos(t, s);
-      expect(find.text('5'), findsOneWidget);
-      expect(find.text('Trần Thị Mai'), findsOneWidget);
-      for (var i = 0; i < 5; i++) {
-        await t.pump(const Duration(seconds: 1));
-      }
-      await t.pump();
-      expect(calls, [mai.phone]);
-      expect(find.text('Đã gọi Trần Thị Mai'), findsOneWidget);
-      expect(find.text('Nhắn vị trí cho người thân'), findsOneWidget);
+      // Không đếm ngược, không tự gọi ai.
+      await t.pump(const Duration(seconds: 6));
+      expect(calls, isEmpty);
+      expect(find.text('Gọi Trần Thị Mai'), findsOneWidget);
       expect(find.text('Gọi Nguyễn Hùng'), findsOneWidget);
       expect(find.text('Gọi cấp cứu 115'), findsOneWidget);
+      expect(find.text('Nhắn vị trí cho người thân'), findsOneWidget);
       expect(find.text('Số 12 ngõ 5 Đông Sơn'), findsOneWidget);
+      expect(find.text('THẺ KHẨN CẤP'), findsOneWidget);
+
+      await t.tap(find.text('Gọi Trần Thị Mai'));
+      await t.pump();
+      expect(calls, [mai.phone]);
 
       await t.ensureVisible(find.text('Xong', skipOffstage: false));
       await t.pumpAndSettle();
       await t.tap(find.text('Xong'));
       await t.pumpAndSettle();
-      expect(s.sosLog.first.summary, contains('Đã gọi Trần Thị Mai'));
+      expect(s.sosLog.first.summary, contains('Trần Thị Mai'));
       expect(s.sosLog.first.isTest, isFalse);
     });
 
-    testWidgets('115 first: each family member has one button; a failed call says so',
-        (t) async {
+    testWidgets('a failed dialer launch shows a clear message', (t) async {
       SosService.debugCallOverride = (n) async {
         calls.add(n);
         return SosCallResult.failed;
       };
-      final s = stateWith([mai, hung], first: '115');
+      final s = stateWith([mai, hung]);
       await pumpSos(t, s);
-      for (var i = 0; i < 5; i++) {
-        await t.pump(const Duration(seconds: 1));
-      }
+      await t.tap(find.text('Gọi cấp cứu 115'));
       await t.pump();
       expect(calls, ['115']);
-      expect(find.textContaining('Không gọi được Cấp cứu 115'), findsOneWidget);
-      expect(find.text('Gọi Trần Thị Mai'), findsOneWidget);
-      expect(find.text('Gọi Nguyễn Hùng'), findsOneWidget);
+      expect(find.textContaining('Không mở được bàn phím gọi 115'),
+          findsOneWidget);
     });
 
-    testWidgets('cancel during the countdown calls nobody and is logged',
+    testWidgets('closing without taking action does not spam SOS log',
         (t) async {
       final s = stateWith([mai]);
       await pumpSos(t, s);
-      await t.pump(const Duration(seconds: 2));
-      await t.tap(find.byKey(const ValueKey('sos-cancel')));
+      await t.ensureVisible(find.text('Xong', skipOffstage: false));
       await t.pumpAndSettle();
-      await t.pump(const Duration(seconds: 6));
+      await t.tap(find.text('Xong'));
+      await t.pumpAndSettle();
       expect(calls, isEmpty);
-      expect(s.sosLog.first.summary, contains('bấm nhầm'));
+      expect(s.sosLog, isEmpty);
     });
 
-    testWidgets('test mode runs the countdown but calls nobody', (t) async {
+    testWidgets('test mode calls nobody and marks log as test', (t) async {
       final s = stateWith([mai]);
       await pumpSos(t, s, test: true);
-      expect(find.text('ĐANG THỬ · KHÔNG GỌI AI'), findsOneWidget);
-      for (var i = 0; i < 5; i++) {
-        await t.pump(const Duration(seconds: 1));
-      }
+      expect(find.text('ĐANG THỬ · KHÔNG GỬI HAY GỌI AI'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('sos-send-alert')));
       await t.pump();
       expect(calls, isEmpty);
       expect(find.textContaining('Đây là thử'), findsOneWidget);
@@ -197,10 +193,10 @@ void main() {
       expect(s.sosLog.first.isTest, isTrue);
     });
 
-    testWidgets('a real SOS shows up in the inbox', (t) async {
+    testWidgets('a real SOS action shows up in the inbox', (t) async {
       final s = stateWith([mai]);
       await pumpSos(t, s);
-      await t.tap(find.text('Gọi ngay'));
+      await t.tap(find.text('Gọi Trần Thị Mai'));
       await t.pump();
       await t.ensureVisible(find.text('Xong', skipOffstage: false));
       await t.pumpAndSettle();

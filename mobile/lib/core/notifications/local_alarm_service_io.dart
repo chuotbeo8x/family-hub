@@ -88,7 +88,8 @@ class NativeLocalAlarmService implements LocalAlarmService {
     try {
       tz_data.initializeTimeZones();
       tz.setLocalLocation(tz.getLocation('Asia/Ho_Chi_Minh'));
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidInit =
+          AndroidInitializationSettings('@drawable/ic_stat_giaky');
       const iosInit = DarwinInitializationSettings(
         requestAlertPermission: false,
         requestBadgePermission: false,

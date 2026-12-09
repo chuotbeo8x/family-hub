@@ -10,7 +10,6 @@ import '../../../core/auth/auth_service.dart';
 import '../../../core/cloud/cloud_family_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/cloud/invite_redeem_client.dart';
-import '../../../core/platform/platform_runtime.dart' as platform;
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -18,11 +17,10 @@ import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart' show HubRelationPicker;
 import '../../settings/presentation/family_invite_section.dart';
 import 'account_identity_sheets.dart';
-import 'permission_primer_screen.dart';
 import 'sign_in_screen.dart';
 import 'web_qr_login.dart';
 
-/// Các bước của luồng bắt đầu (L-006, `docs/features/bat-dau-onboarding.md`).
+/// Các bước của luồng bắt đầu (`docs/features/bat-dau-onboarding.md`).
 enum OnboardingStep {
   welcome,
   choose,
@@ -31,7 +29,6 @@ enum OnboardingStep {
   inviteFamily,
   enterCode,
   previewInvite,
-  permissions,
 }
 
 /// "Bạn là ai" dùng cho tạo nhà mới (Bước 1/2) hay dùng một mình.
@@ -41,20 +38,9 @@ enum _AboutYouPurpose { create, solo }
 /// - Màn chào: Bắt đầu, Máy của ông bà, Dùng thử.
 /// - Đăng nhập; tài khoản đã có nhà/họ thì vào thẳng.
 /// - Chưa có nhà: hỏi một lần "Bạn muốn làm gì?" (tạo nhà, có mã, một mình).
-/// - Kết thúc bằng một màn xin quyền (chỉ trên điện thoại).
+/// - Kết thúc vào app và gọi thẳng hộp xin quyền thông báo của hệ điều hành (không hỏi quyền khác).
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
-
-  /// Test thay thao tác xin quyền thật.
-  @visibleForTesting
-  static PermissionPrimerActions Function(
-    CloudServices? cloud,
-    FamilyHubState state,
-  )? debugPermissionActions;
-
-  /// Test giả lập điện thoại (mặc định: máy thật có phải Android/iOS).
-  @visibleForTesting
-  static bool? debugIsMobileNative;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -117,9 +103,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _codeCtrl.dispose();
     super.dispose();
   }
-
-  bool get _isMobile =>
-      OnboardingScreen.debugIsMobileNative ?? platform.isMobileNative;
 
   void _go(OnboardingStep step) {
     if (!mounted) return;
@@ -571,54 +554,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Xin quyền và đóng màn bắt đầu.
-
-  PermissionPrimerActions _permissionActions(FamilyHubState state) {
-    final cloud = CloudScope.maybeOf(context);
-    final factory = OnboardingScreen.debugPermissionActions;
-    return factory != null
-        ? factory(cloud, state)
-        : PermissionPrimerActions.real(cloud, state);
-  }
+  // Xin quyền thông báo (hộp hệ điều hành) và đóng màn bắt đầu.
 
   Future<void> _goPermissionsOrFinish(FamilyHubState state) async {
-    var show = false;
-    try {
-      show = await shouldShowPermissionPrimer(
-        _permissionActions(state),
-        isMobileNative: _isMobile,
-      );
-    } catch (_) {
-      show = false;
-    }
-    if (!mounted) return;
-    if (show) {
-      _go(OnboardingStep.permissions);
-    } else {
-      // Không hiện màn xin quyền (web, máy tính, hoặc máy đã cho đủ quyền):
-      // vẫn đăng ký nhận thông báo đẩy như trước.
-      unawaited(requestNotificationPermissionAfterCloudJoin(
-          CloudScope.maybeOf(context), state));
-      _finishOnboarding(state);
-    }
-  }
-
-  /// Sau màn xin quyền: nếu thông báo đã được cho (lúc này hoặc từ trước)
-  /// thì đăng ký nhận thông báo đẩy. Không hỏi thêm hộp nào.
-  void _finishAfterPrimer(FamilyHubState state) {
-    final cloud = CloudScope.maybeOf(context);
-    final actions = _permissionActions(state);
-    unawaited(() async {
-      bool granted;
-      try {
-        granted = await actions.hasNotification();
-      } catch (_) {
-        granted = false;
-      }
-      if (granted) {
-        await requestNotificationPermissionAfterCloudJoin(cloud, state);
-      }
-    }());
+    unawaited(requestNotificationPermissionAfterCloudJoin(
+      CloudScope.maybeOf(context),
+      state,
+    ));
     _finishOnboarding(state);
   }
 
@@ -656,7 +598,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             _go(OnboardingStep.enterCode);
           // Đã tạo/vào nhà: không quay lại được.
           case OnboardingStep.inviteFamily:
-          case OnboardingStep.permissions:
           case OnboardingStep.welcome:
             break;
         }
@@ -674,7 +615,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               OnboardingStep.inviteFamily => _buildInvite(context, state),
               OnboardingStep.enterCode => _buildEnterCode(context, state),
               OnboardingStep.previewInvite => _buildPreview(context, state),
-              OnboardingStep.permissions => _buildPermissions(context, state),
             },
           ),
         ),
@@ -1175,17 +1115,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ],
       );
-
-  Widget _buildPermissions(BuildContext context, FamilyHubState state) {
-    return HubContentFrame(
-      key: const ValueKey('onboarding_permissions'),
-      maxWidth: HubBreakpoints.maxFormWidth,
-      child: PermissionPrimerScreen(
-        actions: _permissionActions(state),
-        onDone: () => _finishAfterPrimer(state),
-      ),
-    );
-  }
 
   Widget _stepHeader(
     BuildContext context, {

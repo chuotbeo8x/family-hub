@@ -8,25 +8,19 @@ import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/services/sos_service.dart';
 import '../../../core/state/app_state.dart';
-import 'emergency_card.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/hub_clock.dart';
 import '../../../core/widgets/hub_components.dart';
+import 'emergency_card.dart';
 
-/// Full-screen SOS (DEC-029).
+/// Màn Khẩn cấp / SOS: kết hợp báo động thật cho cả nhà + gọi nhanh (mở bàn
+/// phím điền sẵn số, không tự động gọi) + Thẻ khẩn cấp y tế.
 ///
-/// 1. Red screen, 5-second countdown, one huge "Huỷ" button.
-/// 2. At zero the phone calls the first person directly (family by default,
-///    or 115 if chosen in Settings) — no second tap in the dialer.
-/// 3. Back from the call: text everyone the location in one go, call the
-///    next person, call 115, and read the home address to the operator.
-///
-/// [isTest] runs the same screens without calling anyone.
+/// [isTest] chạy thử giao diện mà không gửi cảnh báo thật hay gọi ai.
 class SosScreen extends StatefulWidget {
   final bool isTest;
-  final int countdownSeconds;
 
-  const SosScreen({super.key, this.isTest = false, this.countdownSeconds = 5});
+  const SosScreen({super.key, this.isTest = false});
 
   static Future<void> open(BuildContext context, {bool isTest = false}) {
     return Navigator.of(context).push(
@@ -41,24 +35,20 @@ class SosScreen extends StatefulWidget {
   State<SosScreen> createState() => _SosScreenState();
 }
 
-enum _Phase { countdown, after }
-
 class _SosScreenState extends State<SosScreen> {
   static const _red = Color(0xFFB91C1C);
   static const _darkRed = Color(0xFF7F1D1D);
 
   FamilyHubState? _state;
-  Timer? _timer;
-  late int _remaining = widget.countdownSeconds;
-  _Phase _phase = _Phase.countdown;
   DeviceLocationResult? _loc;
   int? _battery;
   final List<String> _done = [];
   bool _logged = false;
   bool _started = false;
   bool _locFresh = false;
-  bool _alertDispatched = false;
-  SosCallResult? _firstResult;
+  bool _sendingAlert = false;
+  bool _alertSent = false;
+  String? _alertNote;
 
   @override
   void didChangeDependencies() {
@@ -66,16 +56,14 @@ class _SosScreenState extends State<SosScreen> {
     _state ??= FamilyHubScope.of(context);
     if (_started) return;
     _started = true;
-    if (!PlatformCapabilities.canCallPhoneDirect) return;
-    // Location may already be warm (prefetched by the senior screen).
     _loc = LocationWeatherService.lastKnownMemoryLocation;
-    unawaited(_warmUp());
-    HapticFeedback.heavyImpact();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    if (PlatformCapabilities.canCallPhoneDirect) {
+      unawaited(_warmUp());
+    }
   }
 
   Future<void> _warmUp() async {
-    // Never shows a permission prompt here: permissions are asked at setup.
+    // Không bao giờ bật hộp xin quyền ở màn khẩn cấp; chỉ dùng quyền đã có.
     final loc = await LocationWeatherService.getCurrentPositionSafe(
       requestPermissionIfNeeded: false,
       timeout: const Duration(seconds: 6),
@@ -91,63 +79,84 @@ class _SosScreenState extends State<SosScreen> {
     });
   }
 
-  void _tick() {
-    if (!mounted) return;
-    if (_remaining <= 1) {
-      _timer?.cancel();
-      unawaited(_callFirst());
+  Future<void> _sendFamilyAlert() async {
+    if (_sendingAlert) return;
+    HapticFeedback.heavyImpact();
+    final state = _state ?? FamilyHubScope.of(context);
+    if (widget.isTest) {
+      setState(() {
+        _alertSent = true;
+        _alertNote = 'Đây là thử. Lúc thật sẽ gửi thông báo khẩn cho cả nhà.';
+      });
+      _done.add('thử: báo khẩn cho cả nhà');
       return;
     }
-    HapticFeedback.heavyImpact();
-    setState(() => _remaining--);
-  }
 
-  Future<void> _callFirst() async {
-    _timer?.cancel();
-    final state = _state ?? FamilyHubScope.of(context);
-    final first = state.sosFirstCall;
-    if (widget.isTest) {
-      _done.add('thử: lúc thật sẽ gọi ${first.name}');
-    } else {
-      final sosAlerts =
-          mounted ? CloudScope.maybeOf(context)?.sosAlerts : null;
-      if (!_alertDispatched && sosAlerts != null) {
-        _alertDispatched = true;
-        unawaited(
-          sosAlerts
-              .sendSosAlert(
-                lat: _loc?.lat,
-                lng: _loc?.lng,
-                accuracyM: _loc?.accuracyM,
-                locationIsOld: _loc != null && !_locFresh,
-                batteryPercent: _battery,
-                calledName: first.name,
-                calledPhone: first.phone,
-              )
-              .catchError((_) => null),
-        );
-      }
-      final r = await SosService.call(first.phone);
-      _firstResult = r;
-      _done.add(switch (r) {
-        SosCallResult.called => 'đã gọi ${first.name}',
-        SosCallResult.dialer => 'đã mở cuộc gọi ${first.name}',
-        SosCallResult.failed => 'không gọi được ${first.name}',
+    final sosAlerts = mounted ? CloudScope.maybeOf(context)?.sosAlerts : null;
+    if (sosAlerts == null || !state.isCloudBound) {
+      setState(() {
+        _alertNote =
+            'Chưa kết nối gia đình trên mạng. Hãy gọi hoặc nhắn tin bên dưới.';
       });
+      return;
     }
-    if (mounted) setState(() => _phase = _Phase.after);
+
+    setState(() {
+      _sendingAlert = true;
+      _alertNote = null;
+    });
+    final first = state.sosFirstCall;
+    Object? sentAlert;
+    try {
+      sentAlert = await sosAlerts.sendSosAlert(
+        lat: _loc?.lat,
+        lng: _loc?.lng,
+        accuracyM: _loc?.accuracyM,
+        locationIsOld: _loc != null && !_locFresh,
+        batteryPercent: _battery,
+        calledName: first.name,
+        calledPhone: first.phone,
+      );
+    } catch (_) {
+      sentAlert = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _sendingAlert = false;
+      if (sentAlert != null) {
+        _alertSent = true;
+        _alertNote =
+            'Đã gửi thông báo khẩn cho các máy trong gia đình.';
+        _done.add('đã báo khẩn cho cả nhà');
+      } else {
+        _alertNote =
+            'Chưa gửi được thông báo lúc này. Hãy gọi hoặc nhắn tin bên dưới.';
+      }
+    });
   }
 
   Future<void> _call(String name, String phone) async {
     HapticFeedback.mediumImpact();
     if (widget.isTest) {
-      _done.add('thử: gọi $name');
-      setState(() {});
+      _done.add('thử: mở gọi $name');
+      setState(() {
+        _alertNote = 'Đây là thử. Lúc thật sẽ mở bàn phím gọi $name.';
+      });
       return;
     }
     final r = await SosService.call(phone);
-    _done.add(r == SosCallResult.failed ? 'không gọi được $name' : 'đã gọi $name');
-    if (mounted) setState(() {});
+    _done.add(r == SosCallResult.failed
+        ? 'không mở được cuộc gọi $name'
+        : 'đã mở bàn phím gọi $name');
+    if (mounted) {
+      if (r == SosCallResult.failed) {
+        setState(() {
+          _alertNote = 'Không mở được bàn phím gọi $name ($phone).';
+        });
+      } else {
+        setState(() {});
+      }
+    }
   }
 
   Future<void> _textEveryone() async {
@@ -173,20 +182,13 @@ class _SosScreenState extends State<SosScreen> {
     if (mounted) setState(() {});
   }
 
-  void _cancel() {
-    _timer?.cancel();
-    _done.add('huỷ (bấm nhầm)');
-    Navigator.of(context).pop();
-  }
-
   void _writeLog() {
-    if (_logged || !PlatformCapabilities.canCallPhoneDirect) return;
+    if (_logged || _done.isEmpty) return;
     final state = _state;
     if (state == null) return;
     _logged = true;
-    final summary = _done.isEmpty ? 'mở rồi đóng' : _done.join(' · ');
+    final summary = _done.join(' · ');
     final isTest = widget.isTest;
-    // Called from dispose, when the tree is locked: write right after.
     scheduleMicrotask(() => state.recordSos(
           summary[0].toUpperCase() + summary.substring(1),
           isTest: isTest,
@@ -195,252 +197,107 @@ class _SosScreenState extends State<SosScreen> {
 
   @override
   void dispose() {
-    _timer?.cancel();
     _writeLog();
     super.dispose();
   }
 
-  // --------------------------------------------------------------------------
-
   @override
   Widget build(BuildContext context) {
-    if (!PlatformCapabilities.canCallPhoneDirect) {
-      return Scaffold(
-        backgroundColor: const Color(0xFFFFF5F5),
-        appBar: AppBar(
-          backgroundColor: const Color(0xFFFFF5F5),
-          title: const Text('Thẻ khẩn cấp'),
-        ),
-        body: ListView(
-          padding: context.hubUsesSplitView
-              ? hubPagePadding(
-                  context,
-                  maxWidth: 600,
-                  top: HubSpacing.md,
-                  bottom: HubSpacing.md,
-                )
-              : const EdgeInsets.all(HubSpacing.md),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(HubSpacing.md),
-              decoration: BoxDecoration(
-                color: _red,
-                borderRadius: HubRadius.lgAll,
-              ),
-              child: const Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.phone_in_talk_rounded,
-                      color: Colors.white, size: 24),
-                  SizedBox(width: HubSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      PlatformCapabilities.sosWebCallPrompt,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: HubFontSize.body,
-                        fontWeight: FontWeight.w700,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: HubSpacing.md),
-            const EmergencyCard(large: true),
-            const SizedBox(height: HubSpacing.md),
-            SizedBox(
-              height: 52,
-              child: TextButton(
-                onPressed: () => Navigator.of(context).maybePop(),
-                child: const Text('Đóng'),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return PopScope(
-      // Back = cancel during the countdown, so a stray back press is safe.
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop && _phase == _Phase.countdown && _done.isEmpty) {
-          _done.add('huỷ (bấm nhầm)');
-        }
-      },
-      child: Scaffold(
-        backgroundColor: _phase == _Phase.countdown ? _red : const Color(0xFFFFF5F5),
-        body: SafeArea(
-          child: _phase == _Phase.countdown ? _countdown() : _after(),
-        ),
-      ),
-    );
-  }
-
-  Widget _countdown() {
     final state = _state ?? FamilyHubScope.of(context);
-    final first = state.sosFirstCall;
-    final content = Padding(
-      padding: const EdgeInsets.all(HubSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.isTest) _testBadge(onRed: true),
-          const Spacer(),
-          Text(
-            'Sẽ gọi',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 26,
-              color: Colors.white.withValues(alpha: 0.9),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              first.name.split(' (').first,
-              maxLines: 1,
-              style: const TextStyle(
-                fontSize: 36,
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-          const SizedBox(height: HubSpacing.lg),
-          Center(
-            child: Container(
-              width: 168,
-              height: 168,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.14),
-                border: Border.all(color: Colors.white, width: 4),
-              ),
-              child: Semantics(
-                liveRegion: true,
-                label: 'Gọi sau $_remaining giây',
-                child: Text(
-                  '$_remaining',
-                  style: const TextStyle(
-                    fontSize: 96,
-                    height: 1,
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const Spacer(),
-          SizedBox(
-            height: 76,
-            child: FilledButton(
-              key: const ValueKey('sos-cancel'),
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: _red,
-                shape: RoundedRectangleBorder(borderRadius: HubRadius.lgAll),
-                textStyle: const TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              onPressed: _cancel,
-              child: const FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text('HUỶ – TÔI BẤM NHẦM', maxLines: 1),
-              ),
-            ),
-          ),
-          const SizedBox(height: HubSpacing.sm),
-          SizedBox(
-            height: 56,
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.white,
-                side: const BorderSide(color: Colors.white, width: 2),
-                shape: RoundedRectangleBorder(borderRadius: HubRadius.lgAll),
-                textStyle: const TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              onPressed: _callFirst,
-              child: const Text('Gọi ngay'),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (!context.hubUsesSplitView) return content;
-    return HubContentFrame(
-      maxWidth: 600,
-      alignment: Alignment.center,
-      child: content,
-    );
-  }
-
-  Widget _after() {
-    final state = _state ?? FamilyHubScope.of(context);
-    final first = state.sosFirstCall;
-    final others = state.sosContacts
-        .where((c) => FamilyHubState.sosDialable(c.phone) != FamilyHubState.sosDialable(first.phone))
-        .toList();
+    final contacts = state.sosContacts;
     final home = state.userProfile.homeAddress.trim();
-    final hasContacts = state.sosContacts.isNotEmpty;
-    // Built all at once (short list) so "Xong" is always reachable.
+    final canCall = PlatformCapabilities.canCallPhoneDirect;
+    final canSendAlert =
+        widget.isTest ||
+        (CloudScope.maybeOf(context)?.sosAlerts != null &&
+            state.isCloudBound);
+
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.isTest) _testBadge(onRed: false),
-        Text(
-          widget.isTest
-              ? 'Đây là thử. Lúc thật, máy sẽ tự gọi ${first.name.split(' (').first}.'
-              : _firstResult == SosCallResult.failed
-                  ? 'Không gọi được ${first.name.split(' (').first}. Gọi người khác bên dưới.'
-                  : 'Đã gọi ${first.name.split(' (').first}',
-          style: const TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w800,
-            color: _darkRed,
-          ),
-        ),
-        const SizedBox(height: HubSpacing.xs),
-        const Text(
-          'Tiếp theo:',
-          style: TextStyle(fontSize: 20, color: AppTheme.inkBody),
-        ),
-        const SizedBox(height: HubSpacing.md),
-        if (hasContacts)
+        if (widget.isTest) _testBadge(),
+        if (canSendAlert) ...[
           _bigButton(
-            icon: Icons.sms_rounded,
-            label: 'Nhắn vị trí cho người thân',
+            key: const ValueKey('sos-send-alert'),
+            icon: _alertSent
+                ? Icons.check_circle_rounded
+                : Icons.notifications_active_rounded,
+            label: _sendingAlert
+                ? 'Đang báo cho cả nhà...'
+                : _alertSent
+                    ? 'Đã báo khẩn cho cả nhà'
+                    : 'Báo khẩn cho cả nhà',
             filled: true,
-            onTap: _textEveryone,
+            onTap: _sendingAlert ? null : _sendFamilyAlert,
           ),
-        for (final c in others)
-          _bigButton(
-            icon: Icons.call_rounded,
-            label: 'Gọi ${c.name.split(' (').first}',
-            onTap: () => _call(c.name, c.phone),
+        ],
+        if (_alertNote != null) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: HubSpacing.sm),
+            child: Text(
+              _alertNote!,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: _darkRed,
+                height: 1.35,
+              ),
+            ),
           ),
-        if (first.phone != '115')
+        ],
+        if (canCall) ...[
+          for (final c in contacts)
+            _bigButton(
+              icon: Icons.call_rounded,
+              label: 'Gọi ${c.name.split(' (').first}',
+              onTap: () => _call(c.name, c.phone),
+            ),
           _bigButton(
             icon: Icons.local_hospital_rounded,
             label: 'Gọi cấp cứu 115',
             onTap: () => _call('115', '115'),
           ),
-        const SizedBox(height: HubSpacing.sm),
-        _addressCard(home),
-        const SizedBox(height: HubSpacing.sm),
-        // For whoever helps: blood type, illness, medicines, who to call.
-        const EmergencyCard(includeAddress: false),
+          if (contacts.isNotEmpty)
+            _bigButton(
+              icon: Icons.sms_rounded,
+              label: 'Nhắn vị trí cho người thân',
+              onTap: _textEveryone,
+            ),
+        ] else ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: HubSpacing.md),
+            padding: const EdgeInsets.all(HubSpacing.md),
+            decoration: BoxDecoration(
+              color: _red,
+              borderRadius: HubRadius.lgAll,
+            ),
+            child: const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.phone_in_talk_rounded,
+                    color: Colors.white, size: 24),
+                SizedBox(width: HubSpacing.sm),
+                Expanded(
+                  child: Text(
+                    PlatformCapabilities.sosWebCallPrompt,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: HubFontSize.body,
+                      fontWeight: FontWeight.w700,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: HubSpacing.xs),
+        if (canCall) ...[
+          _addressCard(home),
+          const SizedBox(height: HubSpacing.sm),
+        ],
+        EmergencyCard(large: !canCall, includeAddress: !canCall),
         const SizedBox(height: HubSpacing.md),
         SizedBox(
           height: 56,
@@ -453,28 +310,44 @@ class _SosScreenState extends State<SosScreen> {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.of(context).maybePop(),
             child: const Text('Xong'),
           ),
         ),
       ],
     );
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(HubSpacing.md),
-      child: context.hubUsesSplitView
-          ? HubContentFrame(
-              maxWidth: 600,
-              alignment: Alignment.center,
-              child: content,
-            )
-          : content,
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFFFF5F5),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFFFF5F5),
+        foregroundColor: _darkRed,
+        title: Text(
+          canCall ? 'Khẩn cấp' : 'Thẻ khẩn cấp',
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(HubSpacing.md),
+          child: context.hubUsesSplitView
+              ? HubContentFrame(
+                  maxWidth: 600,
+                  alignment: Alignment.center,
+                  child: content,
+                )
+              : content,
+        ),
+      ),
     );
   }
 
   Widget _bigButton({
+    Key? key,
     required IconData icon,
     required String label,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
     bool filled = false,
   }) {
     final style = (filled ? FilledButton.styleFrom : OutlinedButton.styleFrom)(
@@ -506,8 +379,8 @@ class _SosScreenState extends State<SosScreen> {
       child: SizedBox(
         height: 68,
         child: filled
-            ? FilledButton(style: style, onPressed: onTap, child: child)
-            : OutlinedButton(style: style, onPressed: onTap, child: child),
+            ? FilledButton(key: key, style: style, onPressed: onTap, child: child)
+            : OutlinedButton(key: key, style: style, onPressed: onTap, child: child),
       ),
     );
   }
@@ -516,7 +389,7 @@ class _SosScreenState extends State<SosScreen> {
   Widget _addressCard(String home) {
     final locLine = _loc == null
         ? 'Chưa lấy được vị trí'
-        : 'Đã có vị trí${_loc!.accuracyM != null ? ' (sai số ~${_loc!.accuracyM!.round()}m)' : ''}, gửi kèm tin nhắn';
+        : 'Đã có vị trí${_loc!.accuracyM != null ? ' (sai số ~${_loc!.accuracyM!.round()}m)' : ''}, gửi kèm báo khẩn & tin nhắn';
     return Container(
       padding: const EdgeInsets.all(HubSpacing.md),
       decoration: BoxDecoration(
@@ -538,7 +411,9 @@ class _SosScreenState extends State<SosScreen> {
           ),
           const SizedBox(height: HubSpacing.xs),
           Text(
-            home.isNotEmpty ? home : 'Chưa có địa chỉ nhà (thêm ở Cài đặt > Cá nhân > Liên hệ khẩn cấp)',
+            home.isNotEmpty
+                ? home
+                : 'Chưa có địa chỉ nhà (thêm ở Cài đặt > Cá nhân > Thông tin khẩn cấp)',
             style: TextStyle(
               fontSize: home.isNotEmpty ? 26 : 18,
               fontWeight: FontWeight.w800,
@@ -581,23 +456,25 @@ class _SosScreenState extends State<SosScreen> {
     );
   }
 
-  Widget _testBadge({required bool onRed}) {
+  Widget _testBadge() {
     return Align(
       alignment: Alignment.center,
       child: Container(
         margin: const EdgeInsets.only(bottom: HubSpacing.sm),
         padding: const EdgeInsets.symmetric(
-            horizontal: HubSpacing.md, vertical: HubSpacing.xs),
+          horizontal: HubSpacing.md,
+          vertical: HubSpacing.xs,
+        ),
         decoration: BoxDecoration(
-          color: onRed ? Colors.white : _red,
+          color: _red,
           borderRadius: HubRadius.pillAll,
         ),
-        child: Text(
-          'ĐANG THỬ · KHÔNG GỌI AI',
+        child: const Text(
+          'ĐANG THỬ · KHÔNG GỬI HAY GỌI AI',
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
-            color: onRed ? _red : Colors.white,
+            color: Colors.white,
           ),
         ),
       ),

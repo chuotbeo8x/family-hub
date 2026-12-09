@@ -26,7 +26,7 @@ import '../../hub/presentation/clan_start.dart';
 import '../../members/presentation/member_profile_screen.dart';
 import '../../onboarding/presentation/account_identity_sheets.dart';
 import '../../onboarding/presentation/sign_in_screen.dart';
-import '../../senior/presentation/sos_auto_call_tile.dart';
+import '../../../core/platform/platform_runtime.dart';
 import '../../senior/presentation/sos_screen.dart';
 import 'account_sync_section.dart';
 import 'clan_cloud_section.dart';
@@ -99,16 +99,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
         : null;
     final push = uid != null ? cloud?.push : null;
     if (askPermissionIfTurningOn) {
+      bool granted;
       if (push != null && uid != null) {
-        final granted = await push.requestPermissionAndRegister(
+        granted = await push.requestPermissionAndRegister(
           uid: uid,
           settings: next,
         );
         if (granted) {
-          await state.requestNotificationPermissionIfNeeded(force: true);
+          await state.requestNotificationPermissionIfNeeded();
         }
       } else {
-        await state.requestNotificationPermissionIfNeeded(force: true);
+        granted = await state.requestNotificationPermissionIfNeeded(
+          force: true,
+        );
+      }
+      if (!granted && context.mounted && isMobileNative) {
+        showHubSnackBar(
+          context,
+          'Hệ điều hành đang tắt thông báo của Gia Ký. Mở Cài đặt để bật lại.',
+          icon: Icons.notifications_off_rounded,
+          actionLabel: isAndroidNative || SosService.debugTrackOpenSettings
+              ? 'Mở cài đặt'
+              : null,
+          onAction: isAndroidNative || SosService.debugTrackOpenSettings
+              ? () => SosService.openAppSettings()
+              : null,
+        );
       }
       return;
     }
@@ -902,7 +918,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 value: state.locationEnabled,
                 activeTrackColor: AppTheme.primaryEmerald,
-                onChanged: (v) => state.setLocationConsent(v),
+                onChanged: (v) async {
+                  final outcome = await state.setLocationConsent(v);
+                  if (!v || !context.mounted) return;
+                  if (outcome == LocationPermissionOutcome.deniedForever) {
+                    showHubSnackBar(
+                      context,
+                      'Quyền vị trí đang bị chặn. Mở Cài đặt để bật.',
+                      icon: Icons.location_off_rounded,
+                      actionLabel:
+                          isAndroidNative || SosService.debugTrackOpenSettings
+                              ? 'Mở cài đặt'
+                              : null,
+                      onAction:
+                          isAndroidNative || SosService.debugTrackOpenSettings
+                              ? () => SosService.openAppSettings()
+                              : null,
+                    );
+                  } else if (outcome ==
+                      LocationPermissionOutcome.serviceDisabled) {
+                    showHubSnackBar(
+                      context,
+                      'Hãy bật dịch vụ vị trí (GPS) trên máy để dùng vị trí.',
+                      icon: Icons.location_off_rounded,
+                    );
+                  }
+                },
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
@@ -2761,13 +2802,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           cardShowMedicines: cfg.cardShowMedicines,
           cardShowAddress: cfg.cardShowAddress,
         ));
-        if (PlatformCapabilities.canCallPhoneDirect) {
-          // Ask now, with family next to the phone — never during an
-          // emergency: direct calling and location for the SOS text.
-          SosService.requestCallPermission();
-          LocationWeatherService.getCurrentPositionSafe(
-              requestPermissionIfNeeded: true);
-        }
         return true;
       },
       builder: (pageCtx, setFormState) => [
@@ -2836,17 +2870,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
             const SizedBox(height: HubSpacing.sm),
-            HubChoiceChips<String>(
-              label: 'Đếm ngược xong thì gọi',
-              value: callFirst,
-              options: const [
-                HubSelectOption(value: 'family', label: 'Người số 1'),
-                HubSelectOption(value: '115', label: 'Cấp cứu 115'),
-              ],
-              onChanged: (v) => setFormState(() => callFirst = v),
-            ),
-            const SosAutoCallTile(),
-            const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: homeCtrl,
               maxLines: 2,
@@ -2858,14 +2881,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               title: const Text('Hiện nút SOS trên thanh trên cùng'),
-              subtitle: const Text('Giữ nút khoảng 1 giây để gọi khẩn cấp. Chế độ Người cao tuổi luôn có nút SOS.'),
+              subtitle: const Text('Giữ nút khoảng 1 giây để mở màn Khẩn cấp. Chế độ Người cao tuổi luôn có nút SOS.'),
               value: cfg.showSosButton,
               onChanged: (v) => setFormState(() => cfg = cfg.copyWith(showSosButton: v)),
             ),
             const SizedBox(height: HubSpacing.sm),
             OutlinedButton.icon(
               icon: const Icon(Icons.play_circle_outline_rounded),
-              label: const Text('Thử SOS (không gọi ai)'),
+              label: const Text('Thử màn Khẩn cấp (không gửi hay gọi ai)'),
               onPressed: () => SosScreen.open(pageCtx, isTest: true),
             ),
             const SizedBox(height: HubSpacing.xs),
