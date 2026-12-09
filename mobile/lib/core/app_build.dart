@@ -9,7 +9,7 @@
 /// mình là bản mới và không bị buộc tải lại (DEC-035).
 library;
 
-const int kAppBuildNumber = 1;
+const int kAppBuildNumber = 2;
 
 /// Mã app trên Google Play, bằng `applicationId` trong
 /// `android/app/build.gradle.kts` (test kiểm).
