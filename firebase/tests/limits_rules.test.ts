@@ -169,6 +169,12 @@ describe('Quỹ họ và Khuyến học khoá ở họ miễn phí', () => {
     await assertSucceeds(deleteDoc(doc(a, 'clans/C1/fundCampaigns/old')));
   });
 
+  it('người trong họ đọc được gói của họ để app báo trước; người ngoài thì không', async () => {
+    await seed('spacePlans/clans_C1', { plan: 'plus', untilMs: 0 });
+    await assertSucceeds(getDoc(doc(db('viewer'), 'spacePlans/clans_C1')));
+    await assertFails(getDoc(doc(db('admin'), 'spacePlans/clans_C1')));
+  });
+
   it('bật gói Dòng họ thì ghi được', async () => {
     await seed('spacePlans/clans_C1', { plan: 'plus', untilMs: 0 });
     await assertSucceeds(setDoc(doc(db('cadmin'), 'clans/C1/fundAccount/x'), { a: 1, ...stamp() }));

@@ -358,4 +358,39 @@ describe('systemAdmin: trang quản trị hệ thống', () => {
       code: 'invalid-argument',
     });
   });
+  test('getLimits / setLimits: đọc và chỉnh con số giới hạn miễn phí', async () => {
+    const first = await call('boss', { action: 'getLimits' });
+    expect(first.limits).toEqual(first.defaults);
+    const limits = first.limits as Record<string, Record<string, number>>;
+
+    const next = {
+      ...limits,
+      free: { ...limits.free, familyMembers: 10 },
+      account: { ...limits.account, vaultDocs: -1 },
+    };
+    await call('boss', { action: 'setLimits', limits: next });
+    const saved = (await db.doc('appConfig/limits').get()).data();
+    expect(saved).toMatchObject({ free: { familyMembers: 10 }, account: { vaultDocs: -1 } });
+    expect(saved?.updatedBy).toBe('boss');
+    const again = await call('boss', { action: 'getLimits' });
+    expect(again.limits).toEqual(next);
+    const log = await db.collection('adminAudit').where('action', '==', 'setLimits').get();
+    expect(log.size).toBe(1);
+
+    for (const bad of [1.5, -2, '8', 10_000_001]) {
+      await expect(
+        call('boss', {
+          action: 'setLimits',
+          limits: { ...next, free: { ...next.free, clanPersons: bad } },
+        }),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
+    }
+    const { familyMembers: _drop, ...missing } = next.free;
+    await expect(
+      call('boss', { action: 'setLimits', limits: { ...next, free: missing } }),
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(call('lan', { action: 'setLimits', limits: next })).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+  });
 });

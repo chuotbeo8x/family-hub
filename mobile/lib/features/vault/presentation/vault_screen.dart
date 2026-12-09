@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/platform_file_share.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
@@ -11,6 +12,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../care/presentation/care_screens.dart';
 import '../../../core/widgets/member_picker.dart';
+import '../../../core/widgets/usage_limit_sheet.dart';
 import 'vault_sync_sheets.dart';
 import '../../../core/utils/hub_clock.dart';
 
@@ -217,6 +219,16 @@ class _VaultScreenState extends State<VaultScreen> {
     VaultDocument? existing,
   }) async {
     if (!PlatformCapabilities.canAccessVault) return;
+    // Két đang lưu lên máy chủ: đủ số giấy tờ hoặc hết dung lượng thì báo trước.
+    if (existing == null &&
+        (CloudScope.maybeOf(context)?.vaultSync?.isSyncEnabled ?? false)) {
+      final fid = state.cloudFamilyId;
+      if (await stopIfOverLimit(
+              context, (l) => l.checkVaultDoc(familyId: fid)) ||
+          !mounted) {
+        return;
+      }
+    }
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
     String spaceOwner =

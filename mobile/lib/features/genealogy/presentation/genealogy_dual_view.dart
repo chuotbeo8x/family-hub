@@ -15,6 +15,7 @@ import '../../../core/widgets/hub_lunar_date_picker.dart';
 import '../../members/presentation/member_profile_screen.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
+import '../../../core/widgets/usage_limit_sheet.dart';
 import '../data/genealogy_state.dart';
 import '../widgets/ego_network_graph_widget.dart';
 import 'branch_merge_screen.dart';
@@ -1071,6 +1072,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
         ],
       );
       if (kind == null) return;
+      if (await _clanTreeFull()) return;
       close();
       _showQuickAdd(state, member, kind);
     }
@@ -1162,6 +1164,15 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
         ),
       ],
     ];
+  }
+
+  /// Họ đã lên máy chủ và gia phả đã đủ số người: báo, không mở form thêm.
+  Future<bool> _clanTreeFull() async {
+    final cid = FamilyHubScope.maybeOf(context)?.cloudClanId;
+    if (cid == null) return false;
+    final full =
+        await stopIfOverLimit(context, (l) => l.checkClanPerson(cid));
+    return full || !mounted;
   }
 
   /// Quick add next to a person: a child (father, generation and branch
@@ -2089,8 +2100,9 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
               color: AppTheme.primaryEmerald,
               borderRadius: HubRadius.smAll,
               child: InkWell(
-                onTap: () {
+                onTap: () async {
                   HubHaptics.light();
+                  if (await _clanTreeFull()) return;
                   _showMemberEditorDialog(state);
                 },
                 borderRadius: HubRadius.smAll,

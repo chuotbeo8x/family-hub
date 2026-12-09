@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:family_hub/core/cloud/usage_limits.dart';
 import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/cloud/cloud_family_service.dart';
 import 'package:family_hub/core/cloud/cloud_scope.dart';
@@ -98,8 +99,15 @@ class _Device {
     );
   }
 
-  CloudServices get services =>
-      CloudServices(auth: auth, family: family, sync: sync);
+  CloudServices get services => CloudServices(
+        auth: auth,
+        family: family,
+        sync: sync,
+        usageLimits: UsageLimitsService(
+          remote: remote,
+          uid: () => auth.currentUser?.uid,
+        ),
+      );
 }
 
 Future<void> _pump(WidgetTester t, _Device d, {double textScale = 1.0}) async {
@@ -347,6 +355,55 @@ void main() {
       1,
     );
     await _stop(t, d);
+  });
+
+  testWidgets(
+      '5b. Tài khoản đã tạo đủ số nhà: "Tạo nhà" hiện bảng báo, không tạo nhà trên máy chủ',
+      (t) async {
+    final d = _Device(MemoryBackend(), 'A')..fresh();
+    await _pump(t, d);
+
+    await _tapText(t, 'Bắt đầu');
+    await _tapText(t, 'Tạo tài khoản');
+    await t.enterText(find.widgetWithText(TextField, 'Tên của bạn'), 'Lê Văn Tư');
+    await t.enterText(find.widgetWithText(TextField, 'Email'), 'tu@example.com');
+    await t.enterText(find.widgetWithText(TextField, 'Mật khẩu'), 'secret123');
+    await _tapText(t, 'Tạo tài khoản');
+    final uid = d.auth.currentUser!.uid;
+    await _await(
+      t,
+      d.remote.apply([
+        UpsertOp('userUsage', uid, {'familiesCreated': 2}),
+      ], deviceId: 'server'),
+    );
+
+    await _tapText(t, 'Tạo nhà mới');
+    await _tapText(t, 'Tiếp tục');
+    await t.enterText(find.widgetWithText(TextField, 'Tên nhà'), 'Nhà thứ ba');
+    // Nút "Tạo nhà" còn xoay trong lúc bảng báo đang mở: không chờ yên hẳn.
+    await t.ensureVisible(find.text('Tạo nhà').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Tạo nhà').last);
+    for (var i = 0; i < 20; i++) {
+      await t.runAsync(() => Future<void>.delayed(Duration.zero));
+      await t.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.text('Bạn đã tạo đủ 2 gia đình'), findsOneWidget);
+    expect(find.textContaining('Liên hệ người quản lý app'), findsOneWidget);
+    await t.tap(find.text('Đã hiểu'));
+    for (var i = 0; i < 10; i++) {
+      await t.runAsync(() => Future<void>.delayed(Duration.zero));
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    // Bảng đã đóng, vẫn ở bước đặt tên nhà, nút hết xoay.
+    expect(find.text('Đã hiểu'), findsNothing);
+    expect(find.text('Tạo nhà'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(d.state.isCloudBound, isFalse);
+    var families = <String, Map<String, dynamic>>{'x': {}};
+    await t.runAsync(() async => families = await d.remote.fetchAll('families'));
+    expect(families, isEmpty);
   });
 
   testWidgets(

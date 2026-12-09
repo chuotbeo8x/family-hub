@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/widgets/usage_limit_sheet.dart';
+import '../../../core/cloud/usage_limits.dart';
 import '../../../core/auth/auth_service.dart';
 import '../../../core/cloud/cloud_family_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
@@ -253,6 +255,10 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     if (!mounted || choice == null) return;
     switch (choice) {
       case _Connect.create:
+        if (await stopIfOverLimit(
+            context, (l) => l.checkCreateSpace(LimitSpace.family))) {
+          return;
+        }
         try {
           await cloud.family.createFamily(user);
           if (!mounted) return;

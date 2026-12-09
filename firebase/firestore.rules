@@ -835,12 +835,19 @@ service cloud.firestore {
     }
 
     // Quản trị hệ thống: danh sách quản trị (tạo trong Firebase Console),
-    // gói của nhà/họ và nhật ký quản trị. App không đọc, không ghi.
+    // gói của nhà/họ và nhật ký quản trị. App không ghi.
+    // App chỉ đọc được: tài khoản mình có phải quản trị hệ thống không, và gói
+    // của nhà/họ mình đang ở (để báo trước khi chạm giới hạn, DEC-034).
     match /sysAdmins/{uid} {
-      allow read, write: if false;
+      allow read: if signedIn() && uid == request.auth.uid;
+      allow write: if false;
     }
     match /spacePlans/{id} {
-      allow read, write: if false;
+      allow read: if (id.matches('^families_.+')
+                      && isMember(id.replace('^families_', '')))
+                  || (id.matches('^clans_.+')
+                      && isClanMember(id.replace('^clans_', '')));
+      allow write: if false;
     }
     // Số đã dùng (DEC-034): chỉ Cloud Function ghi. Người trong nhà/họ đọc được
     // số của nhà/họ mình, mỗi người đọc được số của tài khoản mình.

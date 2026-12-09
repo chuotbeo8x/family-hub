@@ -143,10 +143,16 @@ describe('Cấu hình chung và phiên đăng nhập web', () => {
     await assertFails(setDoc(doc(anon(), 'appConfig/web'), { qrLoginOnly: false }));
   });
 
-  it('dữ liệu quản trị hệ thống: app không đọc, không ghi', async () => {
+  it('dữ liệu quản trị hệ thống: app không ghi; chỉ đọc được quyền của mình và gói của nhà mình', async () => {
+    for (const path of ['sysAdmins/admin', 'spacePlans/families_F1']) {
+      await assertSucceeds(getDoc(doc(db('admin'), path)));
+      await assertFails(setDoc(doc(db('admin'), path), { x: 1 }));
+      await assertFails(getDoc(doc(anon(), path)));
+      await assertFails(getDoc(doc(db('stranger'), path)));
+    }
+    await assertFails(getDoc(doc(db('admin'), 'sysAdmins/someoneElse')));
+    await assertFails(getDoc(doc(db('admin'), 'spacePlans/families_F2')));
     for (const path of [
-      'sysAdmins/admin',
-      'spacePlans/families_F1',
       'adminAudit/a1',
       'adminUsers/admin',
       'adminSpaces/families_F1',

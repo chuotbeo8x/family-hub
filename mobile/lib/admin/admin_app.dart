@@ -98,6 +98,12 @@ class LoginConfigPlace extends AdminPlace {
   String get label => 'Đăng nhập';
 }
 
+class LimitsPlace extends AdminPlace {
+  const LimitsPlace();
+  @override
+  String get label => 'Giới hạn miễn phí';
+}
+
 class IndexPlace extends AdminPlace {
   const IndexPlace();
   @override
@@ -147,6 +153,8 @@ const adminSections = [
   AdminSection(null, 'Tìm', Icons.search_rounded, SearchPlace('')),
   AdminSection(
       'Cấu hình', 'Đăng nhập', Icons.login_rounded, LoginConfigPlace()),
+  AdminSection('Cấu hình', 'Giới hạn miễn phí', Icons.tune_rounded,
+      LimitsPlace()),
   AdminSection('Hệ thống', 'Dữ liệu tìm kiếm', Icons.manage_search_rounded,
       IndexPlace()),
   AdminSection('Hệ thống', 'Nhật ký', Icons.history_rounded, AuditPlace()),
@@ -362,6 +370,7 @@ class _AdminShellState extends State<AdminShell> {
           ),
         AuditPlace() => AuditPage(api: widget.api),
         LoginConfigPlace() => LoginConfigPage(api: widget.api),
+        LimitsPlace() => LimitsPage(api: widget.api),
         IndexPlace() => IndexPage(api: widget.api),
         UserPlace(:final uid) => UserDetailPage(
             api: widget.api,
@@ -1628,6 +1637,9 @@ class AuditPage extends StatelessWidget {
         'setSpaceAdmin' => 'Trao quyền quản trị',
         'setSpacePlan' => 'Đổi gói',
         'rebuildIndex' => 'Dựng lại dữ liệu tìm kiếm',
+        'setLimits' => 'Đổi giới hạn miễn phí',
+        'recountUsage' => 'Đếm lại số đã dùng',
+        'recountAllUsage' => 'Đếm lại số đã dùng (tất cả)',
         _ => a,
       };
 
@@ -1727,6 +1739,257 @@ class LoginConfigPage extends StatelessWidget {
             ),
           ],
         ),
+      );
+}
+
+// ---------------------------------------------------------------------------
+
+/// Tên dễ hiểu cho từng con số giới hạn (khớp `DEFAULT_LIMITS` ở máy chủ).
+const Map<String, Map<String, String>> limitLabels = {
+  'free': {
+    'familyMembers': 'Người dùng mỗi nhà',
+    'familyStorageMb': 'Ảnh mỗi nhà (MB)',
+    'clanMembers': 'Người dùng mỗi họ',
+    'clanPersons': 'Người trên gia phả mỗi họ',
+    'clanStorageMb': 'Ảnh mỗi họ (MB)',
+    'familyGenerations': 'Số đời sơ đồ của nhà',
+  },
+  'plus': {
+    'familyMembers': 'Người dùng mỗi nhà',
+    'familyStorageMb': 'Ảnh mỗi nhà (MB)',
+    'clanMembers': 'Người dùng mỗi họ',
+    'clanPersons': 'Người trên gia phả mỗi họ',
+    'clanStorageMb': 'Ảnh mỗi họ (MB)',
+    'familyGenerations': 'Số đời sơ đồ của nhà',
+  },
+  'account': {
+    'familiesCreated': 'Số nhà được tạo',
+    'clansCreated': 'Số họ được tạo',
+    'vaultDocs': 'Giấy tờ Két',
+    'vaultStorageMb': 'Dung lượng Két (MB)',
+  },
+};
+
+const Map<String, String> _limitGroupTitles = {
+  'free': 'Nhà, họ miễn phí',
+  'plus': 'Nhà, họ đã bật gói',
+  'account': 'Mỗi tài khoản',
+};
+
+/// Kiểm một ô số: số nguyên từ -1 (không giới hạn) trở lên. Sai thì trả câu báo.
+String? limitInputError(String raw) {
+  final v = int.tryParse(raw.trim());
+  if (v == null) return 'Nhập số nguyên';
+  if (v < -1) return 'Nhỏ nhất là -1 (không giới hạn)';
+  if (v > 10000000) return 'Số quá lớn';
+  return null;
+}
+
+Map<String, Map<String, int>> _limitGroups(Object? raw) => {
+      for (final g in asMap(raw).entries)
+        g.key: {
+          for (final e in asMap(g.value).entries)
+            if (e.value is num) e.key: (e.value as num).toInt(),
+        },
+    };
+
+class LimitsPage extends StatelessWidget {
+  const LimitsPage({super.key, required this.api});
+  final AdminApi api;
+
+  @override
+  Widget build(BuildContext context) => _Loader(
+        load: () => api.run('getLimits'),
+        builder: (context, d, reload) => _LimitsForm(
+          api: api,
+          limits: _limitGroups(d['limits']),
+          defaults: _limitGroups(d['defaults']),
+          onSaved: reload,
+        ),
+      );
+}
+
+class _LimitsForm extends StatefulWidget {
+  const _LimitsForm({
+    required this.api,
+    required this.limits,
+    required this.defaults,
+    required this.onSaved,
+  });
+  final AdminApi api;
+  final Map<String, Map<String, int>> limits;
+  final Map<String, Map<String, int>> defaults;
+  final VoidCallback onSaved;
+
+  @override
+  State<_LimitsForm> createState() => _LimitsFormState();
+}
+
+class _LimitsFormState extends State<_LimitsForm> {
+  late final Map<String, Map<String, TextEditingController>> _ctrl = {
+    for (final g in limitLabels.entries)
+      g.key: {
+        for (final key in g.value.keys)
+          key: TextEditingController(
+              text: '${widget.limits[g.key]?[key] ?? widget.defaults[g.key]?[key] ?? ''}'),
+      },
+  };
+  bool _saving = false;
+  bool _showErrors = false;
+
+  // Đếm lại số đã dùng (nhà, rồi họ, rồi tài khoản), từng đợt.
+  bool _counting = false;
+  String? _countNote;
+
+  @override
+  void dispose() {
+    for (final g in _ctrl.values) {
+      for (final c in g.values) {
+        c.dispose();
+      }
+    }
+    super.dispose();
+  }
+
+  bool get _valid => _ctrl.values
+      .every((g) => g.values.every((c) => limitInputError(c.text) == null));
+
+  Future<void> _save() async {
+    if (!_valid) {
+      setState(() => _showErrors = true);
+      return;
+    }
+    setState(() => _saving = true);
+    final limits = {
+      for (final g in _ctrl.entries)
+        g.key: {for (final e in g.value.entries) e.key: int.parse(e.value.text.trim())},
+    };
+    final ok = await _act(
+      context,
+      () => widget.api.run('setLimits', {'limits': limits}),
+      'Đã lưu. Số mới có hiệu lực ngay.',
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (ok) widget.onSaved();
+  }
+
+  Future<void> _recountAll() async {
+    setState(() {
+      _counting = true;
+      _countNote = null;
+    });
+    var stage = 'families';
+    var cursor = '';
+    try {
+      while (mounted) {
+        final r = await widget.api
+            .run('recountAllUsage', {'stage': stage, 'cursor': cursor});
+        if (r['done'] == true) {
+          if (mounted) setState(() => _countNote = 'Đã đếm lại xong.');
+          break;
+        }
+        stage = r['stage'] as String? ?? stage;
+        cursor = r['cursor'] as String? ?? '';
+        if (mounted) {
+          setState(() => _countNote = 'Đang đếm ${switch (stage) {
+                'families' => 'nhà',
+                'clans' => 'dòng họ',
+                _ => 'tài khoản',
+              }}…');
+        }
+      }
+    } on AdminFailure catch (e) {
+      if (mounted) setState(() => _countNote = e.messageVi);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _countNote = 'Mất kết nối giữa chừng. Bấm đếm lại.');
+      }
+    } finally {
+      if (mounted) setState(() => _counting = false);
+    }
+  }
+
+  Widget _row(String group, String key, String label) {
+    final c = _ctrl[group]![key]!;
+    final def = widget.defaults[group]?[key];
+    final err = _showErrors ? limitInputError(c.text) : null;
+    return AdminField(
+      label,
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          width: 140,
+          child: TextField(
+            key: ValueKey('limit_${group}_$key'),
+            controller: c,
+            keyboardType: const TextInputType.numberWithOptions(signed: true),
+            decoration: InputDecoration(isDense: true, errorText: err),
+            onChanged: (_) {
+              if (_showErrors) setState(() {});
+            },
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: _muted(key == 'familyGenerations'
+                ? 'Mặc định ${def ?? '-'} · app chưa dùng số này'
+                : 'Mặc định ${def ?? '-'}'),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _PageHeader(
+            title: 'Giới hạn miễn phí',
+            subtitle: Text(
+              'Đổi số rồi bấm Lưu, có hiệu lực ngay, không cần cập nhật app. -1 là không giới hạn.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            actions: [
+              FilledButton(
+                key: const ValueKey('limits_save'),
+                onPressed: _saving ? null : _save,
+                child: Text(_saving ? 'Đang lưu…' : 'Lưu'),
+              ),
+            ],
+          ),
+          for (final g in limitLabels.entries) ...[
+            AdminPanel(
+              title: _limitGroupTitles[g.key],
+              padded: true,
+              child: Column(children: [
+                for (final e in g.value.entries) _row(g.key, e.key, e.value),
+              ]),
+            ),
+            _gap,
+          ],
+          AdminPanel(
+            title: 'Số đã dùng',
+            padded: true,
+            child: Row(children: [
+              Expanded(
+                child: Text(
+                  _countNote ??
+                      'Máy chủ tự đếm khi có thay đổi. Đếm lại khi mới bật giới hạn hoặc thấy số lệch.',
+                  style:
+                      const TextStyle(fontSize: 13, color: AdminColors.muted),
+                ),
+              ),
+              const SizedBox(width: 12),
+              OutlinedButton(
+                onPressed: _counting ? null : _recountAll,
+                child: Text(_counting ? 'Đang đếm…' : 'Đếm lại tất cả'),
+              ),
+            ]),
+          ),
+        ],
       );
 }
 

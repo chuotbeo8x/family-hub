@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/widgets/usage_limit_sheet.dart';
+import '../../../core/cloud/usage_limits.dart';
 import '../../../core/auth/auth_service.dart';
 import '../../../core/cloud/cloud_clan_service.dart';
 import '../../../core/cloud/cloud_family_service.dart';
@@ -327,6 +329,14 @@ Future<void> showCreateInviteSheet(
                   cleanTargetId != null && cleanTargetId.isNotEmpty;
               final targetName =
                   hasTargetPerson ? resolveSelectedName(cleanTargetId) : null;
+              // Máy ông bà không tính vào số người của nhà.
+              final fid = state.cloudFamilyId;
+              if (!isSenior &&
+                  fid != null &&
+                  await stopIfOverLimit(
+                      ctx, (l) => l.checkInvite(LimitSpace.family, fid))) {
+                return;
+              }
               final code = await cloud.family.createInviteCode(
                 ttl: isSenior
                     ? const Duration(minutes: 30)
