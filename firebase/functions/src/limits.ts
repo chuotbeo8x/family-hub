@@ -213,7 +213,22 @@ export async function handleSpaceCreatedOrDeleted(params: {
   const pointerKey = kind === 'families' ? 'familyId' : 'clanId';
   const userRef = db.doc(`users/${owner}`);
   const user = (await userRef.get()).data();
-  if (user?.[pointerKey] === id) {
+  if (kind === 'families' && user) {
+    const rawList = Array.isArray(user.familyIds) ? user.familyIds : [];
+    const remaining = rawList
+      .map((v) => String(v ?? '').trim())
+      .filter((fid) => fid.length > 0 && fid !== id);
+    const patch: Record<string, unknown> = {};
+    if (rawList.includes(id)) {
+      patch.familyIds = remaining.length > 0 ? remaining : FieldValue.delete();
+    }
+    if (user.familyId === id) {
+      patch.familyId = remaining[0] ?? FieldValue.delete();
+    }
+    if (Object.keys(patch).length > 0) {
+      await userRef.update(patch);
+    }
+  } else if (user?.[pointerKey] === id) {
     await userRef.update({ [pointerKey]: FieldValue.delete() });
   }
   await db.doc(USER_USAGE_DOC(owner)).set({ [key]: count - 1 }, { merge: true });

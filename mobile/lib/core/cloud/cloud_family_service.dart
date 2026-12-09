@@ -184,6 +184,24 @@ class CloudFamilyService {
     } catch (_) {}
   }
 
+  static List<String> _extractFamilyIds(Map<String, dynamic>? pointer) {
+    final out = <String>[];
+    void add(Object? raw) {
+      if (raw is String && raw.trim().isNotEmpty && !out.contains(raw.trim())) {
+        out.add(raw.trim());
+      }
+    }
+
+    add(pointer?['familyId']);
+    final list = pointer?['familyIds'];
+    if (list is List) {
+      for (final item in list) {
+        add(item);
+      }
+    }
+    return out;
+  }
+
   /// Bỏ dữ liệu Gia đình đang có trên máy, gắn tài khoản, nhận dữ liệu nhà.
   Future<void> _enter(
     AuthUser user,
@@ -193,7 +211,12 @@ class CloudFamilyService {
     String? memberName,
   }) async {
     _activeInvite.value = null;
+    final prevFid = _state.cloudFamilyId;
     await _sync.stop();
+    if (prevFid != null && prevFid.isNotEmpty) {
+      await _sync.forgetShadow(prevFid);
+    }
+    await _sync.forgetShadow(fid);
     _state.clearFamilyData();
     _state.bindCloudIdentity(
       uid: user.uid,
@@ -210,6 +233,35 @@ class CloudFamilyService {
       await _state.promoteLocalMediaForBoundSpaces(media);
     }
     await _startSync(fid);
+    await _refreshKnownFamiliesSafe(user, activeFamilyId: fid);
+  }
+
+  Future<void> _refreshKnownFamiliesSafe(
+    AuthUser user, {
+    required String activeFamilyId,
+  }) async {
+    try {
+      final list = await findAllFamilies(user);
+      if (list.isEmpty) {
+        _state.syncCloudFamilyInstances(
+          [
+            (
+              familyId: activeFamilyId,
+              familyName: _state.spaceSettings(AppSpace.family).name,
+            ),
+          ],
+          activeFamilyId: activeFamilyId,
+        );
+        return;
+      }
+      _state.syncCloudFamilyInstances(
+        [
+          for (final m in list)
+            (familyId: m.familyId, familyName: m.familyName),
+        ],
+        activeFamilyId: activeFamilyId,
+      );
+    } catch (_) {}
   }
 
   static String _levelOf(Object? raw) =>
@@ -228,40 +280,223 @@ class CloudFamilyService {
         if (_state.isCloudBound) {
           throw StateError('Đã ở trong một nhà');
         }
+        return _createFirstFamilyUnlocked(user, displayName: displayName);
+      });
+
+  Future<String> _createFirstFamilyUnlocked(
+    AuthUser user, {
+    String? displayName,
+  }) async {
+    final fid = 'f_${_pick(_idAlphabet, 20)}';
+    final at = _nowIso();
+    final personId = _resolveMyPersonId();
+    final name = _memberNameOf(user, overrideName: displayName);
+    final familyName = _state.spaceSettings(AppSpace.family).name;
+    await _remote.apply([
+      UpsertOp(_families, fid, {
+        'name': familyName,
+        'createdBy': user.uid,
+        'createdAt': at,
+      }),
+      UpsertOp(_members(fid), user.uid, {
+        'personId': personId,
+        'name': name,
+        'level': 'admin',
+        'joinedAt': at,
+      }),
+      UpsertOp(
+        _users,
+        user.uid,
+        {
+          'familyId': fid,
+          'familyIds': [fid],
+        },
+        merge: true,
+      ),
+    ], deviceId: _sync.deviceId);
+    _state.bindCloudIdentity(
+      uid: user.uid,
+      personId: personId,
+      level: SpaceAccessLevel.admin,
+      familyId: fid,
+      memberName: name,
+    );
+    _state.syncFromFirebaseUser(user);
+    _state.setCloudSessionExpired(false);
+    final media = _state.mediaService;
+    if (media != null && !_state.isExploreMode) {
+      await _state.promoteLocalMediaForBoundSpaces(media);
+    }
+    await _startSync(fid);
+    _state.syncCloudFamilyInstances(
+      [(familyId: fid, familyName: familyName)],
+      activeFamilyId: fid,
+    );
+    return fid;
+  }
+
+  /// Tạo thêm một nhà mới trên máy chủ (hỗ trợ nhiều nhà theo DEC-034) và
+  /// chuyển phiên đồng bộ sang nhà vừa tạo mà không ghi đè dữ liệu nhà cũ.
+  Future<String> createAdditionalFamily(
+    AuthUser user, {
+    required String name,
+    String subtitle = '',
+    int? accentColorValue,
+    String? displayName,
+  }) =>
+      _exclusive(() async {
+        if (_state.isExploreMode) {
+          throw StateError('Đang dùng thử: không tạo nhà trên server');
+        }
+        if (_state.authAccount.cloudLevel == 'senior') {
+          throw StateError('Máy của ông bà không có quyền tạo thêm nhà mới.');
+        }
+        final cleanName = name.trim();
+        if (cleanName.isEmpty) {
+          throw ArgumentError('Tên nhà không được để trống');
+        }
+        if (!_state.isCloudBound) {
+          _state.prepareFreshFamilySpace(
+            name: cleanName,
+            subtitle: subtitle,
+            accentColorValue: accentColorValue,
+          );
+          return _createFirstFamilyUnlocked(user, displayName: displayName);
+        }
+
+        await _flush();
+        final pointer = await _remote.getDoc(_users, user.uid);
+        final existingIds = _extractFamilyIds(pointer);
+        final currentFid = _state.cloudFamilyId;
+        if (currentFid != null &&
+            currentFid.isNotEmpty &&
+            !existingIds.contains(currentFid)) {
+          existingIds.insert(0, currentFid);
+        }
+
         final fid = 'f_${_pick(_idAlphabet, 20)}';
         final at = _nowIso();
         final personId = _resolveMyPersonId();
-        final name = _memberNameOf(user, overrideName: displayName);
+        final memberName = _memberNameOf(user, overrideName: displayName);
+        final nextIds = <String>[...existingIds, fid];
+
+        // Ghi lên Firestore trước: nếu chạm giới hạn DEC-034, luật Firestore
+        // sẽ từ chối tại đây và dữ liệu nhà hiện tại trên máy vẫn nguyên vẹn.
         await _remote.apply([
           UpsertOp(_families, fid, {
-            'name': _state.spaceSettings(AppSpace.family).name,
+            'name': cleanName,
             'createdBy': user.uid,
             'createdAt': at,
           }),
           UpsertOp(_members(fid), user.uid, {
             'personId': personId,
-            'name': name,
+            'name': memberName,
             'level': 'admin',
             'joinedAt': at,
           }),
-          UpsertOp(_users, user.uid, {'familyId': fid}, merge: true),
+          UpsertOp(
+            _users,
+            user.uid,
+            {
+              'familyId': fid,
+              'familyIds': nextIds,
+            },
+            merge: true,
+          ),
         ], deviceId: _sync.deviceId);
+
+        _activeInvite.value = null;
+        await _sync.stop();
+        if (currentFid != null && currentFid.isNotEmpty) {
+          await _sync.forgetShadow(currentFid);
+        }
+        _state.clearFamilyData();
+        _state.prepareFreshFamilySpace(
+          name: cleanName,
+          subtitle: subtitle,
+          accentColorValue: accentColorValue,
+        );
         _state.bindCloudIdentity(
           uid: user.uid,
           personId: personId,
           level: SpaceAccessLevel.admin,
           familyId: fid,
-          memberName: name,
+          memberName: memberName,
         );
         _state.syncFromFirebaseUser(user);
         _state.setCloudSessionExpired(false);
-        final media = _state.mediaService;
-        if (media != null && !_state.isExploreMode) {
-          await _state.promoteLocalMediaForBoundSpaces(media);
-        }
         await _startSync(fid);
+        await _refreshKnownFamiliesSafe(user, activeFamilyId: fid);
         return fid;
       });
+
+  /// Chuyển sang một nhà khác mà tài khoản đang là thành viên trên máy chủ.
+  Future<void> switchFamily(AuthUser user, String targetFamilyId) =>
+      _exclusive(() async {
+        _checkCanEnter();
+        if (_state.cloudFamilyId == targetFamilyId) {
+          _state.setSpace(AppSpace.family);
+          return;
+        }
+        await _flush();
+        final member = await _remote.getDoc(_members(targetFamilyId), user.uid);
+        if (member == null) {
+          throw StateError('Bạn không còn là thành viên của nhà này.');
+        }
+        final pointer = await _remote.getDoc(_users, user.uid);
+        final existingIds = _extractFamilyIds(pointer);
+        final nextIds = <String>[
+          ...existingIds,
+          if (!existingIds.contains(targetFamilyId)) targetFamilyId,
+        ];
+        await _remote.apply([
+          UpsertOp(
+            _users,
+            user.uid,
+            {
+              'familyId': targetFamilyId,
+              'familyIds': nextIds,
+            },
+            merge: true,
+          ),
+        ], deviceId: _sync.deviceId);
+        await _enter(
+          user,
+          targetFamilyId,
+          personId: _personIdOf(member),
+          level: _levelOf(member['level']),
+          memberName: member['name'] as String?,
+        );
+        _state.setSpace(AppSpace.family);
+      });
+
+  /// Tra toàn bộ danh sách các nhà của tài khoản trên máy chủ.
+  Future<List<FamilyMembership>> findAllFamilies(AuthUser user) async {
+    final pointer = await _remote.getDoc(_users, user.uid);
+    final fids = _extractFamilyIds(pointer);
+    final results = <FamilyMembership>[];
+    for (final fid in fids) {
+      final member = await _remote.getDoc(_members(fid), user.uid);
+      if (member == null) continue;
+      var familyName = 'Gia đình';
+      try {
+        final fam = await _remote.getDoc(_families, fid);
+        final rawName = fam?['name'];
+        if (rawName is String && rawName.trim().isNotEmpty) {
+          familyName = rawName.trim();
+        }
+      } catch (_) {}
+      results.add(FamilyMembership(fid, member, familyName: familyName));
+    }
+    return results;
+  }
+
+  /// Nạp lại danh sách các nhà đang tham gia vào bộ chọn Không gian.
+  Future<void> refreshKnownFamilies(AuthUser user) async {
+    final activeFid = _state.cloudFamilyId;
+    if (activeFid == null || activeFid.isEmpty) return;
+    await _refreshKnownFamiliesSafe(user, activeFamilyId: activeFid);
+  }
 
   /// Tạo mã mời vào nhà đang ở. Chỉ quản trị của nhà mới tạo được.
   Future<String> createInviteCode({
@@ -515,20 +750,8 @@ class CloudFamilyService {
   /// Tra nhà của tài khoản trên server, không đổi gì trên máy. null: tài
   /// khoản chưa ở nhà nào.
   Future<FamilyMembership?> findFamily(AuthUser user) async {
-    final pointer = await _remote.getDoc(_users, user.uid);
-    final fid = pointer?['familyId'];
-    if (fid is! String || fid.isEmpty) return null;
-    final member = await _remote.getDoc(_members(fid), user.uid);
-    if (member == null) return null;
-    var familyName = 'Gia đình';
-    try {
-      final fam = await _remote.getDoc(_families, fid);
-      final rawName = fam?['name'];
-      if (rawName is String && rawName.trim().isNotEmpty) {
-        familyName = rawName.trim();
-      }
-    } catch (_) {}
-    return FamilyMembership(fid, member, familyName: familyName);
+    final all = await findAllFamilies(user);
+    return all.isEmpty ? null : all.first;
   }
 
   /// Vào nhà đã tra được bằng [findFamily]: dữ liệu Gia đình trên máy bị
@@ -644,13 +867,20 @@ class CloudFamilyService {
         if (fid == null || uid == null) {
           throw StateError('Chưa ở trong nhà nào');
         }
+        final authUser = _currentAuthUser(uid);
         await _flush();
         await _membershipClient.leaveFamily(
-          user: _currentAuthUser(uid),
+          user: authUser,
           familyId: fid,
           successorUid: successorUid,
         );
         await _clearLocal(fid);
+        try {
+          final remaining = await findFamily(authUser);
+          if (remaining != null) {
+            await _enterFound(authUser, remaining);
+          }
+        } catch (_) {}
       });
 
   /// Xoá vĩnh viễn nhà trên server khi chỉ còn mình là quản trị và đã nhập
@@ -662,12 +892,19 @@ class CloudFamilyService {
         if (fid == null || uid == null) {
           throw StateError('Chưa ở trong nhà nào');
         }
+        final authUser = _currentAuthUser(uid);
         await _membershipClient.deleteFamily(
-          user: _currentAuthUser(uid),
+          user: authUser,
           familyId: fid,
           confirmName: confirmName,
         );
         await _clearLocal(fid);
+        try {
+          final remaining = await findFamily(authUser);
+          if (remaining != null) {
+            await _enterFound(authUser, remaining);
+          }
+        } catch (_) {}
       });
 
   /// Gửi nốt thay đổi chưa gửi (lỗi thì bỏ qua), dừng đồng bộ, quên shadow

@@ -98,15 +98,25 @@ export async function handleDeleteMyAccount(params: {
   const userSnap = await userRef.get();
   const data = (userSnap.exists ? userSnap.data() : undefined) ?? {};
   const familyId = cleanId(data.familyId);
+  const rawFamilyIds = Array.isArray(data.familyIds) ? data.familyIds : [];
+  const allFamilyIds = Array.from(
+    new Set(
+      [familyId, ...rawFamilyIds.map((v) => cleanId(v))].filter(
+        (id): id is string => Boolean(id),
+      ),
+    ),
+  );
   const clanId = cleanId(data.clanId);
 
-  if (familyId) await assertCanLeave(params.db, uid, 'families', familyId);
+  for (const fid of allFamilyIds) {
+    await assertCanLeave(params.db, uid, 'families', fid);
+  }
   if (clanId) await assertCanLeave(params.db, uid, 'clans', clanId);
 
   const result: DeleteMyAccountResult = { status: 'deleted' };
-  if (familyId) {
-    await handleLeaveFamily({ db: params.db, uid, data: { familyId } });
-    result.leftFamilyId = familyId;
+  for (const fid of allFamilyIds) {
+    await handleLeaveFamily({ db: params.db, uid, data: { familyId: fid } });
+    result.leftFamilyId ??= fid;
   }
   if (clanId) {
     await handleLeaveClan({ db: params.db, uid, data: { clanId } });

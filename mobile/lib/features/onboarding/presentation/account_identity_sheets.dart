@@ -1588,7 +1588,7 @@ Future<void> showCreateSpaceSheet(
         ],
       ),
     ],
-    onSave: (pageCtx, _) {
+    onSave: (pageCtx, _) async {
       final clean = nameCtrl.text.trim();
       if (clean.isEmpty) {
         showHubSnackBar(
@@ -1599,6 +1599,138 @@ Future<void> showCreateSpaceSheet(
         );
         return false;
       }
+
+      final cloud = CloudScope.maybeOf(context);
+      final user = cloud?.auth.currentUser;
+      final useCloud = cloud != null &&
+          !state.isExploreMode &&
+          (user != null || state.isAnyCloudBound);
+
+      if (selectedType == AppSpace.family && useCloud) {
+        if (state.authAccount.cloudLevel == 'senior') {
+          showHubSnackBar(
+            pageCtx,
+            'Máy của ông bà không có quyền tạo thêm nhà mới.',
+            icon: Icons.lock_outline_rounded,
+            accentColor: AppTheme.primaryAmber,
+          );
+          return false;
+        }
+        if (user == null || state.cloudSessionExpired) {
+          showHubSnackBar(
+            pageCtx,
+            'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại trước khi tạo nhà mới.',
+            icon: Icons.info_outline_rounded,
+            accentColor: AppTheme.primaryAmber,
+          );
+          return false;
+        }
+        if (await stopIfOverLimit(
+          pageCtx,
+          (l) => l.checkCreateSpace(LimitSpace.family),
+        )) {
+          return false;
+        }
+        if (!pageCtx.mounted) return false;
+        try {
+          await cloud.family.createAdditionalFamily(
+            user,
+            name: clean,
+            subtitle: subtitleCtrl.text.trim(),
+            accentColorValue: accentColor.toARGB32(),
+          );
+        } catch (e) {
+          if (pageCtx.mounted) {
+            final msg = cloudErrorMessage(e);
+            showHubSnackBar(
+              pageCtx,
+              msg.contains('quyền')
+                  ? 'Tài khoản không có quyền hoặc đã đạt giới hạn số nhà được tạo.'
+                  : 'Chưa tạo được nhà mới trên mạng. $msg',
+              icon: Icons.lock_outline_rounded,
+              accentColor: AppTheme.primaryAmber,
+            );
+          }
+          return false;
+        }
+        if (context.mounted) {
+          showHubSnackBar(
+            context,
+            'Đã tạo và chuyển sang "$clean".',
+            icon: Icons.check_circle_rounded,
+          );
+        }
+        return true;
+      }
+
+      if (selectedType == AppSpace.clan && useCloud && cloud.clan != null) {
+        if (state.authAccount.cloudLevel == 'senior') {
+          showHubSnackBar(
+            pageCtx,
+            'Máy của ông bà không có quyền lập dòng họ mới.',
+            icon: Icons.lock_outline_rounded,
+            accentColor: AppTheme.primaryAmber,
+          );
+          return false;
+        }
+        if (state.isClanCloudBound) {
+          showHubSnackBar(
+            pageCtx,
+            'Tài khoản đã ở trong một dòng họ (mỗi tài khoản tối đa 1 dòng họ).',
+            icon: Icons.lock_outline_rounded,
+            accentColor: AppTheme.primaryAmber,
+          );
+          return false;
+        }
+        if (user == null || state.cloudSessionExpired) {
+          showHubSnackBar(
+            pageCtx,
+            'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại trước khi lập dòng họ.',
+            icon: Icons.info_outline_rounded,
+            accentColor: AppTheme.primaryAmber,
+          );
+          return false;
+        }
+        if (await stopIfOverLimit(
+          pageCtx,
+          (l) => l.checkCreateSpace(LimitSpace.clan),
+        )) {
+          return false;
+        }
+        if (!pageCtx.mounted) return false;
+        state.createAdditionalSpace(
+          type: AppSpace.clan,
+          name: clean,
+          subtitle: subtitleCtrl.text.trim(),
+          clanBranch: branchCtrl.text.trim(),
+          accentColorValue: accentColor.toARGB32(),
+        );
+        try {
+          await cloud.clan!.createClan(user);
+        } catch (e) {
+          if (pageCtx.mounted) {
+            final msg = cloudErrorMessage(e);
+            showHubSnackBar(
+              pageCtx,
+              msg.contains('quyền')
+                  ? 'Tài khoản không có quyền hoặc đã đạt giới hạn số dòng họ được tạo.'
+                  : 'Chưa lập được dòng họ trên mạng. $msg',
+              icon: Icons.lock_outline_rounded,
+              accentColor: AppTheme.primaryAmber,
+            );
+          }
+          return false;
+        }
+        if (context.mounted) {
+          showHubSnackBar(
+            context,
+            'Đã lập và chuyển sang "$clean".',
+            icon: Icons.check_circle_rounded,
+          );
+        }
+        return true;
+      }
+
       state.createAdditionalSpace(
         type: selectedType,
         name: clean,
@@ -1614,7 +1746,5 @@ Future<void> showCreateSpaceSheet(
       return true;
     },
   );
-  nameCtrl.dispose();
-  subtitleCtrl.dispose();
-  branchCtrl.dispose();
+  // Không dispose ngay: trang form còn đang đóng (hiệu ứng).
 }

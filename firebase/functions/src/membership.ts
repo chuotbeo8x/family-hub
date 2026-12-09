@@ -329,7 +329,54 @@ function cleanUserSpacePointerInTx(
 ): void {
   if (!userSnap.exists) return;
   const userData = (userSnap.data() ?? {}) as Record<string, unknown>;
-  if (cleanString(userData[pointerField]) !== spaceId) {
+  const currentActive = cleanString(userData[pointerField]);
+  if (pointerField === 'familyId') {
+    const rawList = Array.isArray(userData.familyIds) ? userData.familyIds : [];
+    const existingList = rawList
+      .map((item) => cleanString(item))
+      .filter((id) => id.length > 0);
+    const hasInList = existingList.includes(spaceId);
+    if (currentActive !== spaceId && !hasInList) {
+      return;
+    }
+    const remaining = existingList.filter((id) => id !== spaceId);
+    const nextActive =
+      currentActive && currentActive !== spaceId
+        ? currentActive
+        : (remaining[0] ?? '');
+    const otherValue = cleanString(userData[otherPointerField]);
+    if (nextActive.length > 0) {
+      const nextList = remaining.includes(nextActive)
+        ? remaining
+        : [nextActive, ...remaining];
+      tx.set(
+        userRef,
+        {
+          familyId: nextActive,
+          familyIds: nextList,
+          _by: 'cloud_function',
+          _at: FieldValue.serverTimestamp(),
+        },
+        { merge: true },
+      );
+    } else if (otherValue.length > 0) {
+      tx.set(
+        userRef,
+        {
+          familyId: FieldValue.delete(),
+          familyIds: FieldValue.delete(),
+          _by: 'cloud_function',
+          _at: FieldValue.serverTimestamp(),
+        },
+        { merge: true },
+      );
+    } else {
+      tx.delete(userRef);
+    }
+    return;
+  }
+
+  if (currentActive !== spaceId) {
     return;
   }
   const otherValue = cleanString(userData[otherPointerField]);

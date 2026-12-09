@@ -315,6 +315,7 @@ export const redeemFamilyInvite = onCall<
           userRef,
           {
             familyId,
+            familyIds: FieldValue.arrayUnion(familyId),
             _by: 'cloud_function',
             _at: FieldValue.serverTimestamp(),
           },
@@ -389,6 +390,7 @@ export const redeemFamilyInvite = onCall<
       userRef,
       {
         familyId,
+        familyIds: FieldValue.arrayUnion(familyId),
         _by: 'cloud_function',
         _at: FieldValue.serverTimestamp(),
       },

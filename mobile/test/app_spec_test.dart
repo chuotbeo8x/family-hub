@@ -1407,8 +1407,8 @@ void main() {
         (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
       );
 
-      // Dynamic Hero Location/Weather pill & Time Greeting
-      expect(find.textContaining('Hà Nội'), findsWidgets);
+      // Dynamic Hero Greeting & Auspicious Hours (no fake profile weather/location)
+      expect(find.textContaining('Chào buổi'), findsOneWidget);
       expect(find.textContaining('Giờ Hoàng đạo'), findsOneWidget);
 
       // Tasks come first now, with count chips (Tất cả vs Của tôi)
@@ -1572,8 +1572,7 @@ void main() {
       await tester.pumpWidget(FamilyHubApp(initialState: state));
       await tester.pumpAndSettle();
 
-      // Option A rows: Weather pill (top-left), Greeting row, Full Lunar row, Auspicious Hours row, Tet badge & greeting
-      expect(find.textContaining('Hà Nội'), findsWidgets);
+      // Option A rows: Greeting row, Full Lunar row, Auspicious Hours row, Tet badge & greeting
       expect(find.textContaining('Chào buổi'), findsOneWidget);
       expect(find.textContaining('ÂL • Năm'), findsOneWidget);
       expect(find.textContaining('Giờ Hoàng đạo:'), findsOneWidget);

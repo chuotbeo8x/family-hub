@@ -6114,6 +6114,71 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
+  /// Đồng bộ danh sách các nhà trên máy chủ (`familyIds`) vào bộ chọn Không gian.
+  void syncCloudFamilyInstances(
+    List<({String familyId, String familyName})> families, {
+    required String activeFamilyId,
+  }) {
+    _initDefaultSpaceInstances();
+    if (families.isEmpty) return;
+    final activeSettings = _spaceSettings[AppSpace.family] ??
+        SpaceSettings.createDefaults()[AppSpace.family]!;
+    final defaults = SpaceSettings.createDefaults()[AppSpace.family]!;
+    _spaceInstances.removeWhere((s) => s.type == AppSpace.family);
+    for (final f in families) {
+      final isActive = f.familyId == activeFamilyId;
+      final settings = isActive
+          ? (activeSettings.name.trim().isEmpty
+              ? activeSettings.copyWith(name: f.familyName)
+              : activeSettings)
+          : defaults.copyWith(
+              name: f.familyName.trim().isNotEmpty
+                  ? f.familyName.trim()
+                  : 'Gia đình',
+              members: const [],
+            );
+      _spaceInstances.add(SpaceInstance(
+        id: f.familyId,
+        type: AppSpace.family,
+        settings: settings,
+      ));
+    }
+    _activeSpaceInstanceIds[AppSpace.family] = activeFamilyId;
+    _commit();
+  }
+
+  /// Khởi tạo cài đặt sạch cho một nhà mới tạo trên máy chủ (sau `clearFamilyData`).
+  void prepareFreshFamilySpace({
+    required String name,
+    String subtitle = '',
+    int? accentColorValue,
+  }) {
+    _initDefaultSpaceInstances();
+    final defaults = SpaceSettings.createDefaults()[AppSpace.family]!;
+    final selfMember = SpaceMember(
+      id: _newUniqueId('mem_self', defaults.members.map((m) => m.id)),
+      personId: myPersonId,
+      name: _userProfile.fullName,
+      relation: 'Bản thân',
+      note: 'Quản trị',
+      role: 'Quản trị',
+      accessLevel: SpaceAccessLevel.admin,
+      phone: _userProfile.phone,
+      birthDate: _userProfile.birthDate,
+    );
+    _spaceSettings[AppSpace.family] = defaults.copyWith(
+      name: name.trim(),
+      subtitle:
+          subtitle.trim().isNotEmpty ? subtitle.trim() : defaults.subtitle,
+      accentColorValue:
+          accentColorValue ?? AppSpace.family.defaultColor.toARGB32(),
+      members: [selfMember],
+    );
+    _activeSpace = AppSpace.family;
+    _rebuildPersonRegistry(preserveExisting: true);
+    _commit();
+  }
+
   PersonGender _inferGender(String name, String relation) {
     final text = '$name $relation'.toLowerCase();
     if (text.contains('thị ') ||

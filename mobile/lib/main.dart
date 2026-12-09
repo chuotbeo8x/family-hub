@@ -50,6 +50,8 @@ import 'features/inbox/presentation/inbox_hub_screen.dart';
 import 'features/notebook/presentation/notebook_hub_screen.dart';
 import 'features/onboarding/presentation/account_identity_sheets.dart';
 import 'features/onboarding/presentation/onboarding_screen.dart';
+import 'features/onboarding/presentation/sign_in_screen.dart'
+    show cloudErrorMessage;
 import 'features/senior/presentation/senior_dashboard_screen.dart';
 import 'features/settings/presentation/account_sync_section.dart';
 import 'features/settings/presentation/settings_screen.dart';
@@ -411,6 +413,9 @@ class _FamilyHubAppState extends State<FamilyHubApp>
             expectedUid.isEmpty ||
             current.uid == expectedUid) {
           _state.syncFromFirebaseUser(current);
+          if (_state.isCloudBound) {
+            unawaited(cloud.family.refreshKnownFamilies(current));
+          }
         }
       }
       _authSub = cloud.auth.userChanges.listen((user) {
@@ -1170,10 +1175,39 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
         color: selected ? Colors.transparent : AppTheme.border(ctx),
       ),
       boxShadow: selected && !AppTheme.isDark(ctx) ? AppTheme.softShadow : const [],
-      onTap: () {
+      onTap: () async {
         HubHaptics.selection();
-        state.selectSpaceInstance(instance.id);
         Navigator.pop(ctx);
+        final cloud = CloudScope.maybeOf(parentContext);
+        final user = cloud?.auth.currentUser;
+        if (space == AppSpace.family &&
+            cloud != null &&
+            user != null &&
+            state.isCloudBound &&
+            !state.isExploreMode &&
+            instance.id != state.cloudFamilyId) {
+          try {
+            await cloud.family.switchFamily(user, instance.id);
+            if (parentContext.mounted) {
+              showHubSnackBar(
+                parentContext,
+                'Đã chuyển sang "$displayTitle".',
+                icon: Icons.home_rounded,
+              );
+            }
+          } catch (e) {
+            if (parentContext.mounted) {
+              showHubSnackBar(
+                parentContext,
+                'Chưa chuyển nhà được lúc này. ${cloudErrorMessage(e)}',
+                icon: Icons.info_outline_rounded,
+                accentColor: AppTheme.primaryAmber,
+              );
+            }
+          }
+          return;
+        }
+        state.selectSpaceInstance(instance.id);
       },
       child: Row(
         children: [

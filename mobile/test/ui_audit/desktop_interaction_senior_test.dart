@@ -208,6 +208,6 @@ void main() {
 
     await t.pumpWidget(FamilyHubScope(state: state, child: MaterialApp(theme: AppTheme.lightTheme, home: const SosScreen(isTest: true))));
     await t.pump();
-    expect(t.getSize(find.byKey(const ValueKey('sos-cancel'))).width, lessThanOrEqualTo(600));
+    expect(t.getSize(find.byKey(const ValueKey('sos-send-alert'))).width, lessThanOrEqualTo(600));
   });
 }
