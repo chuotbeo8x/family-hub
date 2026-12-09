@@ -1,0 +1,96 @@
+name: Kiểm thử (CI)
+
+# Mỗi PR (và mỗi lần đẩy thêm code vào PR) tự chạy kiểm tra để biết code có
+# làm hỏng gì không trước khi gộp vào main. Chỉ chạy khi PR đụng tới app,
+# máy chủ hoặc chính file này; PR chỉ sửa tài liệu thì bỏ qua cho đỡ tốn phút.
+# Cũng bấm tay được ở tab Actions.
+on:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'firebase/**'
+      - '.github/workflows/ci.yml'
+  workflow_dispatch:
+
+# Đẩy code mới vào cùng PR thì huỷ lần chạy cũ, chỉ giữ lần mới nhất.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    name: App Flutter (analyze + test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      # Cùng bản với deploy-web.yml và scripts/cai-flutter-cloud.sh.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.1'
+          cache: true
+
+      - name: Lấy thư viện
+        run: flutter pub get
+
+      # Lỗi (error) và cảnh báo (warning) làm hỏng CI. Gợi ý (info), ví dụ thư
+      # viện sắp bỏ, hiện có hơn trăm chỗ nên chỉ hiện ra, không chặn.
+      - name: Kiểm tra code (flutter analyze)
+        run: flutter analyze --no-fatal-infos
+
+      - name: Chạy test (flutter test)
+        run: flutter test
+
+  firebase:
+    name: Máy chủ Firebase (Functions + luật)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: firebase
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            firebase/package-lock.json
+            firebase/functions/package-lock.json
+
+      # Emulator Firestore/Storage/Auth chạy bằng Java.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Lưu cache emulator
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('firebase/package-lock.json') }}
+
+      - name: Lấy thư viện
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix functions ci --no-audit --no-fund
+
+      - name: Kiểm tra kiểu TypeScript (Functions)
+        run: npm --prefix functions run build
+
+      # Mỗi lệnh tự bật emulator, chạy test rồi tắt (xem script "test" trong
+      # package.json). Các file test chạy lần lượt vì dùng chung một emulator.
+      - name: Test luật Firestore và Storage
+        run: npm test
+
+      - name: Test Cloud Functions
+        run: npm --prefix functions test

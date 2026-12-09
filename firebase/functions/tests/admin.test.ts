@@ -251,7 +251,11 @@ describe('systemAdmin: trang quản trị hệ thống', () => {
     expect((await db.doc('appConfig/web').get()).data()).toEqual({ qrLoginOnly: false });
     expect((await call('boss', { action: 'getConfig' })).qrLoginOnly).toBe(false);
     const log = (await call('boss', { action: 'auditLog' })) as Page;
-    expect(log.items[0]).toMatchObject({ by: 'boss', action: 'setConfig' });
+    // Hai mục nhật ký cùng giờ NOW nên thứ tự giữa chúng do id ngẫu nhiên quyết định;
+    // chỉ kiểm có mục đổi cấu hình, không kiểm nó đứng đầu.
+    expect(log.items).toContainEqual(
+      expect.objectContaining({ by: 'boss', action: 'setConfig' }),
+    );
     expect(log.total).toBe(2); // dựng lại chỉ mục + đổi cấu hình
   });
 
