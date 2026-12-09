@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/cloud/cloud_family_service.dart';
 import 'package:family_hub/core/cloud/cloud_scope.dart';
@@ -58,6 +60,13 @@ class _SignOutFails extends FakeAuthService {
   Future<void> signOut() async {
     throw const AuthFailure('Chưa có mạng. Kết nối rồi thử lại.');
   }
+}
+
+/// Đăng xuất Firebase treo mãi (có máy đăng xuất Google không trả lời).
+class _SignOutHangs extends FakeAuthService {
+  final hang = Completer<void>();
+  @override
+  Future<void> signOut() => hang.future;
 }
 
 VaultDocument _myDoc() => const VaultDocument(
@@ -707,6 +716,22 @@ void main() {
       expect(d.state.isCloudBound, isFalse);
       expect(d.state.needsOnboarding, isTrue);
       expect(find.text('Bắt đầu'), findsOneWidget);
+    });
+
+    testWidgets('Đăng xuất Firebase treo: máy đã dọn thì vẫn về màn chào ngay',
+        (t) async {
+      final auth = _SignOutHangs();
+      final d = await boundEmail(t, auth: auth);
+      await _openAccountTab(t);
+      await _tapText(t, 'Đăng xuất');
+      await t.tap(find.descendant(
+          of: find.byType(AlertDialog), matching: find.text('Đăng xuất')));
+      await _settle(t);
+      expect(d.state.isCloudBound, isFalse);
+      expect(d.state.needsOnboarding, isTrue);
+      expect(find.text('Bắt đầu'), findsOneWidget);
+      auth.hang.complete();
+      await _settle(t);
     });
 
     testWidgets('Đang ở nhà trên server: không khôi phục bản sao lưu',

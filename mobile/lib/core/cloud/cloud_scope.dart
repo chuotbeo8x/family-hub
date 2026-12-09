@@ -5,6 +5,7 @@
 /// đăng nhập, không có mục "Tài khoản & đồng bộ".
 library;
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
@@ -53,13 +54,23 @@ class CloudServices {
   /// Đăng nhập bản web bằng QR quét từ app.
   final WebLoginClient? webLogin;
 
+  /// Dọn máy khi đăng xuất. Các bước cần mạng hoặc phụ (gỡ máy nhận thông
+  /// báo, Két, dòng họ, ảnh) chỉ làm hết sức trong giới hạn thời gian: lỗi
+  /// hay treo đều không được chặn việc xoá dữ liệu nhà trên máy.
   Future<void> signOutAndClear() async {
     final uid = family.currentUidOrNull ?? auth.currentUser?.uid;
-    await push?.unregisterCurrentDevice(uid);
-    await vaultSync?.clearLocalOnSignOut();
-    await clan?.signOutAndClearClan();
+    await _bestEffort(push?.unregisterCurrentDevice(uid));
+    await _bestEffort(vaultSync?.clearLocalOnSignOut());
+    await _bestEffort(clan?.signOutAndClearClan());
     await family.signOutAndClear();
-    await media?.clearAll();
+    await _bestEffort(media?.clearAll());
+  }
+
+  static Future<void> _bestEffort(Future<void>? step) async {
+    if (step == null) return;
+    try {
+      await step.timeout(cloudSignOutStepLimit);
+    } catch (_) {}
   }
 }
 

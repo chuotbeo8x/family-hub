@@ -160,6 +160,9 @@ class AccountSyncSection extends StatefulWidget {
 
 class _AccountSyncSectionState extends State<AccountSyncSection> {
   CloudServices? _cloud;
+
+  /// Đang dọn máy để đăng xuất: nút quay vòng, không bấm lại được.
+  bool _signingOut = false;
   Stream<AuthUser?>? _userChanges;
 
   @override
@@ -399,24 +402,25 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
       message: signOutWarning,
       confirmLabel: 'Đăng xuất',
     );
-    if (!ok || !mounted) return;
+    if (!ok || !mounted || _signingOut) return;
     final navigator = Navigator.of(context);
+    setState(() => _signingOut = true);
     try {
       await cloud.signOutAndClear();
     } catch (e) {
+      if (mounted) setState(() => _signingOut = false);
       _snack(cloudErrorMessage(e));
       return;
     }
-    // Máy đã dọn xong: về màn chào dù đăng xuất Firebase có lỗi.
-    Object? authError;
+    // Máy đã dọn xong: về màn chào ngay, không chờ đăng xuất Firebase
+    // (có máy đăng xuất Google bị treo, người dùng sẽ kẹt ở Cài đặt).
+    navigator.popUntil((r) => r.isFirst);
     try {
       await cloud.auth.signOut();
     } catch (e) {
-      authError = e;
-    }
-    navigator.popUntil((r) => r.isFirst);
-    if (authError != null && navigator.mounted) {
-      showHubSnackBar(navigator.context, cloudErrorMessage(authError));
+      if (navigator.mounted) {
+        showHubSnackBar(navigator.context, cloudErrorMessage(e));
+      }
     }
   }
 
@@ -449,13 +453,13 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     try {
       await cloud.signOutAndClear();
     } catch (_) {}
-    try {
-      await cloud.auth.signOut();
-    } catch (_) {}
     navigator.popUntil((r) => r.isFirst);
     if (navigator.mounted) {
       showHubSnackBar(navigator.context, 'Đã xoá tài khoản.');
     }
+    try {
+      await cloud.auth.signOut();
+    } catch (_) {}
   }
 
   /// Hàng cuối khối tài khoản: nút Đăng xuất, và "⋮" mở bảng có chính
@@ -468,9 +472,14 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(0, 44),
             ),
-            icon: const Icon(Icons.logout_rounded, size: 18),
+            icon: _signingOut
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.logout_rounded, size: 18),
             label: hubButtonLabel('Đăng xuất'),
-            onPressed: () => _signOut(cloud, state),
+            onPressed: _signingOut ? null : () => _signOut(cloud, state),
           ),
         ),
         const SizedBox(width: HubSpacing.xs),
