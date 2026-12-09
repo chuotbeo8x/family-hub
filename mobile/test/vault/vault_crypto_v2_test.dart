@@ -1112,7 +1112,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Chỉ quản trị viên mới được cài đặt mở két khẩn cấp.'),
+        find.text('Chỉ quản trị mới được cài đặt mở két khẩn cấp.'),
         findsOneWidget,
       );
       expect(find.text('Uỷ quyền khẩn cấp'), findsNothing);
@@ -1742,7 +1742,7 @@ void main() {
     });
 
     testWidgets(
-        'SettingsScreen ẩn mục & form uỷ quyền mở Két với thành viên thường và isPreviewingOtherMember, vẫn hiện cho quản trị viên Gia đình',
+        'SettingsScreen ẩn mục & form uỷ quyền mở Két với thành viên thường và isPreviewingOtherMember, vẫn hiện cho quản trị Gia đình',
         (WidgetTester tester) async {
       Future<void> scrollToSosAndOpen(FamilyHubState state) async {
         await tester.pumpWidget(
@@ -2133,7 +2133,7 @@ void main() {
       await tester.tap(find.text('Thu hồi'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Chỉ quản trị viên mới được thu hồi mở két khẩn cấp.'),
+        find.text('Chỉ quản trị mới được thu hồi mở két khẩn cấp.'),
         findsOneWidget,
       );
       expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
@@ -2147,7 +2147,7 @@ void main() {
       await tester.tap(find.text('Thu hồi quyền mở két ngay'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Chỉ quản trị viên mới được thu hồi mở két khẩn cấp.'),
+        find.text('Chỉ quản trị mới được thu hồi mở két khẩn cấp.'),
         findsOneWidget,
       );
       expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
@@ -2327,20 +2327,20 @@ void main() {
       final afterFailDoc = state.vaultDocs.firstWhere((d) => d.id == docId);
       expect(afterFailDoc.encryptedFilePath, oldCover.encryptedFilePath);
       expect(afterFailDoc.pagePaths, [oldPage.encryptedFilePath]);
-      expect(find.text('Chỉnh sửa giấy tờ'), findsOneWidget);
+      expect(find.text('Sửa giấy tờ'), findsOneWidget);
       expect(
         find.text('Không thể đọc hoặc mã hoá ảnh mới. Giữ nguyên ảnh cũ.'),
         findsOneWidget,
       );
 
       // Xoá SnackBar đang che nút Lưu bảo mật ở đáy màn hình rồi lưu lại thành công -> mã hoá đủ 2 ảnh mới rồi mới xoá 2 ảnh cũ.
-      ScaffoldMessenger.of(tester.element(find.text('Chỉnh sửa giấy tờ')))
+      ScaffoldMessenger.of(tester.element(find.text('Sửa giấy tờ')))
           .clearSnackBars();
       await tester.pumpAndSettle();
       await tester.tap(find.text('Lưu bảo mật'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Chỉnh sửa giấy tờ'), findsNothing);
+      expect(find.text('Sửa giấy tờ'), findsNothing);
       expect(rawStore.entryCount, 2);
       expect(await rawStore.readEncryptedBytes(oldCover.encryptedFilePath), isNull);
       expect(await rawStore.readEncryptedBytes(oldPage.encryptedFilePath), isNull);

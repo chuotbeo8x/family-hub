@@ -52,7 +52,7 @@ extension NotificationCategoryX on NotificationCategory {
       case NotificationCategory.approval:
         return 'Duyệt & Thành viên';
       case NotificationCategory.security:
-        return 'An toàn & Két sắt';
+        return 'An toàn & Két giấy tờ';
       case NotificationCategory.message:
         return 'Tin nhắn & Hộp thư';
     }

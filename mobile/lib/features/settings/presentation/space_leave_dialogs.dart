@@ -32,8 +32,8 @@ int _successorPriority(String level) => switch (level) {
 String _roleSubtitle(AppSpace space, String level) {
   if (space == AppSpace.clan) {
     return switch (level) {
-      'admin' => 'Quản trị viên số',
-      'manager' => 'Biên tập viên chi',
+      'admin' => 'Quản trị',
+      'manager' => 'Phụ trách chi',
       'viewer' => 'Chỉ xem',
       _ => 'Thành viên họ',
     };
@@ -245,8 +245,8 @@ Future<void> _dispatchMemberBasedLeaveOrDelete({
   final picked = await showHubSelectSheet<CloudMemberInfo>(
     context: context,
     title: isFamily
-        ? 'Chọn người quản lý nhà thay bạn'
-        : 'Chọn người quản lý họ thay bạn',
+        ? 'Chọn người quản trị nhà thay bạn'
+        : 'Chọn người quản trị họ thay bạn',
     options: options,
     selectedValue: null,
     searchHint: 'Tìm thành viên',
@@ -260,11 +260,11 @@ Future<void> _dispatchMemberBasedLeaveOrDelete({
   final confirmed = await _showSingleLineConfirmDialog(
     context: context,
     title: isFamily
-        ? 'Trao quyền quản lý cho $successorName và rời nhà?'
-        : 'Trao quyền quản lý cho $successorName và rời dòng họ?',
+        ? 'Trao quyền quản trị cho $successorName và rời nhà?'
+        : 'Trao quyền quản trị cho $successorName và rời dòng họ?',
     message: isFamily
-        ? 'Sau khi rời, $successorName sẽ thành quản trị viên của nhà. Dữ liệu cá nhân và Két trên máy vẫn giữ lại.'
-        : 'Sau khi rời, $successorName sẽ thành quản trị viên số của dòng họ. Gia đình và mục Cá nhân trên máy vẫn giữ lại.',
+        ? 'Sau khi rời, $successorName sẽ thành quản trị của nhà. Dữ liệu cá nhân và Két trên máy vẫn giữ lại.'
+        : 'Sau khi rời, $successorName sẽ thành quản trị của dòng họ. Gia đình và mục Cá nhân trên máy vẫn giữ lại.',
     confirmLabel: 'Trao quyền và rời',
     filledDanger: true,
   );
@@ -276,8 +276,8 @@ Future<void> _dispatchMemberBasedLeaveOrDelete({
       showHubSnackBar(
         context,
         isFamily
-            ? 'Đã trao quyền quản lý cho $successorName và rời nhà.'
-            : 'Đã trao quyền quản lý cho $successorName và rời dòng họ.',
+            ? 'Đã trao quyền quản trị cho $successorName và rời nhà.'
+            : 'Đã trao quyền quản trị cho $successorName và rời dòng họ.',
       );
     }
   } catch (e) {

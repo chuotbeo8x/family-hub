@@ -2214,7 +2214,7 @@ class FamilyHubState extends ChangeNotifier {
           category: 'Văn cúng',
           author: 'Bác Cả Nguyễn Khắc Cường biên soạn',
           summary:
-              'Bài văn khấn trang trọng dùng trong các ngày giỗ cụ tổ, ông bà tại Nhà thờ Họ và tại gia.',
+              'Bài văn khấn trang trọng dùng trong các ngày giỗ cụ tổ, ông bà tại nhà thờ họ và tại gia.',
           updatedAt: '20/11/2026',
           pinned: true,
           spaceOwner: AppSpace.clan,
@@ -2788,7 +2788,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         ),
         ExpenseRecord(
           id: 'clan_exp_1',
-          title: 'Sắm lễ & tu sửa đèn điện Nhà thờ Họ',
+          title: 'Sắm lễ & tu sửa đèn điện nhà thờ họ',
           amount: 3500000,
           category: 'Tu sửa từ đường',
           isShared: false,
@@ -3262,7 +3262,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           encryptedSize: '1.1 MB · đã khoá',
           updatedAt: '12/10/2026',
           spaceOwner: 'FAMILY',
-          note: 'Lưu bản chụp 2 mặt trong két giấy tờ gia đình',
+          note: 'Lưu bản chụp 2 mặt trong Két giấy tờ gia đình',
         ),
         VaultDocument(
           id: 'v3',
@@ -3285,7 +3285,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         ),
         VaultDocument(
           id: 'v5',
-          title: 'Giấy tờ đất & Bản sao Sắc phong Nhà thờ Họ',
+          title: 'Giấy tờ đất & Bản sao Sắc phong nhà thờ họ',
           type: 'Sắc phong',
           encryptedSize: '3.4 MB · đã khoá',
           updatedAt: '01/11/2026',
@@ -3299,7 +3299,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       ..add(
         const VaultAuditEntry(
           timestamp: 'Hôm nay 08:00',
-          action: 'Khởi tạo két giấy tờ bảo mật trên thiết bị',
+          action: 'Tạo Két giấy tờ bảo mật trên thiết bị',
         ),
       );
 
@@ -3431,7 +3431,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           id: 'note_4',
           title: 'Quy ước cúng giỗ & họp mặt cuối năm Đại Tộc',
           content:
-              '• Giỗ tổ hàng năm tổ chức tập trung tại Nhà thờ Họ.\n• Mức đóng góp Quỹ Khuyến Học tuỳ tâm từ 500k/hộ.',
+              '• Giỗ tổ hàng năm tổ chức tập trung tại nhà thờ họ.\n• Mức đóng góp Quỹ Khuyến Học tuỳ tâm từ 500k/hộ.',
           updatedBy: 'Bác Cả Nguyễn Khắc Cường',
           spaceOwner: 'CLAN',
           pinned: true,
@@ -3522,7 +3522,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           lunarLabel: '17/10 Âm lịch • 19:30',
           isClanAnniversary: false,
           branch: 'Đại Tôn',
-          note: 'Thống nhất lịch tu bổ Nhà thờ Họ & Quỹ Khuyến Học 2027',
+          note: 'Thống nhất lịch tu bổ nhà thờ họ & Quỹ Khuyến Học 2027',
           spaceOwner: AppSpace.clan,
         ),
         CustomCalendarEvent(
@@ -6616,7 +6616,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       ..clear()
       ..add(const VaultAuditEntry(
         timestamp: 'Vừa xong',
-        action: 'Khởi tạo không gian gia đình mới',
+        action: 'Tạo gia đình mới',
       ));
     _emergencyGrant = EmergencyBreakGlassGrant(
       grantedToName: '',
@@ -7233,7 +7233,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       return InviteRedemptionResult(
         success: true,
         linkedPersonId: mine,
-        message: 'Đã gia nhập ${invite.spaceName} bằng hồ sơ của bạn.',
+        message: 'Đã vào ${invite.spaceName} bằng hồ sơ của bạn.',
       );
     }
     final newPid = _newUniqueId('p_join', _persons.keys);
@@ -7275,7 +7275,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return InviteRedemptionResult(
       success: true,
       linkedPersonId: newPid,
-      message: 'Đã gia nhập ${invite.spaceName} với hồ sơ mới "$cleanName"!',
+      message: 'Đã vào ${invite.spaceName} với hồ sơ mới "$cleanName"!',
     );
   }
 
@@ -7453,7 +7453,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         newHeadName = m.name;
         return m.copyWith(
           accessLevel: SpaceAccessLevel.admin,
-          role: space == AppSpace.clan ? 'Quản trị viên số' : 'Quản trị',
+          role: space == AppSpace.clan ? 'Quản trị' : 'Quản trị',
         );
       }
       if (m.id == fromMemberId) {
@@ -8328,7 +8328,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             name: genealogy.findMember(senderMine)?.name ??
                 plan.package.senderName,
             relation: 'Thành viên',
-            role: 'Biên tập viên chi',
+            role: 'Phụ trách chi',
             accessLevel: SpaceAccessLevel.manager,
           ),
         );
@@ -8766,7 +8766,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           ),
         AppSpace.clan => (
             title: 'Việc họ',
-            subtitle: 'Phân công việc chung của dòng họ: dọn từ đường, sắm lễ…'
+            subtitle: 'Phân công việc chung của dòng họ: dọn nhà thờ họ, sắm lễ…'
           ),
       };
     }
@@ -16757,7 +16757,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
               title: 'Giỗ ${m.relation} (${m.name})',
               subtitle: m.biography.isNotEmpty
                   ? m.biography
-                  : '${m.branch} • Lễ giỗ tại Nhà thờ Họ',
+                  : '${m.branch} • Lễ giỗ tại nhà thờ họ',
               lunarLabel:
                   '${m.deathLunarDay}/${m.deathLunarMonth}${m.deathLunarLeap ? " nhuận" : ""} Âm lịch',
               heritageKeyword: 'Giỗ',
@@ -17168,7 +17168,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             title: 'Giỗ ${m.relation} (${m.name})',
             solarDate: date,
             lunarLabel:
-                '${m.deathLunarDay}/${m.deathLunarMonth}${m.deathLunarLeap ? " nhuận" : ""} Âm lịch • Nhà thờ Họ',
+                '${m.deathLunarDay}/${m.deathLunarMonth}${m.deathLunarLeap ? " nhuận" : ""} Âm lịch • nhà thờ họ',
             isClanAnniversary: true,
             branch: m.branch,
             note: m.biography.isNotEmpty

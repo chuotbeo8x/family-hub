@@ -1422,9 +1422,9 @@ void main() {
         await tester.enterText(passFields.at(0), 'MatKhauMay2Test!');
         await tester.enterText(passFields.at(1), 'MatKhauMoi2027!');
         await tester.enterText(passFields.at(2), 'MatKhauMoi2027!');
-        await tester.ensureVisible(find.text('Cập nhật mật khẩu Két'));
+        await tester.ensureVisible(find.text('Đổi mật khẩu Két'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Cập nhật mật khẩu Két'));
+        await tester.tap(find.text('Đổi mật khẩu Két'));
         await tester.pumpAndSettle();
 
         expect(find.text('Đã đổi mật khẩu Két.'), findsOneWidget);

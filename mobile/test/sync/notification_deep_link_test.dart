@@ -1134,7 +1134,7 @@ void main() {
       'Thành viên mới vào nhà hoặc họ',
       'Hiện nội dung tin nhắn riêng ở màn hình khoá',
       'Giờ yên lặng ban đêm',
-      'Gom nhắc nhở thành một bản tin',
+      'Gom các nhắc thành một bản tin',
     ];
 
     for (final title in expectedTitles) {
@@ -1274,7 +1274,7 @@ void main() {
       'Thành viên mới vào nhà hoặc họ',
       'Hiện nội dung tin nhắn riêng ở màn hình khoá',
       'Giờ yên lặng ban đêm',
-      'Gom nhắc nhở thành một bản tin',
+      'Gom các nhắc thành một bản tin',
       'Gửi thử thông báo',
     ];
 

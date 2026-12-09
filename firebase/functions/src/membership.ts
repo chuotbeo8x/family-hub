@@ -247,13 +247,13 @@ const FAMILY_META: SpaceMeta = {
   pointerField: 'familyId',
   otherPointerField: 'clanId',
   defaultName: 'Gia đình',
-  invalidIdMessage: 'Mã gia đình không hợp lệ.',
+  invalidIdMessage: 'Mã mời không hợp lệ.',
   notDeterminedMessage: 'Không xác định được gia đình hiện tại.',
   soleMemberLeaveMessage:
     'Chỉ còn mình bạn trong nhà. Hãy dùng chức năng Xoá nhà.',
-  onlyAdminDeleteMessage: 'Chỉ quản trị viên mới được xoá nhà.',
+  onlyAdminDeleteMessage: 'Chỉ quản trị mới được xoá nhà.',
   otherMembersDeleteMessage:
-    'Nhà vẫn còn thành viên khác. Hãy trao quyền quản lý rồi rời nhà.',
+    'Nhà vẫn còn thành viên khác. Hãy trao quyền quản trị rồi rời nhà.',
   confirmNameMismatchMessage: 'Tên nhà xác nhận chưa khớp.',
   invalidSuccessorMemberMessage:
     'Người được chọn không phải là thành viên trong nhà.',
@@ -271,9 +271,9 @@ const CLAN_META: SpaceMeta = {
   notDeterminedMessage: 'Không xác định được dòng họ hiện tại.',
   soleMemberLeaveMessage:
     'Chỉ còn mình bạn trong họ. Hãy dùng chức năng Xoá họ.',
-  onlyAdminDeleteMessage: 'Chỉ quản trị viên mới được xoá họ.',
+  onlyAdminDeleteMessage: 'Chỉ quản trị mới được xoá họ.',
   otherMembersDeleteMessage:
-    'Họ vẫn còn thành viên khác. Hãy trao quyền quản lý rồi rời họ.',
+    'Họ vẫn còn thành viên khác. Hãy trao quyền quản trị rồi rời họ.',
   confirmNameMismatchMessage: 'Tên dòng họ xác nhận chưa khớp.',
   invalidSuccessorMemberMessage:
     'Người được chọn không phải là thành viên trong họ.',
@@ -420,7 +420,7 @@ async function handleLeaveSpace(params: {
     if (callerLevel !== 'admin' && hasSuccessor) {
       throw new HttpsError(
         'permission-denied',
-        'Chỉ quản trị viên mới được trao quyền quản lý.',
+        'Chỉ quản trị mới được trao quyền quản trị.',
       );
     }
 
@@ -441,7 +441,7 @@ async function handleLeaveSpace(params: {
       if (!hasSuccessor) {
         throw new HttpsError(
           'failed-precondition',
-          'Hãy chọn người quản lý thay bạn trước khi rời.',
+          'Hãy chọn người quản trị thay bạn trước khi rời.',
         );
       }
       if (!isValidDocId(successorUid) || successorUid === uid) {
@@ -489,7 +489,7 @@ async function handleLeaveSpace(params: {
       if (!successorDoc) {
         throw new HttpsError(
           'invalid-argument',
-          'Người được chọn quản lý thay không tồn tại trong nhóm.',
+          'Người được chọn quản trị thay không tồn tại trong nhóm.',
         );
       }
 

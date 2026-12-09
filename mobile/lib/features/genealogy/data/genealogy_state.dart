@@ -58,7 +58,7 @@ class RelationEdge {
 const marriageStatusLabels = <String, String>{
   '': 'Đang chung sống',
   'divorced': 'Đã ly hôn',
-  'widowed': 'Vợ/chồng đã mất',
+  'widowed': 'Vợ/chồng đã khuất',
 };
 
 class GraphValidationResult {
@@ -491,7 +491,7 @@ String describeMemberChange(ClanMember a, ClanMember b) {
   f('giới tính', a.effectiveGender, b.effectiveGender);
   f('năm sinh', a.birthYear, b.birthYear);
   f('ngày sinh', a.birthDate, b.birthDate);
-  f('còn sống / đã mất', a.isAlive, b.isAlive);
+  f('còn sống / đã khuất', a.isAlive, b.isAlive);
   f('ngày giỗ', a.deathAnniversaryLunar, b.deathAnniversaryLunar);
   f('năm mất', a.deathYear, b.deathYear);
   f('tên huý', a.tabooName, b.tabooName);

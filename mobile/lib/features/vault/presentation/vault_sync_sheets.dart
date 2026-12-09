@@ -954,7 +954,7 @@ class _ChangeVaultPassphraseSheetState
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : hubButtonLabel('Cập nhật mật khẩu Két'),
+                  : hubButtonLabel('Đổi mật khẩu Két'),
             ),
           ],
         ),

@@ -205,10 +205,10 @@ class _VaultScreenState extends State<VaultScreen> {
     final ok = await verifySensitiveAccess(
       context,
       state,
-      title: 'Mở khoá két giấy tờ',
+      title: 'Mở khoá Két giấy tờ',
     );
     if (!mounted || !ok) return;
-    state.logVaultAudit('Mở khoá két giấy tờ');
+    state.logVaultAudit('Mở khoá Két giấy tờ');
     showHubSnackBar(context, 'Đã mở khoá Két giấy tờ.');
   }
 
@@ -239,7 +239,7 @@ class _VaultScreenState extends State<VaultScreen> {
 
     await openFullScreenForm(
       context: context,
-      title: existing == null ? 'Thêm giấy tờ mới' : 'Chỉnh sửa giấy tờ',
+      title: existing == null ? 'Thêm giấy tờ mới' : 'Sửa giấy tờ',
       saveLabel: 'Lưu bảo mật',
       accentColor: AppTheme.accentIndigo,
       deleteLabel: 'Xoá vĩnh viễn giấy tờ này',
@@ -941,7 +941,7 @@ class _VaultScreenState extends State<VaultScreen> {
     if (!state.canManageVaultBreakGlass(AppSpace.family)) {
       showHubSnackBar(
         context,
-        'Chỉ quản trị viên mới được cài đặt mở két khẩn cấp.',
+        'Chỉ quản trị mới được cài đặt mở két khẩn cấp.',
       );
       return;
     }
@@ -985,7 +985,7 @@ class _VaultScreenState extends State<VaultScreen> {
         if (!ok) {
           showHubSnackBar(
             pageCtx,
-            'Chỉ quản trị viên mới được cài đặt mở két khẩn cấp.',
+            'Chỉ quản trị mới được cài đặt mở két khẩn cấp.',
           );
         }
         return ok;
@@ -1390,7 +1390,7 @@ class _VaultScreenState extends State<VaultScreen> {
                     HubHaptics.light();
                     _decryptGen++;
                     _wipeDecryptedBuffers();
-                    state.logVaultAudit('Khoá két giấy tờ');
+                    state.logVaultAudit('Khoá Két giấy tờ');
                     state.lockSecurityNow();
                   },
                 ),
@@ -1431,7 +1431,7 @@ class _VaultScreenState extends State<VaultScreen> {
                             ? 'Đang cấp tạm cho ${grant.grantedToName}'
                             : (canManageBreakGlass
                                 ? 'Đang tắt'
-                                : 'Chỉ quản trị viên được cài đặt'),
+                                : 'Chỉ quản trị được cài đặt'),
                         style: TextStyle(
                           fontSize: HubFontSize.caption,
                           color: AppTheme.muted(context),
@@ -1695,7 +1695,7 @@ class _VaultScreenState extends State<VaultScreen> {
                                 Text(
                                   canAccessVault
                                       ? '${docs.length} giấy tờ'
-                                      : 'Chỉ quản trị viên mở được Két giấy tờ.',
+                                      : 'Chỉ quản trị mở được Két giấy tờ.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: HubFontSize.small,
@@ -1766,7 +1766,7 @@ class _VaultScreenState extends State<VaultScreen> {
                                       ? 'Đang bật cho ${grant.grantedToName}'
                                       : (canManageBreakGlass
                                           ? 'Cần xác thực PIN để cài đặt'
-                                          : 'Chỉ quản trị viên được cài đặt'),
+                                          : 'Chỉ quản trị được cài đặt'),
                                   style: TextStyle(
                                     fontSize: HubFontSize.caption,
                                     color: AppTheme.muted(context),

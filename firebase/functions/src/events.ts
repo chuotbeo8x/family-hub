@@ -803,8 +803,8 @@ async function handleMemberJoined(params: {
     ? 'Thành viên mới vào gia đình'
     : 'Thành viên mới vào dòng họ';
   const body = isFamily
-    ? `${memberName} vừa tham gia gia đình.`
-    : `${memberName} vừa tham gia dòng họ.`;
+    ? `${memberName} vừa vào nhà.`
+    : `${memberName} vừa vào dòng họ.`;
 
   return sendPushToUids(params.db, params.messaging, {
     uids: recipientUids,

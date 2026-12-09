@@ -617,9 +617,9 @@ extension SpaceAccessLevelX on SpaceAccessLevel {
   String labelFor(AppSpace space) {
     switch (this) {
       case SpaceAccessLevel.admin:
-        return space == AppSpace.clan ? 'Quản trị viên số' : 'Quản trị';
+        return space == AppSpace.clan ? 'Quản trị' : 'Quản trị';
       case SpaceAccessLevel.manager:
-        return space == AppSpace.clan ? 'Biên tập viên chi' : 'Đồng quản trị';
+        return space == AppSpace.clan ? 'Phụ trách chi' : 'Đồng quản trị';
       case SpaceAccessLevel.member:
         return space == AppSpace.clan ? 'Thành viên họ' : 'Thành viên';
       case SpaceAccessLevel.viewer:
@@ -1357,7 +1357,7 @@ class SpaceSettings {
               name: 'Nguyễn Khắc Cường',
               relation: 'Bác Cả',
               note: 'Chi 1',
-              role: 'Quản trị viên số',
+              role: 'Quản trị',
               accessLevel: SpaceAccessLevel.admin,
               phone: '0912.345.678',
               province: 'Hải Phòng',

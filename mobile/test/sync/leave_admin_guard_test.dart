@@ -489,13 +489,13 @@ void main() {
       final fpServer = await captureError(
         _FakeFunctionsException(
           code: 'failed-precondition',
-          message: 'Hãy chọn người quản lý thay bạn trước khi rời.',
+          message: 'Hãy chọn người quản trị thay bạn trước khi rời.',
         ),
       );
       expect(fpServer.code, 'failed-precondition');
       expect(
         fpServer.messageVi,
-        'Hãy chọn người quản lý thay bạn trước khi rời.',
+        'Hãy chọn người quản trị thay bạn trước khi rời.',
       );
       expect(cloudErrorMessage(fpServer), fpServer.messageVi);
 
@@ -508,7 +508,7 @@ void main() {
       expect(fpFallback.code, 'failed-precondition');
       expect(
         fpFallback.messageVi,
-        'Hãy chọn người quản lý thay bạn trước khi rời.',
+        'Hãy chọn người quản trị thay bạn trước khi rời.',
       );
 
       final iaServer = await captureError(
@@ -609,7 +609,7 @@ void main() {
               .having(
                 (e) => e.messageVi,
                 'messageVi',
-                'Hãy chọn người quản lý thay bạn trước khi rời.',
+                'Hãy chọn người quản trị thay bạn trước khi rời.',
               ),
         ),
       );
@@ -624,7 +624,7 @@ void main() {
               .having(
                 (e) => e.messageVi,
                 'messageVi',
-                'Hãy chọn người quản lý thay bạn trước khi rời.',
+                'Hãy chọn người quản trị thay bạn trước khi rời.',
               ),
         ),
       );
@@ -679,7 +679,7 @@ void main() {
       await b.dispose();
     });
 
-    test('Yêu cầu 2: trao quyền quản lý rồi rời (Nhà & Họ) giữ không gian kia, Cá nhân, Két, phiên',
+    test('Yêu cầu 2: trao quyền quản trị rồi rời (Nhà & Họ) giữ không gian kia, Cá nhân, Két, phiên',
         () async {
       final clock = _Clock();
       final backend = MemoryBackend(clock: clock.call);
@@ -1491,7 +1491,7 @@ void main() {
       expect(find.widgetWithText(OutlinedButton, 'Rời nhà'), findsOneWidget);
       await _tapText(t, 'Rời nhà');
 
-      expect(find.text('Chọn người quản lý nhà thay bạn'), findsOneWidget);
+      expect(find.text('Chọn người quản trị nhà thay bạn'), findsOneWidget);
       // Ưu tiên member trước senior trong danh sách chọn.
       final yMember = t.getTopLeft(find.text('Bình Thành Viên')).dy;
       final ySenior = t.getTopLeft(find.text('Cụ Cao Tuổi')).dy;
@@ -1500,7 +1500,7 @@ void main() {
       expect(find.text('Cần chăm sóc / Chỉ xem'), findsOneWidget);
 
       // Đóng sheet không chọn -> vẫn ở lại nhà.
-      Navigator.of(t.element(find.text('Chọn người quản lý nhà thay bạn'))).pop();
+      Navigator.of(t.element(find.text('Chọn người quản trị nhà thay bạn'))).pop();
       await _pumpSettle(t);
       expect(a.state.isCloudBound, isTrue);
       expect(a.state.cloudFamilyId, fid);
@@ -1509,14 +1509,14 @@ void main() {
       await _tapText(t, 'Rời nhà');
       await _tapText(t, 'Bình Thành Viên');
       expect(
-        find.text('Trao quyền quản lý cho Bình Thành Viên và rời nhà?'),
+        find.text('Trao quyền quản trị cho Bình Thành Viên và rời nhà?'),
         findsOneWidget,
       );
       await _tapText(t, 'Trao quyền và rời');
       await _pumpSettle(
         t,
         until: () => find
-            .text('Đã trao quyền quản lý cho Bình Thành Viên và rời nhà.')
+            .text('Đã trao quyền quản trị cho Bình Thành Viên và rời nhà.')
             .evaluate()
             .isNotEmpty,
       );
@@ -1537,7 +1537,7 @@ void main() {
 
       expect(find.widgetWithText(OutlinedButton, 'Rời dòng họ'), findsOneWidget);
       await _tapText(t, 'Rời dòng họ');
-      expect(find.text('Chọn người quản lý họ thay bạn'), findsOneWidget);
+      expect(find.text('Chọn người quản trị họ thay bạn'), findsOneWidget);
 
       final yClanMem = t.getTopLeft(find.text('Bình Thành Viên')).dy;
       final yClanViewer = t.getTopLeft(find.text('Cụ Cao Tuổi')).dy;
@@ -1546,7 +1546,7 @@ void main() {
       expect(find.text('Chỉ xem'), findsWidgets);
 
       // Đóng không chọn -> giữ nguyên họ.
-      Navigator.of(t.element(find.text('Chọn người quản lý họ thay bạn'))).pop();
+      Navigator.of(t.element(find.text('Chọn người quản trị họ thay bạn'))).pop();
       await _pumpSettle(t);
       expect(a.state.isClanCloudBound, isTrue);
 
@@ -1554,14 +1554,14 @@ void main() {
       await _tapText(t, 'Rời dòng họ');
       await _tapText(t, 'Bình Thành Viên');
       expect(
-        find.text('Trao quyền quản lý cho Bình Thành Viên và rời dòng họ?'),
+        find.text('Trao quyền quản trị cho Bình Thành Viên và rời dòng họ?'),
         findsOneWidget,
       );
       await _tapText(t, 'Trao quyền và rời');
       await _pumpSettle(
         t,
         until: () => find
-            .text('Đã trao quyền quản lý cho Bình Thành Viên và rời dòng họ.')
+            .text('Đã trao quyền quản trị cho Bình Thành Viên và rời dòng họ.')
             .evaluate()
             .isNotEmpty,
       );
@@ -1768,7 +1768,7 @@ void main() {
 
       await pumpLeavePage(t, a, AppSpace.family);
       await _tapText(t, 'Rời nhà');
-      expect(find.text('Chọn người quản lý nhà thay bạn'), findsNothing);
+      expect(find.text('Chọn người quản trị nhà thay bạn'), findsNothing);
       expect(find.text('Rời nhà?'), findsOneWidget);
       // Hộp thoại đang hỏi người dùng: nút trên trang bị khoá nhưng không
       // quay vòng (chỉ quay khi đang chờ máy chủ).
@@ -1792,7 +1792,7 @@ void main() {
 
       await pumpLeavePage(t, a, AppSpace.clan);
       await _tapText(t, 'Rời dòng họ');
-      expect(find.text('Chọn người quản lý họ thay bạn'), findsNothing);
+      expect(find.text('Chọn người quản trị họ thay bạn'), findsNothing);
       expect(find.text('Rời dòng họ?'), findsOneWidget);
       await t.tap(find.descendant(
         of: find.byType(AlertDialog),
@@ -1892,7 +1892,7 @@ void main() {
       expect(t.takeException(), isNull);
 
       await _tapText(t, 'Rời nhà');
-      expect(find.text('Chọn người quản lý nhà thay bạn'), findsOneWidget);
+      expect(find.text('Chọn người quản trị nhà thay bạn'), findsOneWidget);
       _expectNoEmojiInTree(t);
       expect(t.takeException(), isNull);
       await _tapText(t, 'Cháu Đích Tôn B');
@@ -1907,7 +1907,7 @@ void main() {
       expect(t.takeException(), isNull);
 
       await _tapText(t, 'Rời dòng họ');
-      expect(find.text('Chọn người quản lý họ thay bạn'), findsOneWidget);
+      expect(find.text('Chọn người quản trị họ thay bạn'), findsOneWidget);
       _expectNoEmojiInTree(t);
       expect(t.takeException(), isNull);
       await _tapText(t, 'Cháu Đích Tôn B');
@@ -2327,7 +2327,7 @@ void main() {
     });
 
     testWidgets(
-        'Minor #3 (UI): nút đang là Xoá nhà / Xoá họ nhưng vừa có B vào trên server -> bấm chuyển thẳng sang Chọn người quản lý thay',
+        'Minor #3 (UI): nút đang là Xoá nhà / Xoá họ nhưng vừa có B vào trên server -> bấm chuyển thẳng sang Chọn người quản trị thay',
         (t) async {
       await t.binding.setSurfaceSize(const Size(800, 1600));
       addTearDown(() => t.binding.setSurfaceSize(null));
@@ -2369,7 +2369,7 @@ void main() {
 
       await _tapText(t, 'Xoá nhà');
       expect(find.text('Xoá nhà?'), findsNothing);
-      expect(find.text('Chọn người quản lý nhà thay bạn'), findsOneWidget);
+      expect(find.text('Chọn người quản trị nhà thay bạn'), findsOneWidget);
       await _tapText(t, 'Thành Viên B');
       await _tapText(t, 'Trao quyền và rời');
       await _pumpSettle(t, until: () => !a.state.isCloudBound);
@@ -2385,7 +2385,7 @@ void main() {
 
       await _tapText(t, 'Xoá họ');
       expect(find.text('Xoá họ?'), findsNothing);
-      expect(find.text('Chọn người quản lý họ thay bạn'), findsOneWidget);
+      expect(find.text('Chọn người quản trị họ thay bạn'), findsOneWidget);
       await _tapText(t, 'Thành Viên B');
       await _tapText(t, 'Trao quyền và rời');
       await _pumpSettle(t, until: () => !a.state.isClanCloudBound);

@@ -397,7 +397,7 @@ class HeritageModuleView extends StatefulWidget {
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Viết bài Nếp Nhà mới' : 'Chỉnh sửa bài viết',
+      title: existing == null ? 'Viết bài Nếp Nhà mới' : 'Sửa bài viết',
       saveLabel: 'Lưu bài',
       accentColor: AppTheme.primaryAmberDark,
       deleteLabel: 'Xoá bài viết này',
@@ -1133,7 +1133,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                 ),
               if (canEdit)
                 IconButton(
-                  tooltip: 'Chỉnh sửa',
+                  tooltip: 'Sửa',
                   icon: const Icon(Icons.edit_outlined),
                   onPressed: () => HeritageModuleView.openArticleEditor(
                     context,
@@ -1263,7 +1263,7 @@ class _HeritageArticleReaderBodyState extends State<HeritageArticleReaderBody> {
                     ),
                   if (canEdit)
                     IconButton(
-                      tooltip: 'Chỉnh sửa',
+                      tooltip: 'Sửa',
                       icon: const Icon(Icons.edit_outlined),
                       onPressed: () => HeritageModuleView.openArticleEditor(
                         context,

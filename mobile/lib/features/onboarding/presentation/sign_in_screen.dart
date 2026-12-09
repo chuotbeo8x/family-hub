@@ -124,7 +124,7 @@ Future<void> openJoinWithCode(
           title: 'Mã mời',
           children: [
             Text(
-              'Nhập mã 6 ký tự người nhà gửi cho bạn.',
+              'Nhập mã 6 ký tự người thân gửi cho bạn.',
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 color: AppTheme.muted(pageCtx),

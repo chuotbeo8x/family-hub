@@ -87,7 +87,7 @@ class _TombJourneyScreenState extends State<TombJourneyScreen> {
           ? const HubEmptyState(
               icon: Icons.place_outlined,
               title: 'Chưa có mộ phần nào',
-              subtitle: 'Ghi nơi an nghỉ trong hồ sơ người đã mất trên gia phả.',
+              subtitle: 'Ghi nơi an nghỉ trong hồ sơ người đã khuất trên gia phả.',
             )
           : ListView(
               physics: AppTheme.scrollPhysics,

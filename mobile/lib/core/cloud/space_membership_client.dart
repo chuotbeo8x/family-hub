@@ -178,7 +178,7 @@ class CloudFunctionsMembershipClient implements SpaceMembershipClient {
             msg.toLowerCase() != 'failed precondition' &&
             msg.contains(' ');
         return MembershipCallFailureException(
-          usable ? msg : 'Hãy chọn người quản lý thay bạn trước khi rời.',
+          usable ? msg : 'Hãy chọn người quản trị thay bạn trước khi rời.',
           code: e.code,
         );
       default:
@@ -281,12 +281,12 @@ const _familyMeta = _SpaceMeta(
   pointerField: 'familyId',
   otherPointerField: 'clanId',
   defaultName: 'Gia đình',
-  invalidIdMessage: 'Mã gia đình không hợp lệ.',
+  invalidIdMessage: 'Mã mời không hợp lệ.',
   soleMemberLeaveMessage:
       'Chỉ còn mình bạn trong nhà. Hãy dùng chức năng Xoá nhà.',
-  onlyAdminDeleteMessage: 'Chỉ quản trị viên mới được xoá nhà.',
+  onlyAdminDeleteMessage: 'Chỉ quản trị mới được xoá nhà.',
   otherMembersDeleteMessage:
-      'Nhà vẫn còn thành viên khác. Hãy trao quyền quản lý rồi rời nhà.',
+      'Nhà vẫn còn thành viên khác. Hãy trao quyền quản trị rồi rời nhà.',
   confirmNameMismatchMessage: 'Tên nhà xác nhận chưa khớp.',
   invalidSuccessorMemberMessage:
       'Người được chọn không phải là thành viên trong nhà.',
@@ -303,9 +303,9 @@ const _clanMeta = _SpaceMeta(
   invalidIdMessage: 'Mã dòng họ không hợp lệ.',
   soleMemberLeaveMessage:
       'Chỉ còn mình bạn trong họ. Hãy dùng chức năng Xoá họ.',
-  onlyAdminDeleteMessage: 'Chỉ quản trị viên mới được xoá họ.',
+  onlyAdminDeleteMessage: 'Chỉ quản trị mới được xoá họ.',
   otherMembersDeleteMessage:
-      'Họ vẫn còn thành viên khác. Hãy trao quyền quản lý rồi rời họ.',
+      'Họ vẫn còn thành viên khác. Hãy trao quyền quản trị rồi rời họ.',
   confirmNameMismatchMessage: 'Tên dòng họ xác nhận chưa khớp.',
   invalidSuccessorMemberMessage:
       'Người được chọn không phải là thành viên trong họ.',
@@ -439,7 +439,7 @@ class MemorySpaceMembershipClient implements SpaceMembershipClient {
 
     if (callerLevel != 'admin' && hasSuccessor) {
       throw const MembershipCallFailureException(
-        'Chỉ quản trị viên mới được trao quyền quản lý.',
+        'Chỉ quản trị mới được trao quyền quản trị.',
         code: 'permission-denied',
       );
     }
@@ -462,7 +462,7 @@ class MemorySpaceMembershipClient implements SpaceMembershipClient {
     if (callerLevel == 'admin' && otherAdmins.isEmpty) {
       if (!hasSuccessor) {
         throw const MembershipCallFailureException(
-          'Hãy chọn người quản lý thay bạn trước khi rời.',
+          'Hãy chọn người quản trị thay bạn trước khi rời.',
           code: 'failed-precondition',
         );
       }
@@ -493,7 +493,7 @@ class MemorySpaceMembershipClient implements SpaceMembershipClient {
           cleanSuccessor == uid ||
           !members.containsKey(cleanSuccessor)) {
         throw const MembershipCallFailureException(
-          'Người được chọn quản lý thay không tồn tại trong nhóm.',
+          'Người được chọn quản trị thay không tồn tại trong nhóm.',
           code: 'invalid-argument',
         );
       }

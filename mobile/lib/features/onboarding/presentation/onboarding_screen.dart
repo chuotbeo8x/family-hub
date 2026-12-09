@@ -903,7 +903,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           icon: Icons.vpn_key_rounded,
           color: AppTheme.primaryEmerald,
           title: 'Tôi có mã mời',
-          subtitle: 'Người nhà gửi mã 6 ký tự.',
+          subtitle: 'Người thân gửi mã 6 ký tự.',
           onTap: _openEnterCode,
         ),
         const SizedBox(height: HubSpacing.sm),
@@ -911,7 +911,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           icon: Icons.person_rounded,
           color: AppTheme.primaryEmerald,
           title: 'Dùng một mình trước',
-          subtitle: 'Mời người nhà sau cũng được.',
+          subtitle: 'Mời người thân sau cũng được.',
           onTap: () {
             HubHaptics.selection();
             _chooseSolo();
@@ -1018,7 +1018,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       header: _stepHeader(
         context,
         title: 'Mời người thân',
-        subtitle: 'Gửi mã cho người nhà để họ vào cùng nhà.',
+        subtitle: 'Gửi mã cho người thân để họ vào cùng nhà.',
       ),
       children: [
         const FamilyInviteSection(embedded: true),
@@ -1051,7 +1051,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       header: _stepHeader(
         context,
         title: 'Nhập mã mời',
-        subtitle: 'Người nhà gửi cho bạn mã 6 ký tự.',
+        subtitle: 'Người thân gửi cho bạn mã 6 ký tự.',
         onBack: () => _go(OnboardingStep.choose),
       ),
       children: [

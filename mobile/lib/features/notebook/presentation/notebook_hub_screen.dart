@@ -281,7 +281,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     ];
     groups.add(_GroupModuleCardData(
       title: financeChildren.length == 1
-          ? (space == AppSpace.clan ? 'Quỹ dòng họ' : 'Thu chi')
+          ? (space == AppSpace.clan ? 'Quỹ họ' : 'Thu chi')
           : 'Tài chính',
       primaryMetric: space == AppSpace.personal
           ? 'Chi ${state.maskMoney(_shortMoney(spaceExpenseTotal))}'
@@ -2451,7 +2451,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Thêm ghi chú mới' : 'Chỉnh sửa ghi chú',
+      title: existing == null ? 'Thêm ghi chú mới' : 'Sửa ghi chú',
       saveLabel: 'Lưu ghi chú',
       accentColor: AppTheme.accentViolet,
       deleteLabel: 'Xoá ghi chú này',

@@ -253,7 +253,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     ),
                     StatusPill(
                       label: item.spaceOwner == AppSpace.clan
-                          ? 'Quỹ dòng họ'
+                          ? 'Quỹ họ'
                           : (item.isShared
                               ? 'Quỹ chung Gia đình'
                               : 'Chỉ riêng Sổ Cá nhân'),
@@ -301,7 +301,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.edit_outlined, size: 18),
-                          label: hubButtonLabel('Chỉnh sửa'),
+                          label: hubButtonLabel('Sửa'),
                           onPressed: () {
                             Navigator.pop(ctx);
                             _showExpenseEditorDialog(state, existing: item);
@@ -362,7 +362,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Thêm thu / chi' : 'Chỉnh sửa giao dịch',
+      title: existing == null ? 'Thêm thu / chi' : 'Sửa giao dịch',
       accentColor: AppTheme.primaryEmeraldDark,
       deleteLabel: existing != null ? 'Xoá giao dịch này' : null,
       onDelete:
@@ -1112,7 +1112,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
         ? Icons.savings_rounded
         : (item.isShared ? Icons.groups_rounded : Icons.lock_person_rounded);
     final scopeLabel = item.spaceOwner == AppSpace.clan
-        ? 'Quỹ dòng họ'
+        ? 'Quỹ họ'
         : (item.isShared ? 'Quỹ chung Gia đình' : 'Chỉ riêng Sổ Cá nhân');
 
     return SoftSurfaceCard(
@@ -1323,7 +1323,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
         final spentRatio = budget <= 0 ? 0.0 : (spent / budget).clamp(0.0, 1.0);
         final spentPercent = (spentRatio * 100).round();
         final cardHeader = space == AppSpace.clan
-            ? 'QUỸ DÒNG HỌ'
+            ? 'QUỸ HỌ'
             : (space == AppSpace.family
                 ? 'QUỸ CHUNG GIA ĐÌNH'
                 : 'SỔ THU CHI CÁ NHÂN');
@@ -1361,7 +1361,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       const SizedBox(width: HubSpacing.xs),
                       Expanded(
                         child: Text(
-                          'Chỉ quản trị viên hoặc thủ quỹ được thêm, sửa thu chi.',
+                          'Chỉ quản trị hoặc thủ quỹ được thêm, sửa thu chi.',
                           style: TextStyle(
                             fontSize: HubFontSize.caption,
                             fontWeight: FontWeight.w600,

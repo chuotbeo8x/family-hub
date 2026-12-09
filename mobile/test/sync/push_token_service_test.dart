@@ -1515,7 +1515,7 @@ void main() {
         ),
       );
       await _settle(t);
-      await _tapText(t, 'Khởi tạo dòng họ mới');
+      await _tapText(t, 'Tạo dòng họ mới');
       await t.enterText(
         find.widgetWithText(TextField, 'Tên dòng họ'),
         'Họ Tư',

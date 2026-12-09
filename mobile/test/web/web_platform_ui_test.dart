@@ -409,7 +409,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Nhắc uống thuốc đúng giờ'), findsNothing);
-        expect(find.text('Gom nhắc nhở thành một bản tin'), findsNothing);
+        expect(find.text('Gom các nhắc thành một bản tin'), findsNothing);
         expect(find.text('Gửi thử thông báo'), findsNothing);
         await tester.scrollUntilVisible(
           find.text('Chuông nhắc giờ trên máy chỉ dùng trên điện thoại.'),

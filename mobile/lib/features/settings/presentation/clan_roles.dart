@@ -45,7 +45,7 @@ class ClanDutiesSection extends StatelessWidget {
       iconColor: AppTheme.primaryEmerald,
       title: d.label,
       subtitle: holders.isEmpty
-          ? 'Chưa có ai, quản trị viên làm thay'
+          ? 'Chưa có ai, quản trị làm thay'
           : holders.map((m) => m.name).join(', '),
       trailing: const Icon(Icons.chevron_right_rounded, size: 20, color: AppTheme.inkMuted),
       onTap: () => showClanDutySheet(context, state, d),
@@ -63,7 +63,7 @@ class ClanDutyHoldersLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final holders = state.clanDutyHolders(duty);
     final names = holders.isEmpty
-        ? 'chưa giao, quản trị viên làm thay'
+        ? 'chưa giao, quản trị làm thay'
         : holders.map((m) => m.name).join(', ');
     return Row(
       children: [
@@ -181,7 +181,7 @@ Future<void> showClanDutySheet(BuildContext context, FamilyHubState state, ClanD
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
                   child: Text(
-                    'Chưa có ai giữ nhiệm vụ này. Quản trị viên làm thay.',
+                    'Chưa có ai giữ nhiệm vụ này. Quản trị làm thay.',
                     style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
                   ),
                 ),
@@ -235,7 +235,7 @@ Future<void> showClanDutySheet(BuildContext context, FamilyHubState state, ClanD
               ] else ...[
                 const SizedBox(height: HubSpacing.sm),
                 Text(
-                  'Chỉ quản trị viên được giao nhiệm vụ.',
+                  'Chỉ quản trị được giao nhiệm vụ.',
                   style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(ctx)),
                 ),
               ],
@@ -342,7 +342,7 @@ Future<void> showWhoCanDoWhat(BuildContext context) {
           block(d.icon, AppTheme.primaryEmerald, d.label, d.rights),
         const SizedBox(height: HubSpacing.xs),
         Text(
-          'Nhiệm vụ chưa có ai giữ thì quản trị viên làm thay. Chỉ quản trị viên được đổi cấp quyền và giao nhiệm vụ.',
+          'Nhiệm vụ chưa có ai giữ thì quản trị làm thay. Chỉ quản trị được đổi cấp quyền và giao nhiệm vụ.',
           style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(ctx)),
         ),
       ];

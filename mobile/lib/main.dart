@@ -1072,7 +1072,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text('Dòng họ', style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.body, color: AppTheme.ink(ctx))),
-                            Text('Chưa tham gia. Nhập mã mời hoặc khởi tạo.', style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(ctx))),
+                            Text('Chưa vào dòng họ nào. Nhập mã mời hoặc tạo mới.', style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(ctx))),
                           ],
                         ),
                       ),

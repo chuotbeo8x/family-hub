@@ -42,8 +42,8 @@ void main() {
           home: const Scaffold(body: ClanStartPanel()),
         ),
       ));
-      expect(find.text('Tham gia dòng họ đã có'), findsOneWidget);
-      expect(find.text('Khởi tạo dòng họ mới'), findsOneWidget);
+      expect(find.text('Vào dòng họ đã có'), findsOneWidget);
+      expect(find.text('Tạo dòng họ mới'), findsOneWidget);
     });
   });
 
@@ -56,7 +56,7 @@ void main() {
       final me = s.spaceSettings(AppSpace.clan).members.single;
       expect(me.accessLevel, SpaceAccessLevel.admin);
       expect(me.role, isNot(contains('Trưởng họ')));
-      expect(SpaceAccessLevel.admin.labelFor(AppSpace.clan), 'Quản trị viên số');
+      expect(SpaceAccessLevel.admin.labelFor(AppSpace.clan), 'Quản trị');
       expect(s.clanHeadDisplayName, isEmpty);
       expect(s.spaceSettings(AppSpace.clan).clanSide, 'noi');
     });

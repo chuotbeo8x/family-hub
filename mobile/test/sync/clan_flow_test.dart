@@ -326,7 +326,7 @@ void main() {
     expect(serverClan, isNotNull);
     expect(serverClan!['name'], 'Họ Lê làng Đông');
     expect(find.text('Họ Lê làng Đông'), findsWidgets);
-    expect(find.text('Quản trị viên số'), findsWidgets);
+    expect(find.text('Quản trị'), findsWidgets);
     expect(find.textContaining('Đã đồng bộ'), findsOneWidget);
     expect(find.text('Tạo mã mời họ'), findsOneWidget);
     // Nút Xoá họ không còn trong ClanCloudSection, chỉ ở trang riêng.
@@ -336,7 +336,7 @@ void main() {
   });
 
   testWidgets(
-      '2. ClanStartPanel "Khởi tạo dòng họ mới" khi đã đăng nhập đẩy lên máy chủ luôn',
+      '2. ClanStartPanel "Tạo dòng họ mới" khi đã đăng nhập đẩy lên máy chủ luôn',
       (t) async {
     final clock = _Clock();
     final backend = MemoryBackend(clock: clock.call);
@@ -351,7 +351,7 @@ void main() {
     expect(find.text('Lập dòng họ trên máy chủ'), findsNothing);
     expect(find.text('Vào họ bằng mã mời'), findsOneWidget);
 
-    await _tapText(t, 'Khởi tạo dòng họ mới');
+    await _tapText(t, 'Tạo dòng họ mới');
     await t.enterText(
       find.widgetWithText(TextField, 'Tên dòng họ'),
       'Họ Nguyễn Hữu',
@@ -536,7 +536,7 @@ void main() {
     await _settle(t);
 
     await _pumpSettingsClanTab(t, mgr);
-    expect(find.text('Biên tập viên chi'), findsWidgets);
+    expect(find.text('Phụ trách chi'), findsWidgets);
     expect(find.text('Tạo mã mời họ'), findsOneWidget);
     await _tapText(t, 'Tạo mã mời họ');
     expect(find.byKey(const ValueKey('clan_invite_code')), findsOneWidget);
@@ -618,7 +618,7 @@ void main() {
     expect(b.state.cloudFamilyId, fid);
     expect(b.state.tasks.map((x) => x.id), ['t_fam_keep']);
     expect(b.state.sharedNotes.map((n) => n.title), ['Ghi chú cá nhân']);
-    expect(find.text('Bạn chưa tham gia dòng họ nào.'), findsOneWidget);
+    expect(find.text('Bạn chưa vào dòng họ nào.'), findsOneWidget);
     await _scrollSettingsToEnd(t);
     expect(find.text('Rời hoặc xoá dòng họ'), findsNothing);
     expect(await _await(t, b.remote.getDoc('clans/$cid/members', ub.uid)), isNull);
@@ -796,11 +796,11 @@ void main() {
       ),
     );
     await _settle(t);
-    await _tapText(t, 'Tham gia dòng họ đã có');
+    await _tapText(t, 'Vào dòng họ đã có');
     expect(find.text('Thoát dùng thử?'), findsOneWidget);
     await _tapText(t, 'Huỷ');
 
-    await _tapText(t, 'Khởi tạo dòng họ mới');
+    await _tapText(t, 'Tạo dòng họ mới');
     expect(find.text('Thoát dùng thử?'), findsOneWidget);
     await _tapText(t, 'Huỷ');
 
@@ -892,9 +892,9 @@ void main() {
       ),
     );
     await _settle(t);
-    await _tapText(t, 'Tham gia dòng họ đã có');
+    await _tapText(t, 'Vào dòng họ đã có');
     await t.enterText(find.widgetWithText(TextField, 'Mã mời'), cloudCode);
-    await _tapText(t, 'Xác nhận gia nhập');
+    await _tapText(t, 'Vào nhóm');
     // Tự mở đăng nhập khi chưa đăng nhập
     await _tapText(t, 'Tiếp tục với Google');
     expect(b.state.isClanCloudBound, isTrue);
@@ -930,7 +930,7 @@ void main() {
       find.widgetWithText(TextField, 'Mã mời'),
       localInvite.code,
     );
-    await _tapText(t, 'Xác nhận gia nhập');
+    await _tapText(t, 'Vào nhóm');
     expect(local.state.spaceSettings(AppSpace.clan).members, isNotEmpty);
     expect(local.state.isClanCloudBound, isFalse);
   });
@@ -1012,7 +1012,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(levelPicker);
     await _settle(t);
-    await _tapText(t, 'Biên tập viên chi');
+    await _tapText(t, 'Phụ trách chi');
     await t.enterText(
       find.widgetWithText(TextField, 'Chi phụ trách'),
       'Chi 2',
@@ -1308,7 +1308,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(levelPicker);
     await _settle(t);
-    await _tapText(t, 'Biên tập viên chi');
+    await _tapText(t, 'Phụ trách chi');
     await _tapText(t, 'Lưu');
 
     final serverB = await _await(t, a.remote.getDoc('clans/$cid/members', ub.uid));
@@ -1418,7 +1418,7 @@ void main() {
     await _settle(t);
     await _tapText(t, 'Mở nhập mã');
     await t.enterText(find.widgetWithText(TextField, 'Mã mời'), clanCode);
-    await _tapText(t, 'Xác nhận gia nhập');
+    await _tapText(t, 'Vào nhóm');
 
     // Nhập tài khoản khác -> bị reSignInExpiredSession chặn, không gia nhập họ với uid lạ.
     await t.enterText(
@@ -1434,7 +1434,7 @@ void main() {
     expect(b.auth.currentUser, isNull);
 
     // Bấm Xác nhận gia nhập lần nữa và đăng nhập đúng tài khoản Google ban đầu -> vào họ thành công.
-    await _tapText(t, 'Xác nhận gia nhập');
+    await _tapText(t, 'Vào nhóm');
     await _tapText(t, 'Tiếp tục với Google');
     expect(b.state.isClanCloudBound, isTrue);
     expect(b.state.cloudClanId, clanId);
@@ -1469,12 +1469,12 @@ void main() {
       ),
     );
     await _settle(t);
-    await _tapText(t, 'Tham gia dòng họ đã có');
+    await _tapText(t, 'Vào dòng họ đã có');
     await t.enterText(find.widgetWithText(TextField, 'Mã mời'), 'CLAN12');
 
     final pendingSheet = Completer<ClanInviteRedeemResponse>();
     scripted.onRedeemClan = () => pendingSheet.future;
-    await t.tap(find.text('Xác nhận gia nhập').last);
+    await t.tap(find.text('Vào nhóm').last);
     await t.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 

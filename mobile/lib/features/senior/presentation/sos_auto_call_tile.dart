@@ -77,7 +77,7 @@ class _SosAutoCallTileState extends State<SosAutoCallTile>
           ? 'Đếm ngược xong là máy tự gọi, không phải bấm thêm.'
           : _blocked
               ? 'Máy đã chặn quyền gọi. Bấm Mở cài đặt, chọn Quyền, rồi bật Điện thoại.'
-              : 'Hiện máy chỉ mở sẵn số, người dùng phải tự bấm nút gọi.'),
+              : 'Hiện máy chỉ mở sẵn số, bạn phải tự bấm nút gọi.'),
       trailing: on
           ? null
           : OutlinedButton(
