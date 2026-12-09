@@ -617,9 +617,9 @@ extension SpaceAccessLevelX on SpaceAccessLevel {
   String labelFor(AppSpace space) {
     switch (this) {
       case SpaceAccessLevel.admin:
-        return space == AppSpace.clan ? 'Quản trị viên số' : 'Quản trị';
+        return space == AppSpace.clan ? 'Quản trị' : 'Quản trị';
       case SpaceAccessLevel.manager:
-        return space == AppSpace.clan ? 'Biên tập viên chi' : 'Đồng quản trị';
+        return space == AppSpace.clan ? 'Phụ trách chi' : 'Đồng quản trị';
       case SpaceAccessLevel.member:
         return space == AppSpace.clan ? 'Thành viên họ' : 'Thành viên';
       case SpaceAccessLevel.viewer:
@@ -1136,7 +1136,7 @@ class SpaceSettings {
         AppSpace.personal: const SpaceSettings(
           space: AppSpace.personal,
           name: 'Sổ Cá Nhân',
-          subtitle: 'Thu chi riêng, sức khỏe, giấy tờ cá nhân',
+          subtitle: 'Thu chi riêng, sức khoẻ, giấy tờ cá nhân',
           accentColorValue: 0xFF059669,
           monthlyBudget: 0,
           billingCutoffDay: 1,
@@ -1217,7 +1217,7 @@ class SpaceSettings {
         AppSpace.personal: const SpaceSettings(
           space: AppSpace.personal,
           name: 'Sổ Cá Nhân',
-          subtitle: 'Thu chi riêng, sức khỏe, giấy tờ cá nhân',
+          subtitle: 'Thu chi riêng, sức khoẻ, giấy tờ cá nhân',
           accentColorValue: 0xFF059669,
           monthlyBudget: 8000000,
           billingCutoffDay: 1,
@@ -1357,7 +1357,7 @@ class SpaceSettings {
               name: 'Nguyễn Khắc Cường',
               relation: 'Bác Cả',
               note: 'Chi 1',
-              role: 'Quản trị viên số',
+              role: 'Quản trị',
               accessLevel: SpaceAccessLevel.admin,
               phone: '0912.345.678',
               province: 'Hải Phòng',
@@ -1440,7 +1440,7 @@ extension CalendarSourceTypeX on CalendarSourceType {
       case CalendarSourceType.finance:
         return 'Tài chính';
       case CalendarSourceType.health:
-        return 'Sức khỏe';
+        return 'Sức khoẻ';
       case CalendarSourceType.education:
         return 'Học tập';
       case CalendarSourceType.vehicle:

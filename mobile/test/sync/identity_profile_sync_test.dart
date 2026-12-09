@@ -637,8 +637,8 @@ void main() {
     await _pumpSettle(t);
 
     // Không xoá mình và không đổi được quyền
-    expect(find.text('Xóa thành viên này'), findsNothing);
-    expect(find.text('Chỉ quản trị viên được đổi cấp quyền và giao nhiệm vụ.'),
+    expect(find.text('Xoá thành viên này'), findsNothing);
+    expect(find.text('Chỉ quản trị được đổi cấp quyền và giao nhiệm vụ.'),
         findsOneWidget);
 
     final levelField = t.widget<HubSelectField<SpaceAccessLevel>>(

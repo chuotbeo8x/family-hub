@@ -1112,10 +1112,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Chỉ quản trị viên mới được cài đặt mở két khẩn cấp.'),
+        find.text('Chỉ quản trị mới được cài đặt mở két khẩn cấp.'),
         findsOneWidget,
       );
-      expect(find.text('Ủy quyền khẩn cấp'), findsNothing);
+      expect(find.text('Uỷ quyền khẩn cấp'), findsNothing);
       expect(state.isSecuritySessionUnlocked, isFalse);
       expect(state.emergencyGrant.active, isFalse);
       expect(state.canAccessSharedVault(AppSpace.family), isFalse);
@@ -1140,15 +1140,15 @@ void main() {
       state.lockSecurityNow();
       await tester.pumpAndSettle();
       expect(state.canManageVaultBreakGlass(), isTrue);
-      expect(find.text('Xác thực'), findsOneWidget);
+      expect(find.text('Cần PIN'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Mở két khẩn cấp'));
       await tester.tap(find.text('Mở két khẩn cấp'));
       await tester.pumpAndSettle();
 
       // Phải yêu cầu xác thực PIN, không mở thẳng form Ủy quyền khẩn cấp
-      expect(find.text('Ủy quyền khẩn cấp'), findsNothing);
-      expect(find.text('Xác thực mở két khẩn cấp'), findsOneWidget);
+      expect(find.text('Uỷ quyền khẩn cấp'), findsNothing);
+      expect(find.text('Xác nhận mở két khẩn cấp'), findsOneWidget);
       expect(find.text('Mã PIN ứng dụng (4–6 số)'), findsOneWidget);
 
       // Nhập sai PIN -> vẫn khoá
@@ -1156,13 +1156,13 @@ void main() {
       await tester.tap(find.text('Xác nhận'));
       await tester.pumpAndSettle();
       expect(find.text('Mã PIN ứng dụng chưa chính xác.'), findsOneWidget);
-      expect(find.text('Ủy quyền khẩn cấp'), findsNothing);
+      expect(find.text('Uỷ quyền khẩn cấp'), findsNothing);
       expect(state.isSecuritySessionUnlocked, isFalse);
 
       // Huỷ xác thực -> Két vẫn khoá hoàn toàn
       await tester.tap(find.text('Huỷ'));
       await tester.pumpAndSettle();
-      expect(find.text('Ủy quyền khẩn cấp'), findsNothing);
+      expect(find.text('Uỷ quyền khẩn cấp'), findsNothing);
       expect(state.isSecuritySessionUnlocked, isFalse);
       expect(state.emergencyGrant.active, isFalse);
 
@@ -1367,7 +1367,7 @@ void main() {
     });
 
     testWidgets(
-        'VaultScreen chỉ hiện thẻ Mở két khẩn cấp ở AppSpace.family và ẩn mũi tên/vô hiệu khi người được ủy quyền khẩn cấp mở Két',
+        'VaultScreen chỉ hiện thẻ Mở két khẩn cấp ở AppSpace.family và ẩn mũi tên/vô hiệu khi người được uỷ quyền khẩn cấp mở Két',
         (WidgetTester tester) async {
       final state = FamilyHubState.sample();
       state.updateAppPin('2468');
@@ -1432,7 +1432,7 @@ void main() {
       expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
       await tester.tap(find.text('Mở két khẩn cấp'));
       await tester.pumpAndSettle();
-      expect(find.text('Ủy quyền khẩn cấp'), findsNothing);
+      expect(find.text('Uỷ quyền khẩn cấp'), findsNothing);
     });
 
     test(
@@ -1742,7 +1742,7 @@ void main() {
     });
 
     testWidgets(
-        'SettingsScreen ẩn mục & form ủy quyền mở Két với thành viên thường và isPreviewingOtherMember, vẫn hiện cho quản trị viên Gia đình',
+        'SettingsScreen ẩn mục & form uỷ quyền mở Két với thành viên thường và isPreviewingOtherMember, vẫn hiện cho quản trị Gia đình',
         (WidgetTester tester) async {
       Future<void> scrollToSosAndOpen(FamilyHubState state) async {
         await tester.pumpWidget(
@@ -1786,16 +1786,16 @@ void main() {
       await scrollToSosAndOpen(memberState);
       expect(find.text('SOS'), findsOneWidget);
       expect(
-        find.text('Người thân được ủy quyền mở Két giấy tờ'),
+        find.text('Người thân được uỷ quyền mở Két giấy tờ'),
         findsNothing,
       );
 
       await tester.tap(find.text('SOS'));
       await tester.pumpAndSettle();
       expect(find.text('Thông tin khẩn cấp'), findsOneWidget);
-      expect(find.text('Khẩn cấp & Ủy quyền Két'), findsNothing);
+      expect(find.text('Khẩn cấp & Uỷ quyền Két'), findsNothing);
       expect(
-        find.text('Ủy quyền mở Két giấy tờ khi khẩn cấp'),
+        find.text('Uỷ quyền mở Két giấy tờ khi khẩn cấp'),
         findsNothing,
       );
 
@@ -1812,15 +1812,15 @@ void main() {
 
       await scrollToSosAndOpen(previewState);
       expect(
-        find.text('Người thân được ủy quyền mở Két giấy tờ'),
+        find.text('Người thân được uỷ quyền mở Két giấy tờ'),
         findsNothing,
       );
       await tester.tap(find.text('SOS'));
       await tester.pumpAndSettle();
       expect(find.text('Thông tin khẩn cấp'), findsOneWidget);
-      expect(find.text('Khẩn cấp & Ủy quyền Két'), findsNothing);
+      expect(find.text('Khẩn cấp & Uỷ quyền Két'), findsNothing);
       expect(
-        find.text('Ủy quyền mở Két giấy tờ khi khẩn cấp'),
+        find.text('Uỷ quyền mở Két giấy tờ khi khẩn cấp'),
         findsNothing,
       );
       await tester.tap(find.text('Lưu'));
@@ -1859,14 +1859,14 @@ void main() {
 
       await scrollToSosAndOpen(adminState);
       expect(
-        find.text('Người thân được ủy quyền mở Két giấy tờ'),
+        find.text('Người thân được uỷ quyền mở Két giấy tờ'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Người thân được ủy quyền mở Két giấy tờ'));
+      await tester.tap(find.text('Người thân được uỷ quyền mở Két giấy tờ'));
       await tester.pumpAndSettle();
-      expect(find.text('Khẩn cấp & Ủy quyền Két'), findsOneWidget);
+      expect(find.text('Khẩn cấp & Uỷ quyền Két'), findsOneWidget);
       expect(
-        find.text('Ủy quyền mở Két giấy tờ khi khẩn cấp'),
+        find.text('Uỷ quyền mở Két giấy tờ khi khẩn cấp'),
         findsOneWidget,
       );
       await tester.ensureVisible(find.text('24 giờ'));
@@ -1935,7 +1935,7 @@ void main() {
       expect(find.text('Thu hồi'), findsOneWidget);
 
       // Bấm vào dòng cảnh báo chuyển sang tab Cần duyệt và thấy thẻ thu hồi
-      await tester.tap(find.text('Cảnh báo: Ủy quyền mở Két khẩn cấp đang bật'));
+      await tester.tap(find.text('Cảnh báo: Uỷ quyền mở Két khẩn cấp đang bật'));
       await tester.pumpAndSettle();
       expect(find.text('Đang cho người thân mở Két'), findsOneWidget);
       expect(find.text('Thu hồi quyền mở két ngay'), findsOneWidget);
@@ -2006,7 +2006,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Cảnh báo: Ủy quyền mở Két khẩn cấp đang bật'),
+        find.text('Cảnh báo: Uỷ quyền mở Két khẩn cấp đang bật'),
         findsOneWidget,
       );
       expect(find.text('Thu hồi'), findsNothing);
@@ -2014,7 +2014,7 @@ void main() {
       expect(find.text('Cần duyệt (1)'), findsNothing);
 
       // Bấm vào dòng cảnh báo ở tab Thông báo không được chuyển sang tab Cần duyệt
-      await tester.tap(find.text('Cảnh báo: Ủy quyền mở Két khẩn cấp đang bật'));
+      await tester.tap(find.text('Cảnh báo: Uỷ quyền mở Két khẩn cấp đang bật'));
       await tester.pumpAndSettle();
       expect(find.text('Đang cho người thân mở Két'), findsNothing);
 
@@ -2087,7 +2087,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tester.tap(find.text('Cảnh báo: Ủy quyền mở Két khẩn cấp đang bật'));
+      await tester.tap(find.text('Cảnh báo: Uỷ quyền mở Két khẩn cấp đang bật'));
       await tester.pumpAndSettle();
       expect(find.text('Đang cho người thân mở Két'), findsNothing);
 
@@ -2133,7 +2133,7 @@ void main() {
       await tester.tap(find.text('Thu hồi'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Chỉ quản trị viên mới được thu hồi mở két khẩn cấp.'),
+        find.text('Chỉ quản trị mới được thu hồi mở két khẩn cấp.'),
         findsOneWidget,
       );
       expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
@@ -2147,7 +2147,7 @@ void main() {
       await tester.tap(find.text('Thu hồi quyền mở két ngay'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Chỉ quản trị viên mới được thu hồi mở két khẩn cấp.'),
+        find.text('Chỉ quản trị mới được thu hồi mở két khẩn cấp.'),
         findsOneWidget,
       );
       expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
@@ -2327,20 +2327,20 @@ void main() {
       final afterFailDoc = state.vaultDocs.firstWhere((d) => d.id == docId);
       expect(afterFailDoc.encryptedFilePath, oldCover.encryptedFilePath);
       expect(afterFailDoc.pagePaths, [oldPage.encryptedFilePath]);
-      expect(find.text('Chỉnh sửa giấy tờ'), findsOneWidget);
+      expect(find.text('Sửa giấy tờ'), findsOneWidget);
       expect(
         find.text('Không thể đọc hoặc mã hoá ảnh mới. Giữ nguyên ảnh cũ.'),
         findsOneWidget,
       );
 
       // Xoá SnackBar đang che nút Lưu bảo mật ở đáy màn hình rồi lưu lại thành công -> mã hoá đủ 2 ảnh mới rồi mới xoá 2 ảnh cũ.
-      ScaffoldMessenger.of(tester.element(find.text('Chỉnh sửa giấy tờ')))
+      ScaffoldMessenger.of(tester.element(find.text('Sửa giấy tờ')))
           .clearSnackBars();
       await tester.pumpAndSettle();
       await tester.tap(find.text('Lưu bảo mật'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Chỉnh sửa giấy tờ'), findsNothing);
+      expect(find.text('Sửa giấy tờ'), findsNothing);
       expect(rawStore.entryCount, 2);
       expect(await rawStore.readEncryptedBytes(oldCover.encryptedFilePath), isNull);
       expect(await rawStore.readEncryptedBytes(oldPage.encryptedFilePath), isNull);

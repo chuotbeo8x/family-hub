@@ -342,8 +342,8 @@ void main() {
           );
           expect(find.text('Mở két'), findsNothing);
           expect(find.text('Cần quyền Quản trị để mở'), findsNothing);
-          expect(find.text('Bật đồng bộ Két'), findsNothing);
-          expect(find.text('Mở khoá Két đồng bộ'), findsNothing);
+          expect(find.text('Lưu Két lên tài khoản'), findsNothing);
+          expect(find.text('Mở khoá Két trên tài khoản'), findsNothing);
           expect(find.text('Mở két khẩn cấp'), findsNothing);
           expect(find.byIcon(Icons.add_rounded), findsNothing);
           expect(find.byTooltip('Thêm giấy tờ & chụp ảnh'), findsNothing);
@@ -409,7 +409,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Nhắc uống thuốc đúng giờ'), findsNothing);
-        expect(find.text('Gom nhắc nhở thành một bản tin'), findsNothing);
+        expect(find.text('Gom các nhắc thành một bản tin'), findsNothing);
         expect(find.text('Gửi thử thông báo'), findsNothing);
         await tester.scrollUntilVisible(
           find.text('Chuông nhắc giờ trên máy chỉ dùng trên điện thoại.'),
@@ -456,13 +456,13 @@ void main() {
         );
         await tester.pumpAndSettle();
         await tester.scrollUntilVisible(
-          find.text('Liên hệ khẩn cấp & Ủy quyền'),
+          find.text('Liên hệ khẩn cấp & Uỷ quyền'),
           300,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
         expect(
-          find.text('Người thân được ủy quyền mở Két giấy tờ'),
+          find.text('Người thân được uỷ quyền mở Két giấy tờ'),
           findsNothing,
         );
 
@@ -692,8 +692,8 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Bật đồng bộ Két'), findsNothing);
-        expect(find.text('Đồng bộ Két riêng theo tài khoản'), findsNothing);
+        expect(find.text('Lưu Két lên tài khoản'), findsNothing);
+        expect(find.text('Lưu Két riêng theo tài khoản'), findsNothing);
         await tester.tap(find.text('Thử bật sync Két'));
         await tester.pumpAndSettle();
         expect(find.textContaining('Mật khẩu Két'), findsNothing);

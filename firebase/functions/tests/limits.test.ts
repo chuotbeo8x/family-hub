@@ -159,7 +159,7 @@ describe('Số người dùng trong nhà / họ', () => {
     await seedClan('C1', 30);
     const err = await callRedeemClan(req({ code: 'CODE' }, 'u31')).catch((e) => e);
     expect(err.code).toBe('failed-precondition');
-    expect(err.message).toContain('Dòng họ đã đủ 30 người dùng');
+    expect(err.message).toContain('Dòng họ đã đủ 30 thành viên');
     expect((await db.doc('clans/C1/members/u31').get()).exists).toBe(false);
   });
 

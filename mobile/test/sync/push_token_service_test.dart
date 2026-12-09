@@ -1153,7 +1153,7 @@ void main() {
       await _settle(t);
       await _tapText(t, 'Đăng nhập');
       await _tapText(t, 'Tiếp tục với Google');
-      await _tapText(t, 'Đưa sổ này lên máy chủ');
+      await _tapText(t, 'Đưa sổ này lên mạng');
 
       final u1 = cloud1.auth.currentUser!;
       expect(adapter1.requestPermissionCalls, 1);
@@ -1335,7 +1335,7 @@ void main() {
         ),
       );
       await _settle(t);
-      await _tapText(t, 'Lập dòng họ trên máy chủ');
+      await _tapText(t, 'Lập dòng họ trên mạng');
 
       final u2 = cloud2.auth.currentUser!;
       expect(adapter2.requestPermissionCalls, 1);
@@ -1458,7 +1458,7 @@ void main() {
         ),
       );
       await _settle(t);
-      await _tapText(t, 'Đăng nhập để đồng bộ dòng họ');
+      await _tapText(t, 'Đăng nhập để dùng dòng họ trên mạng');
       await _tapText(t, 'Tiếp tục với Google');
 
       expect(adapter2c.requestPermissionCalls, 1);
@@ -1515,12 +1515,12 @@ void main() {
         ),
       );
       await _settle(t);
-      await _tapText(t, 'Khởi tạo dòng họ mới');
+      await _tapText(t, 'Tạo dòng họ mới');
       await t.enterText(
         find.widgetWithText(TextField, 'Tên dòng họ'),
         'Họ Tư',
       );
-      await _tapText(t, 'Khởi tạo');
+      await _tapText(t, 'Tạo');
 
       final u3 = cloud3.auth.currentUser!;
       expect(adapter3.requestPermissionCalls, 1);

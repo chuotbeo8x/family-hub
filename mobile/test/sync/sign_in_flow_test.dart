@@ -378,7 +378,7 @@ void main() {
     await _openAccountTab(t);
     await _tapText(t, 'Đăng nhập');
     await _tapText(t, 'Tiếp tục với Google');
-    await _tapText(t, 'Đưa sổ này lên máy chủ');
+    await _tapText(t, 'Đưa sổ này lên mạng');
 
     expect(d.state.isCloudBound, isTrue);
     expect(d.state.vaultDocs.map((v) => v.id), contains('v_mine'));
@@ -437,7 +437,7 @@ void main() {
       await _openAccountTab(t);
       expect(find.text('Tài khoản'), findsOneWidget);
       expect(find.text('an@example.com'), findsWidgets);
-      expect(find.textContaining('Đã đồng bộ lúc'), findsOneWidget);
+      expect(find.textContaining('Đã cập nhật lúc'), findsOneWidget);
       expect(find.text('Liên kết Google'), findsOneWidget);
       await _tapText(t, 'Liên kết Google');
       expect(find.text('Liên kết Google'), findsNothing);

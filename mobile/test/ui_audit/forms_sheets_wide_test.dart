@@ -66,7 +66,7 @@ void main() {
         context: ctx,
         title: 'Tuỳ chọn',
         actions: const [
-          HubSheetAction('a', 'Chỉnh sửa', Icons.edit_outlined),
+          HubSheetAction('a', 'Sửa', Icons.edit_outlined),
           HubSheetAction('b', 'Xoá mục', Icons.delete_outline_rounded, danger: true),
         ],
       );

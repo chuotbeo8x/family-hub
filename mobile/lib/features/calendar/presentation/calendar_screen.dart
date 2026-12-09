@@ -1409,7 +1409,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     openFullScreenForm(
       context: context,
       title: existing == null ? 'Thêm sự kiện' : 'Sửa sự kiện',
-      deleteLabel: existing != null ? 'Xóa sự kiện này' : null,
+      deleteLabel: existing != null ? 'Xoá sự kiện này' : null,
       onDelete: existing != null
           ? () => state.removeCustomEvent(existing.id)
           : null,

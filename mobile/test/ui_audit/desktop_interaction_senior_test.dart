@@ -133,7 +133,7 @@ void main() {
       for (final reply in const [
         'Đã đọc, cảm ơn con nhiều',
         'Đã uống thuốc đầy đủ rồi',
-        'Ông/Bà khỏe, con yên tâm nhé',
+        'Ông/Bà khoẻ, con yên tâm nhé',
         'Lúc nào rảnh gọi cho Ông/Bà nhé',
       ]) {
         final tf = find.text(reply);

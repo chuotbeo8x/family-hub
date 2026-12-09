@@ -281,7 +281,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     ];
     groups.add(_GroupModuleCardData(
       title: financeChildren.length == 1
-          ? (space == AppSpace.clan ? 'Quỹ dòng họ' : 'Thu chi')
+          ? (space == AppSpace.clan ? 'Quỹ họ' : 'Thu chi')
           : 'Tài chính',
       primaryMetric: space == AppSpace.personal
           ? 'Chi ${state.maskMoney(_shortMoney(spaceExpenseTotal))}'
@@ -2339,7 +2339,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                   ),
                   if (note.isSensitive)
                     StatusPill(
-                      label: 'Đã mở khóa',
+                      label: 'Đã mở khoá',
                       icon: Icons.lock_open_rounded,
                       backgroundColor: HubColors.accent(context, HubColors.accent(context, AppTheme.accentIndigo).onTint).tint,
                       textColor: HubColors.accent(context, AppTheme.accentIndigo).onTint,
@@ -2413,7 +2413,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                     child: OutlinedButton.icon(
                       style: hubDangerOutlinedStyle(ctx),
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: hubButtonLabel('Xóa'),
+                      label: hubButtonLabel('Xoá'),
                       onPressed: () async {
                         deleteWithUndo(
                           ctx,
@@ -2451,10 +2451,10 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Thêm ghi chú mới' : 'Chỉnh sửa ghi chú',
+      title: existing == null ? 'Thêm ghi chú mới' : 'Sửa ghi chú',
       saveLabel: 'Lưu ghi chú',
       accentColor: AppTheme.accentViolet,
-      deleteLabel: 'Xóa ghi chú này',
+      deleteLabel: 'Xoá ghi chú này',
       onDelete: existing == null
           ? null
           : () => state.removeSharedNote(existing.id),
@@ -2688,7 +2688,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                   ),
                   if (note.isSensitive)
                     StatusPill(
-                      label: locked ? 'Đang khoá' : 'Đã mở khóa',
+                      label: locked ? 'Đang khoá' : 'Đã mở khoá',
                       icon: locked ? Icons.lock_rounded : Icons.lock_open_rounded,
                       backgroundColor: HubColors.accent(
                               context, HubColors.accent(context, AppTheme.accentIndigo).onTint)
@@ -2792,7 +2792,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                 child: OutlinedButton.icon(
                   style: hubDangerOutlinedStyle(context),
                   icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: hubButtonLabel('Xóa'),
+                  label: hubButtonLabel('Xoá'),
                   onPressed: () => deleteWithUndo(
                     context,
                     state: state,

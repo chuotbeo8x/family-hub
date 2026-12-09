@@ -203,7 +203,7 @@ class _TodayScreenState extends State<TodayScreen> {
         return AppTheme.loveRose;
       case 'Sinh nhật':
         return const Color(0xFF9333EA);
-      case 'Sức khỏe':
+      case 'Sức khoẻ':
         return AppTheme.primaryEmeraldDark;
       case 'Ở xa':
         return AppTheme.accentIndigo;

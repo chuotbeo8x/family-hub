@@ -522,7 +522,7 @@ void main() {
     });
 
     test(
-        'enableSync TỪ CHỐI ghi đè khi users/{uid}/vaultMeta/keyBundle đã tồn tại trên máy chủ',
+        'enableSync TỪ CHỐI ghi đè khi users/{uid}/vaultMeta/keyBundle đã tồn tại trên mạng',
         () async {
       final backend = MemoryBackend();
       final storageBackend = MemoryStorageBackend();
@@ -1262,8 +1262,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Bật đồng bộ Két'), findsOneWidget);
-        await tester.tap(find.text('Bật đồng bộ Két'));
+        expect(find.text('Lưu Két lên tài khoản'), findsOneWidget);
+        await tester.tap(find.text('Lưu Két lên tài khoản'));
         await tester.pumpAndSettle();
 
         expect(find.text('Thiết lập Mật khẩu Két'), findsOneWidget);
@@ -1276,14 +1276,14 @@ void main() {
         final fields = find.byType(TextField);
         await tester.enterText(fields.at(0), '12345');
         await tester.enterText(fields.at(1), '12345');
-        await tester.tap(find.text('Tạo khoá và bật đồng bộ'));
+        await tester.tap(find.text('Tạo khoá và lưu lên tài khoản'));
         await tester.pumpAndSettle();
         expect(find.text('Mật khẩu Két cần tối thiểu 8 ký tự.'), findsOneWidget);
 
         // Nhập đúng mật khẩu >= 8 ký tự và khớp nhau -> hiện Mã dự phòng 24 ký tự + QrImageView.
         await tester.enterText(fields.at(0), 'MatKhauKetMoi2026!');
         await tester.enterText(fields.at(1), 'MatKhauKetMoi2026!');
-        await tester.tap(find.text('Tạo khoá và bật đồng bộ'));
+        await tester.tap(find.text('Tạo khoá và lưu lên tài khoản'));
         await tester.pumpAndSettle();
 
         expect(find.text('Mã dự phòng 24 ký tự'), findsOneWidget);
@@ -1303,7 +1303,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(devA.vaultSync.isSyncEnabled, isTrue);
-        expect(find.text('Đang đồng bộ Két mã hoá đầu cuối'), findsOneWidget);
+        expect(find.text('Két đang lưu trên tài khoản, mã hoá đầu cuối'), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
       } finally {
@@ -1382,8 +1382,8 @@ void main() {
         await tester.pumpAndSettle();
 
         // Hiện thẻ mời mở khoá Két đồng bộ trên máy mới.
-        expect(find.text('Mở khoá Két đồng bộ'), findsOneWidget);
-        await tester.tap(find.text('Mở khoá Két đồng bộ'));
+        expect(find.text('Mở khoá Két trên tài khoản'), findsOneWidget);
+        await tester.tap(find.text('Mở khoá Két trên tài khoản'));
         await tester.pumpAndSettle();
 
         // Có cả 2 lựa chọn: Mật khẩu Két và Dùng Mã dự phòng 24 ký tự.
@@ -1422,9 +1422,9 @@ void main() {
         await tester.enterText(passFields.at(0), 'MatKhauMay2Test!');
         await tester.enterText(passFields.at(1), 'MatKhauMoi2027!');
         await tester.enterText(passFields.at(2), 'MatKhauMoi2027!');
-        await tester.ensureVisible(find.text('Cập nhật mật khẩu Két'));
+        await tester.ensureVisible(find.text('Lưu mật khẩu mới'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Cập nhật mật khẩu Két'));
+        await tester.tap(find.text('Lưu mật khẩu mới'));
         await tester.pumpAndSettle();
 
         expect(find.text('Đã đổi mật khẩu Két.'), findsOneWidget);
@@ -1503,7 +1503,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Mở khoá Két đồng bộ'));
+        await tester.tap(find.text('Mở khoá Két trên tài khoản'));
         await tester.pumpAndSettle();
 
         // Chuyển sang tab Dùng Mã dự phòng 24 ký tự
@@ -1627,7 +1627,7 @@ void main() {
           isA<VaultCryptoException>().having(
             (e) => e.message,
             'message',
-            contains('đã có Két đồng bộ trên máy chủ'),
+            contains('Tài khoản này đã có Két.'),
           ),
         ),
       );
@@ -1728,7 +1728,7 @@ void main() {
           isA<VaultCryptoException>().having(
             (e) => e.message,
             'message',
-            contains('đã có Két đồng bộ trên máy chủ'),
+            contains('Tài khoản này đã có Két.'),
           ),
         ),
       );
@@ -2710,7 +2710,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Bật đồng bộ Két'), findsNothing);
+        expect(find.text('Lưu Két lên tài khoản'), findsNothing);
         expect(
           find.textContaining('Đăng nhập tài khoản ở Cài đặt'),
           findsOneWidget,
@@ -2731,23 +2731,23 @@ void main() {
         devA.remote.offline = true;
         await tester.pumpAndSettle();
 
-        expect(find.text('Bật đồng bộ Két'), findsOneWidget);
-        await tester.tap(find.text('Bật đồng bộ Két'));
+        expect(find.text('Lưu Két lên tài khoản'), findsOneWidget);
+        await tester.tap(find.text('Lưu Két lên tài khoản'));
         await tester.pumpAndSettle();
         expect(find.text('Thiết lập Mật khẩu Két'), findsNothing);
         expect(
-          find.textContaining('Cần kết nối mạng để kiểm tra Két đồng bộ'),
+          find.textContaining('Cần có mạng để kiểm tra Két trên tài khoản'),
           findsOneWidget,
         );
 
         // Có mạng lại -> bật đồng bộ -> trên sheet Mã dự phòng, nút Back (maybePop) bị chặn khi chưa xác nhận.
         devA.remote.offline = false;
-        await tester.tap(find.text('Bật đồng bộ Két'));
+        await tester.tap(find.text('Lưu Két lên tài khoản'));
         await tester.pumpAndSettle();
         final fields = find.byType(TextField);
         await tester.enterText(fields.at(0), 'MatKhauPopScope1!');
         await tester.enterText(fields.at(1), 'MatKhauPopScope1!');
-        await tester.tap(find.text('Tạo khoá và bật đồng bộ'));
+        await tester.tap(find.text('Tạo khoá và lưu lên tài khoản'));
         await tester.pumpAndSettle();
 
         expect(find.text('Mã dự phòng 24 ký tự'), findsOneWidget);
@@ -2781,13 +2781,13 @@ void main() {
         devA.remote.offline = true;
         await tester.tap(find.byIcon(Icons.more_vert_rounded));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Đồng bộ ngay'));
+        await tester.tap(find.text('Cập nhật ngay'));
         await tester.pumpAndSettle();
         expect(
-          find.text('Mất mạng, sẽ tự đồng bộ khi có mạng lại.'),
+          find.text('Mất mạng, sẽ tự cập nhật khi có mạng lại.'),
           findsOneWidget,
         );
-        expect(find.text('Đã đồng bộ Két giấy tờ.'), findsNothing);
+        expect(find.text('Đã cập nhật Két giấy tờ.'), findsNothing);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();

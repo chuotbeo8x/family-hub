@@ -41,7 +41,7 @@ class ClanStartPanel extends StatelessWidget {
                   children: [
                     Text('Dòng họ', style: HubText.heading(context)),
                     Text(
-                      'Bạn chưa tham gia dòng họ nào.',
+                      'Bạn chưa vào dòng họ nào.',
                       style: HubText.bodySmall(context)
                           .copyWith(color: AppTheme.muted(context)),
                     ),
@@ -53,7 +53,7 @@ class ClanStartPanel extends StatelessWidget {
           HubGap.md,
           _Option(
             icon: Icons.qr_code_scanner_rounded,
-            title: 'Tham gia dòng họ đã có',
+            title: 'Vào dòng họ đã có',
             subtitle: 'Nhập mã mời hoặc quét QR người trong họ gửi.',
             onTap: () {
               if (state.isExploreMode) {
@@ -66,7 +66,7 @@ class ClanStartPanel extends StatelessWidget {
           HubGap.xs,
           _Option(
             icon: Icons.add_circle_outline_rounded,
-            title: 'Khởi tạo dòng họ mới',
+            title: 'Tạo dòng họ mới',
             subtitle: 'Cho người đầu tiên dựng gia phả họ mình.',
             onTap: () {
               if (state.isExploreMode) {
@@ -174,8 +174,8 @@ Future<void> showCreateClanForm(
   String side = '';
   await openFullScreenForm(
     context: context,
-    title: 'Khởi tạo dòng họ',
-    saveLabel: 'Khởi tạo',
+    title: 'Tạo dòng họ',
+    saveLabel: 'Tạo',
     accentColor: AppSpace.clan.defaultColor,
     onSave: (pageCtx, setFormState) async {
       if (nameCtrl.text.trim().isEmpty) {

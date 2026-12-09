@@ -211,7 +211,7 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                               ),
                               const SizedBox(height: HubSpacing.xxs),
                               Text(
-                                ego?.name ?? 'Chủ hộ',
+                                ego?.name ?? 'Bạn',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: largeText ? 14 : 13,

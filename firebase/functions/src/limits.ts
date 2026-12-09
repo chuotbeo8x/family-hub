@@ -157,8 +157,8 @@ export async function assertRoomForMember(
     key,
     limit,
     kind === 'families'
-      ? `Nhà đã đủ ${limit} người. Liên hệ người quản lý app để mở thêm.`
-      : `Dòng họ đã đủ ${limit} người dùng. Liên hệ người quản lý app để mở thêm.`,
+      ? `Nhà đã đủ ${limit} người. Liên hệ đội Gia Ký để mở thêm.`
+      : `Dòng họ đã đủ ${limit} thành viên. Liên hệ đội Gia Ký để mở thêm.`,
   );
 }
 

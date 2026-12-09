@@ -264,7 +264,7 @@ class CloudVaultSyncService {
 
   void _requireNotExplore() {
     if (_state.isExploreMode) {
-      throw StateError('Không đồng bộ Két ở chế độ dùng thử.');
+      throw StateError('Chế độ dùng thử không lưu Két lên tài khoản.');
     }
   }
 
@@ -451,7 +451,7 @@ class CloudVaultSyncService {
       try {
         if (await hasRemoteVault(cleanUid)) {
           throw const VaultCryptoException(
-            'Tài khoản này đã có Két đồng bộ trên máy chủ. Hãy dùng chức năng Mở khoá Két để tải dữ liệu về, không tạo khoá mới đè lên.',
+            'Tài khoản này đã có Két. Hãy dùng Mở khoá Két để tải giấy tờ về, đừng tạo khoá mới đè lên.',
           );
         }
         if (gen != _gen) {
@@ -509,7 +509,7 @@ class CloudVaultSyncService {
           if (existsOnServer) {
             if (gen == _gen) _remoteVaultExists = true;
             throw const VaultCryptoException(
-              'Tài khoản này đã có Két đồng bộ trên máy chủ. Hãy dùng chức năng Mở khoá Két để tải dữ liệu về, không tạo khoá mới đè lên.',
+              'Tài khoản này đã có Két. Hãy dùng Mở khoá Két để tải giấy tờ về, đừng tạo khoá mới đè lên.',
             );
           }
           rethrow;
@@ -523,7 +523,7 @@ class CloudVaultSyncService {
         if (confirmedBundle.saltBase64 != createdBundle.saltBase64) {
           if (gen == _gen) _remoteVaultExists = true;
           throw const VaultCryptoException(
-            'Tài khoản này đã có Két đồng bộ trên máy chủ. Hãy dùng chức năng Mở khoá Két để tải dữ liệu về, không tạo khoá mới đè lên.',
+            'Tài khoản này đã có Két. Hãy dùng Mở khoá Két để tải giấy tờ về, đừng tạo khoá mới đè lên.',
           );
         }
 
@@ -633,7 +633,7 @@ class CloudVaultSyncService {
         if (gen != _gen) return false;
         if (bundle == null) {
           throw const VaultCryptoException(
-            'Tài khoản này chưa bật đồng bộ Két trên máy chủ.',
+            'Tài khoản này chưa lưu Két lên mạng.',
           );
         }
 
@@ -759,7 +759,7 @@ class CloudVaultSyncService {
       if (gen != _gen) return;
       if (bundle == null) {
         throw const VaultCryptoException(
-          'Tài khoản này chưa bật đồng bộ Két trên máy chủ.',
+          'Tài khoản này chưa lưu Két lên mạng.',
         );
       }
 
@@ -839,7 +839,7 @@ class CloudVaultSyncService {
       if (gen != _gen) return;
       if (bundle == null) {
         throw const VaultCryptoException(
-          'Tài khoản này chưa bật đồng bộ Két trên máy chủ.',
+          'Tài khoản này chưa lưu Két lên mạng.',
         );
       }
       final parsedRec = parseRecoveryInput(recoveryCode);

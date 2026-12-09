@@ -11,6 +11,7 @@ import 'package:family_hub/features/settings/presentation/settings_screen.dart';
 import 'package:family_hub/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/tap_back.dart';
 
 class _Device {
   _Device(this.backend, this.id, {FakeAuthService? auth})
@@ -231,7 +232,7 @@ void main() {
 
   group('2. Mở app khi isCloudBound nhưng currentUser == null', () {
     testWidgets(
-        'hiện "Phiên đăng nhập đã hết, đăng nhập lại", không chạy SyncEngine; đăng nhập nhầm tài khoản khác thì không nối vào nhà cũ; đăng nhập đúng tài khoản thì đồng bộ chạy lại',
+        'hiện "Bạn cần đăng nhập lại", không chạy SyncEngine; đăng nhập nhầm tài khoản khác thì không nối vào nhà cũ; đăng nhập đúng tài khoản thì đồng bộ chạy lại',
         (t) async {
       final backend = MemoryBackend();
       final d = _Device(backend, 'A')..withLocalBook(name: 'Nguyễn An');
@@ -255,7 +256,7 @@ void main() {
 
       expect(d.state.cloudSessionExpired, isTrue);
       expect(d.sync.status.value, SyncStatus.off);
-      expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsOneWidget);
+      expect(find.text('Bạn cần đăng nhập lại'), findsOneWidget);
       expect(find.text('Đăng nhập lại'), findsOneWidget);
       // Kiểm nút dùng hubButtonLabel (FittedBox + Text 1 dòng)
       final btnText = t.widget<Text>(find.text('Đăng nhập lại'));
@@ -287,7 +288,7 @@ void main() {
       expect(d.auth.currentUser, isNull);
       expect(d.sync.status.value, SyncStatus.off);
       expect(d.state.cloudSessionExpired, isTrue);
-      expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsOneWidget);
+      expect(find.text('Bạn cần đăng nhập lại'), findsOneWidget);
 
       // 2) Bấm "Đăng nhập lại" và đăng nhập ĐÚNG tài khoản (an@example.com)
       await _tapText(t, 'Đăng nhập lại');
@@ -299,7 +300,7 @@ void main() {
 
       expect(d.state.cloudSessionExpired, isFalse);
       expect(d.sync.status.value, SyncStatus.synced);
-      expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsNothing);
+      expect(find.text('Bạn cần đăng nhập lại'), findsNothing);
       await _await(t, d.sync.stop());
     });
 
@@ -318,7 +319,7 @@ void main() {
       await _settle(t);
       await _tapText(t, 'Cá nhân');
 
-      expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsWidgets);
+      expect(find.text('Bạn cần đăng nhập lại'), findsWidgets);
       expect(find.text('Đăng nhập lại'), findsWidgets);
       expect(find.text('Đăng xuất'), findsOneWidget);
       await _await(t, d.sync.stop());
@@ -327,7 +328,7 @@ void main() {
 
   group('3. Mở app khi verifySession() trả false (token hết hạn/thu hồi)', () {
     testWidgets(
-        'dừng SyncEngine và hiện "Phiên đăng nhập đã hết, đăng nhập lại"',
+        'dừng SyncEngine và hiện "Bạn cần đăng nhập lại"',
         (t) async {
       final backend = MemoryBackend();
       final d = _Device(backend, 'A')..withLocalBook(name: 'Nguyễn An');
@@ -341,7 +342,7 @@ void main() {
       expect(d.auth.currentUser, isNull);
       expect(d.state.cloudSessionExpired, isTrue);
       expect(d.sync.status.value, SyncStatus.off);
-      expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsOneWidget);
+      expect(find.text('Bạn cần đăng nhập lại'), findsOneWidget);
       expect(find.text('Đăng nhập lại'), findsOneWidget);
       await _await(t, d.sync.stop());
     });
@@ -362,7 +363,7 @@ void main() {
 
       expect(d.auth.currentUser, isNotNull);
       expect(d.state.cloudSessionExpired, isFalse);
-      expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsNothing);
+      expect(find.text('Bạn cần đăng nhập lại'), findsNothing);
       await _await(t, d.sync.stop());
     });
   });
@@ -399,9 +400,9 @@ void main() {
       expect(find.text('Tiếp tục với Google'), findsOneWidget);
       expect(find.text('686868'), findsNothing);
       expect(find.text('Số điện thoại'), findsNothing);
-      await t.pageBack();
+      await t.tapBack();
       await _settle(t);
-      await t.pageBack();
+      await t.tapBack();
       await _settle(t);
 
       // 2. Thẻ Cá nhân trên SpaceHub
@@ -418,7 +419,7 @@ void main() {
       expect(find.text('Tài khoản'), findsOneWidget);
       expect(find.text('Đăng nhập'), findsOneWidget);
 
-      await t.pageBack();
+      await t.tapBack();
       await _settle(t);
       d.state.bindCloudIdentity(
         uid: 'u_fb_1',
@@ -451,7 +452,7 @@ void main() {
       expect(find.text('Đăng nhập'), findsNothing);
       expect(find.text('Bắt đầu lại'), findsNothing);
 
-      await t.pageBack();
+      await t.tapBack();
       await _settle(t);
 
       // Thẻ Cá nhân trên SpaceHub
@@ -482,7 +483,7 @@ void main() {
       expect(d.state.isSeniorMode, isTrue);
       expect(d.state.cloudSessionExpired, isTrue);
       expect(find.byType(SessionExpiredBanner), findsOneWidget);
-      expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsOneWidget);
+      expect(find.text('Bạn cần đăng nhập lại'), findsOneWidget);
 
       // Kiểm trực tiếp SessionExpiredBanner ở khổ điện thoại 390px với textScale 1.6
       t.view.physicalSize = const Size(390, 844) * 2;
@@ -514,7 +515,7 @@ void main() {
       );
       await _settle(t);
 
-      expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsOneWidget);
+      expect(find.text('Bạn cần đăng nhập lại'), findsOneWidget);
       expect(find.text('Đăng nhập lại'), findsOneWidget);
       final btnText = t.widget<Text>(find.text('Đăng nhập lại'));
       expect(btnText.maxLines, 1);

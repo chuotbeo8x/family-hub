@@ -297,7 +297,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               title: const Text('Cho cả họ thấy số điện thoại'),
-              subtitle: const Text('Tắt thì chỉ người nhà gần thấy'),
+              subtitle: const Text('Tắt thì chỉ người thân gần thấy'),
               value: share,
               onChanged: (v) => setFormState(() => share = v),
             ),
@@ -465,7 +465,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 k.name,
                 if (k.birthYear != null) '${k.birthYear}',
                 if (state.isAdopted(k.id)) 'con nuôi',
-                if (!k.isAlive) 'đã mất',
+                if (!k.isAlive) 'đã khuất',
               ].join(' · '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -910,7 +910,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                     member.phone.isNotEmpty &&
                     !(appState?.canSeeContactOf(member.id) ?? true)) ...[
                   Text(
-                    'Số điện thoại chỉ người nhà gần thấy.',
+                    'Số điện thoại chỉ người thân gần thấy.',
                     style: TextStyle(
                         fontSize: HubFontSize.caption,
                         color: AppTheme.muted(ctx)),
@@ -1044,7 +1044,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
           if (!ctx.mounted) return;
           final ok = await confirmDeleteDialog(
             ctx,
-            title: 'Xóa hồ sơ thành viên?',
+            title: 'Xoá hồ sơ thành viên?',
             message: 'Xoá "${member.name}" khỏi gia phả? Không hoàn tác được.',
           );
           if (!ok) return;
@@ -1366,7 +1366,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
       context: context,
       title: existing == null
           ? 'Thêm thành viên gia phả'
-          : 'Chỉnh sửa hồ sơ phả hệ',
+          : 'Sửa hồ sơ trên gia phả',
       saveLabel: 'Lưu hồ sơ',
       accentColor: AppTheme.primaryAmber,
       onSave: (pageCtx, setFormState) {
@@ -1665,7 +1665,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               title: const Text('Cho cả họ thấy số điện thoại'),
-              subtitle: const Text('Tắt thì chỉ người nhà gần thấy'),
+              subtitle: const Text('Tắt thì chỉ người thân gần thấy'),
               value: shareContact,
               onChanged: (v) => setFormState(() => shareContact = v),
             ),
@@ -1689,8 +1689,8 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
           title: 'Quan hệ gia phả',
           children: [
             HubSelectField<String>(
-              label: 'Nhánh họ hàng',
-              sheetTitle: 'Chọn nhánh họ hàng',
+              label: 'Bên nội / bên ngoại',
+              sheetTitle: 'Chọn bên nội hay bên ngoại',
               value: selectedSide,
               options: const [
                 HubSelectOption(
@@ -1701,13 +1701,13 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 ),
                 HubSelectOption(
                   value: 'SELF',
-                  label: 'Bản thân (Chủ hộ)',
+                  label: 'Bản thân',
                   icon: Icons.person_pin_circle_rounded,
                   color: AppTheme.primaryEmeraldDark,
                 ),
                 HubSelectOption(
                   value: 'MATERNAL',
-                  label: 'Bên Ngoại (Họ hàng mở rộng)',
+                  label: 'Bên ngoại (họ hàng mở rộng)',
                   subtitle: 'Kết nối qua Mạng lưới 360°',
                   icon: Icons.diversity_3_rounded,
                   color: AppTheme.accentIndigo,
@@ -2008,7 +2008,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                     TextButton(
                       onPressed: () =>
                           setFormState(() => burialPhotoPath = null),
-                      child: const Text('Gỡ ảnh'),
+                      child: const Text('Bỏ ảnh'),
                     ),
                   ],
                 ),

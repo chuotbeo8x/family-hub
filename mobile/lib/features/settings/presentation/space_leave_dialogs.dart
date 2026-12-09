@@ -32,8 +32,8 @@ int _successorPriority(String level) => switch (level) {
 String _roleSubtitle(AppSpace space, String level) {
   if (space == AppSpace.clan) {
     return switch (level) {
-      'admin' => 'Quản trị viên số',
-      'manager' => 'Biên tập viên chi',
+      'admin' => 'Quản trị',
+      'manager' => 'Phụ trách chi',
       'viewer' => 'Chỉ xem',
       _ => 'Thành viên họ',
     };
@@ -196,7 +196,7 @@ Future<void> _dispatchMemberBasedLeaveOrDelete({
       context: context,
       title: isFamily ? 'Rời nhà?' : 'Rời dòng họ?',
       message: isFamily
-          ? 'Bạn sẽ không còn xem hay đồng bộ dữ liệu của nhà này nữa. Dữ liệu cá nhân và Két trên máy vẫn giữ lại.'
+          ? 'Bạn sẽ không còn xem dữ liệu của nhà này nữa. Dữ liệu cá nhân và Két trên máy vẫn giữ lại.'
           : 'Dữ liệu dòng họ trên máy này sẽ được xoá. Gia đình và mục Cá nhân giữ nguyên.',
       confirmLabel: isFamily ? 'Rời nhà' : 'Rời dòng họ',
       filledDanger: true,
@@ -245,8 +245,8 @@ Future<void> _dispatchMemberBasedLeaveOrDelete({
   final picked = await showHubSelectSheet<CloudMemberInfo>(
     context: context,
     title: isFamily
-        ? 'Chọn người quản lý nhà thay bạn'
-        : 'Chọn người quản lý họ thay bạn',
+        ? 'Chọn người quản trị nhà thay bạn'
+        : 'Chọn người quản trị họ thay bạn',
     options: options,
     selectedValue: null,
     searchHint: 'Tìm thành viên',
@@ -260,11 +260,11 @@ Future<void> _dispatchMemberBasedLeaveOrDelete({
   final confirmed = await _showSingleLineConfirmDialog(
     context: context,
     title: isFamily
-        ? 'Trao quyền quản lý cho $successorName và rời nhà?'
-        : 'Trao quyền quản lý cho $successorName và rời dòng họ?',
+        ? 'Trao quyền quản trị cho $successorName và rời nhà?'
+        : 'Trao quyền quản trị cho $successorName và rời dòng họ?',
     message: isFamily
-        ? 'Sau khi rời, $successorName sẽ thành quản trị viên của nhà. Dữ liệu cá nhân và Két trên máy vẫn giữ lại.'
-        : 'Sau khi rời, $successorName sẽ thành quản trị viên số của dòng họ. Gia đình và mục Cá nhân trên máy vẫn giữ lại.',
+        ? 'Sau khi rời, $successorName sẽ thành quản trị của nhà. Dữ liệu cá nhân và Két trên máy vẫn giữ lại.'
+        : 'Sau khi rời, $successorName sẽ thành quản trị của dòng họ. Gia đình và mục Cá nhân trên máy vẫn giữ lại.',
     confirmLabel: 'Trao quyền và rời',
     filledDanger: true,
   );
@@ -276,8 +276,8 @@ Future<void> _dispatchMemberBasedLeaveOrDelete({
       showHubSnackBar(
         context,
         isFamily
-            ? 'Đã trao quyền quản lý cho $successorName và rời nhà.'
-            : 'Đã trao quyền quản lý cho $successorName và rời dòng họ.',
+            ? 'Đã trao quyền quản trị cho $successorName và rời nhà.'
+            : 'Đã trao quyền quản trị cho $successorName và rời dòng họ.',
       );
     }
   } catch (e) {
@@ -319,8 +319,8 @@ Future<void> _runDeleteSpaceConfirmation({
     context: context,
     title: isFamily ? 'Xoá nhà?' : 'Xoá họ?',
     message: isFamily
-        ? 'Toàn bộ dữ liệu đồng bộ của nhà trên máy chủ, mã mời và ảnh trong nhà sẽ bị xoá vĩnh viễn và không thể khôi phục.\n\nDữ liệu Cá nhân, Két và Dòng họ trên máy này vẫn được giữ lại.'
-        : 'Toàn bộ dữ liệu đồng bộ của dòng họ trên máy chủ, mã mời họ và ảnh trong họ sẽ bị xoá vĩnh viễn và không thể khôi phục.\n\nDữ liệu Cá nhân, Két và Gia đình trên máy này vẫn được giữ lại.',
+        ? 'Toàn bộ dữ liệu của nhà trên mạng, mã mời và ảnh trong nhà sẽ bị xoá vĩnh viễn và không thể khôi phục.\n\nDữ liệu Cá nhân, Két và Dòng họ trên máy này vẫn được giữ lại.'
+        : 'Toàn bộ dữ liệu của dòng họ trên mạng, mã mời họ và ảnh trong họ sẽ bị xoá vĩnh viễn và không thể khôi phục.\n\nDữ liệu Cá nhân, Két và Gia đình trên máy này vẫn được giữ lại.',
     confirmLabel: 'Tiếp tục',
     cancelLabel: 'Huỷ',
     filledDanger: false,

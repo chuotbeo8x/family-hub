@@ -11,6 +11,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../core/auth/auth_service.dart';
+import '../core/l10n/app_locale.dart';
 import 'admin_api.dart';
 import 'admin_theme.dart';
 
@@ -164,6 +165,9 @@ class AdminApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
         title: 'Gia Ký · Quản trị hệ thống',
         debugShowCheckedModeBanner: false,
+        locale: kAppLocale,
+        supportedLocales: kAppSupportedLocales,
+        localizationsDelegates: kAppLocalizationsDelegates,
         theme: buildAdminTheme(),
         home: AdminGate(auth: auth, api: api),
       );

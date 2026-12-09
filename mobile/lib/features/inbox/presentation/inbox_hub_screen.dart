@@ -1067,7 +1067,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           context,
           ok
               ? 'Đã thu hồi quyền mở Két.'
-              : 'Chỉ quản trị viên mới được thu hồi mở két khẩn cấp.',
+              : 'Chỉ quản trị mới được thu hồi mở két khẩn cấp.',
           icon: ok ? Icons.shield_rounded : Icons.lock_rounded,
         );
       case NotificationActionType.openRsvp:
@@ -1179,7 +1179,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     context,
                     ok
                         ? 'Đã thu hồi quyền mở Két.'
-                        : 'Chỉ quản trị viên mới được thu hồi mở két khẩn cấp.',
+                        : 'Chỉ quản trị mới được thu hồi mở két khẩn cấp.',
                     icon: ok
                         ? Icons.verified_user_rounded
                         : Icons.lock_rounded,

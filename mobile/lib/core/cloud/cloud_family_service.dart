@@ -468,7 +468,7 @@ class CloudFamilyService {
         final token = res.customToken;
         if (fid == null || fid.isEmpty || token == null || token.isEmpty) {
           throw const InviteCallFailureException(
-            'Máy chủ trả về dữ liệu ghép máy không hợp lệ. Thử lại sau.',
+            'Có lỗi khi ghép máy. Bạn thử lại sau ít phút nhé.',
             code: 'internal',
           );
         }

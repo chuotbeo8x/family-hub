@@ -446,7 +446,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                     child: OutlinedButton.icon(
                       style: hubDangerOutlinedStyle(context),
                       icon: const Icon(Icons.delete_rounded, size: 18),
-                      label: hubButtonLabel('Xóa'),
+                      label: hubButtonLabel('Xoá'),
                       onPressed: () {
                         deleteWithUndo(
                           hostContext,

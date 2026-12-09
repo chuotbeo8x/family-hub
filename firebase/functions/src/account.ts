@@ -73,7 +73,7 @@ async function assertCanLeave(
   if (otherAdmins.length === 0) {
     throw new HttpsError(
       'failed-precondition',
-      `Bạn là quản trị duy nhất của ${where}. Hãy trao quyền quản lý cho người khác rồi mới xoá tài khoản.`,
+      `Bạn là quản trị duy nhất của ${where}. Hãy trao quyền quản trị cho người khác rồi mới xoá tài khoản.`,
     );
   }
 }
