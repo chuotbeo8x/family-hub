@@ -56,6 +56,41 @@ function normalizeDuties(raw: unknown): string[] {
   );
 }
 
+// Tên và mã hồ sơ do app gửi lên: giới hạn độ dài để không ai ghi chuỗi
+// dài bất thường vào bản ghi thành viên (hiện trong danh sách, thông báo).
+const MAX_NAME_LENGTH = 80;
+const MAX_PERSON_ID_LENGTH = 128;
+
+function cleanPersonId(raw: unknown): string {
+  const id = cleanString(raw);
+  return isValidDocId(id) && id.length <= MAX_PERSON_ID_LENGTH ? id : '';
+}
+
+function newSelfPersonId(nowMs: number): string {
+  return `p_self_${nowMs}_${randomBytes(4).toString('hex')}`;
+}
+
+function clipName(name: string): string {
+  const chars = Array.from(name);
+  return chars.length <= MAX_NAME_LENGTH
+    ? name
+    : chars.slice(0, MAX_NAME_LENGTH).join('').trim();
+}
+
+/** Mã hồ sơ đang gắn với tài khoản khác trong nhà/họ (trừ chính mình). */
+function personIdsOfOtherMembers(
+  docs: ReadonlyArray<{ id: string; data(): Record<string, unknown> | undefined }>,
+  uid: string,
+): Set<string> {
+  const out = new Set<string>();
+  for (const d of docs) {
+    if (d.id === uid) continue;
+    const pid = cleanString(d.data()?.personId);
+    if (pid.length > 0) out.add(pid);
+  }
+  return out;
+}
+
 function sanitizeUid(raw: string): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '_');
   return cleaned.length <= 128 ? cleaned : cleaned.slice(0, 128);
@@ -67,11 +102,11 @@ function resolveDisplayName(
   fallback = 'Thành viên',
 ): string {
   const direct = cleanString(rawDisplayName);
-  if (direct.length > 0) return direct;
+  if (direct.length > 0) return clipName(direct);
   const tokenName = cleanString(token?.name);
-  if (tokenName.length > 0) return tokenName;
+  if (tokenName.length > 0) return clipName(tokenName);
   const tokenEmail = cleanString(token?.email);
-  if (tokenEmail.length > 0) return tokenEmail;
+  if (tokenEmail.length > 0) return clipName(tokenEmail);
   return fallback;
 }
 
@@ -221,7 +256,7 @@ export const redeemFamilyInvite = onCall<
     return { status: 'notFound' };
   }
 
-  const fallbackPersonId = cleanString(request.data?.personId);
+  const fallbackPersonId = cleanPersonId(request.data?.personId);
   const memberName = resolveDisplayName(
     request.data?.displayName,
     request.auth?.token as Record<string, unknown> | undefined,
@@ -322,19 +357,18 @@ export const redeemFamilyInvite = onCall<
     await assertRoomForMember(db, tx, 'families', familyId);
 
     const targetPersonId = cleanString(invite.targetPersonId);
-    // Hồ sơ gắn sẵn đã có tài khoản khác nối vào thì không nối thêm (L-006):
-    // tạo người mới thay vì để hai tài khoản dùng chung một hồ sơ.
-    const targetTaken =
-      isValidDocId(targetPersonId) &&
-      membersSnap.docs.some(
-        (d) => d.id !== uid && cleanString(d.data()?.personId) === targetPersonId,
-      );
+    // Một hồ sơ chỉ gắn với một tài khoản. Hồ sơ gắn sẵn đã có người nối
+    // (L-006), hoặc mã hồ sơ app gửi lên trùng người đang ở trong nhà, thì tạo
+    // mã mới: không để người vào sau đọc tin nhắn riêng của người kia.
+    const takenPersonIds = personIdsOfOtherMembers(membersSnap.docs, uid);
+    const ownPersonId =
+      fallbackPersonId.length > 0 && !takenPersonIds.has(fallbackPersonId)
+        ? fallbackPersonId
+        : newSelfPersonId(nowMs);
     const resolvedPersonId =
-      isValidDocId(targetPersonId) && !targetTaken
+      isValidDocId(targetPersonId) && !takenPersonIds.has(targetPersonId)
         ? targetPersonId
-        : fallbackPersonId.length > 0
-          ? fallbackPersonId
-          : `p_self_${nowMs}`;
+        : ownPersonId;
     const level = 'member';
 
     tx.update(inviteRef, {
@@ -391,7 +425,7 @@ export const redeemClanInvite = onCall<
     return { status: 'notFound' };
   }
 
-  const fallbackPersonId = cleanString(request.data?.personId);
+  const fallbackPersonId = cleanPersonId(request.data?.personId);
   const memberName = resolveDisplayName(
     request.data?.displayName,
     request.auth?.token as Record<string, unknown> | undefined,
@@ -493,11 +527,24 @@ export const redeemClanInvite = onCall<
 
     await assertRoomForMember(db, tx, 'clans', clanId);
 
+    // Một hồ sơ chỉ gắn với một tài khoản. Mã hồ sơ app gửi lên mà trùng
+    // người đang ở trong họ, hoặc trùng một người đã có trong gia phả, thì tạo
+    // mã mới: nhận người trong gia phả phải qua yêu cầu nhận hồ sơ (người quản
+    // lý duyệt), không tự nhận bằng cách gửi mã của người đó.
+    const membersSnap = await tx.get(db.collection(`clans/${clanId}/members`));
+    const takenPersonIds = personIdsOfOtherMembers(membersSnap.docs, uid);
     const rawTarget = cleanString(invite.targetPersonId);
-    const targetPersonId = isValidDocId(rawTarget) ? rawTarget : null;
+    const targetPersonId =
+      isValidDocId(rawTarget) && !takenPersonIds.has(rawTarget) ? rawTarget : null;
+    let ownPersonId = '';
+    if (fallbackPersonId.length > 0 && !takenPersonIds.has(fallbackPersonId)) {
+      const inTree = await tx.get(
+        db.doc(`clans/${clanId}/clanPersons/${fallbackPersonId}`),
+      );
+      if (!inTree.exists) ownPersonId = fallbackPersonId;
+    }
     const resolvedPersonId =
-      targetPersonId ??
-      (fallbackPersonId.length > 0 ? fallbackPersonId : `p_self_${nowMs}`);
+      targetPersonId ?? (ownPersonId || newSelfPersonId(nowMs));
 
     tx.update(inviteRef, {
       uses: uses + 1,
