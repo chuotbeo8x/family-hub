@@ -24,18 +24,40 @@ void main() {
     }
   });
 
-  test('ngày giỗ trong nhà: cũng chỉ buổi sáng', () {
-    expect(festive(const [], 8, anniv: true), isTrue);
-    expect(festive(const [], 15, anniv: true), isFalse);
+  test('ngày giỗ trong nhà: nền theo buổi như mọi ngày, không đổi màu', () {
+    for (final h in [0, 6, 9, 15, 21]) {
+      expect(festive(const [], h, anniv: true), isFalse, reason: '${h}h');
+    }
   });
 
   group('hiệu ứng khung chào', () {
     HubSeasonalTheme? pick(HubSeasonalTheme season,
-            {bool anniv = false, bool on = true}) =>
+            {bool anniv = false,
+            bool on = true,
+            List<VietnameseCalendarMarker> markers = const []}) =>
         heroAmbientTheme(
-            season: season, isAnniversaryToday: anniv, effectsEnabled: on);
+            season: season,
+            isAnniversaryToday: anniv,
+            effectsEnabled: on,
+            markers: markers);
 
-    test('ngày giỗ trong nhà: khói hương', () {
+    test('mùng 1, rằm: khói hương', () {
+      expect(
+          pick(SeasonalThemeResolver.none,
+              markers: [_m(CulturalMarkerKind.fullOrNewMoon)])?.motif,
+          SeasonalAmbientMotif.heritage);
+    });
+
+    test('tiết khí, ngày lễ dương: không khói hương', () {
+      expect(
+          pick(SeasonalThemeResolver.none, markers: [
+            _m(CulturalMarkerKind.solarTerm),
+            _m(CulturalMarkerKind.solarHoliday),
+          ]),
+          isNull);
+    });
+
+    test('ngày giỗ trong nhà: khói hương (cả ngày, không phụ thuộc giờ)', () {
       expect(pick(SeasonalThemeResolver.none, anniv: true)?.motif,
           SeasonalAmbientMotif.heritage);
     });

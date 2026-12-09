@@ -25,28 +25,35 @@ import '../../notebook/presentation/tasks_plans_views.dart'
 import '../../vehicles/presentation/vehicle_screens.dart' show openVehicle;
 
 /// Tab 1: Hôm Nay — Xem tổng hợp tất cả không gian trong ngày (có bộ lọc nhanh).
-/// Ngày có giỗ, lễ, mùng 1, rằm hay tiết khí: khung chào chỉ đổi màu lễ
-/// tới giờ này (lúc thắp hương buổi sáng), sau đó về màu theo buổi.
+/// Ngày lễ, mùng 1, rằm hay tiết khí: khung chào chỉ đổi màu lễ tới giờ này
+/// (lúc thắp hương buổi sáng), sau đó về màu theo buổi.
 const heroFestiveUntilHour = 10;
 
 /// Khung chào trên Hôm nay có dùng màu ngày lễ không.
+///
+/// Ngày giỗ trong nhà không đổi màu nền: nền vẫn theo buổi như mọi ngày,
+/// chỉ thêm khói hương cả ngày (xem [heroAmbientTheme]).
 bool heroIsFestive({
   required List<VietnameseCalendarMarker> markers,
   required bool isAnniversaryToday,
   required int hour,
 }) =>
-    (isAnniversaryToday || markers.isNotEmpty) && hour < heroFestiveUntilHour;
+    markers.isNotEmpty && hour < heroFestiveUntilHour;
 
-/// Hiệu ứng động trên khung chào: mùa lễ nếu đang có; không thì ngày giỗ
-/// trong nhà lấy khói hương (của theme Giỗ Tổ). Người dùng tắt hiệu ứng
-/// mùa lễ trong Cài đặt thì không hiện.
+/// Hiệu ứng động trên khung chào: mùa lễ nếu đang có; không thì ngày thắp
+/// hương (giỗ trong nhà, mùng 1, rằm) lấy khói hương của theme Giỗ Tổ, cả
+/// ngày, không theo giờ. Người dùng tắt hiệu ứng mùa lễ trong Cài đặt thì
+/// không hiện.
 HubSeasonalTheme? heroAmbientTheme({
   required HubSeasonalTheme season,
   required bool isAnniversaryToday,
   required bool effectsEnabled,
+  List<VietnameseCalendarMarker> markers = const [],
 }) {
   if (season.isActive) return season;
-  if (isAnniversaryToday && effectsEnabled) {
+  final incenseDay = isAnniversaryToday ||
+      markers.any((m) => m.kind == CulturalMarkerKind.fullOrNewMoon);
+  if (incenseDay && effectsEnabled) {
     return SeasonalThemeResolver.ancestralHeritage;
   }
   return null;
@@ -1077,6 +1084,7 @@ class _TodayScreenState extends State<TodayScreen> {
     final heroAmbient = heroAmbientTheme(
       season: season,
       isAnniversaryToday: isAnnivToday,
+      markers: culturalMarkers,
       effectsEnabled: state.appSettings.autoSeasonalTheme &&
           state.appSettings.seasonalThemeOverride == 'auto',
     );
