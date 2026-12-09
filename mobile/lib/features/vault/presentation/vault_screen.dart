@@ -207,11 +207,11 @@ class _VaultScreenState extends State<VaultScreen> {
     final ok = await verifySensitiveAccess(
       context,
       state,
-      title: 'Mở khóa két giấy tờ',
+      title: 'Mở khoá Két giấy tờ',
     );
     if (!mounted || !ok) return;
-    state.logVaultAudit('Mở khóa két giấy tờ');
-    showHubSnackBar(context, 'Đã mở khóa Két giấy tờ.');
+    state.logVaultAudit('Mở khoá Két giấy tờ');
+    showHubSnackBar(context, 'Đã mở khoá Két giấy tờ.');
   }
 
   Future<void> _showDocumentEditorDialog(
@@ -251,10 +251,10 @@ class _VaultScreenState extends State<VaultScreen> {
 
     await openFullScreenForm(
       context: context,
-      title: existing == null ? 'Thêm giấy tờ mới' : 'Chỉnh sửa giấy tờ',
+      title: existing == null ? 'Thêm giấy tờ mới' : 'Sửa giấy tờ',
       saveLabel: 'Lưu bảo mật',
       accentColor: AppTheme.accentIndigo,
-      deleteLabel: 'Xóa vĩnh viễn giấy tờ này',
+      deleteLabel: 'Xoá vĩnh viễn giấy tờ này',
       onDelete: existing == null
           ? null
           : () => state.removeVaultDocument(existing.id),
@@ -842,13 +842,13 @@ class _VaultScreenState extends State<VaultScreen> {
                       child: OutlinedButton.icon(
                         style: hubDangerOutlinedStyle(ctx),
                         icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                        label: hubButtonLabel('Xóa vĩnh viễn'),
+                        label: hubButtonLabel('Xoá vĩnh viễn'),
                         onPressed: () async {
                           final ok = await confirmDeleteDialog(
                             ctx,
-                            title: 'Xóa vĩnh viễn giấy tờ?',
+                            title: 'Xoá vĩnh viễn giấy tờ?',
                             message: 'Xoá "${item.title}" và ảnh kèm theo.',
-                            confirmLabel: 'Xóa vĩnh viễn',
+                            confirmLabel: 'Xoá vĩnh viễn',
                           );
                           if (!ok) return;
                           await state.removeVaultDocument(item.id);
@@ -953,7 +953,7 @@ class _VaultScreenState extends State<VaultScreen> {
     if (!state.canManageVaultBreakGlass(AppSpace.family)) {
       showHubSnackBar(
         context,
-        'Chỉ quản trị viên mới được cài đặt mở két khẩn cấp.',
+        'Chỉ quản trị mới được cài đặt mở két khẩn cấp.',
       );
       return;
     }
@@ -961,7 +961,7 @@ class _VaultScreenState extends State<VaultScreen> {
       final ok = await verifySensitiveAccess(
         context,
         state,
-        title: 'Xác thực mở két khẩn cấp',
+        title: 'Xác nhận mở két khẩn cấp',
         forcePrompt: true,
       );
       if (!mounted || !ok) return;
@@ -980,7 +980,7 @@ class _VaultScreenState extends State<VaultScreen> {
 
     await openFullScreenForm(
       context: context,
-      title: 'Ủy quyền khẩn cấp',
+      title: 'Uỷ quyền khẩn cấp',
       saveLabel: 'Cập nhật',
       accentColor: AppTheme.loveRose,
       onSave: (pageCtx, setFormState) {
@@ -997,7 +997,7 @@ class _VaultScreenState extends State<VaultScreen> {
         if (!ok) {
           showHubSnackBar(
             pageCtx,
-            'Chỉ quản trị viên mới được cài đặt mở két khẩn cấp.',
+            'Chỉ quản trị mới được cài đặt mở két khẩn cấp.',
           );
         }
         return ok;
@@ -1018,7 +1018,7 @@ class _VaultScreenState extends State<VaultScreen> {
             HubMemberPicker(
               state: state,
               space: AppSpace.family,
-              label: 'Người thân được ủy quyền',
+              label: 'Người thân được uỷ quyền',
               selectedIds: delegateIds,
               fallbackSelectedText: delegateName,
               onSelected: (picked) {
@@ -1319,9 +1319,9 @@ class _VaultScreenState extends State<VaultScreen> {
                   onPressed: () async {
                     final ok = await confirmDeleteDialog(
                       context,
-                      title: 'Xóa vĩnh viễn giấy tờ?',
+                      title: 'Xoá vĩnh viễn giấy tờ?',
                       message: 'Xoá "${item.title}" và ảnh kèm theo.',
-                      confirmLabel: 'Xóa vĩnh viễn',
+                      confirmLabel: 'Xoá vĩnh viễn',
                     );
                     if (!ok || !mounted) return;
                     _decryptGen++;
@@ -1397,12 +1397,12 @@ class _VaultScreenState extends State<VaultScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
                   ),
                   icon: const Icon(Icons.lock_rounded, size: 16),
-                  label: const Text('Khóa'),
+                  label: const Text('Khoá'),
                   onPressed: () {
                     HubHaptics.light();
                     _decryptGen++;
                     _wipeDecryptedBuffers();
-                    state.logVaultAudit('Khóa két giấy tờ');
+                    state.logVaultAudit('Khoá Két giấy tờ');
                     state.lockSecurityNow();
                   },
                 ),
@@ -1443,7 +1443,7 @@ class _VaultScreenState extends State<VaultScreen> {
                             ? 'Đang cấp tạm cho ${grant.grantedToName}'
                             : (canManageBreakGlass
                                 ? 'Đang tắt'
-                                : 'Chỉ quản trị viên được cài đặt'),
+                                : 'Chỉ quản trị được cài đặt'),
                         style: TextStyle(
                           fontSize: HubFontSize.caption,
                           color: AppTheme.muted(context),
@@ -1678,7 +1678,7 @@ class _VaultScreenState extends State<VaultScreen> {
                                 const SizedBox(height: HubSpacing.md),
                                 StatusPill(
                                   label: canAccessVault
-                                      ? 'KHÓA BẢO MẬT RIÊNG TƯ'
+                                      ? 'KHOÁ BẢO MẬT RIÊNG TƯ'
                                       : 'GIỚI HẠN QUYỀN TRUY CẬP',
                                   backgroundColor: canAccessVault
                                       ? const Color(0x2210B981)
@@ -1707,7 +1707,7 @@ class _VaultScreenState extends State<VaultScreen> {
                                 Text(
                                   canAccessVault
                                       ? '${docs.length} giấy tờ'
-                                      : 'Chỉ quản trị viên mở được Két giấy tờ.',
+                                      : 'Chỉ quản trị mở được Két giấy tờ.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: HubFontSize.small,
@@ -1777,8 +1777,8 @@ class _VaultScreenState extends State<VaultScreen> {
                                   grantValid
                                       ? 'Đang bật cho ${grant.grantedToName}'
                                       : (canManageBreakGlass
-                                          ? 'Cần xác thực PIN để cài đặt'
-                                          : 'Chỉ quản trị viên được cài đặt'),
+                                          ? 'Nhập mã PIN để đổi cài đặt'
+                                          : 'Chỉ quản trị được cài đặt'),
                                   style: TextStyle(
                                     fontSize: HubFontSize.caption,
                                     color: AppTheme.muted(context),
@@ -1788,7 +1788,7 @@ class _VaultScreenState extends State<VaultScreen> {
                             ),
                           ),
                           StatusPill(
-                            label: canManageBreakGlass ? 'Xác thực' : 'Quản trị',
+                            label: canManageBreakGlass ? 'Cần PIN' : 'Quản trị',
                             backgroundColor: AppTheme.surfaceSecondary(context),
                             textColor: AppTheme.ink(context),
                           ),

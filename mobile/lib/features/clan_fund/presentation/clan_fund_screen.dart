@@ -132,7 +132,7 @@ class _ClanFundScreenState extends State<ClanFundScreen> {
                 icon: Icons.volunteer_activism_outlined,
                 title: 'Chưa có đợt quỹ nào',
                 subtitle:
-                    'Mỗi dịp (Giỗ Tổ, Khuyến học, tu sửa từ đường) là một đợt riêng.',
+                    'Mỗi dịp (Giỗ Tổ, Khuyến học, tu sửa nhà thờ họ) là một đợt riêng.',
               )
             else
               for (final c in campaigns) ...[
@@ -152,7 +152,7 @@ class _ClanFundScreenState extends State<ClanFundScreen> {
                 icon: Icons.volunteer_activism_outlined,
                 title: 'Chưa có đợt quỹ nào',
                 subtitle:
-                    'Mỗi dịp (Giỗ Tổ, Khuyến học, tu sửa từ đường) là một đợt riêng.',
+                    'Mỗi dịp (Giỗ Tổ, Khuyến học, tu sửa nhà thờ họ) là một đợt riêng.',
               )
             : FundCampaignBody(
                 key: ValueKey<String>(effectiveCampaignId),

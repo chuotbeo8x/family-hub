@@ -58,7 +58,7 @@ class RelationEdge {
 const marriageStatusLabels = <String, String>{
   '': 'Đang chung sống',
   'divorced': 'Đã ly hôn',
-  'widowed': 'Vợ/chồng đã mất',
+  'widowed': 'Vợ/chồng đã khuất',
 };
 
 class GraphValidationResult {
@@ -491,7 +491,7 @@ String describeMemberChange(ClanMember a, ClanMember b) {
   f('giới tính', a.effectiveGender, b.effectiveGender);
   f('năm sinh', a.birthYear, b.birthYear);
   f('ngày sinh', a.birthDate, b.birthDate);
-  f('còn sống / đã mất', a.isAlive, b.isAlive);
+  f('còn sống / đã khuất', a.isAlive, b.isAlive);
   f('ngày giỗ', a.deathAnniversaryLunar, b.deathAnniversaryLunar);
   f('năm mất', a.deathYear, b.deathYear);
   f('tên huý', a.tabooName, b.tabooName);
@@ -661,7 +661,7 @@ class GenealogyState extends ChangeNotifier {
       isAlive: true,
       phone: '0987654321',
       province: 'Hà Nội',
-      biography: 'Kỹ sư công nghệ, quản trị số hóa gia phả Chi 2.',
+      biography: 'Kỹ sư công nghệ, quản trị số hoá gia phả Chi 2.',
       parentId: 'm3',
       spouseId: 'm6',
       side: 'SELF',
@@ -676,7 +676,7 @@ class GenealogyState extends ChangeNotifier {
       birthYear: 1990,
       isAlive: true,
       phone: '0988222333',
-      biography: 'Quản trị quỹ sinh hoạt và chăm lo sức khỏe gia đình.',
+      biography: 'Quản trị quỹ sinh hoạt và chăm lo sức khoẻ gia đình.',
       parentId: 'm7',
       spouseId: 'm5',
       side: 'SPOUSE',

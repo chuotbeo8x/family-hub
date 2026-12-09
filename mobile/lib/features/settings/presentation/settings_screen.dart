@@ -617,7 +617,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: HubSpacing.md),
-        const SectionHeader(title: 'Thông báo & Nhắc nhở'),
+        const SectionHeader(title: 'Thông báo & nhắc'),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
           padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md, vertical: HubSpacing.xs),
@@ -812,7 +812,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   title: _singleLineNotifText(
-                    'Gom nhắc nhở thành một bản tin',
+                    'Gom các nhắc thành một bản tin',
                     const TextStyle(
                         fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                   ),
@@ -968,7 +968,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: HubSpacing.xs),
               HubChoiceChips<int>(
-                label: 'Tự khóa sau',
+                label: 'Tự khoá sau',
                 value: cfg.autoLockMinutes,
                 options: const [
                   HubSelectOption(value: 0, label: 'Ngay lập tức'),
@@ -1142,7 +1142,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     const Divider(height: 22),
                     Text(
-                      'Gia Ký 1.0 · Lịch âm theo cách tính của Hồ Ngọc Đức',
+                      'Gia Ký 1.0 · Âm lịch theo cách tính của Hồ Ngọc Đức',
                       style: TextStyle(
                         fontSize: HubFontSize.caption,
                         color: AppTheme.muted(context),
@@ -1394,7 +1394,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: HubSpacing.md),
-        const SectionHeader(title: 'Liên hệ khẩn cấp & Ủy quyền'),
+        const SectionHeader(title: 'Liên hệ khẩn cấp & Uỷ quyền'),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
           padding: const EdgeInsets.all(HubSpacing.md),
@@ -1431,7 +1431,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     size: 42,
                   ),
                   title: const Text(
-                    'Người thân được ủy quyền mở Két giấy tờ',
+                    'Người thân được uỷ quyền mở Két giấy tờ',
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                   ),
                   subtitle: Text(
@@ -1604,7 +1604,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(width: HubSpacing.xs),
                 Expanded(
                   child: Text(
-                    'Chỉ quản trị viên được đổi cài đặt ${_editingSpace.shortLabel}.',
+                    'Chỉ quản trị được đổi cài đặt ${_editingSpace.shortLabel}.',
                     style: const TextStyle(
                       fontSize: HubFontSize.small,
                       fontWeight: FontWeight.w600,
@@ -1970,7 +1970,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         SectionHeader(
           title: _editingSpace == AppSpace.clan
               ? 'Thiết lập Dòng họ & Sách Gia Phả'
-              : 'Thiết lập Tài chính & Nhắc nhở',
+              : 'Thiết lập Tài chính & nhắc',
         ),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
@@ -2718,7 +2718,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     openFullScreenForm(
       context: context,
       title: canManageBreakGlass
-          ? 'Khẩn cấp & Ủy quyền Két'
+          ? 'Khẩn cấp & Uỷ quyền Két'
           : 'Thông tin khẩn cấp',
       saveLabel: 'Lưu',
       accentColor: AppTheme.loveRose,
@@ -2926,12 +2926,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (canManageBreakGlass) ...[
           const SizedBox(height: HubSpacing.md),
           HubFormSection(
-            title: 'Ủy quyền mở Két giấy tờ khi khẩn cấp',
+            title: 'Uỷ quyền mở Két giấy tờ khi khẩn cấp',
             children: [
               HubMemberPicker(
                 state: state,
                 space: AppSpace.family,
-                label: 'Người thân được ủy quyền',
+                label: 'Người thân được uỷ quyền',
                 selectedIds: delegateIds,
                 fallbackSelectedText: delegateName,
                 onSelected: (picked) {
@@ -3259,7 +3259,7 @@ void showSpaceMemberEditor(
     title: existing == null ? 'Thêm thành viên' : 'Sửa thành viên',
     saveLabel: 'Lưu',
     accentColor: state.spaceSettings(space).accentColor,
-    deleteLabel: 'Xóa thành viên này',
+    deleteLabel: 'Xoá thành viên này',
     onDelete: !canRemove
         ? null
         : () => state.removeSpaceMember(space, existing.id),
@@ -3271,7 +3271,7 @@ void showSpaceMemberEditor(
       if (existing != null &&
           !state.canChangeMemberAccessLevel(
               space, existing.id, accessLevel)) {
-        showHubSnackBar(pageCtx, 'Cần một quản trị viên khác trước khi hạ quyền người này.');
+        showHubSnackBar(pageCtx, 'Cần thêm một người quản trị trước khi hạ quyền người này.');
         return false;
       }
       final resolvedRelation =
@@ -3732,7 +3732,7 @@ void showSpaceMemberEditor(
             if (!canAssign) ...[
               const SizedBox(height: HubSpacing.sm),
               Text(
-                'Chỉ quản trị viên được đổi cấp quyền và giao nhiệm vụ.',
+                'Chỉ quản trị được đổi cấp quyền và giao nhiệm vụ.',
                 style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
               ),
             ],
@@ -3742,7 +3742,7 @@ void showSpaceMemberEditor(
                 !state.canRemoveSpaceMember(space, existing.id)) ...[
               const SizedBox(height: HubSpacing.sm),
               Text(
-                'Đây là quản trị viên duy nhất. Thêm quản trị viên khác trước khi xoá hoặc hạ quyền.',
+                'Đây là người quản trị duy nhất. Thêm người quản trị khác trước khi xoá hoặc hạ quyền.',
                 style: TextStyle(
                   fontSize: HubFontSize.caption,
                   color: AppTheme.primaryAmberDark,

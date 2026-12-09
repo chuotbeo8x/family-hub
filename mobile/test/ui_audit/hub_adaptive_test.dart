@@ -1724,7 +1724,7 @@ void main() {
       expect(noClanState.activeSpace, AppSpace.family);
       expect(find.text('Chuyển không gian'), findsOneWidget);
       expect(
-        find.text('Chưa tham gia. Nhập mã mời hoặc khởi tạo.'),
+        find.text('Chưa vào dòng họ nào. Nhập mã mời hoặc tạo mới.'),
         findsOneWidget,
       );
       expect(t.takeException(), isNull);

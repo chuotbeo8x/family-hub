@@ -594,7 +594,7 @@ void main() {
     );
     await _settle(t);
 
-    expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsOneWidget);
+    expect(find.text('Bạn cần đăng nhập lại'), findsOneWidget);
     expect(find.text('Đăng nhập lại'), findsOneWidget);
     expect(find.text('Tạo mã mời'), findsNothing);
     expect(find.text('Liên kết Google'), findsNothing);

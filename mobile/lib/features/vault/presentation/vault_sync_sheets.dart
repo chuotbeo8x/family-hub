@@ -74,13 +74,13 @@ void _showVaultSyncResultSnackBar(
       showHubSnackBar(
         context,
         unlocked
-            ? 'Đã mở khoá và đồng bộ Két giấy tờ.'
-            : 'Đã đồng bộ Két giấy tờ.',
+            ? 'Đã mở khoá và cập nhật Két giấy tờ.'
+            : 'Đã cập nhật Két giấy tờ.',
       );
     case VaultSyncStatus.offline:
       showHubSnackBar(
         context,
-        'Mất mạng, sẽ tự đồng bộ khi có mạng lại.',
+        'Mất mạng, sẽ tự cập nhật khi có mạng lại.',
       );
     case VaultSyncStatus.error:
       final err = vaultSync.lastError;
@@ -88,12 +88,12 @@ void _showVaultSyncResultSnackBar(
         context,
         err != null
             ? _friendlyVaultSyncError(err)
-            : 'Chưa đồng bộ được Két giấy tờ.',
+            : 'Chưa cập nhật được Két giấy tờ.',
       );
     case VaultSyncStatus.needsUnlock:
       showHubSnackBar(
         context,
-        'Cần mở khoá Két đồng bộ bằng Mật khẩu Két hoặc Mã dự phòng.',
+        'Cần mở khoá Két trên tài khoản bằng Mật khẩu Két hoặc Mã dự phòng.',
       );
     case VaultSyncStatus.syncing:
     case VaultSyncStatus.off:
@@ -295,7 +295,7 @@ class _EnableVaultSyncSheetState extends State<_EnableVaultSyncSheet> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : hubButtonLabel('Tạo khoá và bật đồng bộ'),
+                  : hubButtonLabel('Tạo khoá và lưu lên tài khoản'),
             ),
           ],
         ),
@@ -954,7 +954,7 @@ class _ChangeVaultPassphraseSheetState
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : hubButtonLabel('Cập nhật mật khẩu Két'),
+                  : hubButtonLabel('Lưu mật khẩu mới'),
             ),
           ],
         ),
@@ -1086,7 +1086,7 @@ class _ResetVaultPassphraseSheetState
             ),
             const SizedBox(height: HubSpacing.xs),
             Text(
-              'Dùng Mã dự phòng 24 ký tự đã lưu khi bật đồng bộ để đặt mật khẩu Két mới.',
+              'Dùng Mã dự phòng 24 ký tự đã nhận khi lưu Két lên tài khoản để đặt mật khẩu Két mới.',
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 color: AppTheme.muted(context),
@@ -1256,11 +1256,11 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
   ) async {
     final action = await showHubActionSheet<String>(
       context: context,
-      title: 'Đồng bộ Két bảo mật',
+      title: 'Lưu Két lên tài khoản',
       actions: const [
         HubSheetAction(
           'sync',
-          'Đồng bộ ngay',
+          'Cập nhật ngay',
           Icons.sync_rounded,
         ),
         HubSheetAction(
@@ -1310,17 +1310,17 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
         final t = lastSynced.toLocal();
         final hh = t.hour.toString().padLeft(2, '0');
         final mm = t.minute.toString().padLeft(2, '0');
-        return 'Đã đồng bộ lúc $hh:$mm · Chỉ tài khoản của bạn đọc được.';
+        return 'Đã cập nhật lúc $hh:$mm · Chỉ tài khoản của bạn đọc được.';
       case VaultSyncStatus.syncing:
-        return 'Đang đồng bộ giấy tờ đã mã hoá...';
+        return 'Đang cập nhật giấy tờ đã mã hoá...';
       case VaultSyncStatus.offline:
         return 'Đang mất mạng, thay đổi Két sẽ tự gửi khi có mạng.';
       case VaultSyncStatus.error:
-        return 'Chưa đồng bộ được, bấm menu để thử lại.';
+        return 'Chưa cập nhật được, bấm menu để thử lại.';
       case VaultSyncStatus.needsUnlock:
         return 'Cần mở khoá bằng Mật khẩu Két hoặc Mã dự phòng.';
       case VaultSyncStatus.off:
-        return 'Chưa bật đồng bộ Két.';
+        return 'Chưa lưu Két lên tài khoản.';
     }
   }
 
@@ -1358,7 +1358,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Đồng bộ Két riêng theo tài khoản',
+                      'Lưu Két riêng theo tài khoản',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: HubFontSize.small,
@@ -1418,7 +1418,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Tài khoản đã có Két đồng bộ',
+                              'Tài khoản đã có Két',
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: HubFontSize.small,
@@ -1444,7 +1444,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                       minimumSize: const Size(double.infinity, 48),
                     ),
                     icon: const Icon(Icons.vpn_key_rounded, size: 18),
-                    label: hubButtonLabel('Mở khoá Két đồng bộ'),
+                    label: hubButtonLabel('Mở khoá Két trên tài khoản'),
                     onPressed: () => showUnlockRemoteVaultSheet(
                       context: context,
                       vaultSync: vaultSync,
@@ -1484,7 +1484,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Đang đồng bộ Két mã hoá đầu cuối',
+                          'Két đang lưu trên tài khoản, mã hoá đầu cuối',
                           maxLines: 1,
                           softWrap: false,
                           overflow: TextOverflow.ellipsis,
@@ -1506,7 +1506,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Tuỳ chọn đồng bộ Két',
+                    tooltip: 'Tuỳ chọn lưu Két',
                     icon: Icon(
                       Icons.more_vert_rounded,
                       color: AppTheme.muted(context),
@@ -1541,7 +1541,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Đồng bộ Két riêng theo tài khoản',
+                            'Lưu Két riêng theo tài khoản',
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: HubFontSize.small,
@@ -1567,7 +1567,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                     minimumSize: const Size(double.infinity, 48),
                   ),
                   icon: const Icon(Icons.shield_outlined, size: 18),
-                  label: hubButtonLabel('Bật đồng bộ Két'),
+                  label: hubButtonLabel('Lưu Két lên tài khoản'),
                   onPressed: () async {
                     if (_checkingRemote) return;
                     _checkingRemote = true;
@@ -1578,7 +1578,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                       if (context.mounted) {
                         showHubSnackBar(
                           context,
-                          'Cần kết nối mạng để kiểm tra Két đồng bộ trước khi thiết lập.',
+                          'Cần có mạng để kiểm tra Két trên tài khoản trước khi bật.',
                         );
                       }
                       return;

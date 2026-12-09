@@ -109,11 +109,11 @@ class CloudFunctionsWebLoginClient implements WebLoginClient {
       return const {};
     } on FirebaseFunctionsException catch (e) {
       throw WebLoginFailure(switch (e.code) {
-        'unauthenticated' => 'Phiên đăng nhập trên app đã hết. Đăng nhập lại.',
+        'unauthenticated' => 'Bạn cần đăng nhập lại trên app.',
         'not-found' ||
         'unimplemented' =>
-          'Máy chủ chưa bật đăng nhập bằng QR. Thử lại sau.',
-        _ => 'Chưa kết nối được máy chủ. Thử lại sau.',
+          'Đăng nhập bằng QR chưa sẵn sàng. Thử lại sau.',
+        _ => 'Chưa kết nối được. Kiểm tra mạng rồi thử lại.',
       });
     } on TimeoutException {
       throw const WebLoginFailure('Mạng chậm quá. Thử lại.');
@@ -144,7 +144,7 @@ class CloudFunctionsWebLoginClient implements WebLoginClient {
     final secret = r['secret'];
     final exp = r['expiresAtMs'];
     if (id is! String || secret is! String || exp is! num) {
-      throw const WebLoginFailure('Máy chủ trả về dữ liệu lạ. Thử lại sau.');
+      throw const WebLoginFailure('Có lỗi xảy ra. Bạn thử lại sau ít phút nhé.');
     }
     return WebLoginSession(
       id: id,

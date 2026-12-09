@@ -170,7 +170,7 @@ class CloudFunctionsInviteClient implements InviteRedeemClient {
       rethrow;
     } on TimeoutException {
       throw const InviteCallFailureException(
-        'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
+        'Chưa kết nối được. Kiểm tra mạng rồi thử lại.',
         code: 'deadline-exceeded',
       );
     } on FirebaseFunctionsException catch (e) {
@@ -187,7 +187,7 @@ class CloudFunctionsInviteClient implements InviteRedeemClient {
         );
       }
       throw const InviteCallFailureException(
-        'Máy chủ đang gặp sự cố khi kiểm tra mã mời. Thử lại sau.',
+        'Chưa kiểm tra được mã mời. Bạn thử lại sau ít phút nhé.',
         code: 'unknown',
       );
     }
@@ -200,18 +200,18 @@ class CloudFunctionsInviteClient implements InviteRedeemClient {
       case 'unimplemented':
       case 'not-found':
         return InviteCallFailureException(
-          'Máy chủ chưa bật tính năng kiểm tra mã mời. Cập nhật hoặc thử lại sau.',
+          'Tính năng mã mời chưa sẵn sàng. Bạn thử lại sau nhé.',
           code: e.code,
         );
       case 'unavailable':
       case 'deadline-exceeded':
         return InviteCallFailureException(
-          'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
+          'Chưa kết nối được. Kiểm tra mạng rồi thử lại.',
           code: e.code,
         );
       case 'unauthenticated':
         return InviteCallFailureException(
-          'Phiên đăng nhập đã hết. Hãy đăng nhập lại rồi thử lại.',
+          'Bạn cần đăng nhập lại rồi thử lại.',
           code: e.code,
         );
       case 'invalid-argument':
@@ -233,7 +233,7 @@ class CloudFunctionsInviteClient implements InviteRedeemClient {
         );
       default:
         return InviteCallFailureException(
-          'Máy chủ đang gặp sự cố khi kiểm tra mã mời. Thử lại sau.',
+          'Chưa kiểm tra được mã mời. Bạn thử lại sau ít phút nhé.',
           code: e.code,
         );
     }
@@ -246,7 +246,7 @@ class CloudFunctionsInviteClient implements InviteRedeemClient {
       };
     }
     throw const InviteCallFailureException(
-      'Máy chủ trả về dữ liệu không hợp lệ. Thử lại sau.',
+      'Có lỗi xảy ra. Bạn thử lại sau ít phút nhé.',
       code: 'internal',
     );
   }

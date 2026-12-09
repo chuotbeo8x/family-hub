@@ -535,7 +535,7 @@ void main() {
 
     pending.completeError(
       const InviteCallFailureException(
-        'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
+        'Chưa kết nối được. Kiểm tra mạng rồi thử lại.',
         code: 'unavailable',
       ),
     );
@@ -543,7 +543,7 @@ void main() {
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(
-      find.text('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'),
+      find.text('Chưa kết nối được. Kiểm tra mạng rồi thử lại.'),
       findsOneWidget,
     );
     expect(c.auth.customTokenCalls, 0);

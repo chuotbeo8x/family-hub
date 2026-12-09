@@ -192,18 +192,18 @@ void main() {
     expect(a.engine.spaceId, _clanId);
     expect(b.engine.spaceId, _clanId);
 
-    a.state.addTask(_task('t_clan_1', 'Quét dọn từ đường'));
+    a.state.addTask(_task('t_clan_1', 'Quét dọn nhà thờ họ'));
     await a.engine.flush();
     await _settle();
 
     final bTask = b.state.tasks.where((t) => t.id == 't_clan_1').firstOrNull;
     expect(bTask, isNotNull);
-    expect(bTask!.title, 'Quét dọn từ đường');
+    expect(bTask!.title, 'Quét dọn nhà thờ họ');
     expect(bTask.spaceOwner, AppSpace.clan);
 
     final serverClanTasks = await a.remote.fetchAll('clans/$_clanId/tasks');
     expect(serverClanTasks.keys, contains('t_clan_1'));
-    expect(serverClanTasks['t_clan_1']!['title'], 'Quét dọn từ đường');
+    expect(serverClanTasks['t_clan_1']!['title'], 'Quét dọn nhà thờ họ');
 
     // Không có bất kỳ thao tác hay document nào dưới families/.
     expect(

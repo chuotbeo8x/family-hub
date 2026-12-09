@@ -410,7 +410,7 @@ class NotificationDeepLinkRouter {
               routeCtx,
               nav,
               Scaffold(
-                appBar: AppBar(title: const Text('Lịch âm dương')),
+                appBar: AppBar(title: const Text('Âm lịch & dương lịch')),
                 body: const CalendarScreen(),
               ),
             ),

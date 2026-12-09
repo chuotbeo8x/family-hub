@@ -30,7 +30,7 @@ class PlatformCapabilities {
       'Két giấy tờ chỉ mở trên điện thoại để bảo vệ an toàn';
 
   static const String vaultWebOnlyDetail =
-      'Để tránh rủi ro lộ giấy tờ trên máy tính dùng chung, Két giấy tờ và đồng bộ Két không mở trên trình duyệt Web.';
+      'Để tránh rủi ro lộ giấy tờ trên máy tính dùng chung, Két giấy tờ không mở trên trình duyệt Web.';
 
   static const String settingsDeviceOnlyMessage =
       'Nhắc giờ trên máy và mở khoá vân tay chỉ dùng trên điện thoại.';

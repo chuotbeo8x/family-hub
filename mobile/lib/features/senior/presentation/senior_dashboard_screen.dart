@@ -188,7 +188,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
       title: existing == null ? 'Thêm số gọi nhanh' : 'Sửa số gọi nhanh',
       saveLabel: 'Lưu',
       accentColor: AppTheme.primaryEmerald,
-      deleteLabel: 'Xóa số liên hệ này',
+      deleteLabel: 'Xoá số liên hệ này',
       onDelete: existing == null
           ? null
           : () => state.removeSeniorContact(existing.id),
@@ -606,7 +606,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                         for (final (reply, replyIcon) in const [
                           ('Đã đọc, cảm ơn con nhiều', Icons.favorite_rounded),
                           ('Đã uống thuốc đầy đủ rồi', Icons.medication_rounded),
-                          ('Ông/Bà khỏe, con yên tâm nhé', Icons.sentiment_satisfied_rounded),
+                          ('Ông/Bà khoẻ, con yên tâm nhé', Icons.sentiment_satisfied_rounded),
                           ('Lúc nào rảnh gọi cho Ông/Bà nhé', Icons.call_rounded),
                         ])
                           FilledButton.tonalIcon(

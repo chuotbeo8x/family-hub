@@ -17,6 +17,7 @@ import 'core/cloud/invite_redeem_client.dart';
 import 'core/cloud/sos_alert_service.dart';
 import 'core/cloud/space_membership_client.dart';
 import 'core/cloud/usage_limits.dart';
+import 'core/l10n/app_locale.dart';
 import 'core/media/cloud_media_service.dart';
 import 'core/media/firebase_storage_backend.dart';
 import 'core/media/media_local_cache.dart';
@@ -876,6 +877,9 @@ class _FamilyHubAppState extends State<FamilyHubApp>
             navigatorKey: _navKey,
             title: 'Gia Ký',
             debugShowCheckedModeBanner: false,
+            locale: kAppLocale,
+            supportedLocales: kAppSupportedLocales,
+            localizationsDelegates: kAppLocalizationsDelegates,
             scrollBehavior: const _HubDesktopScrollBehavior(),
             themeAnimationDuration: Duration.zero,
             theme: _state.isSeniorMode
@@ -1073,7 +1077,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text('Dòng họ', style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.body, color: AppTheme.ink(ctx))),
-                            Text('Chưa tham gia. Nhập mã mời hoặc khởi tạo.', style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(ctx))),
+                            Text('Chưa vào dòng họ nào. Nhập mã mời hoặc tạo mới.', style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(ctx))),
                           ],
                         ),
                       ),
@@ -2484,7 +2488,7 @@ class SessionExpiredBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Text(
-      'Phiên đăng nhập đã hết, đăng nhập lại',
+      'Bạn cần đăng nhập lại',
       style: TextStyle(
         fontSize: HubFontSize.caption,
         fontWeight: FontWeight.w700,

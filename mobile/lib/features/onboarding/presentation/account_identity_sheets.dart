@@ -480,7 +480,7 @@ Future<void> showCreateInviteSheet(
                     if (space != AppSpace.clan || inviteablePersons.isNotEmpty)
                       const SizedBox(height: HubSpacing.sm),
                     HubChoiceChips<SpaceAccessLevel>(
-                      label: 'Quyền khi tham gia',
+                      label: 'Quyền khi vào',
                       value: presetLevel,
                       options: [
                         HubSelectOption(
@@ -621,9 +621,9 @@ Future<void> showCreateInviteSheet(
                                 onPressed: () {
                                   final msg = displaySenior
                                       ? 'Mã ghép nối Gia Ký cho ${displayTargetName ?? 'Ông/Bà'}: $displayCode, dùng trong 30 phút. Mở Gia Ký, chọn "Máy của ông bà" rồi nhập mã.'
-                                      : 'Mời bạn tham gia "$spaceTitle" trên Gia Ký!\nMã mời: $displayCode\nMở Gia Ký, chọn "Nhập mã mời" rồi quét mã QR hoặc gõ mã.';
+                                      : 'Mời bạn vào "$spaceTitle" trên Gia Ký!\nMã mời: $displayCode\nMở Gia Ký, chọn "Nhập mã mời" rồi quét mã QR hoặc gõ mã.';
                                   NativeActionsService.shareTextContent(
-                                    subject: 'Lời mời tham gia $spaceTitle',
+                                    subject: 'Mời vào $spaceTitle',
                                     text: msg,
                                   );
                                 },
@@ -955,7 +955,7 @@ Future<bool> showRedeemInviteSheet(
                               : Icons.how_to_reg_rounded,
                         ),
                   label: hubButtonLabel(
-                    seniorModeOnly ? 'Ghép máy ngay' : 'Xác nhận gia nhập',
+                    seniorModeOnly ? 'Ghép máy ngay' : 'Vào nhóm',
                   ),
                   onPressed: busy
                       ? null

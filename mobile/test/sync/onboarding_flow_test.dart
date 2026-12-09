@@ -749,7 +749,7 @@ void main() {
 
     pending.completeError(
       const InviteCallFailureException(
-        'Máy chủ chưa bật tính năng kiểm tra mã mời. Cập nhật hoặc thử lại sau.',
+        'Tính năng mã mời chưa sẵn sàng. Bạn thử lại sau nhé.',
         code: 'unimplemented',
       ),
     );
@@ -757,7 +757,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(
       find.text(
-        'Máy chủ chưa bật tính năng kiểm tra mã mời. Cập nhật hoặc thử lại sau.',
+        'Tính năng mã mời chưa sẵn sàng. Bạn thử lại sau nhé.',
       ),
       findsOneWidget,
     );
@@ -770,7 +770,7 @@ void main() {
     // 11b. Mất mạng: về ô mã, báo lỗi, thử lại được.
     scripted.onRedeem = () => Future.error(
           const InviteCallFailureException(
-            'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
+            'Chưa kết nối được. Kiểm tra mạng rồi thử lại.',
             code: 'unavailable',
           ),
         );
@@ -778,7 +778,7 @@ void main() {
     await _tapText(t, 'Vào nhà');
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(
-      find.text('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'),
+      find.text('Chưa kết nối được. Kiểm tra mạng rồi thử lại.'),
       findsOneWidget,
     );
     expect(d.state.needsOnboarding, isTrue);

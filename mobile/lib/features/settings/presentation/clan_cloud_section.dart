@@ -140,7 +140,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
       await cloud.clan!.createClan(user);
       if (mounted) {
         unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
-        _snack('Đã lập dòng họ trên máy chủ.');
+        _snack('Đã lập dòng họ trên mạng.');
       }
     } catch (e) {
       _snack(cloudErrorMessage(e));
@@ -309,7 +309,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader(title: 'Dòng họ trên máy chủ'),
+        const SectionHeader(title: 'Dòng họ trên mạng'),
         const SizedBox(height: HubSpacing.xs),
         StreamBuilder<AuthUser?>(
           stream: _userChanges,
@@ -357,7 +357,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
                     ),
                     const SizedBox(height: HubSpacing.xxs),
                     Text(
-                      'Thoát dùng thử để lập hoặc vào dòng họ trên máy chủ.',
+                      'Thoát dùng thử để lập hoặc vào dòng họ trên mạng.',
                       style: TextStyle(
                         fontSize: HubFontSize.caption,
                         color: AppTheme.muted(context),
@@ -394,7 +394,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Đăng nhập để lập hoặc vào dòng họ trên máy chủ.',
+            'Đăng nhập để lập hoặc vào dòng họ trên mạng.',
             style: TextStyle(
               fontSize: HubFontSize.small,
               color: AppTheme.muted(context),
@@ -415,7 +415,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
                     ),
                   )
                 : const Icon(Icons.login_rounded, size: 18),
-            label: hubButtonLabel('Đăng nhập để đồng bộ dòng họ'),
+            label: hubButtonLabel('Đăng nhập để dùng dòng họ trên mạng'),
             onPressed: _busy ? null : () => _signIn(cloud, state),
           ),
         ],
@@ -440,7 +440,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
                     ),
                   )
                 : const Icon(Icons.cloud_upload_rounded, size: 18),
-            label: hubButtonLabel('Lập dòng họ trên máy chủ'),
+            label: hubButtonLabel('Lập dòng họ trên mạng'),
             onPressed: _busy ? null : () => _createClan(cloud, state, user),
           ),
           const SizedBox(height: HubSpacing.xs),
@@ -481,7 +481,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
               const SizedBox(width: HubSpacing.xs),
               Expanded(
                 child: Text(
-                  'Phiên đăng nhập đã hết, đăng nhập lại',
+                  'Bạn cần đăng nhập lại',
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w600,

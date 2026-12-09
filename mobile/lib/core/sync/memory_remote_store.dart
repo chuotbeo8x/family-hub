@@ -167,7 +167,7 @@ class MemoryRemoteStore
     final existing = _backend._docs[collectionPath]?[docId];
     if (existing != null) {
       throw const RemotePermissionException(
-        'Bản ghi đã tồn tại trên máy chủ.',
+        'Mục này đã có rồi.',
       );
     }
     _backend._apply([UpsertOp(collectionPath, docId, data)], deviceId);

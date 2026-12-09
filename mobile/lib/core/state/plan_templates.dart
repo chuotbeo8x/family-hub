@@ -56,7 +56,7 @@ const planTemplates = <PlanTemplate>[
     'Sạc dự phòng',
     'Nhờ người trông nhà, tưới cây',
   ]),
-  PlanTemplate('khambenh', 'Đưa người nhà đi khám bệnh', 3, [
+  PlanTemplate('khambenh', 'Đưa người thân đi khám bệnh', 3, [
     'Đặt lịch khám',
     'Mang căn cước, thẻ bảo hiểm y tế',
     'Mang sổ khám và đơn thuốc cũ',
@@ -72,7 +72,7 @@ const planTemplates = <PlanTemplate>[
     'Thuốc thường dùng',
     'Quần áo theo thời tiết',
     'Sạc, tai nghe, sạc dự phòng',
-    'Báo người nhà lịch trình',
+    'Báo người thân lịch trình',
   ]),
   PlanTemplate('kham1', 'Đi khám sức khoẻ', 3, spaces: {AppSpace.personal}, [
     'Đặt lịch khám',

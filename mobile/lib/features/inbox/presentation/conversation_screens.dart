@@ -79,7 +79,7 @@ Future<void> showNewDirectMessagePicker(
           ? const HubEmptyState(
               icon: Icons.group_outlined,
               title: 'Chưa có thành viên nào',
-              subtitle: 'Mời người nhà trong Cài đặt.',
+              subtitle: 'Mời người thân trong Cài đặt.',
             )
           : HubListGroup(
               children: [

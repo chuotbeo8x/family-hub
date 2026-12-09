@@ -229,7 +229,7 @@ void main() {
       await t.tap(find.text('Xoá khỏi gia phả'));
       await t.pumpAndSettle();
 
-      expect(find.text('Xóa hồ sơ thành viên?'), findsOneWidget);
+      expect(find.text('Xoá hồ sơ thành viên?'), findsOneWidget);
       await t.tap(find.text('Xoá vĩnh viễn'));
       await t.pumpAndSettle();
 

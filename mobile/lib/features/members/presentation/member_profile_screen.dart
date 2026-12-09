@@ -295,7 +295,7 @@ class MemberProfileBody extends StatelessWidget {
                   [
                     if (!isSelf) relation,
                     if (age != null && isAlive) '$age tuổi',
-                    if (!isAlive) 'Đã mất',
+                    if (!isAlive) 'Đã khuất',
                   ].join(' · '),
                   textAlign: TextAlign.center,
                   style: HubText.bodySmall(context)

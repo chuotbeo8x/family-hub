@@ -121,7 +121,7 @@ class _SpaceLeavePageState extends State<SpaceLeavePage> {
               Text(
                 soloAdmin
                     ? 'Bạn là người duy nhất trong $noun này. Xoá $noun thì '
-                        'mọi dữ liệu của $noun trên máy chủ mất hẳn, không '
+                        'mọi dữ liệu của $noun trên mạng mất hẳn, không '
                         'lấy lại được.'
                     : 'Rời $noun thì máy này không còn thấy dữ liệu của $noun. '
                         'Người khác trong $noun vẫn dùng bình thường. Muốn '

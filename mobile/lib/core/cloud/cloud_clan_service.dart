@@ -288,7 +288,7 @@ class CloudClanService {
     final level = _state.authAccount.cloudClanLevel;
     if (level != 'admin' && level != 'manager') {
       throw StateError(
-        'Chỉ quản trị hoặc biên tập viên chi mới tạo được mã mời',
+        'Chỉ quản trị hoặc phụ trách chi mới tạo được mã mời',
       );
     }
     if (presetLevel != 'member' && presetLevel != 'viewer') {
@@ -579,7 +579,7 @@ class CloudClanService {
       throw StateError('Chưa ở trong họ nào');
     }
     if (_state.authAccount.cloudClanLevel != 'admin') {
-      throw StateError('Chỉ quản trị viên số mới đổi được quyền thành viên');
+      throw StateError('Chỉ quản trị mới đổi được quyền thành viên');
     }
     final cleanUid = targetUid.trim();
     if (cleanUid.isEmpty || cleanUid.contains('/')) {
