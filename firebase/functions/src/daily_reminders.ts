@@ -3,7 +3,10 @@ import {
   FieldValue,
   getFirestore,
   type Firestore,
+  type Query,
+  type QueryDocumentSnapshot,
 } from 'firebase-admin/firestore';
+import { logger } from 'firebase-functions/v2';
 import { getMessaging } from 'firebase-admin/messaging';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import {
@@ -15,6 +18,7 @@ import {
   daysUntilLunarAnniversary,
   jdFromDate,
   parseVnDate,
+  solarToLunar,
   toVnDateComponents,
   type SolarDateParts,
 } from './lunar';
@@ -24,6 +28,9 @@ const CHANNEL_REMINDERS = 'family_hub_reminders';
 const DEFAULT_ANNIVERSARY_REMIND_DAYS = 3;
 const MAX_ANNIVERSARY_REMIND_DAYS = 365;
 const VEHICLE_REMIND_DAYS = new Set([30, 7, 1]);
+/** Các lựa chọn "Nhắc trước ngày giỗ" trong app (Cài đặt → Thông tin họ). */
+const COMMON_ANNIVERSARY_REMIND_DAYS = [0, 1, 3, 7];
+const VEHICLE_DUE_FIELDS = ['inspectionDue', 'roadFeeDue', 'insuranceDue'];
 
 function ensureApp(): void {
   ensureDefaultApp();
@@ -72,6 +79,121 @@ function formatSolarDdMmYyyy(s: SolarDateParts): string {
   return `${String(s.day).padStart(2, '0')}/${String(s.month).padStart(2, '0')}/${s.year}`;
 }
 
+function isMissingIndexError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const code = (err as { code?: unknown }).code;
+  if (code === 9 || code === '9' || code === 'failed-precondition') {
+    return true;
+  }
+  const msg = (err as { message?: unknown }).message;
+  return typeof msg === 'string' && msg.includes('FAILED_PRECONDITION');
+}
+
+/**
+ * Chạy các truy vấn hẹp; nếu Firestore báo thiếu chỉ mục (chưa deploy
+ * firestore:indexes hoặc chỉ mục đang dựng) thì đọc cả nhóm như cách cũ,
+ * để không lỡ nhắc trong ngày deploy.
+ */
+async function narrowOrScan(
+  db: Firestore,
+  group: string,
+  queries: Query[],
+): Promise<QueryDocumentSnapshot[]> {
+  try {
+    const snaps = await Promise.all(queries.map((q) => q.get()));
+    const byPath = new Map<string, QueryDocumentSnapshot>();
+    for (const snap of snaps) {
+      for (const doc of snap.docs) byPath.set(doc.ref.path, doc);
+    }
+    return [...byPath.values()];
+  } catch (err) {
+    if (!isMissingIndexError(err)) throw err;
+    logger.warn('Nhắc 7h30: thiếu chỉ mục, đọc cả nhóm', { group });
+    return (await db.collectionGroup(group).get()).docs;
+  }
+}
+
+/**
+ * Các mốc "còn N ngày" có thể làm nảy nhắc giỗ hôm nay: 0, các lựa chọn
+ * trong app, và số lạ mà nhà/họ nào đó còn lưu (thường không có, nên truy
+ * vấn này chỉ tốn 1 lượt đọc).
+ */
+async function loadAnniversaryOffsets(db: Firestore): Promise<number[]> {
+  const offsets = new Set<number>([
+    ...COMMON_ANNIVERSARY_REMIND_DAYS,
+    DEFAULT_ANNIVERSARY_REMIND_DAYS,
+  ]);
+  const known = [...offsets];
+  const docs = await narrowOrScan(db, 'spaceSettings', [
+    db
+      .collectionGroup('spaceSettings')
+      .where('value.anniversaryRemindDaysBefore', 'not-in', known),
+    db
+      .collectionGroup('spaceSettings')
+      .where('anniversaryRemindDaysBefore', 'not-in', known),
+  ]);
+  for (const doc of docs) {
+    const raw = (doc.data() ?? {}) as Record<string, unknown>;
+    const nested =
+      raw.value && typeof raw.value === 'object'
+        ? (raw.value as Record<string, unknown>).anniversaryRemindDaysBefore
+        : undefined;
+    for (const val of [nested, raw.anniversaryRemindDaysBefore]) {
+      if (
+        typeof val === 'number' &&
+        Number.isFinite(val) &&
+        val >= 0 &&
+        val <= MAX_ANNIVERSARY_REMIND_DAYS
+      ) {
+        offsets.add(Math.trunc(val));
+      }
+    }
+  }
+  return [...offsets];
+}
+
+/**
+ * Ngày âm (tháng → các ngày) của hôm nay + từng mốc. Ngày 29 kèm ngày 30
+ * vì giỗ ngày 30 rơi vào ngày 29 khi tháng thiếu.
+ */
+function lunarTargets(
+  refSolar: SolarDateParts,
+  offsets: number[],
+): Map<number, Set<number>> {
+  const byMonth = new Map<number, Set<number>>();
+  for (const n of offsets) {
+    const s = addDaysToSolar(refSolar, n);
+    const l = solarToLunar(s.day, s.month, s.year);
+    const days = byMonth.get(l.month) ?? new Set<number>();
+    days.add(l.day);
+    if (l.day === 29) days.add(30);
+    byMonth.set(l.month, days);
+  }
+  return byMonth;
+}
+
+/** Hạn xe hôm nay + 30/7/1 ngày, viết cả kiểu 05/03/2027 lẫn 5/3/2027. */
+function vehicleDueStrings(refSolar: SolarDateParts): string[] {
+  const out = new Set<string>();
+  for (const n of VEHICLE_REMIND_DAYS) {
+    const s = addDaysToSolar(refSolar, n);
+    for (const d of [String(s.day), String(s.day).padStart(2, '0')]) {
+      for (const m of [String(s.month), String(s.month).padStart(2, '0')]) {
+        out.add(`${d}/${m}/${s.year}`);
+      }
+    }
+  }
+  return [...out];
+}
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    out.push(items.slice(i, i + size));
+  }
+  return out;
+}
+
 interface ReminderCandidate {
   space: 'family' | 'clan';
   spaceId: string;
@@ -100,10 +222,38 @@ export async function runDailyRemindersForDate(
   };
   const refJd = jdFromDate(refSolar.day, refSolar.month, refSolar.year);
 
-  const [clanPersonsSnap, customEventsSnap, vehiclesSnap] = await Promise.all([
-    db.collectionGroup('clanPersons').get(),
-    db.collectionGroup('customEvents').get(),
-    db.collectionGroup('vehicles').get(),
+  // Chỉ đọc mục có thể đến hạn hôm nay, không quét cả nhóm mỗi ngày.
+  const targets = lunarTargets(refSolar, await loadAnniversaryOffsets(db));
+  const lunarQueries = (group: string, monthField: string, dayField: string) =>
+    [...targets.entries()].flatMap(([month, days]) =>
+      chunk([...days], 30).map((part) =>
+        db
+          .collectionGroup(group)
+          .where(monthField, '==', month)
+          .where(dayField, 'in', part),
+      ),
+    );
+  const dueStrings = vehicleDueStrings(refSolar);
+  const [clanPersonDocs, customEventDocs, vehicleDocs] = await Promise.all([
+    narrowOrScan(
+      db,
+      'clanPersons',
+      lunarQueries('clanPersons', 'deathLunarMonth', 'deathLunarDay'),
+    ),
+    narrowOrScan(
+      db,
+      'customEvents',
+      lunarQueries('customEvents', 'lunarMonth', 'lunarDay'),
+    ),
+    narrowOrScan(
+      db,
+      'vehicles',
+      VEHICLE_DUE_FIELDS.flatMap((field) =>
+        chunk(dueStrings, 30).map((part) =>
+          db.collectionGroup('vehicles').where(field, 'in', part),
+        ),
+      ),
+    ),
   ]);
 
   const remindDaysCache = new Map<string, number>();
@@ -164,7 +314,7 @@ export async function runDailyRemindersForDate(
 
   const candidates: ReminderCandidate[] = [];
 
-  for (const doc of clanPersonsSnap.docs) {
+  for (const doc of clanPersonDocs) {
     const parts = doc.ref.path.split('/');
     if (
       parts.length !== 4 ||
@@ -234,7 +384,7 @@ export async function runDailyRemindersForDate(
     });
   }
 
-  for (const doc of customEventsSnap.docs) {
+  for (const doc of customEventDocs) {
     const parts = doc.ref.path.split('/');
     if (
       parts.length !== 4 ||
@@ -324,7 +474,7 @@ export async function runDailyRemindersForDate(
     });
   }
 
-  for (const doc of vehiclesSnap.docs) {
+  for (const doc of vehicleDocs) {
     const parts = doc.ref.path.split('/');
     if (
       parts.length !== 4 ||
