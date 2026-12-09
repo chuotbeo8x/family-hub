@@ -1521,6 +1521,8 @@ class CloudVaultSyncService {
     }
     if (_now().difference(last) >= resumePullInterval) return false;
     final manifest = await _loadManifest(uid);
+    // Lượt nghe có thể vừa báo lỗi trong lúc đọc manifest.
+    if (_watchFailed || _watchSub == null || _watchingUid != uid) return false;
     return manifest.pendingPushIds.isEmpty && manifest.pendingDeletes.isEmpty;
   }
 

@@ -134,3 +134,41 @@ abstract interface class StrictOnlineRemoteStore {
 abstract interface class ServerReadableRemoteStore {
   Future<Map<String, dynamic>?> getDocServerOnly(String path, String id);
 }
+
+/// Tên collection sổ xoá trong mỗi nhà/họ: `{root}/{id}/syncDeletes`.
+///
+/// Mỗi lần xoá một bản ghi đồng bộ, máy xoá ghi thêm một dòng
+/// `{coll}~{docId}` (trường `coll`, `docId`, `_by`, `_at`). Máy khác chỉ tải
+/// phần đã đổi nên không thấy bản ghi biến mất; sổ này báo cho họ.
+const syncDeletesCollection = 'syncDeletes';
+
+/// Mã dòng sổ xoá của bản ghi [docId] trong collection [coll].
+String syncDeleteLogId(String coll, String docId) => '$coll~$docId';
+
+/// Giao diện tuỳ chọn: chỉ đọc hoặc nghe các bản ghi đã đổi từ mốc [since]
+/// (theo trường `_at` do server gắn, dạng ISO-8601 UTC như [RemoteStore]
+/// trả về). [since] null thì như đọc/nghe cả collection.
+///
+/// Mỗi bản ghi trả về tính một lượt đọc, nên tải phần đổi rẻ hơn nhiều so
+/// với tải hết. Chỉ lấy bản ghi có `_at` lớn hơn hẳn mốc: mốc là `_at` lớn
+/// nhất đã thấy (có thể bị làm tròn xuống), mà mọi lần ghi sau lần đọc đó
+/// đều có `_at` lớn hơn, nên không bỏ sót.
+abstract interface class DeltaRemoteStore {
+  /// Luôn đọc từ server; không tới được server thì nem
+  /// [RemoteOfflineException].
+  Future<Map<String, Map<String, dynamic>>> fetchChangedSince(
+    String collectionPath, {
+    required String? since,
+    QueryFilter? filter,
+  });
+
+  Stream<List<RemoteChange>> watchChangedSince(
+    String collectionPath, {
+    required String? since,
+    QueryFilter? filter,
+  });
+
+  /// `_at` lớn nhất trong collection (một lượt đọc), null nếu trống. Đọc
+  /// từ server.
+  Future<String?> latestChangeAt(String collectionPath);
+}

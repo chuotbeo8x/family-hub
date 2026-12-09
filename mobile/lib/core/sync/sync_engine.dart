@@ -139,6 +139,114 @@ Map<String, dynamic> _withCounters(
   return out;
 }
 
+/// `_at` lớn nhất trong các bản ghi (null nếu không có).
+String? _maxAt(Iterable<Map<String, dynamic>> docs) {
+  String? out;
+  for (final d in docs) {
+    final at = d['_at'];
+    if (at is String && (out == null || at.compareTo(out) > 0)) out = at;
+  }
+  return out;
+}
+
+/// Dựng lại bản ghi trên server của route [r] từ shadow đã lưu (shadow luôn
+/// theo server), theo dạng `fetchAll` trả về.
+Map<String, Map<String, dynamic>> _remoteFromShadow(SyncRoute r, Object? sv) {
+  final out = <String, Map<String, dynamic>>{};
+  switch (r.shape) {
+    case RouteShape.list:
+      if (sv is! List) return out;
+      for (final item in sv) {
+        final id = _idOf(r, item);
+        if (id != null) out[id] = _deepCopy(item) as Map<String, dynamic>;
+      }
+    case RouteShape.mapOfDocs:
+      if (sv is! Map) return out;
+      for (final e in sv.entries) {
+        final k = e.key.toString();
+        if (_validId(k)) out[k] = _docData(_deepCopy(e.value));
+      }
+    case RouteShape.singleDoc:
+      if (sv == null) return out;
+      if (r.spaceSubKey) {
+        // Shadow là {scope: giá trị}; không có khoá thì bản ghi chưa có.
+        if (sv is! Map || sv.isEmpty) return out;
+        out[_singleDocId] = _docData(_deepCopy(sv.values.first));
+      } else {
+        out[_singleDocId] = _docData(_deepCopy(sv));
+      }
+  }
+  return out;
+}
+
+/// Mốc tải phần đổi của một không gian, lưu kèm shadow trên máy.
+class _SyncMarks {
+  _SyncMarks({
+    required this.routes,
+    required this.sigs,
+    required this.deletes,
+    required this.fullAt,
+    required this.pulledAt,
+  });
+
+  /// Tải hết định kỳ để chữa nếu shadow lệch server.
+  static const fullEvery = Duration(days: 7);
+
+  /// Sổ xoá được dọn sau 60 ngày; lâu hơn mức này chưa tải thì tải hết.
+  static const maxGap = Duration(days: 30);
+
+  /// route -> `_at` lớn nhất đã thấy (null: route trống lúc tải).
+  final Map<String, String?> routes;
+
+  /// route -> chữ ký bộ lọc lúc tải.
+  final Map<String, String> sigs;
+
+  /// `_at` lớn nhất đã thấy trong sổ xoá.
+  String? deletes;
+
+  /// Lần tải hết gần nhất (giờ máy).
+  final DateTime fullAt;
+
+  /// Lần tải gần nhất (giờ máy).
+  final DateTime pulledAt;
+
+  bool usableAt(DateTime now) =>
+      now.difference(fullAt) < fullEvery &&
+      now.difference(pulledAt) < maxGap &&
+      !now.isBefore(pulledAt);
+
+  Map<String, dynamic> toJson() => {
+        'v': 1,
+        'routes': Map<String, String?>.of(routes),
+        'sigs': Map<String, String>.of(sigs),
+        'deletes': deletes,
+        'fullAt': fullAt.toUtc().toIso8601String(),
+        'pulledAt': pulledAt.toUtc().toIso8601String(),
+      };
+
+  static _SyncMarks? fromJson(Map<String, dynamic>? j) {
+    if (j == null || j['v'] != 1) return null;
+    final routes = j['routes'];
+    final sigs = j['sigs'];
+    final fullAt = DateTime.tryParse('${j['fullAt']}');
+    final pulledAt = DateTime.tryParse('${j['pulledAt']}');
+    if (routes is! Map || sigs is! Map || fullAt == null || pulledAt == null) {
+      return null;
+    }
+    final deletes = j['deletes'];
+    return _SyncMarks(
+      routes: {
+        for (final e in routes.entries)
+          e.key.toString(): e.value is String ? e.value as String : null,
+      },
+      sigs: {for (final e in sigs.entries) e.key.toString(): '${e.value}'},
+      deletes: deletes is String ? deletes : null,
+      fullAt: fullAt,
+      pulledAt: pulledAt,
+    );
+  }
+}
+
 class SyncEngine {
   /// [space]: cấu hình không gian (mặc định là Gia đình).
   /// [canWrite]: collection nào máy này được gửi lên. Mặc định theo cấu hình
@@ -155,7 +263,9 @@ class SyncEngine {
     ItemWriteCheck? canWriteItem,
     Duration pullRetryInterval = const Duration(seconds: 30),
     Duration watchRetryBase = const Duration(seconds: 1),
+    DateTime Function()? clock,
   })  : _state = state,
+        _clock = clock ?? DateTime.now,
         _space = space ?? SyncSpaceConfig.family(state),
         _pullRetryInterval = pullRetryInterval,
         _watchRetryBase = watchRetryBase,
@@ -166,6 +276,7 @@ class SyncEngine {
         _canWriteItem = canWriteItem;
 
   final SyncSpaceConfig _space;
+  final DateTime Function() _clock;
   final bool Function(String collection)? _canWrite;
   final ItemWriteCheck? _canWriteItem;
 
@@ -197,7 +308,8 @@ class SyncEngine {
   /// Bộ lọc đang dùng của từng route (theo jsonKey); '#skip' là bỏ qua.
   final Map<String, Object?> _routeFilterSig = {};
 
-  Object? _filterSig(SyncRoute r) => _isSkippedRoute(r) ? '#skip' : _filterFor(r);
+  Object? _filterSig(SyncRoute r) =>
+      _isSkippedRoute(r) ? '#skip' : _filterFor(r);
 
   /// Vai trò hay nhiệm vụ đổi có thể đổi bộ lọc (ví dụ vào hoặc rời ban
   /// khuyến học): nghe lại route đó và tải lại để bỏ hoặc lấy thêm bản ghi.
@@ -213,6 +325,9 @@ class SyncEngine {
         _watchRetry.remove(r)?.cancel();
         _watchBackoff.remove(r);
         unawaited(_watchSubs.remove(r)?.cancel());
+      } else if (_delta != null) {
+        // Lần tải lại ngay sau đây sẽ nghe lại route này với mốc mới.
+        continue;
       } else {
         try {
           _listen(r);
@@ -288,6 +403,37 @@ class SyncEngine {
   /// Khoá watch của `{rootCollection}/{spaceId}/members` (chỉ đọc, không qua diff).
   static const _membersWatch = 'members';
 
+  /// Khoá watch của sổ xoá (xem [syncDeletesCollection]).
+  static const _deletesWatch = syncDeletesCollection;
+
+  /// Mốc tải phần đổi đã lưu của không gian đang mở (null: chưa có, phải
+  /// tải hết).
+  _SyncMarks? _marks;
+
+  DeltaRemoteStore? get _delta {
+    final r = _remote;
+    return r is DeltaRemoteStore ? r as DeltaRemoteStore : null;
+  }
+
+  String get _marksKey => 'sync_marks_$_spaceId';
+
+  /// Chữ ký bộ lọc của route để biết mốc đã lưu còn dùng được không.
+  String _sigString(SyncRoute r) {
+    final f = _filterSig(r);
+    if (f is QueryFilter) {
+      return '${f.field}|${f.isEqualTo}|${f.arrayContains}';
+    }
+    return '${f ?? ''}';
+  }
+
+  /// Route [r] có mốc dùng được (đã tải với đúng bộ lọc này).
+  bool _hasMark(SyncRoute r) {
+    final m = _marks;
+    return m != null &&
+        m.routes.containsKey(r.jsonKey) &&
+        m.sigs[r.jsonKey] == _sigString(r);
+  }
+
   /// Người trong nhà trên server theo uid. null: chưa tải được lần nào.
   Map<String, CloudMemberInfo>? _members;
   final ValueNotifier<List<CloudMemberInfo>?> _membersNotifier =
@@ -355,9 +501,8 @@ class SyncEngine {
       if (_state.authAccount.cloudLevel == 'senior') return null;
       final pid = _space.selfPersonId();
       final person = pid.isNotEmpty ? _state.personForId(pid) : null;
-      final raw = person != null
-          ? person.avatarPath
-          : _state.userProfile.avatarPath;
+      final raw =
+          person != null ? person.avatarPath : _state.userProfile.avatarPath;
       if (raw == null || raw.trim().isEmpty) return null;
       final trimmed = raw.trim();
       if (isStorageRef(trimmed) &&
@@ -404,10 +549,14 @@ class SyncEngine {
     _hold++;
     try {
       await _loadSavedShadow(gen);
+      await _loadMarks(gen);
       _routeFilterSig.clear();
       for (final r in _space.routes) {
         _routeFilterSig[r.jsonKey] = _filterSig(r);
         if (_isSkippedRoute(r)) continue;
+        // Tải được phần đổi: nghe sau khi tải xong (với mốc mới), vì lần
+        // nghe đầu tiên tính lượt đọc cho mọi bản ghi khớp.
+        if (_delta != null) continue;
         _listen(r);
       }
       _listen(_membersWatch);
@@ -475,6 +624,7 @@ class SyncEngine {
     _pulled = false;
     _shadow = {};
     _shadowFromDisk = false;
+    _marks = null;
     _members = null;
     _membersNotifier.value = null;
     _routeFilterSig.clear();
@@ -497,19 +647,37 @@ class SyncEngine {
     unawaited(_watchSubs.remove(r)?.cancel());
     final collection = r is SyncRoute ? r.collection : '$r';
     final filter = r is SyncRoute ? _filterFor(r) : null;
-    _watchSubs[r] = _remote.watch('$_base/$collection', filter: filter).listen(
-          (changes) {
-            final recovered = _watchBackoff.remove(r) != null;
-            if (recovered) _onWatchRecovered();
-            if (r is SyncRoute) {
-              _onRemote(r, changes);
-            } else {
-              _onMembers(changes);
-            }
-          },
-          onError: (Object e) => _onWatchError(r, gen, e),
-          cancelOnError: true,
-        );
+    final delta = _delta;
+    final Stream<List<RemoteChange>> stream;
+    if (delta != null && r is SyncRoute && _hasMark(r)) {
+      stream = delta.watchChangedSince(
+        '$_base/$collection',
+        since: _marks!.routes[r.jsonKey],
+        filter: filter,
+      );
+    } else if (delta != null && r == _deletesWatch && _marks != null) {
+      stream = delta.watchChangedSince(
+        '$_base/$collection',
+        since: _marks!.deletes,
+      );
+    } else {
+      stream = _remote.watch('$_base/$collection', filter: filter);
+    }
+    _watchSubs[r] = stream.listen(
+      (changes) {
+        final recovered = _watchBackoff.remove(r) != null;
+        if (recovered) _onWatchRecovered();
+        if (r is SyncRoute) {
+          _onRemote(r, changes);
+        } else if (r == _deletesWatch) {
+          _onDeleteLog(changes);
+        } else {
+          _onMembers(changes);
+        }
+      },
+      onError: (Object e) => _onWatchError(r, gen, e),
+      cancelOnError: true,
+    );
   }
 
   /// watch lỗi: bỏ lượt nghe đó, chờ (1 s, 2 s, 4 s, ... tối đa 60 s) rồi
@@ -636,6 +804,113 @@ class SyncEngine {
   Future<void> forgetShadow(String spaceId) async {
     await _local.deleteKey('sync_shadow_$spaceId');
     await _local.deleteKey('sync_member_name_$spaceId');
+    await _local.deleteKey('sync_marks_$spaceId');
+  }
+
+  /// Nạp mốc tải phần đổi. Chỉ dùng khi có shadow đã lưu (mốc đi kèm shadow).
+  Future<void> _loadMarks(int gen) async {
+    _SyncMarks? marks;
+    if (_delta != null && _shadowFromDisk) {
+      try {
+        marks = _SyncMarks.fromJson(await _local.readJson(_marksKey));
+      } catch (_) {}
+    }
+    if (gen != _gen) return;
+    _marks = marks;
+  }
+
+  /// Sổ xoá báo bản ghi đã bị xoá: áp như thay đổi xoá của route đó.
+  void _onDeleteLog(List<RemoteChange> changes) {
+    unawaited(_applyDeleteLog(changes, _gen));
+  }
+
+  /// Áp các dòng sổ xoá. Bản ghi có thể đã được tạo lại cùng mã sau lần xoá
+  /// (lượt nghe của route tới trước sổ xoá): hỏi server trước, bản đang có
+  /// mới hơn dòng sổ thì bỏ qua dòng đó.
+  Future<void> _applyDeleteLog(List<RemoteChange> changes, int gen) async {
+    final entries = <(SyncRoute, String, String?, bool)>[];
+    for (final c in changes) {
+      final data = c.data;
+      if (data == null) continue;
+      final coll = data['coll'];
+      final docId = data['docId'];
+      if (coll is! String || docId is! String) continue;
+      final r = _routeByCollection[coll];
+      if (r == null || _isSkippedRoute(r)) continue;
+      final at = data['_at'];
+      entries.add((r, docId, at is String ? at : null, c.fromThisDevice));
+    }
+    final byRoute = <SyncRoute, List<RemoteChange>>{};
+    try {
+      for (final (r, docId, at, mine) in entries) {
+        final path = '$_base/${r.collection}';
+        final remote = _remote;
+        final doc = remote is ServerReadableRemoteStore
+            ? await (remote as ServerReadableRemoteStore)
+                .getDocServerOnly(path, docId)
+            : await remote.getDoc(path, docId);
+        if (gen != _gen || _spaceId == null) return;
+        final docAt = doc?['_at'];
+        if (doc != null &&
+            (at == null || (docAt is String && docAt.compareTo(at) > 0))) {
+          continue; // đã tạo lại sau lần xoá
+        }
+        byRoute.putIfAbsent(r, () => []).add(RemoteChange(
+              path: path,
+              id: docId,
+              data: null,
+              fromThisDevice: mine,
+            ));
+      }
+    } catch (_) {
+      // Không hỏi được server: để lần tải sau (mốc sổ xoá chưa dời) lo.
+      return;
+    }
+    if (gen != _gen || _spaceId == null) return;
+    // Chỉ dời mốc sổ xoá khi các lệnh xoá được áp ngay (không phải chờ hay
+    // bị bỏ để tải lại).
+    final appliesNow = _hold == 0 && _pulled;
+    byRoute.forEach(_onRemote);
+    final m = _marks;
+    final at = _maxAt([
+      for (final c in changes)
+        if (c.data != null) c.data!,
+    ]);
+    if (appliesNow &&
+        m != null &&
+        at != null &&
+        (m.deletes == null || at.compareTo(m.deletes!) > 0)) {
+      m.deletes = at;
+      _saveAll();
+    }
+  }
+
+  late final Map<String, SyncRoute> _routeByCollection = {
+    for (final r in _space.routes) r.collection: r,
+  };
+
+  /// Ghi sổ xoá cho các lệnh xoá vừa gửi. Không được thì thôi: máy khác sẽ
+  /// thấy khi tải hết lần tới (tối đa [_SyncMarks.fullEvery]).
+  Future<void> _logDeletes(List<RemoteOp> sent) async {
+    if (_delta == null || _spaceId == null) return;
+    final prefix = '$_base/';
+    final ops = <RemoteOp>[
+      for (final op in sent)
+        if (op is DeleteOp && op.path.startsWith(prefix))
+          UpsertOp(
+            '$_base/$syncDeletesCollection',
+            syncDeleteLogId(op.path.substring(prefix.length), op.id),
+            {'coll': op.path.substring(prefix.length), 'docId': op.id},
+          ),
+    ];
+    if (ops.isEmpty) return;
+    try {
+      for (var i = 0; i < ops.length; i += maxOpsPerBatch) {
+        final end =
+            i + maxOpsPerBatch < ops.length ? i + maxOpsPerBatch : ops.length;
+        await _remote.apply(ops.sublist(i, end), deviceId: _deviceId);
+      }
+    } catch (_) {}
   }
 
   /// Số lô đã coi là gửi (quá hạn chờ, đang nằm trong hàng đợi trên máy)
@@ -733,7 +1008,8 @@ class SyncEngine {
         await _runProvinceMigrationIfNeeded(gen, sid);
         if (gen != _gen || _spaceId != sid) return;
       }
-      if (!_pulled && (!_shadowFromDisk || _status.value != SyncStatus.offline)) {
+      if (!_pulled &&
+          (!_shadowFromDisk || _status.value != SyncStatus.offline)) {
         return;
       }
     }
@@ -778,13 +1054,11 @@ class SyncEngine {
         if (_status.value == SyncStatus.syncing ||
             _status.value == SyncStatus.offline ||
             _status.value == SyncStatus.error) {
-          _status.value =
-              _queued > 0 ? SyncStatus.offline : SyncStatus.synced;
+          _status.value = _queued > 0 ? SyncStatus.offline : SyncStatus.synced;
         }
       } else if (_status.value == SyncStatus.syncing ||
           _status.value == SyncStatus.offline) {
-        _status.value =
-            _queued > 0 ? SyncStatus.offline : SyncStatus.synced;
+        _status.value = _queued > 0 ? SyncStatus.offline : SyncStatus.synced;
       }
       return;
     }
@@ -803,6 +1077,7 @@ class SyncEngine {
         await _remote.apply(chunk, deviceId: _deviceId);
         sentSome = true;
         pushedAny = true;
+        await _logDeletes(chunk);
         for (final key in doneKeys) {
           if (after.containsKey(key)) {
             _shadow[key] = _sentShadow(key, _shadow[key], after[key]);
@@ -909,7 +1184,8 @@ class SyncEngine {
         return <String, dynamic>{
           if (old is Map)
             for (final e in old.entries)
-              if (!sent.containsKey(e.key)) e.key.toString(): _deepCopy(e.value),
+              if (!sent.containsKey(e.key))
+                e.key.toString(): _deepCopy(e.value),
           ...(_deepCopy(sent) as Map<String, dynamic>),
         };
       case RouteShape.singleDoc:
@@ -1061,11 +1337,20 @@ class SyncEngine {
   Future<void> _saveShadow() async {
     final id = _spaceId;
     if (id == null) return;
+    // Chụp mốc cùng lúc với shadow: mốc không bao giờ được mới hơn shadow
+    // đã lưu (lỡ tắt app giữa hai lần ghi).
+    final marks = _marks?.toJson();
     try {
       await _local.writeJson('sync_shadow_$id', _shadow);
     } catch (_) {}
+    if (marks != null) {
+      try {
+        await _local.writeJson('sync_marks_$id', marks);
+      } catch (_) {}
+    }
     final memberName = _syncedMemberName;
-    if ((memberName != null && memberName.isNotEmpty) || _hasSyncedMemberAvatar) {
+    if ((memberName != null && memberName.isNotEmpty) ||
+        _hasSyncedMemberAvatar) {
       try {
         await _local.writeJson('sync_member_name_$id', {
           if (memberName != null && memberName.isNotEmpty) 'name': memberName,
@@ -1109,16 +1394,75 @@ class SyncEngine {
     final remoteAll = <String, Map<String, Map<String, dynamic>>>{};
     final legacyDms = <String, Map<String, dynamic>>{};
     final myFamilyPid = _space.selfPersonId();
+    final delta = _delta;
+    final now = _clock();
+    // Mốc mới, chỉ lưu khi đọc được sổ xoá (luật đã cho phép).
+    _SyncMarks? newMarks;
     try {
       saved = await _local.readJson(_shadowKey);
+      final old = saved == null ? null : _marks;
+      final canDelta = old != null && old.usableAt(now);
+      // Sổ xoá đọc trước các route: lệnh xoá sau lúc này sẽ có `_at` mới hơn
+      // mốc, lần sau vẫn thấy.
+      Map<String, Map<String, dynamic>> deletions = const {};
+      String? deletesMark;
+      var logOk = false;
+      if (delta != null) {
+        try {
+          if (canDelta) {
+            deletions = await delta.fetchChangedSince(
+              '$_base/$syncDeletesCollection',
+              since: old.deletes,
+            );
+            deletesMark = _maxAt(deletions.values) ?? old.deletes;
+          } else {
+            deletesMark = await delta.latestChangeAt(
+              '$_base/$syncDeletesCollection',
+            );
+          }
+          logOk = true;
+        } on RemotePermissionException {
+          // Luật mới chưa deploy: tải hết như trước, không lưu mốc.
+        }
+      }
+      final routeMarks = <String, String?>{};
+      final sigs = <String, String>{};
       for (final r in _space.routes) {
         if (_isSkippedRoute(r)) continue;
-        // Không tin bộ nhớ đệm: bản thiếu sẽ bị coi là đã xoá ở nơi khác.
-        final docs = await _remote.fetchAll(
-          '$_base/${r.collection}',
-          serverOnly: true,
-          filter: _filterFor(r),
-        );
+        final path = '$_base/${r.collection}';
+        final useDelta = logOk && canDelta && _hasMark(r);
+        Map<String, Map<String, dynamic>> docs;
+        if (useDelta) {
+          final since = old.routes[r.jsonKey];
+          final changed = await delta!.fetchChangedSince(
+            path,
+            since: since,
+            filter: _filterFor(r),
+          );
+          docs = _remoteFromShadow(r, saved![r.jsonKey]);
+          for (final d in deletions.values) {
+            if (d['coll'] != r.collection) continue;
+            final id = d['docId'];
+            if (id is! String) continue;
+            final c = changed[id];
+            // Tạo lại sau khi xoá: bản mới thắng.
+            if (c != null && '${c['_at']}'.compareTo('${d['_at']}') > 0) {
+              continue;
+            }
+            docs.remove(id);
+          }
+          docs.addAll(changed);
+          routeMarks[r.jsonKey] = _maxAt(changed.values) ?? since;
+        } else {
+          // Không tin bộ nhớ đệm: bản thiếu sẽ bị coi là đã xoá ở nơi khác.
+          docs = await _remote.fetchAll(
+            path,
+            serverOnly: true,
+            filter: _filterFor(r),
+          );
+          routeMarks[r.jsonKey] = _maxAt(docs.values);
+        }
+        sigs[r.jsonKey] = _sigString(r);
         if (_space.scope == SyncScope.family && r.jsonKey == 'familyMessages') {
           for (final e in docs.entries) {
             final data = _strip(e.value);
@@ -1132,6 +1476,15 @@ class SyncEngine {
             if (_remoteInScope(_space.scope, r, _strip(e.value)))
               e.key: _strip(e.value),
         };
+      }
+      if (logOk) {
+        newMarks = _SyncMarks(
+          routes: routeMarks,
+          sigs: sigs,
+          deletes: deletesMark,
+          fullAt: canDelta ? old.fullAt : now,
+          pulledAt: now,
+        );
       }
       if (_space.scope == SyncScope.family && legacyDms.isNotEmpty) {
         final dmRoute = _routeFor('directMessages');
@@ -1314,7 +1667,8 @@ class SyncEngine {
           final sm = sv is Map ? sv : const {};
           final out = <String, dynamic>{};
           for (final e in lm.entries) {
-            if (!_validId(e.key) || !_mapValueInScope(_space.scope, r, e.value)) {
+            if (!_validId(e.key) ||
+                !_mapValueInScope(_space.scope, r, e.value)) {
               out[e.key] = e.value;
               continue;
             }
@@ -1389,6 +1743,34 @@ class SyncEngine {
     // stop() có thể chen vào lúc đang lưu: khi đó không được đánh dấu là
     // đã tải, kẻo lần start sau (tải lỗi) so với shadow rỗng và gửi hết.
     if (gen != _gen || _spaceId == null) return;
+    // Mốc lưu sau shadow: lỡ tắt app giữa chừng thì mốc cũ (sớm hơn) vẫn an
+    // toàn, chỉ tải lại nhiều hơn chút.
+    if (newMarks != null) {
+      try {
+        await _local.writeJson(_marksKey, newMarks.toJson());
+      } catch (_) {}
+      if (gen != _gen || _spaceId == null) return;
+    } else if (_marks != null) {
+      try {
+        await _local.deleteKey(_marksKey);
+      } catch (_) {}
+      if (gen != _gen || _spaceId == null) return;
+    }
+    _marks = newMarks;
+    if (delta != null) {
+      // Nghe lại với mốc mới: lần nghe đầu chỉ tính các bản ghi đã đổi.
+      for (final r in _space.routes) {
+        if (_isSkippedRoute(r)) continue;
+        _listen(r);
+      }
+      if (newMarks != null) {
+        _listen(_deletesWatch);
+      } else {
+        _watchRetry.remove(_deletesWatch)?.cancel();
+        _watchBackoff.remove(_deletesWatch);
+        unawaited(_watchSubs.remove(_deletesWatch)?.cancel());
+      }
+    }
     _pulled = true;
     _lastSyncedAt = DateTime.now();
     _pullRetryTimer?.cancel();
@@ -1462,8 +1844,9 @@ class SyncEngine {
       return;
     }
     for (final c in changes) {
-      final m =
-          c.data == null ? null : CloudMemberInfo.fromDoc(c.id, _strip(c.data!));
+      final m = c.data == null
+          ? null
+          : CloudMemberInfo.fromDoc(c.id, _strip(c.data!));
       if (m == null) {
         members.remove(c.id);
       } else {
@@ -1668,9 +2051,22 @@ class SyncEngine {
   /// Áp một lô thay đổi. Lô có bản ghi hỏng (máy đọc lỗi) thì áp từng
   /// thay đổi một và bỏ qua riêng bản hỏng: dữ liệu trên máy và shadow của
   /// bản đó giữ nguyên, nên không sinh lệnh xoá gửi ngược.
-  void _applyRemote(SyncRoute r, List<RemoteChange> changes) {
+  void _applyRemote(SyncRoute r, List<RemoteChange> all) {
+    // Bản server giống hệt shadow (ví dụ lần nghe đầu gửi lại bản ghi vừa
+    // tải): không có gì mới, bỏ qua để không đè phần đang sửa trên máy.
+    final changes = [
+      for (final c in all)
+        if (!_sameAsShadow(r, c)) c,
+    ];
+    if (changes.isEmpty) {
+      _advanceMark(r, all);
+      return;
+    }
     try {
-      if (!_applyBatch(r, changes) && changes.length > 1) {
+      if (_applyBatch(r, changes)) {
+        _advanceMark(r, all);
+      } else if (changes.length > 1) {
+        // Áp được từng phần: không dời mốc, lần tải sau lấy lại cả lô.
         for (final c in changes) {
           _applyBatch(r, [c]);
         }
@@ -1682,6 +2078,47 @@ class SyncEngine {
     // Cài đặt từ máy khác thay cả danh sách thành viên: đưa lại thành viên
     // trên server vào (máy không phải quản trị không gửi lên).
     if (r.jsonKey == 'spaceSettings') _applyMembers();
+  }
+
+  /// Đã áp xong các thay đổi nhận qua lượt nghe: dời mốc của route để lần
+  /// mở app sau khỏi tải lại chúng. Mốc lưu cùng shadow.
+  void _advanceMark(SyncRoute r, List<RemoteChange> applied) {
+    final m = _marks;
+    if (m == null || !_hasMark(r)) return;
+    final at = _maxAt([
+      for (final c in applied)
+        if (c.data != null) c.data!,
+    ]);
+    final cur = m.routes[r.jsonKey];
+    if (at != null && (cur == null || at.compareTo(cur) > 0)) {
+      m.routes[r.jsonKey] = at;
+    }
+  }
+
+  bool _sameAsShadow(SyncRoute r, RemoteChange c) {
+    final data = c.data;
+    if (data == null) return false;
+    final sv = _shadow[r.jsonKey];
+    final rem = _strip(data);
+    switch (r.shape) {
+      case RouteShape.list:
+        if (sv is! List) return false;
+        for (final item in sv) {
+          if (_idOf(r, item) == c.id) return _deepEq(item, rem);
+        }
+        return false;
+      case RouteShape.mapOfDocs:
+        return sv is Map &&
+            sv.containsKey(c.id) &&
+            _deepEq(sv[c.id], _unwrap(rem));
+      case RouteShape.singleDoc:
+        if (!_shadow.containsKey(r.jsonKey)) return false;
+        if (r.spaceSubKey &&
+            (sv is! Map || !sv.containsKey(_space.scope.name))) {
+          return false;
+        }
+        return _deepEq(_singleValue(_space.scope, r, sv), _unwrap(rem));
+    }
   }
 
   /// false: dữ liệu nhận về không đọc được; không đổi gì.
@@ -1809,9 +2246,7 @@ class SyncEngine {
         for (final c in changes) {
           if (c.id != _singleDocId || c.data == null) continue;
           final rem = _unwrap(_strip(c.data!));
-          newShadow = r.spaceSubKey
-              ? {subKey: _deepCopy(rem)}
-              : _deepCopy(rem);
+          newShadow = r.spaceSubKey ? {subKey: _deepCopy(rem)} : _deepCopy(rem);
           final l = _singleValue(_space.scope, r, json[key]);
           if (c.fromThisDevice) {
             if (!_deepEq(l, rem)) pendingLeft = true;

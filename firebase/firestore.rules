@@ -57,6 +57,21 @@ service cloud.firestore {
       return coll == 'spaceSettings';
     }
 
+    // Sổ xoá `{root}/{id}/syncDeletes/{coll}~{docId}`: máy xoá một bản ghi
+    // đồng bộ ghi thêm một dòng để máy khác (chỉ tải phần đã đổi) biết bản
+    // ghi đó đã mất. Chỉ ghi được cho bản ghi thật sự không còn, nên không
+    // ai báo xoá giả được bản ghi đang có.
+    function validSyncDelete(root, spaceId, logId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['coll', 'docId', '_by', '_at'])
+        && d.coll is string && d.docId is string
+        && d.coll.size() > 0 && d.docId.size() > 0
+        && !(d.coll in ['members', 'syncDeletes'])
+        && logId == d.coll + '~' + d.docId
+        && d._at == request.time
+        && !exists(/databases/$(database)/documents/$(root)/$(spaceId)/$(d.coll)/$(d.docId));
+    }
+
     // --- Helper dùng chung cho Dòng họ ---
 
     function clanMemberPath(cid, uid) {
@@ -331,6 +346,13 @@ service cloud.firestore {
         allow read, write: if false;
       }
 
+      match /syncDeletes/{logId} {
+        allow read: if isMember(fid);
+        allow create, update: if isMember(fid)
+          && validSyncDelete('families', fid, logId);
+        allow delete: if false;
+      }
+
       // Dữ liệu đồng bộ. Không có collection lồng sâu hơn.
       // Tuyệt đối chặn Két bảo mật (vaultDocs, vaultAuditLogs, emergencyGrant, vaultMeta) khỏi families/.
       match /{coll}/{docId} {
@@ -341,6 +363,7 @@ service cloud.firestore {
             'directMessages',
             'sosAlerts',
             'sentReminders',
+            'syncDeletes',
             'vaultDocs',
             'vaultAuditLogs',
             'emergencyGrant',
@@ -354,6 +377,7 @@ service cloud.firestore {
             'directMessages',
             'sosAlerts',
             'sentReminders',
+            'syncDeletes',
             'vaultDocs',
             'vaultAuditLogs',
             'emergencyGrant',
@@ -692,6 +716,13 @@ service cloud.firestore {
 
       match /sentReminders/{id} {
         allow read, write: if false;
+      }
+
+      match /syncDeletes/{logId} {
+        allow read: if isClanMember(cid);
+        allow create, update: if isClanMember(cid)
+          && validSyncDelete('clans', cid, logId);
+        allow delete: if false;
       }
     }
 

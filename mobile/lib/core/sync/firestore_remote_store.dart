@@ -75,7 +75,11 @@ Map<String, dynamic> _docData(Map<String, dynamic>? data) =>
     _fromFirestore(data ?? const <String, dynamic>{}) as Map<String, dynamic>;
 
 class FirestoreRemoteStore
-    implements RemoteStore, StrictOnlineRemoteStore, ServerReadableRemoteStore {
+    implements
+        RemoteStore,
+        StrictOnlineRemoteStore,
+        ServerReadableRemoteStore,
+        DeltaRemoteStore {
   FirestoreRemoteStore(
     this._db, {
     required String deviceId,
@@ -234,28 +238,38 @@ class FirestoreRemoteStore
   Stream<List<RemoteChange>> watch(
     String collectionPath, {
     QueryFilter? filter,
-  }) {
-    return _query(collectionPath, filter)
+  }) =>
+      _watchQuery(collectionPath, _query(collectionPath, filter));
+
+  Stream<List<RemoteChange>> _watchQuery(
+    String collectionPath,
+    Query<Map<String, dynamic>> query,
+  ) {
+    return query
         .snapshots(includeMetadataChanges: false)
         .handleError((Object e) => throw mapFirestoreError(e))
-        .map(
-          (snap) => [
-            for (final c in snap.docChanges)
-              if (c.type == DocumentChangeType.removed)
-                // Bản ghi bị xoá: `_by` cũ không nói ai xoá, nên không coi
-                // là của máy này (kẻo bộ đồng bộ gửi lại bản đã bị xoá).
-                RemoteChange(
-                  path: collectionPath,
-                  id: c.doc.id,
-                  data: null,
-                  fromThisDevice: false,
-                )
-              else
-                _change(collectionPath, c.doc.id, c.doc.data()),
-          ],
-        )
+        .map((snap) => _changesOf(collectionPath, snap))
         .where((changes) => changes.isNotEmpty);
   }
+
+  List<RemoteChange> _changesOf(
+    String collectionPath,
+    QuerySnapshot<Map<String, dynamic>> snap,
+  ) =>
+      [
+        for (final c in snap.docChanges)
+          if (c.type == DocumentChangeType.removed)
+            // Bản ghi bị xoá: `_by` cũ không nói ai xoá, nên không coi
+            // là của máy này (kẻo bộ đồng bộ gửi lại bản đã bị xoá).
+            RemoteChange(
+              path: collectionPath,
+              id: c.doc.id,
+              data: null,
+              fromThisDevice: false,
+            )
+          else
+            _change(collectionPath, c.doc.id, c.doc.data()),
+      ];
 
   RemoteChange _change(String path, String id, Map<String, dynamic>? raw) {
     final data = _docData(raw);
@@ -275,8 +289,8 @@ class FirestoreRemoteStore
   }) async {
     try {
       final snap = await _query(collectionPath, filter).get(
-            serverOnly ? const GetOptions(source: Source.server) : null,
-          );
+        serverOnly ? const GetOptions(source: Source.server) : null,
+      );
       // Phòng thủ: đòi server mà nhận bản từ bộ nhớ đệm thì coi như mất mạng.
       if (serverOnly && snap.metadata.isFromCache) {
         throw const RemoteOfflineException();
@@ -285,6 +299,100 @@ class FirestoreRemoteStore
     } catch (e) {
       throw mapFirestoreError(e);
     }
+  }
+
+  Query<Map<String, dynamic>> _sinceQuery(
+    String path,
+    QueryFilter? filter,
+    String? since,
+  ) {
+    final q = _query(path, filter);
+    if (since == null) return q;
+    final at = DateTime.tryParse(since);
+    if (at == null) return q;
+    return q.where('_at', isGreaterThan: Timestamp.fromDate(at));
+  }
+
+  @override
+  Future<Map<String, Map<String, dynamic>>> fetchChangedSince(
+    String collectionPath, {
+    required String? since,
+    QueryFilter? filter,
+  }) async {
+    Future<Map<String, Map<String, dynamic>>> run(
+      Query<Map<String, dynamic>> q,
+    ) async {
+      final snap = await q.get(const GetOptions(source: Source.server));
+      if (snap.metadata.isFromCache) throw const RemoteOfflineException();
+      return {for (final d in snap.docs) d.id: _docData(d.data())};
+    }
+
+    try {
+      try {
+        return await run(_sinceQuery(collectionPath, filter, since));
+      } on FirebaseException catch (e) {
+        // Chưa deploy chỉ mục (bộ lọc + `_at`): đọc như cũ, vẫn đúng.
+        if (e.code != 'failed-precondition' || since == null) rethrow;
+        return await run(_query(collectionPath, filter));
+      }
+    } catch (e) {
+      throw mapFirestoreError(e);
+    }
+  }
+
+  @override
+  Future<String?> latestChangeAt(String collectionPath) async {
+    try {
+      final snap = await _coll(collectionPath)
+          .orderBy('_at', descending: true)
+          .limit(1)
+          .get(const GetOptions(source: Source.server));
+      if (snap.metadata.isFromCache) throw const RemoteOfflineException();
+      if (snap.docs.isEmpty) return null;
+      final at = _docData(snap.docs.first.data())['_at'];
+      return at is String ? at : null;
+    } catch (e) {
+      throw mapFirestoreError(e);
+    }
+  }
+
+  @override
+  Stream<List<RemoteChange>> watchChangedSince(
+    String collectionPath, {
+    required String? since,
+    QueryFilter? filter,
+  }) {
+    if (since == null) return watch(collectionPath, filter: filter);
+    // Chưa deploy chỉ mục (bộ lọc + `_at`): chuyển sang nghe như cũ.
+    return Stream<List<RemoteChange>>.multi((c) {
+      StreamSubscription<List<RemoteChange>>? sub;
+      void listenTo(Query<Map<String, dynamic>> q,
+          {required bool canFallBack}) {
+        sub = q
+            .snapshots(includeMetadataChanges: false)
+            .map((snap) => _changesOf(collectionPath, snap))
+            .where((changes) => changes.isNotEmpty)
+            .listen(
+          c.add,
+          onError: (Object e) {
+            if (canFallBack &&
+                e is FirebaseException &&
+                e.code == 'failed-precondition') {
+              listenTo(_query(collectionPath, filter), canFallBack: false);
+              return;
+            }
+            c.addError(mapFirestoreError(e));
+          },
+          onDone: c.close,
+        );
+      }
+
+      listenTo(
+        _sinceQuery(collectionPath, filter, since),
+        canFallBack: filter != null,
+      );
+      c.onCancel = () => sub?.cancel();
+    });
   }
 
   @override
