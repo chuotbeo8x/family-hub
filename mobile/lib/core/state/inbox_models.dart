@@ -125,6 +125,7 @@ class HubNotification {
 
   HubNotification copyWith({
     bool? isRead,
+    String? body,
   }) =>
       HubNotification(
         id: id,
@@ -132,7 +133,7 @@ class HubNotification {
         priority: priority,
         category: category,
         title: title,
-        body: body,
+        body: body ?? this.body,
         createdAtIso: createdAtIso,
         timeLabel: timeLabel,
         isRead: isRead ?? this.isRead,

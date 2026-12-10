@@ -1034,6 +1034,15 @@ void main() {
 
     test('nhiệm vụ từ server và chỉ admin gọi được setMember* trên CloudClanService',
         () async {
+      // Máy chủ chỉ gắn tài khoản với người có thật trên cây (Gói 3).
+      a.state.genealogy.addMember(const ClanMember(
+        id: 'p_trimmed_b',
+        name: 'Người Gắn Sau',
+        relation: 'Cháu',
+        branch: 'Chi 2',
+        generation: 3,
+        side: 'PATERNAL',
+      ));
       final cid = await a.clanCloud.createClan(a.user);
       final code = await a.clanCloud.createClanInvite();
       await b.clanCloud.joinClanWithCode(b.user, code);

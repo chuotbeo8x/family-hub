@@ -3,5 +3,39 @@
   "commonClose": "Đóng",
   "@commonClose": {
     "description": "Nút đóng chung cho hộp thoại, bảng trượt."
+  },
+  "clanLinkSignInFirst": "Cần đăng nhập trước khi thực hiện thao tác này.",
+  "@clanLinkSignInFirst": {
+    "description": "Báo lỗi khi gắn tài khoản với người trên cây mà chưa đăng nhập."
+  },
+  "clanLinkBadInput": "Thông tin chưa hợp lệ. Kiểm tra lại.",
+  "@clanLinkBadInput": {
+    "description": "Báo lỗi khi mã họ, mã tài khoản hoặc mã người không hợp lệ."
+  },
+  "clanLinkAdminOnly": "Chỉ quản trị họ mới gắn được tài khoản với người trên cây.",
+  "@clanLinkAdminOnly": {
+    "description": "Báo lỗi khi người không phải quản trị họ gắn tài khoản."
+  },
+  "clanLinkMemberMissing": "Tài khoản này không còn ở trong họ.",
+  "@clanLinkMemberMissing": {
+    "description": "Báo lỗi khi tài khoản được gắn đã rời họ."
+  },
+  "clanLinkPersonMissing": "Người này chưa có trên cây của họ. Bạn thử lại sau ít phút.",
+  "@clanLinkPersonMissing": {
+    "description": "Báo lỗi khi người trên cây chưa lên máy chủ."
+  },
+  "clanLinkPersonTaken": "Người này đã có tài khoản khác gắn vào.",
+  "@clanLinkPersonTaken": {
+    "description": "Báo lỗi khi người trên cây đã gắn với tài khoản khác."
+  },
+  "fundDuePendingBody": "Khoản bạn báo đã chuyển đang chờ thủ quỹ xác nhận. Hạn đóng là {deadline}.",
+  "@fundDuePendingBody": {
+    "description": "Nhắc hạn quỹ họ khi người dùng đã báo chuyển khoản mà thủ quỹ chưa xác nhận.",
+    "placeholders": {
+      "deadline": {
+        "type": "String",
+        "example": "20/12/2026"
+      }
+    }
   }
 }

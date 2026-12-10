@@ -142,6 +142,19 @@ service cloud.firestore {
         && branchOfClanPerson(cid, pid) == b;
     }
 
+    // Thành viên tự báo một khoản đóng góp (chờ thủ quỹ xác nhận): người đóng
+    // là chính mình, số tiền nguyên dương, không mang trường huỷ bút toán và
+    // chưa có người xác nhận (Gói 3, L2). Thủ quỹ vẫn ghi hộ người khác.
+    function memberContributionValid(cid, d) {
+      return myPerson(cid) is string
+        && myPerson(cid) != ''
+        && d.get('personId', '') == myPerson(cid)
+        && d.get('amount', null) is int
+        && d.get('amount', 0) > 0
+        && d.get('voidOf', null) == null
+        && d.get('confirmedBy', '') == '';
+    }
+
     function campaignOpen(cid, campId) {
       return campId is string
         && campId.size() > 0
@@ -269,7 +282,10 @@ service cloud.firestore {
 
         // Quản trị sửa thành viên (chặn tự hạ quyền mình để né luật admin cuối).
         // Thêm người chỉ qua mã mời (Cloud Function đếm giới hạn người, DEC-034).
+        // personId không ai đổi được, kể cả quản trị: mã này mở tin nhắn riêng
+        // (directMessages), đổi được là đọc được tin của người khác (Gói 3, N3).
         allow update: if isAdmin(fid)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['personId'])
           && validLevel(request.resource.data.level)
           && !(uid == request.auth.uid
                && resource.data.level == 'admin'
@@ -414,11 +430,14 @@ service cloud.firestore {
           || (signedIn() && uid == request.auth.uid);
         allow list: if isClanMember(cid);
 
-        // Quản trị viên số gán cấp, nhiệm vụ, chi, personId cho thành viên
+        // Quản trị viên số gán cấp, nhiệm vụ, chi cho thành viên
         // (chặn tự hạ quyền mình để né luật admin cuối).
         // Thêm người chỉ qua mã mời (Cloud Function đếm giới hạn người, DEC-034).
+        // personId chỉ đổi qua hàm máy chủ setClanMemberPersonId (kiểm người có
+        // thật trên cây và chưa có tài khoản khác gắn vào), không ghi thẳng (Gói 3).
         allow update: if isClanMember(cid)
           && clanLevel(cid) == 'admin'
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['personId'])
           && validClanLevel(request.resource.data.level)
           && validClanDuties(request.resource.data)
           && request.resource.data.get('branchKey', '') is string
@@ -583,7 +602,8 @@ service cloud.firestore {
               || (isNonViewerClan(cid)
                   && request.resource.data.get('kind', '') == 'in'
                   && request.resource.data.get('confirmed', null) == false
-                  && campaignOpen(cid, request.resource.data.get('campaignId', ''))));
+                  && campaignOpen(cid, request.resource.data.get('campaignId', ''))
+                  && memberContributionValid(cid, request.resource.data)));
         allow update: if clanPaid(cid)
           && hasDuty(cid, 'treasurer')
           && resource.data.get('confirmed', null) == false

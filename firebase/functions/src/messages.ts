@@ -12,6 +12,12 @@ export const DEFAULT_LANG: Lang = 'vi';
 
 const vi = {
   commonFamilyMember: 'Người thân',
+  clanLinkSignInFirst: 'Cần đăng nhập trước khi thực hiện thao tác này.',
+  clanLinkBadInput: 'Thông tin chưa hợp lệ. Kiểm tra lại.',
+  clanLinkAdminOnly: 'Chỉ quản trị họ mới gắn được tài khoản với người trên cây.',
+  clanLinkMemberMissing: 'Tài khoản này không còn ở trong họ.',
+  clanLinkPersonMissing: 'Người này chưa có trên cây của họ. Bạn thử lại sau ít phút.',
+  clanLinkPersonTaken: 'Người này đã có tài khoản khác gắn vào.',
 } as const;
 
 export type MessageKey = keyof typeof vi;
@@ -20,6 +26,12 @@ export const MESSAGES: Record<Lang, Record<MessageKey, string>> = {
   vi,
   en: {
     commonFamilyMember: 'Family member',
+    clanLinkSignInFirst: 'Please sign in first.',
+    clanLinkBadInput: 'Some details are not valid. Please check them.',
+    clanLinkAdminOnly: 'Only a clan admin can link an account to a person on the tree.',
+    clanLinkMemberMissing: 'This account is no longer in the clan.',
+    clanLinkPersonMissing: 'This person is not on the clan tree yet. Please try again in a few minutes.',
+    clanLinkPersonTaken: 'Another account is already linked to this person.',
   },
 };
 

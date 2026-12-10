@@ -1,4 +1,11 @@
 {
   "@@locale": "en",
-  "commonClose": "Close"
+  "commonClose": "Close",
+  "clanLinkSignInFirst": "Please sign in first.",
+  "clanLinkBadInput": "Some details are not valid. Please check them.",
+  "clanLinkAdminOnly": "Only a clan admin can link an account to a person on the tree.",
+  "clanLinkMemberMissing": "This account is no longer in the clan.",
+  "clanLinkPersonMissing": "This person is not on the clan tree yet. Please try again in a few minutes.",
+  "clanLinkPersonTaken": "Another account is already linked to this person.",
+  "fundDuePendingBody": "The transfer you reported is waiting for the treasurer to confirm. The deadline is {deadline}."
 }
