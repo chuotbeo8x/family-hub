@@ -29,6 +29,8 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         multiDexEnabled = true
+        // Chỉ giữ tài nguyên ngôn ngữ Việt/Anh, bỏ ~80 ngôn ngữ thừa của SDK.
+        resourceConfigurations += listOf("vi", "en")
     }
 
     // Khoá dev cố định: APK nào cũng cùng SHA-1 (đăng nhập Google qua Firebase).
@@ -59,6 +61,12 @@ android {
         release {
             signingConfig = signingConfigs.getByName(
                 if (keyPropsFile.exists()) "upload" else "dev"
+            )
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
             )
             ndk {
                 abiFilters += "arm64-v8a"
