@@ -142,6 +142,13 @@ class _Event {
   final String by;
 }
 
+class _QueuedWrite {
+  _QueuedWrite(this.ops, this.deviceId, this.ack);
+  final List<RemoteOp> ops;
+  final String deviceId;
+  final Completer<void> ack;
+}
+
 bool _matchesFilter(Map<String, dynamic>? doc, QueryFilter? filter) {
   if (filter == null) return true;
   return filter.matches(doc);
@@ -152,7 +159,8 @@ class MemoryRemoteStore
         RemoteStore,
         StrictOnlineRemoteStore,
         ServerReadableRemoteStore,
-        DeltaRemoteStore {
+        DeltaRemoteStore,
+        TrackedRemoteStore {
   MemoryRemoteStore.client(this._backend, this._deviceId);
 
   final MemoryBackend _backend;
@@ -160,9 +168,50 @@ class MemoryRemoteStore
 
   MemoryBackend get backend => _backend;
 
+  bool _offline = false;
+  final List<_QueuedWrite> _queued = [];
+
   /// Bật để giả lập mất mạng: apply, fetchAll, getDoc nem
-  /// [RemoteOfflineException].
-  bool offline = false;
+  /// [RemoteOfflineException]; [applyTracked] xếp lô vào hàng đợi như
+  /// Firestore. Tắt thì gửi các lô đang chờ theo thứ tự.
+  bool get offline => _offline;
+  set offline(bool value) {
+    _offline = value;
+    if (value) return;
+    final pending = List<_QueuedWrite>.of(_queued);
+    _queued.clear();
+    for (final w in pending) {
+      _backend._apply(w.ops, w.deviceId);
+      w.ack.complete();
+    }
+  }
+
+  /// Số lô [applyTracked] đang chờ mạng.
+  int get queuedWriteCount => _queued.length;
+
+  /// Giả lập server từ chối mọi lô đang chờ (ví dụ luật không cho ghi).
+  void rejectQueued(Object error) {
+    final pending = List<_QueuedWrite>.of(_queued);
+    _queued.clear();
+    for (final w in pending) {
+      w.ack.completeError(error);
+    }
+  }
+
+  @override
+  Future<TrackedWrite> applyTracked(
+    List<RemoteOp> ops, {
+    required String deviceId,
+    required Duration timeout,
+  }) async {
+    if (!_offline) {
+      _backend._apply(ops, deviceId);
+      return TrackedWrite(confirmed: true, serverAck: Future<void>.value());
+    }
+    final ack = Completer<void>();
+    _queued.add(_QueuedWrite(List<RemoteOp>.of(ops), deviceId, ack));
+    return TrackedWrite(confirmed: false, serverAck: ack.future);
+  }
 
   @override
   Future<void> apply(List<RemoteOp> ops, {required String deviceId}) async {

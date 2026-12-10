@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/cloud/cloud_scope.dart';
+import '../../../core/cloud/sos_alert_service.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/services/sos_service.dart';
@@ -48,6 +50,7 @@ class _SosScreenState extends State<SosScreen> {
   bool _locFresh = false;
   bool _sendingAlert = false;
   bool _alertSent = false;
+  bool _alertQueued = false;
   String? _alertNote;
 
   @override
@@ -80,24 +83,22 @@ class _SosScreenState extends State<SosScreen> {
   }
 
   Future<void> _sendFamilyAlert() async {
-    if (_sendingAlert) return;
+    if (_sendingAlert || _alertQueued) return;
     HapticFeedback.heavyImpact();
     final state = _state ?? FamilyHubScope.of(context);
+    final l10n = context.l10n;
     if (widget.isTest) {
       setState(() {
         _alertSent = true;
-        _alertNote = 'Đây là thử. Lúc thật sẽ gửi thông báo khẩn cho cả nhà.';
+        _alertNote = l10n.sosAlertTestNote;
       });
-      _done.add('thử: báo khẩn cho cả nhà');
+      _done.add(l10n.sosLogAlertTest);
       return;
     }
 
     final sosAlerts = mounted ? CloudScope.maybeOf(context)?.sosAlerts : null;
     if (sosAlerts == null || !state.isCloudBound) {
-      setState(() {
-        _alertNote =
-            'Chưa kết nối gia đình trên mạng. Hãy gọi hoặc nhắn tin bên dưới.';
-      });
+      setState(() => _alertNote = l10n.sosAlertNotLinkedNote);
       return;
     }
 
@@ -106,9 +107,9 @@ class _SosScreenState extends State<SosScreen> {
       _alertNote = null;
     });
     final first = state.sosFirstCall;
-    Object? sentAlert;
+    SosSendOutcome? outcome;
     try {
-      sentAlert = await sosAlerts.sendSosAlert(
+      outcome = await sosAlerts.sendSosAlert(
         lat: _loc?.lat,
         lng: _loc?.lng,
         accuracyM: _loc?.accuracyM,
@@ -118,19 +119,46 @@ class _SosScreenState extends State<SosScreen> {
         calledPhone: first.phone,
       );
     } catch (_) {
-      sentAlert = null;
+      outcome = null;
     }
     if (!mounted) return;
     setState(() {
       _sendingAlert = false;
-      if (sentAlert != null) {
+      switch (outcome?.status) {
+        case SosSendStatus.sent:
+          _alertSent = true;
+          _alertNote = l10n.sosAlertSentNote;
+          _done.add(l10n.sosLogAlertSent);
+        case SosSendStatus.queued:
+          // Cả nhà chưa nhận được gì: không được báo "Đã gửi".
+          _alertQueued = true;
+          _alertNote = l10n.sosAlertQueuedNote;
+          _done.add(l10n.sosLogAlertQueued);
+        case SosSendStatus.failed:
+        case null:
+          _alertNote = l10n.sosAlertFailedNote;
+      }
+    });
+    final delivered = outcome?.delivered;
+    if (delivered != null) unawaited(_watchQueuedAlert(delivered, l10n));
+  }
+
+  /// Báo khẩn đang chờ mạng: đổi sang "Đã báo" khi server nhận, hoặc cho bấm
+  /// lại khi server từ chối.
+  Future<void> _watchQueuedAlert(
+    Future<bool> delivered,
+    AppLocalizations l10n,
+  ) async {
+    final ok = await delivered;
+    if (!mounted) return;
+    setState(() {
+      _alertQueued = false;
+      if (ok) {
         _alertSent = true;
-        _alertNote =
-            'Đã gửi thông báo khẩn cho các máy trong gia đình.';
-        _done.add('đã báo khẩn cho cả nhà');
+        _alertNote = l10n.sosAlertDeliveredLateNote;
+        _done.add(l10n.sosLogAlertSent);
       } else {
-        _alertNote =
-            'Chưa gửi được thông báo lúc này. Hãy gọi hoặc nhắn tin bên dưới.';
+        _alertNote = l10n.sosAlertFailedNote;
       }
     });
   }
@@ -221,14 +249,18 @@ class _SosScreenState extends State<SosScreen> {
             key: const ValueKey('sos-send-alert'),
             icon: _alertSent
                 ? Icons.check_circle_rounded
-                : Icons.notifications_active_rounded,
+                : _alertQueued
+                    ? Icons.cloud_off_rounded
+                    : Icons.notifications_active_rounded,
             label: _sendingAlert
-                ? 'Đang báo cho cả nhà...'
+                ? context.l10n.sosAlertSendingButton
                 : _alertSent
-                    ? 'Đã báo khẩn cho cả nhà'
-                    : 'Báo khẩn cho cả nhà',
+                    ? context.l10n.sosAlertSentButton
+                    : _alertQueued
+                        ? context.l10n.sosAlertQueuedButton
+                        : context.l10n.sosAlertSendButton,
             filled: true,
-            onTap: _sendingAlert ? null : _sendFamilyAlert,
+            onTap: _sendingAlert || _alertQueued ? null : _sendFamilyAlert,
           ),
         ],
         if (_alertNote != null) ...[

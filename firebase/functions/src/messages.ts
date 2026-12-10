@@ -12,6 +12,12 @@ export const DEFAULT_LANG: Lang = 'vi';
 
 const vi = {
   commonFamilyMember: 'Người thân',
+  sosPushTitle: 'KHẨN CẤP: {name} vừa bấm SOS',
+  sosPushNeedHelp: 'Cần giúp ngay',
+  sosPushBattery: 'Pin còn {percent}%',
+  sosPushWithLocation: 'Đã gửi kèm vị trí',
+  sosPushAddress: 'Địa chỉ: {address}',
+  sosPushBody: '{details}. Mở ứng dụng để xem và gọi lại ngay.',
 } as const;
 
 export type MessageKey = keyof typeof vi;
@@ -20,6 +26,12 @@ export const MESSAGES: Record<Lang, Record<MessageKey, string>> = {
   vi,
   en: {
     commonFamilyMember: 'Family member',
+    sosPushTitle: 'EMERGENCY: {name} pressed SOS',
+    sosPushNeedHelp: 'Needs help now',
+    sosPushBattery: 'Battery {percent}%',
+    sosPushWithLocation: 'Location attached',
+    sosPushAddress: 'Address: {address}',
+    sosPushBody: '{details}. Open the app to see it and call back now.',
   },
 };
 
