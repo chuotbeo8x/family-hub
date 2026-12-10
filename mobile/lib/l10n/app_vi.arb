@@ -1,0 +1,7 @@
+{
+  "@@locale": "vi",
+  "commonClose": "Đóng",
+  "@commonClose": {
+    "description": "Nút đóng chung cho hộp thoại, bảng trượt."
+  }
+}

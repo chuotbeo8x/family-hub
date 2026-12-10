@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  # Cần cho chữ đa ngôn ngữ sinh từ lib/l10n/*.arb (gen-l10n); bản do Flutter chọn.
+  intl: any
   cupertino_icons: ^1.0.8
   sqflite: ^2.4.6
   path: ^1.9.1
@@ -48,6 +50,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Sinh lib/l10n/app_localizations*.dart từ các tệp .arb (xem l10n.yaml).
+  generate: true
   assets:
     - assets/brand/
     - assets/fonts/google_sans_flex/OFL.txt

@@ -40,3 +40,6 @@ mobile/android/key.properties
 mobile/android/*.jks
 mobile/android/*.keystore
 mobile/android/app/upload-*.jks
+
+# Chữ đa ngôn ngữ sinh tự động từ mobile/lib/l10n/*.arb
+mobile/lib/l10n/app_localizations*.dart
