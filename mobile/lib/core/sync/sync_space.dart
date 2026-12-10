@@ -219,6 +219,7 @@ class SyncSpaceConfig {
     required this.applyRemoteSelfName,
     this.applyRemoteSelfAvatar,
     required this.applyMembers,
+    this.watchMembers = true,
   });
 
   final SyncScope scope;
@@ -229,6 +230,7 @@ class SyncSpaceConfig {
   final ItemWriteCheck? canWriteItem;
   final ShadowItemWriteCheck? canWriteItemWithShadow;
   final QueryFilter? Function(SyncRoute route)? queryFilterFor;
+  final bool watchMembers;
 
   /// Route không được nghe hay tải (ví dụ chưa gắn hồ sơ nên chưa lọc được).
   final bool Function(SyncRoute route)? skipRoute;
@@ -395,4 +397,24 @@ class SyncSpaceConfig {
             state.applyRemoteMemberSelfAvatar(avatarPath, space: AppSpace.clan),
         applyMembers: applyMembers ?? state.applyCloudClanMembers,
       );
+
+  /// Cấu hình đồng bộ Sổ Cá Nhân riêng theo tài khoản (`users/{uid}/personal/v1`).
+  /// Chỉ chính chủ `uid` đọc/ghi, tách biệt hoàn toàn với Gia đình và Dòng họ.
+  factory SyncSpaceConfig.personal(FamilyHubState state) {
+    final personalRoutes = SyncRoutes.forScope(SyncScope.personal);
+    return SyncSpaceConfig(
+      scope: SyncScope.personal,
+      rootCollection: 'users',
+      routes: personalRoutes,
+      project: (json) => _projectRoutes(SyncScope.personal, personalRoutes, json),
+      canWriteCollection: (_) => true,
+      blocksDirectSelfWrite: () => false,
+      selfPersonId: () => state.myPersonId,
+      selfDocKey: '',
+      selfNameField: 'name',
+      applyRemoteSelfName: (_) {},
+      applyMembers: (_) {},
+      watchMembers: false,
+    );
+  }
 }

@@ -559,7 +559,9 @@ class SyncEngine {
         if (_delta != null) continue;
         _listen(r);
       }
-      _listen(_membersWatch);
+      if (_space.watchMembers) {
+        _listen(_membersWatch);
+      }
       await _pull();
     } catch (e) {
       if (gen == _gen) {
@@ -1784,7 +1786,7 @@ class SyncEngine {
   /// Tải danh sách người trong nhà rồi đưa vào danh sách thành viên. Lỗi
   /// thì bỏ qua (giữ danh sách đang có; watch sẽ báo khi có thay đổi).
   Future<void> _fetchMembers(int gen) async {
-    if (gen != _gen || _spaceId == null) return;
+    if (!_space.watchMembers || gen != _gen || _spaceId == null) return;
     if (_membersFetching) {
       _membersDirty = true;
       return;

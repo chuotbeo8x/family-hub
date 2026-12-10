@@ -33,10 +33,12 @@ Future<({CloudServices cloud, FamilyHubState state, FakeAuthService auth})>
   addTearDown(() async {
     if (t != null) {
       await t.runAsync(() async {
+        await cloud.personalSync?.stop();
         await cloud.clanSync?.stop();
         await cloud.sync.stop();
       });
     } else {
+      await cloud.personalSync?.stop();
       await cloud.clanSync?.stop();
       await cloud.sync.stop();
     }
@@ -216,5 +218,55 @@ void main() {
     await cloud.family.createAdditionalFamily(user, name: 'Nhà 3');
     expect(state.spacesOfType(AppSpace.family), hasLength(3));
     expect(state.spaceSettings(AppSpace.family).name, 'Nhà 3');
+  });
+
+  test(
+      'Sổ Cá Nhân đồng bộ riêng lên users/{uid}/personal/v1: không rò sang Nhà và còn nguyên sau đăng xuất -> đăng nhập lại',
+      () async {
+    final backend = MemoryBackend();
+    final setup = await _buildSetup(backend);
+    final cloud = setup.cloud;
+    final state = setup.state;
+    final user = await setup.auth.signInWithGoogle();
+
+    state.completeOnboardingCreateNew(
+      fullName: 'Nguyễn Hùng',
+      familyName: 'Nhà Hùng',
+    );
+    final fid = await cloud.family.createFamily(user);
+    await cloud.personalSync!.startSpace('${user.uid}/personal/v1');
+
+    // Tạo việc cá nhân & ghi chú cá nhân.
+    state.addTask(HouseholdTask(
+      id: 'task_personal_1',
+      title: 'Khám sức khoẻ định kỳ riêng',
+      assignee: 'Nguyễn Hùng',
+      dueDate: '10/12/2026',
+      spaceOwner: AppSpace.personal,
+    ));
+    await cloud.personalSync!.flush();
+    await cloud.sync.flush();
+
+    // Tuyệt đối không rò sang families/{fid}/tasks.
+    final reader = MemoryRemoteStore.client(backend, 'reader');
+    final famTasks = await reader.fetchAll('families/$fid/tasks');
+    expect(famTasks.containsKey('task_personal_1'), isFalse);
+
+    // Đã lưu đúng vào users/{uid}/personal/v1/tasks.
+    final personalTasks =
+        await reader.fetchAll('users/${user.uid}/personal/v1/tasks');
+    expect(personalTasks.containsKey('task_personal_1'), isTrue);
+
+    // Đăng xuất sạch dữ liệu máy.
+    await cloud.signOutAndClear();
+    expect(state.tasks.any((x) => x.id == 'task_personal_1'), isFalse);
+
+    // Đăng nhập lại -> kéo lại Sổ Cá Nhân từ users/{uid}/personal/v1.
+    await cloud.personalSync!.startSpace('${user.uid}/personal/v1');
+    expect(
+      state.tasks.any((x) =>
+          x.id == 'task_personal_1' && x.spaceOwner == AppSpace.personal),
+      isTrue,
+    );
   });
 }

@@ -38,8 +38,8 @@ void main() {
 
   test('scopeOfItem theo spaceOwner', () {
     final r = syncRoutes['shoppingList']!;
-    expect(scopeOfItem(r, {'spaceOwner': 'PERSONAL'}), SyncScope.localOnly);
-    expect(scopeOfItem(r, {'spaceOwner': 'personal'}), SyncScope.localOnly);
+    expect(scopeOfItem(r, {'spaceOwner': 'PERSONAL'}), SyncScope.personal);
+    expect(scopeOfItem(r, {'spaceOwner': 'personal'}), SyncScope.personal);
     expect(scopeOfItem(r, {'spaceOwner': 'family'}), SyncScope.family);
     expect(scopeOfItem(r, {'spaceOwner': 'FAMILY'}), SyncScope.family);
     expect(scopeOfItem(r, {'spaceOwner': 'clan'}), SyncScope.clan);

@@ -851,6 +851,11 @@ service cloud.firestore {
         allow read, write: if signedIn() && uid == request.auth.uid;
       }
 
+      // Sổ Cá Nhân riêng theo tài khoản: tuyệt đối chỉ chính chủ uid đọc/ghi.
+      match /personal/v1/{col}/{docId} {
+        allow read, write: if signedIn() && uid == request.auth.uid;
+      }
+
       // Két bảo mật E2EE riêng theo tài khoản: tuyệt đối chỉ chính chủ uid đọc/ghi,
       // không có ngoại lệ cho quản trị gia đình hay dòng họ.
       match /vaultMeta/{id} {

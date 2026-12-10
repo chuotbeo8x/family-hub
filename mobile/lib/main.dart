@@ -183,6 +183,19 @@ Future<CloudServices> buildCloudServicesWith({
     clanRemote.onQueued = clanSync.reportQueued;
     clanRemote.onLateDone = clanSync.reportLateDone;
   }
+  final personalRemote = remoteFactory(deviceId);
+  final personalSync = SyncEngine(
+    state: state,
+    remote: personalRemote,
+    local: syncStore,
+    deviceId: deviceId,
+    space: SyncSpaceConfig.personal(state),
+  );
+  if (personalRemote is FirestoreRemoteStore) {
+    personalRemote.onLateError = personalSync.reportLateError;
+    personalRemote.onQueued = personalSync.reportQueued;
+    personalRemote.onLateDone = personalSync.reportLateDone;
+  }
   final resolvedPush = push ??
       (pushAdapter != null
           ? PushTokenService(
@@ -261,6 +274,7 @@ Future<CloudServices> buildCloudServicesWith({
       membershipClient: resolvedClanMembership,
     ),
     clanSync: clanSync,
+    personalSync: personalSync,
     inviteClient: inviteClient,
     membershipClient: membershipClient ?? resolvedFamilyMembership,
     push: resolvedPush,
@@ -430,6 +444,8 @@ class _FamilyHubAppState extends State<FamilyHubApp>
             unawaited(cloud.sync.stop());
             final clanSync = cloud.clanSync;
             if (clanSync != null) unawaited(clanSync.stop());
+            final personalSync = cloud.personalSync;
+            if (personalSync != null) unawaited(personalSync.stop());
             final vaultSync = cloud.vaultSync;
             if (vaultSync != null) unawaited(vaultSync.stop());
             return;
@@ -442,6 +458,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
             unawaited(_resumeSync());
           } else {
             unawaited(_resumeVaultSync(cloud));
+            unawaited(_resumePersonalSync(cloud));
           }
         } else {
           if (_state.isAnyCloudBound) {
@@ -449,9 +466,13 @@ class _FamilyHubAppState extends State<FamilyHubApp>
             unawaited(cloud.sync.stop());
             final clanSync = cloud.clanSync;
             if (clanSync != null) unawaited(clanSync.stop());
+            final personalSync = cloud.personalSync;
+            if (personalSync != null) unawaited(personalSync.stop());
             final vaultSync = cloud.vaultSync;
             if (vaultSync != null) unawaited(vaultSync.stop());
           } else {
+            final personalSync = cloud.personalSync;
+            if (personalSync != null) unawaited(personalSync.stop());
             final vaultSync = cloud.vaultSync;
             if (vaultSync != null) unawaited(vaultSync.stop());
           }
@@ -461,7 +482,43 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     unawaited(_resumeSync());
     if (cloud != null && !_state.isAnyCloudBound) {
       unawaited(_resumeVaultSync(cloud));
+      unawaited(_resumePersonalSync(cloud));
     }
+  }
+
+  String? _eligiblePersonalSyncUid(CloudServices? cloud) {
+    final personalSync = cloud?.personalSync;
+    if (personalSync == null ||
+        _state.isExploreMode ||
+        _state.cloudSessionExpired ||
+        _state.isSeniorAccount ||
+        (_state.needsOnboarding && !_state.isAnyCloudBound)) {
+      return null;
+    }
+    final user = cloud!.auth.currentUser;
+    if (user == null) return null;
+    final expectedUid = _state.authAccount.cloudUid;
+    if (_state.isAnyCloudBound &&
+        expectedUid != null &&
+        expectedUid.isNotEmpty &&
+        user.uid != expectedUid) {
+      return null;
+    }
+    return user.uid;
+  }
+
+  Future<void> _resumePersonalSync(CloudServices cloud) async {
+    final uid = _eligiblePersonalSyncUid(cloud);
+    final personalSync = cloud.personalSync;
+    if (uid == null || personalSync == null) return;
+    final targetSpaceId = '$uid/personal/v1';
+    if (personalSync.spaceId == targetSpaceId &&
+        personalSync.status.value != SyncStatus.off) {
+      return;
+    }
+    try {
+      await personalSync.startSpace(targetSpaceId);
+    } catch (_) {}
   }
 
   String? _eligibleVaultSyncUid(CloudServices? cloud) {
@@ -522,6 +579,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
       _state.setCloudSessionExpired(true);
       await cloud.sync.stop();
       await cloud.clanSync?.stop();
+      await cloud.personalSync?.stop();
       await cloud.vaultSync?.stop();
       return;
     }
@@ -547,6 +605,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     unawaited(_syncPushIfReady(cloud));
     _flushMediaIfReady(cloud);
     unawaited(_resumeVaultSync(cloud));
+    unawaited(_resumePersonalSync(cloud));
   }
 
   void _handleForegroundPush(Map<String, dynamic> msg) {
@@ -685,6 +744,9 @@ class _FamilyHubAppState extends State<FamilyHubApp>
 
   void _onStateChangedForPush() {
     final cloud = widget.cloud;
+    if (cloud != null) {
+      unawaited(_resumePersonalSync(cloud));
+    }
     if (cloud?.push == null) return;
     unawaited(_syncPushIfReady(cloud));
   }

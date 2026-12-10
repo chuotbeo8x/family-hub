@@ -31,6 +31,7 @@ class CloudServices {
     required this.sync,
     this.clan,
     this.clanSync,
+    this.personalSync,
     this.inviteClient,
     this.membershipClient,
     this.push,
@@ -46,6 +47,7 @@ class CloudServices {
   final SyncEngine sync;
   final CloudClanService? clan;
   final SyncEngine? clanSync;
+  final SyncEngine? personalSync;
   final InviteRedeemClient? inviteClient;
   final SpaceMembershipClient? membershipClient;
   final PushTokenService? push;
@@ -60,15 +62,29 @@ class CloudServices {
   final UsageLimitsService? usageLimits;
 
   /// Dọn máy khi đăng xuất. Các bước cần mạng hoặc phụ (gỡ máy nhận thông
-  /// báo, Két, dòng họ, ảnh) chỉ làm hết sức trong giới hạn thời gian: lỗi
-  /// hay treo đều không được chặn việc xoá dữ liệu nhà trên máy.
+  /// báo, Két, dòng họ, sổ cá nhân, ảnh) chỉ làm hết sức trong giới hạn thời
+  /// gian: lỗi hay treo đều không được chặn việc xoá dữ liệu nhà trên máy.
   Future<void> signOutAndClear() async {
     final uid = family.currentUidOrNull ?? auth.currentUser?.uid;
     await _bestEffort(push?.unregisterCurrentDevice(uid));
     await _bestEffort(vaultSync?.clearLocalOnSignOut());
+    await _bestEffort(_stopPersonalOnSignOut());
     await _bestEffort(clan?.signOutAndClearClan());
     await family.signOutAndClear();
     await _bestEffort(media?.clearAll());
+  }
+
+  Future<void> _stopPersonalOnSignOut() async {
+    final ps = personalSync;
+    if (ps == null) return;
+    final sid = ps.spaceId;
+    try {
+      await ps.flush();
+    } catch (_) {}
+    await ps.stop();
+    if (sid != null && sid.isNotEmpty) {
+      await ps.forgetShadow(sid);
+    }
   }
 
   static Future<void> _bestEffort(Future<void>? step) async {
