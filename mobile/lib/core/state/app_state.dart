@@ -17626,8 +17626,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           AppSettings.fromJson(j['appSettings'] as Map<String, dynamic>);
     }
     if (j['userProfile'] is Map<String, dynamic>) {
-      _userProfile = UserProfileSettings.fromJson(
+      final incoming = UserProfileSettings.fromJson(
           j['userProfile'] as Map<String, dynamic>);
+      _userProfile = (remoteScope == SyncScope.personal &&
+              incoming.email.trim().isEmpty &&
+              _userProfile.email.trim().isNotEmpty)
+          ? incoming.copyWith(email: _userProfile.email)
+          : incoming;
     }
 
     final defaults = SpaceSettings.createDefaults();

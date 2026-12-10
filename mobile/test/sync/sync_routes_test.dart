@@ -231,5 +231,45 @@ void main() {
       expect(clanVirtualRoutes['clanEdges']!.upsertOnly, isFalse);
       expect(clanVirtualRoutes['treeEdits']!.upsertOnly, isTrue);
     });
+
+    test('forScope(personal) chua ho so ca nhan, tien ich ca nhan va route multi-space, khong chua localOnly/vault', () {
+      final keys = {
+        for (final r in SyncRoutes.forScope(SyncScope.personal)) r.jsonKey
+      };
+      expect(
+        keys,
+        containsAll([
+          'userProfile',
+          'splits',
+          'wheelOptions',
+          'savedNotifications',
+          'readNotificationIds',
+          'archivedNotificationIds',
+          'snoozedNotificationUntilIso',
+          'careMutedPersonIds',
+          'tasks',
+          'plans',
+          'expenses',
+          'medicineDoses',
+          'examSchedules',
+          'spaceSettings',
+          'categoryBudgets',
+        ]),
+      );
+      for (final excluded in [
+        'vaultDocs',
+        'vaultAuditLogs',
+        'emergencyGrant',
+        'sosLog',
+        'isSeniorMode',
+        'appSettings',
+        'activeSpace',
+        'authAccount',
+        'fundAccount',
+        'treeChanges',
+      ]) {
+        expect(keys, isNot(contains(excluded)), reason: excluded);
+      }
+    });
   });
 }

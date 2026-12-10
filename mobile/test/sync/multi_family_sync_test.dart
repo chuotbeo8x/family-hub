@@ -312,4 +312,80 @@ void main() {
     expect(state.spaceSettings(AppSpace.family).name, 'Nhà Mới');
     expect(state.spaceSettings(AppSpace.personal).name, 'Sổ Riêng Hùng');
   });
+
+  test(
+      'hồ sơ cá nhân, vòng quay, chia tiền, thông báo, tắt nhắc hỏi thăm đồng bộ qua Sổ Cá Nhân và không rò sang nhà',
+      () async {
+    final backend = MemoryBackend();
+    final setup = await _buildSetup(backend);
+    final cloud = setup.cloud;
+    final state = setup.state;
+    final user = await setup.auth.signInWithGoogle();
+
+    state.completeOnboardingCreateNew(
+      fullName: 'Nguyễn Hùng',
+      familyName: 'Nhà Hùng',
+    );
+    final fid = await cloud.family.createFamily(user);
+    await cloud.personalSync!.startSpace('${user.uid}/personal/v1');
+
+    // Cập nhật hồ sơ cá nhân (địa chỉ nhà, nhóm máu, ghi chú y tế, liên hệ SOS).
+    state.updateUserProfile(
+      state.userProfile.copyWith(
+        homeAddress: '123 Lê Lợi, Q1',
+        bloodType: 'AB+',
+        medicalNotes: 'Dị ứng hải sản',
+        sosContacts: const [
+          SosContact(name: 'Trần Mai', phone: '0909123456'),
+        ],
+      ),
+    );
+    // Cập nhật vòng quay, tắt nhắc hỏi thăm, chia tiền, trạng thái thông báo.
+    state.setWheelOptions(const ['Phở bò', 'Bún chả', 'Cơm tấm']);
+    state.muteCarePerson('person_remote_1');
+    state.markNotificationRead('notif_test_1');
+    final split = state.addSplit(
+      title: 'Ăn trưa văn phòng',
+      total: 300000,
+      names: const ['Hùng', 'An'],
+    );
+
+    await cloud.sync.flush();
+    await cloud.personalSync!.flush();
+
+    // Không rò sang families/{fid}.
+    final reader = MemoryRemoteStore.client(backend, 'reader');
+    expect(await reader.fetchAll('families/$fid/userProfile'), isEmpty);
+    expect(await reader.fetchAll('families/$fid/wheelOptions'), isEmpty);
+    expect(await reader.fetchAll('families/$fid/splits'), isEmpty);
+
+    // Đã lưu đúng vào users/{uid}/personal/v1.
+    final remoteProfile =
+        await reader.fetchAll('users/${user.uid}/personal/v1/userProfile');
+    expect(remoteProfile.containsKey('value'), isTrue);
+
+    // Đăng xuất sạch dữ liệu máy -> đăng nhập lại.
+    await cloud.signOutAndClear();
+    expect(state.userProfile.homeAddress, isEmpty);
+    expect(state.wheelOptions, isEmpty);
+    expect(state.splits, isEmpty);
+
+    await cloud.personalSync!.startSpace('${user.uid}/personal/v1');
+    expect(state.userProfile.homeAddress, '123 Lê Lợi, Q1');
+    expect(state.userProfile.bloodType, 'AB+');
+    expect(state.userProfile.medicalNotes, 'Dị ứng hải sản');
+    expect(state.userProfile.sosContacts, hasLength(1));
+    expect(state.userProfile.sosContacts.first.phone, '0909123456');
+    expect(state.wheelOptions, ['Phở bò', 'Bún chả', 'Cơm tấm']);
+    final afterJson = state.toJson();
+    expect(
+      (afterJson['careMutedPersonIds'] as List).contains('person_remote_1'),
+      isTrue,
+    );
+    expect(
+      (afterJson['readNotificationIds'] as List).contains('notif_test_1'),
+      isTrue,
+    );
+    expect(state.splits.any((s) => s.id == split.id), isTrue);
+  });
 }
