@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:family_hub/core/l10n/app_locale.dart';
 import 'package:family_hub/core/state/app_state.dart';
 
 // Quỹ họ: chặn số sai và đợt đã đóng sổ, thủ quỹ báo chưa nhận được tiền,
@@ -41,6 +42,33 @@ void main() {
     expect(s.fundNotifications(now).any((n) => n.id == 'live_fund_due_${c.id}'), isTrue);
     s.recordFundContribution(
         campaignId: c.id, personName: s.actingDisplayName, personId: s.currentActorPersonId, amount: 200000);
+    expect(s.fundNotifications(now).any((n) => n.id == 'live_fund_due_${c.id}'), isFalse);
+  });
+
+  test('a reported transfer keeps the reminder until the treasurer confirms it',
+      () {
+    final s = FamilyHubState.sample();
+    final now = DateTime.now();
+    final d = now.add(const Duration(days: 3));
+    final dl = '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+    final c = s.createFundCampaign(title: 'Tảo mộ', deadline: dl);
+    final e = s.recordFundContribution(
+        campaignId: c.id,
+        personName: s.actingDisplayName,
+        personId: s.currentActorPersonId,
+        amount: 200000,
+        byTransfer: true)!;
+    expect(e.confirmed, isFalse);
+    expect(s.hasGivenToFund(c.id, s.currentActorPersonId), isFalse);
+    final due = s
+        .fundNotifications(now)
+        .where((n) => n.id == 'live_fund_due_${c.id}')
+        .toList();
+    expect(due, hasLength(1));
+    expect(due.single.body, appL10n.fundDuePendingBody(dl));
+
+    expect(s.confirmFundEntry(e.id), isTrue);
+    expect(s.hasGivenToFund(c.id, s.currentActorPersonId), isTrue);
     expect(s.fundNotifications(now).any((n) => n.id == 'live_fund_due_${c.id}'), isFalse);
   });
 

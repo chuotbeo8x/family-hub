@@ -139,7 +139,17 @@ bool clanCanWriteItem(
       if (me.hasDuty('treasurer')) return true;
       final kind = after['kind'];
       if (me.hasDuty('scholarship') && kind == 'out') return true;
-      return kind == 'in' && after['confirmed'] == false;
+      // Thành viên tự báo khoản của chính mình (Gói 3, L2), giống luật
+      // memberContributionValid trong firestore.rules.
+      final amount = after['amount'];
+      return kind == 'in' &&
+          after['confirmed'] == false &&
+          me.personId.isNotEmpty &&
+          after['personId'] == me.personId &&
+          amount is int &&
+          amount > 0 &&
+          after['voidOf'] == null &&
+          (after['confirmedBy'] ?? '') == '';
     }
     if (!me.hasDuty('treasurer')) return false;
     if (before['confirmed'] == true || after['confirmed'] != true) return false;

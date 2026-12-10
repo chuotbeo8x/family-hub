@@ -1080,6 +1080,15 @@ void main() {
       phone: '0909888777',
       side: 'PATERNAL',
     ));
+    // Mỗi hồ sơ chỉ gắn được cho một tài khoản, nên C nhận hồ sơ khác.
+    a.state.genealogy.addMember(const ClanMember(
+      id: 'p_ngo_target_2',
+      name: 'Ngô Lan',
+      relation: 'Cháu',
+      branch: 'Chi 1',
+      generation: 3,
+      side: 'PATERNAL',
+    ));
     final cid = await _await(t, a.clan.createClan(ua));
     final code = await _await(t, a.clan.createClanInvite());
     addTearDown(() => _stop(t, a));
@@ -1137,8 +1146,8 @@ void main() {
     await _settle(t);
 
     a.state.submitClanClaimRequest(
-      targetPersonId: 'p_ngo_target',
-      targetPersonName: 'Ngô Minh',
+      targetPersonId: 'p_ngo_target_2',
+      targetPersonName: 'Ngô Lan',
       requesterAccountId: uc.uid,
       requesterName: 'Thành Viên C',
     );
@@ -1154,7 +1163,7 @@ void main() {
     await _settle(t);
     await _tapText(t, 'Duyệt');
     final serverC = await _await(t, a.remote.getDoc('clans/$cid/members', uc.uid));
-    expect(serverC?['personId'], 'p_ngo_target');
+    expect(serverC?['personId'], 'p_ngo_target_2');
   });
 
   testWidgets(

@@ -659,15 +659,24 @@ class CloudClanService {
 
   /// Gắn mã người trên cây (`personId`) cho thành viên [uid] khi duyệt nhận
   /// hồ sơ `ProfileClaimRequest` phạm vi họ (chỉ `admin`).
+  ///
+  /// Luật Firestore không cho ghi thẳng `personId` (Gói 3): đi qua hàm máy
+  /// chủ `setClanMemberPersonId`, hàm này kiểm người có thật trên cây và
+  /// chưa có tài khoản khác gắn vào. Gửi nốt thay đổi cây trước, để người
+  /// vừa thêm trên máy đã có trên máy chủ.
   Future<void> setMemberPersonId(String uid, String personId) async {
     final (cid, cleanUid) = _requireAdmin(uid);
     final cleanPid = personId.trim();
     if (cleanPid.isEmpty || cleanPid.contains('/')) {
       throw ArgumentError.value(personId, 'personId', 'Mã người không hợp lệ');
     }
-    await _remote.apply([
-      UpsertOp(_members(cid), cleanUid, {'personId': cleanPid}, merge: true),
-    ], deviceId: _clanSync.deviceId);
+    await _flush();
+    await _membershipClient.setClanMemberPersonId(
+      user: _currentAuthUser(_state.authAccount.cloudUid!),
+      clanId: cid,
+      uid: cleanUid,
+      personId: cleanPid,
+    );
   }
 
   AuthUser _currentAuthUser(String uid) => AuthUser(

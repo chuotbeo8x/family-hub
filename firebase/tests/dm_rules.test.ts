@@ -127,6 +127,45 @@ beforeEach(async () => {
   });
 });
 
+describe('Quản trị không tự đổi mã hồ sơ để đọc tin riêng (Gói 3, N3)', () => {
+  it('admin không đổi được personId của mình hay của người khác, nên không đọc được tin riêng', async () => {
+    const a = db('admin');
+    await assertFails(
+      updateDoc(doc(a, 'families/F1/members/admin'), { personId: 'p_member', ...stamp() }),
+    );
+    await assertFails(
+      updateDoc(doc(a, 'families/F1/members/other'), { personId: 'p_member', ...stamp() }),
+    );
+    await assertFails(
+      setDoc(
+        doc(a, 'families/F1/members/admin'),
+        { personId: 'p_senior', ...stamp() },
+        { merge: true },
+      ),
+    );
+    // Xoá trường cũng là đổi.
+    await assertFails(
+      setDoc(doc(a, 'families/F1/members/other'), {
+        name: 'Người khác',
+        level: 'member',
+        ...stamp(),
+      }),
+    );
+    await assertFails(getDoc(doc(a, 'families/F1/directMessages/dm1')));
+    // Các việc quản trị khác vẫn làm được.
+    await assertSucceeds(
+      updateDoc(doc(a, 'families/F1/members/other'), { level: 'senior', ...stamp() }),
+    );
+    await assertSucceeds(
+      setDoc(
+        doc(a, 'families/F1/members/other'),
+        { level: 'member', personId: 'p_other', ...stamp() },
+        { merge: true },
+      ),
+    );
+  });
+});
+
 describe('Luật directMessages, familyMessages, sosAlerts, sentReminders & devices', () => {
   it('directMessages: chỉ người trong participantIds đọc và truy vấn array-contains được', async () => {
     await assertSucceeds(getDoc(doc(db('member'), 'families/F1/directMessages/dm1')));

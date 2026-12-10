@@ -9,6 +9,7 @@ export * from './events';
 export * from './daily_reminders';
 export * from './media_cleanup';
 export * from './membership';
+export * from './clan_members';
 export * from './account';
 export * from './web_login';
 export * from './admin';

@@ -870,6 +870,7 @@ void main() {
         'id': 'fe_1',
         'campaignId': 'fund_1',
         'kind': 'in',
+        'personId': 'p_mem',
         'amount': 300000,
         'confirmed': false,
         'confirmedBy': '',
@@ -1034,6 +1035,15 @@ void main() {
 
     test('nhiệm vụ từ server và chỉ admin gọi được setMember* trên CloudClanService',
         () async {
+      // Máy chủ chỉ gắn tài khoản với người có thật trên cây (Gói 3).
+      a.state.genealogy.addMember(const ClanMember(
+        id: 'p_trimmed_b',
+        name: 'Người Gắn Sau',
+        relation: 'Cháu',
+        branch: 'Chi 2',
+        generation: 3,
+        side: 'PATERNAL',
+      ));
       final cid = await a.clanCloud.createClan(a.user);
       final code = await a.clanCloud.createClanInvite();
       await b.clanCloud.joinClanWithCode(b.user, code);
@@ -1541,6 +1551,15 @@ void main() {
       phone: '0905123456',
       side: 'PATERNAL',
     ));
+    // Mỗi hồ sơ chỉ gắn được cho một tài khoản, nên người thứ hai nhận hồ sơ khác.
+    a.state.genealogy.addMember(const ClanMember(
+      id: 'p_claim_target_2',
+      name: 'Phạm Văn Hai',
+      relation: 'Cháu',
+      branch: 'Chi 2',
+      generation: 3,
+      side: 'PATERNAL',
+    ));
     final cid = await _awaitFuture(t, a.clanCloud.createClan(a.user));
     final code = await _awaitFuture(t, a.clanCloud.createClanInvite());
 
@@ -1641,8 +1660,8 @@ void main() {
 
     // 3. Admin duyệt qua nút hành động trên Thông báo (InboxHubScreen tab 0).
     final claim3 = a.state.submitClanClaimRequest(
-      targetPersonId: 'p_claim_target',
-      targetPersonName: 'Phạm Văn Đích',
+      targetPersonId: 'p_claim_target_2',
+      targetPersonName: 'Phạm Văn Hai',
       requesterAccountId: 'uid_MGR',
       requesterName: 'Biên Tập Chi 2',
     );
@@ -1671,7 +1690,7 @@ void main() {
       t,
       a.remote.getDoc('clans/$cid/members', 'uid_MGR'),
     );
-    expect(mgrAfterAdmin!['personId'], 'p_claim_target');
+    expect(mgrAfterAdmin!['personId'], 'p_claim_target_2');
   });
 
   group('Khuyến học: hồ sơ chỉ người nộp và ban đọc', () {

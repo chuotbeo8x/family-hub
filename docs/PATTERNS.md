@@ -44,6 +44,8 @@ Một vấn đề — một cách giải. Trước khi viết mới, xem bảng 
 | Giới hạn theo gói (số người, dung lượng, số nhà tạo…) | Số ở `appConfig/limits` + `DEFAULT_LIMITS`; đếm vào `spaceUsage` / `userUsage` bằng trigger; luật đọc số đã đếm. Thêm giới hạn mới: thêm số ở cả `DEFAULT_LIMITS` và `defaultLimits()` của luật (test so hai bản) | `firebase/functions/src/limits.ts`, `docs/gioi-han-mien-phi.md` |
 | Câu chữ gửi người dùng (thông báo đẩy, câu báo lỗi) | `t('khoa', { thamSo }, lang)`; thêm khoá vào mọi ngôn ngữ trong `MESSAGES` (test so khoá và tham số) | `firebase/functions/src/messages.ts` |
 | Trigger gửi thông báo đúng một lần, có chạy lại khi lỗi tạm thời | Bật `retry: true`; nhận gửi bằng dấu `{nhà}/sentReminders/{khoá}` trong transaction (`sending` → `sent`, dấu `sending` cũ hơn 2 phút được nhận lại); gửi hỏng hết thì xoá dấu và ném lỗi; sự kiện quá cũ thì bỏ | `firebase/functions/src/sos.ts` |
+| Ô mở quyền đọc dữ liệu riêng (ví dụ `personId` của thành viên, mở tin nhắn riêng) | Luật cấm sửa ô đó từ app (`affectedKeys().hasAny([...])`); chỉ đổi qua Cloud Function kiểm quyền trong một transaction. App gọi qua `SpaceMembershipClient` (bản Memory làm y hệt máy chủ cho test) | `firebase/functions/src/clan_members.ts`, `firebase/firestore.rules` |
+| Thành viên tự ghi khoản đóng góp | Luật chỉ nhận khoản của chính mình (`personId` = hồ sơ của mình), số tiền nguyên dương, chưa xác nhận, không phải bút toán huỷ; `clanCanWriteItem` trong app làm y hệt | `firebase/firestore.rules` (`memberContributionValid`), `mobile/lib/core/sync/clan_permissions.dart` |
 
 ## Thuật ngữ (đã chốt 29/11/2026)
 

@@ -1326,7 +1326,9 @@ describe('Quỹ họ (fundAccount, fundCampaigns, expenses, categoryBudgets, fun
         campaignId: 'camp_open',
         kind: 'in',
         personName: 'Thành Viên',
+        personId: 'p_mem',
         amount: 200000,
+        voidOf: null,
         confirmed: false,
         confirmedBy: '',
         ...stamp(),
@@ -1407,6 +1409,56 @@ describe('Quỹ họ (fundAccount, fundCampaigns, expenses, categoryBudgets, fun
         kind: 'in',
         amount: 500000,
         confirmed: true,
+        ...stamp(),
+      }),
+    );
+  });
+
+  it('thành viên chỉ báo khoản của chính mình, số tiền nguyên dương, không kèm huỷ hay xác nhận (Gói 3, L2)', async () => {
+    const m = db('member');
+    const base = {
+      campaignId: 'camp_open',
+      kind: 'in',
+      personName: 'Thành Viên',
+      personId: 'p_mem',
+      amount: 200000,
+      confirmed: false,
+      confirmedBy: '',
+    };
+    const bad: Array<[string, Record<string, unknown>]> = [
+      ['fe_other', { personId: 'p_c2' }],
+      ['fe_noid', { personId: '' }],
+      ['fe_zero', { amount: 0 }],
+      ['fe_neg', { amount: -50000 }],
+      ['fe_frac', { amount: 1000.5 }],
+      ['fe_str', { amount: '200000' }],
+      ['fe_void', { voidOf: 'fe_confirmed' }],
+      ['fe_by', { confirmedBy: 'Thủ Quỹ' }],
+    ];
+    for (const [id, patch] of bad) {
+      await assertFails(
+        setDoc(doc(m, `clans/C1/fundEntries/${id}`), { id, ...base, ...patch, ...stamp() }),
+      );
+    }
+    const { personId: _drop, ...noPerson } = base;
+    await assertFails(
+      setDoc(doc(m, 'clans/C1/fundEntries/fe_missing_pid'), {
+        id: 'fe_missing_pid',
+        ...noPerson,
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      setDoc(doc(m, 'clans/C1/fundEntries/fe_mine'), { id: 'fe_mine', ...base, ...stamp() }),
+    );
+    // Thủ quỹ vẫn ghi hộ người khác.
+    await assertSucceeds(
+      setDoc(doc(db('tres'), 'clans/C1/fundEntries/fe_for_other'), {
+        id: 'fe_for_other',
+        ...base,
+        personId: 'p_c2',
+        confirmed: true,
+        confirmedBy: 'Thủ Quỹ',
         ...stamp(),
       }),
     );
@@ -1651,7 +1703,7 @@ describe('Khuyến học: hồ sơ chỉ người nộp và ban đọc', () => {
 });
 
 describe('Nhiệm vụ, quản trị thành viên và tài liệu họ', () => {
-  it('thành viên không tự thêm duties hoặc nâng cấp; chỉ admin gán cấp/nhiệm vụ/chi/personId hợp lệ', async () => {
+  it('thành viên không tự thêm duties hoặc nâng cấp; chỉ admin gán cấp/nhiệm vụ/chi hợp lệ, không ai ghi thẳng personId', async () => {
     const m = db('member');
     await assertFails(
       updateDoc(doc(m, 'clans/C1/members/member'), {
@@ -1680,11 +1732,25 @@ describe('Nhiệm vụ, quản trị thành viên và tài liệu họ', () => {
         ...stamp(),
       }),
     );
-    await assertSucceeds(
+    // personId chỉ đổi qua hàm máy chủ setClanMemberPersonId (Gói 3).
+    await assertFails(
       updateDoc(doc(a, 'clans/C1/members/member'), {
         personId: 'p_c3',
         ...stamp(),
       }),
+    );
+    await assertFails(
+      updateDoc(doc(a, 'clans/C1/members/admin'), {
+        personId: 'p_c3',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      setDoc(
+        doc(a, 'clans/C1/members/member'),
+        { personId: 'p_mem', branchKey: 'chi 2', ...stamp() },
+        { merge: true },
+      ),
     );
     // Thêm người chỉ qua mã mời (Cloud Function đếm giới hạn, DEC-034).
     await assertFails(

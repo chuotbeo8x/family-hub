@@ -17,6 +17,7 @@ import '../security/vault_crypto_service.dart';
 import '../security/vault_key_storage.dart';
 import '../services/location_weather_service.dart';
 import '../storage/local_database.dart';
+import '../l10n/app_locale.dart';
 import '../sync/clan_permissions.dart';
 import '../sync/cloud_member_info.dart';
 import '../sync/genealogy_projection.dart';
@@ -15886,11 +15887,24 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return n;
   }
 
-  /// Did [personId] give to this campaign (counted or waiting)?
+  /// Did [personId] give to this campaign? Only what the treasurer has
+  /// confirmed counts: a transfer the member only reported is not money in
+  /// the fund yet, so the deadline reminder keeps running (Gói 3, L2).
   bool hasGivenToFund(String campaignId, String personId) => _fundEntries.any(
       (e) =>
           e.campaignId == campaignId &&
           e.isIn &&
+          e.confirmed &&
+          e.personId == personId &&
+          !isFundEntryVoided(e.id));
+
+  /// Has [personId] reported a transfer to this campaign that the treasurer
+  /// has not confirmed yet?
+  bool hasPendingFundGift(String campaignId, String personId) =>
+      _fundEntries.any((e) =>
+          e.campaignId == campaignId &&
+          e.isIn &&
+          !e.confirmed &&
           e.personId == personId &&
           !isFundEntryVoided(e.id));
 
@@ -15979,7 +15993,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (due == null) continue;
       final left = due.difference(today).inDays;
       if (left < 0 || left > 7) continue;
-      out.add(HubNotification(
+      final note = HubNotification(
         id: 'live_fund_due_${c.id}',
         space: AppSpace.clan,
         priority: NotificationPriority.p2Reminder,
@@ -15990,7 +16004,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             : 'Còn $left ngày tới hạn đóng góp (${c.deadline}).',
         createdAtIso: now.toIso8601String(),
         timeLabel: 'Hạn ${c.deadline}',
-      ));
+      );
+      // Đã báo chuyển khoản mà thủ quỹ chưa xác nhận: vẫn nhắc, kèm lời
+      // cho biết khoản đó đang chờ, để không chuyển thêm lần nữa.
+      out.add(hasPendingFundGift(c.id, me)
+          ? note.copyWith(body: appL10n.fundDuePendingBody(c.deadline))
+          : note);
     }
     return out;
   }

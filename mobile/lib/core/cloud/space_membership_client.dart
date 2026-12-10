@@ -4,6 +4,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 
 import '../auth/auth_service.dart';
+import '../l10n/app_locale.dart';
 import '../media/memory_storage_backend.dart';
 import '../media/storage_backend.dart';
 import '../sync/memory_remote_store.dart';
@@ -59,6 +60,17 @@ abstract class SpaceMembershipClient {
   /// tài khoản đăng nhập. Là quản trị duy nhất thì máy chủ từ chối kèm lời
   /// nhắn (trao quyền hoặc xoá nhà, xoá họ trước).
   Future<void> deleteMyAccount({required AuthUser user});
+
+  /// Quản trị họ gắn tài khoản [uid] với người [personId] trên cây của họ
+  /// [clanId]. Máy chủ kiểm người gọi là quản trị, người có thật trên cây và
+  /// chưa có tài khoản khác gắn vào. Luật Firestore không cho ghi thẳng
+  /// `personId`, nên đây là đường duy nhất.
+  Future<void> setClanMemberPersonId({
+    required AuthUser user,
+    required String clanId,
+    required String uid,
+    required String personId,
+  });
 }
 
 /// Gọi 4 hàm Cloud Functions callable vùng `asia-southeast1` để rời/xoá nhà
@@ -241,6 +253,20 @@ class CloudFunctionsMembershipClient implements SpaceMembershipClient {
     await _call('deleteClan', {
       'clanId': clanId,
       'confirmName': confirmName,
+    });
+  }
+
+  @override
+  Future<void> setClanMemberPersonId({
+    required AuthUser user,
+    required String clanId,
+    required String uid,
+    required String personId,
+  }) async {
+    await _call('setClanMemberPersonId', {
+      'clanId': clanId,
+      'uid': uid,
+      'personId': personId,
     });
   }
 }
@@ -720,6 +746,69 @@ class MemorySpaceMembershipClient implements SpaceMembershipClient {
         confirmName: confirmName,
         meta: _clanMeta,
       );
+
+  /// Giả lập `setClanMemberPersonId` của `clan_members.ts`.
+  @override
+  Future<void> setClanMemberPersonId({
+    required AuthUser user,
+    required String clanId,
+    required String uid,
+    required String personId,
+  }) async {
+    final l10n = appL10n;
+    final callerUid = user.uid.trim();
+    if (callerUid.isEmpty) {
+      throw MembershipCallFailureException(
+        l10n.clanLinkSignInFirst,
+        code: 'unauthenticated',
+      );
+    }
+    final cid = clanId.trim();
+    final targetUid = uid.trim();
+    final pid = personId.trim();
+    if (!_isValidDocId(cid) ||
+        !_isValidDocId(targetUid) ||
+        !_isValidDocId(pid)) {
+      throw MembershipCallFailureException(
+        l10n.clanLinkBadInput,
+        code: 'invalid-argument',
+      );
+    }
+    final membersPath = 'clans/$cid/members';
+    final members = await _remote.fetchAll(membersPath, serverOnly: true);
+    if (members[callerUid]?['level'] != 'admin') {
+      throw MembershipCallFailureException(
+        l10n.clanLinkAdminOnly,
+        code: 'permission-denied',
+      );
+    }
+    final target = members[targetUid];
+    if (target == null) {
+      throw MembershipCallFailureException(
+        l10n.clanLinkMemberMissing,
+        code: 'failed-precondition',
+      );
+    }
+    final person = await _remote.getDoc('clans/$cid/clanPersons', pid);
+    if (person == null) {
+      throw MembershipCallFailureException(
+        l10n.clanLinkPersonMissing,
+        code: 'failed-precondition',
+      );
+    }
+    final taken = members.entries
+        .any((m) => m.key != targetUid && m.value['personId'] == pid);
+    if (taken) {
+      throw MembershipCallFailureException(
+        l10n.clanLinkPersonTaken,
+        code: 'failed-precondition',
+      );
+    }
+    if (target['personId'] == pid) return;
+    await _remote.apply([
+      UpsertOp(membersPath, targetUid, {'personId': pid}, merge: true),
+    ], deviceId: _deviceId);
+  }
 
   @override
   Future<void> deleteMyAccount({required AuthUser user}) async {
