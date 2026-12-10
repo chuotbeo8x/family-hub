@@ -12,6 +12,12 @@ export const DEFAULT_LANG: Lang = 'vi';
 
 const vi = {
   commonFamilyMember: 'Người thân',
+  sosPushTitle: 'KHẨN CẤP: {name} vừa bấm SOS',
+  sosPushNeedHelp: 'Cần giúp ngay',
+  sosPushBattery: 'Pin còn {percent}%',
+  sosPushWithLocation: 'Đã gửi kèm vị trí',
+  sosPushAddress: 'Địa chỉ: {address}',
+  sosPushBody: '{details}. Mở ứng dụng để xem và gọi lại ngay.',
   clanLinkSignInFirst: 'Cần đăng nhập trước khi thực hiện thao tác này.',
   clanLinkBadInput: 'Thông tin chưa hợp lệ. Kiểm tra lại.',
   clanLinkAdminOnly: 'Chỉ quản trị họ mới gắn được tài khoản với người trên cây.',
@@ -26,6 +32,12 @@ export const MESSAGES: Record<Lang, Record<MessageKey, string>> = {
   vi,
   en: {
     commonFamilyMember: 'Family member',
+    sosPushTitle: 'EMERGENCY: {name} pressed SOS',
+    sosPushNeedHelp: 'Needs help now',
+    sosPushBattery: 'Battery {percent}%',
+    sosPushWithLocation: 'Location attached',
+    sosPushAddress: 'Address: {address}',
+    sosPushBody: '{details}. Open the app to see it and call back now.',
     clanLinkSignInFirst: 'Please sign in first.',
     clanLinkBadInput: 'Some details are not valid. Please check them.',
     clanLinkAdminOnly: 'Only a clan admin can link an account to a person on the tree.',

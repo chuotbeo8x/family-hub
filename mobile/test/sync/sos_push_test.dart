@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/cloud/cloud_scope.dart';
 import 'package:family_hub/core/cloud/sos_alert_service.dart';
+import 'package:family_hub/core/l10n/app_locale.dart';
 import 'package:family_hub/core/notifications/push_token_service.dart';
 import 'package:family_hub/core/services/sos_service.dart';
 import 'package:family_hub/core/state/app_state.dart';
@@ -182,6 +183,125 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Xong'));
       await _settle(t);
+    },
+  );
+
+  testWidgets(
+    'mất mạng: màn SOS KHÔNG báo "Đã báo khẩn" khi bản ghi còn chờ; có mạng lại mới báo',
+    (t) async {
+      SosService.debugCallOverride = (phone) async => SosCallResult.dialer;
+      final backend = MemoryBackend();
+      final setup = await _makeCloudBoundState(t, backend: backend);
+      final cloud = setup.cloud;
+      final state = setup.state;
+      final fid = state.cloudFamilyId!;
+      final reader = MemoryRemoteStore.client(backend, 'reader');
+
+      final sosRemote = MemoryRemoteStore.client(backend, 'sos_dev')
+        ..offline = true;
+      final offlineCloud = CloudServices(
+        auth: cloud.auth,
+        family: cloud.family,
+        sync: cloud.sync,
+        clan: cloud.clan,
+        clanSync: cloud.clanSync,
+        push: cloud.push,
+        sosAlerts: SosAlertService(
+          remote: sosRemote,
+          state: state,
+          deviceId: 'sos_dev',
+          auth: cloud.auth,
+        ),
+      );
+
+      await t.pumpWidget(
+        CloudScope(
+          services: offlineCloud,
+          child: FamilyHubScope(
+            state: state,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: Builder(
+                builder: (ctx) => Scaffold(
+                  body: Center(
+                    child: TextButton(
+                      onPressed: () => SosScreen.open(ctx),
+                      child: const Text('open'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('open'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+
+      await t.tap(find.byKey(const ValueKey('sos-send-alert')));
+      await _settle(t);
+
+      expect(find.text(appL10n.sosAlertSentButton), findsNothing);
+      expect(find.text(appL10n.sosAlertQueuedButton), findsOneWidget);
+      expect(find.text(appL10n.sosAlertQueuedNote), findsOneWidget);
+      expect(sosRemote.queuedWriteCount, 1);
+      expect(
+        await _await(t, reader.fetchAll('families/$fid/sosAlerts')),
+        isEmpty,
+      );
+
+      // Bấm lại khi đang chờ mạng không tạo thêm bản ghi.
+      await t.tap(find.byKey(const ValueKey('sos-send-alert')));
+      await _settle(t);
+      expect(sosRemote.queuedWriteCount, 1);
+
+      // Có mạng lại: bản ghi tới server, màn hình mới báo đã gửi.
+      sosRemote.offline = false;
+      await _settle(t);
+      expect(find.text(appL10n.sosAlertSentButton), findsOneWidget);
+      expect(find.text(appL10n.sosAlertDeliveredLateNote), findsOneWidget);
+      expect(
+        await _await(t, reader.fetchAll('families/$fid/sosAlerts')),
+        hasLength(1),
+      );
+
+      await t.ensureVisible(find.text('Xong', skipOffstage: false));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Xong'));
+      await _settle(t);
+    },
+  );
+
+  testWidgets(
+    'SosAlertService: online thì sent, mất mạng thì queued, server từ chối thì delivered false',
+    (t) async {
+      final backend = MemoryBackend();
+      final setup = await _makeCloudBoundState(t, backend: backend);
+      final state = setup.state;
+      final fid = state.cloudFamilyId!;
+      final reader = MemoryRemoteStore.client(backend, 'reader');
+
+      final remote = MemoryRemoteStore.client(backend, 'svc_dev');
+      final service = SosAlertService(
+        remote: remote,
+        state: state,
+        deviceId: 'svc_dev',
+        auth: setup.cloud.auth,
+      );
+
+      final sent = await _await(t, service.sendSosAlert(batteryPercent: 40));
+      expect(sent!.status, SosSendStatus.sent);
+      expect(sent.delivered, isNull);
+
+      remote.offline = true;
+      final queued = await _await(t, service.sendSosAlert(batteryPercent: 40));
+      expect(queued!.status, SosSendStatus.queued);
+      remote.rejectQueued(const RemotePermissionException('từ chối'));
+      expect(await _await(t, queued.delivered!), isFalse);
+
+      final docs = await _await(t, reader.fetchAll('families/$fid/sosAlerts'));
+      expect(docs.keys, [sent.alert.id]);
     },
   );
 
