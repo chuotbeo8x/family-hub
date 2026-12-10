@@ -603,6 +603,24 @@ class CloudClanService {
     ], deviceId: _clanSync.deviceId);
   }
 
+  /// Cập nhật tên dòng họ trên tài liệu gốc `clans/{cid}.name`.
+  Future<void> updateClanName(String name) async {
+    final cid = _state.cloudClanId;
+    final clean = name.trim();
+    if (cid == null ||
+        cid.isEmpty ||
+        clean.isEmpty ||
+        _state.isExploreMode ||
+        _state.authAccount.cloudClanLevel != 'admin') {
+      return;
+    }
+    try {
+      await _remote.apply([
+        UpsertOp(_clans, cid, {'name': clean}, merge: true),
+      ], deviceId: _clanSync.deviceId);
+    } catch (_) {}
+  }
+
   /// Đổi cấp quyền trong họ cho thành viên [uid] (chỉ `admin`).
   Future<void> setMemberLevel(
     String uid,

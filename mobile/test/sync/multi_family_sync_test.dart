@@ -269,4 +269,47 @@ void main() {
       isTrue,
     );
   });
+
+  test(
+      'đổi tên nhà và tên Sổ Cá Nhân đồng bộ lên Firestore và giữ đúng sau đăng xuất -> đăng nhập lại',
+      () async {
+    final backend = MemoryBackend();
+    final setup = await _buildSetup(backend);
+    final cloud = setup.cloud;
+    final state = setup.state;
+    final user = await setup.auth.signInWithGoogle();
+
+    state.completeOnboardingCreateNew(
+      fullName: 'Nguyễn Hùng',
+      familyName: 'Nhà Cũ',
+    );
+    final fid = await cloud.family.createFamily(user);
+    await cloud.personalSync!.startSpace('${user.uid}/personal/v1');
+
+    // Đổi tên Nhà + tên Sổ Cá Nhân.
+    state.updateSpaceSettings(
+      state.spaceSettings(AppSpace.family).copyWith(name: 'Nhà Mới'),
+    );
+    await cloud.family.updateFamilyName('Nhà Mới');
+    state.updateSpaceSettings(
+      state.spaceSettings(AppSpace.personal).copyWith(name: 'Sổ Riêng Hùng'),
+    );
+    await cloud.sync.flush();
+    await cloud.personalSync!.flush();
+
+    // Kiểm tra tài liệu gốc families/{fid}.name đã cập nhật.
+    final reader = MemoryRemoteStore.client(backend, 'reader');
+    final famDoc = await reader.getDoc('families', fid);
+    expect(famDoc?['name'], 'Nhà Mới');
+
+    // Đăng xuất -> đăng nhập lại: cả tên Nhà lẫn tên Sổ Cá Nhân đều đúng tên mới.
+    await cloud.signOutAndClear();
+    final found = await cloud.family.findFamily(user);
+    expect(found?.familyName, 'Nhà Mới');
+    await cloud.family.enterFamily(user, found!);
+    await cloud.personalSync!.startSpace('${user.uid}/personal/v1');
+
+    expect(state.spaceSettings(AppSpace.family).name, 'Nhà Mới');
+    expect(state.spaceSettings(AppSpace.personal).name, 'Sổ Riêng Hùng');
+  });
 }
