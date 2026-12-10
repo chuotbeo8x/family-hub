@@ -706,6 +706,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _buildWelcome(BuildContext context, FamilyHubState state) {
     final cloud = CloudScope.maybeOf(context);
+    if (isWebBuild && cloud != null && cloud.webLogin != null) {
+      if (_webQrOnly == null) {
+        return const Center(
+          key: ValueKey('onboarding_welcome_loading'),
+          child: CircularProgressIndicator(),
+        );
+      }
+      if (_webQrOnly == true) {
+        return WebQrLoginPage(
+          key: const ValueKey('onboarding_welcome'),
+          client: cloud.webLogin!,
+          auth: cloud.auth,
+          onSignedIn: (user) => _afterWebQr(cloud, state, user),
+        );
+      }
+    }
     return _page(
       key: const ValueKey('onboarding_welcome'),
       children: [
@@ -761,19 +777,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ),
         const SizedBox(height: HubSpacing.lg),
-        if (isWebBuild && cloud != null && _webQrOnly == null)
-          const Center(child: CircularProgressIndicator())
-        else if (isWebBuild &&
-            cloud != null &&
-            cloud.webLogin != null &&
-            _webQrOnly == true)
-          WebQrLoginPanel(
-            client: cloud.webLogin!,
-            auth: cloud.auth,
-            onSignedIn: (user) => _afterWebQr(cloud, state, user),
-          )
-        else
-          ..._welcomeActions(cloud, state),
+        ..._welcomeActions(cloud, state),
       ],
     );
   }

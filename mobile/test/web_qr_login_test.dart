@@ -80,7 +80,9 @@ void main() {
     final h = harness(t, client);
     await pumpWelcome(t, state: h.state, cloud: h.cloud);
 
+    expect(find.byKey(const ValueKey('web_qr_login_page')), findsOneWidget);
     expect(find.byKey(const ValueKey('web_login_qr')), findsOneWidget);
+    expect(find.text('Bản máy tính'), findsOneWidget);
     expect(find.text('Bắt đầu'), findsNothing);
     expect(find.text('Dùng thử với dữ liệu mẫu'), findsNothing);
     expect(find.text('Máy của ông bà'), findsNothing);
@@ -95,6 +97,27 @@ void main() {
     expect(h.auth.currentUser?.uid, 'u_lan');
     // Tài khoản chưa có nhà: sang bước chọn.
     expect(find.text('Tài khoản này chưa ở nhà nào.'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('WebQrLoginPage hiển thị gọn gàng trên màn hình hẹp không tràn',
+      (t) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+
+    final client = MemoryWebLoginClient(qrOnly: true);
+    final auth = FakeAuthService();
+    await t.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: WebQrLoginScreen(client: client, auth: auth),
+    ));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+
+    expect(find.byKey(const ValueKey('web_qr_login_page')), findsOneWidget);
+    expect(find.byKey(const ValueKey('web_login_qr')), findsOneWidget);
+    expect(find.text('Đăng nhập bằng điện thoại'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
 
