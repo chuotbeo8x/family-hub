@@ -316,7 +316,13 @@ describe('systemAdmin: trang quản trị hệ thống', () => {
     ).toEqual([]);
 
     const detail = await call('boss', { action: 'getUser', uid: 'lan' });
-    expect(detail.family).toEqual({ id: 'F1', name: 'Nhà Lan', level: 'admin' });
+    expect(detail.family).toEqual({
+      id: 'F1',
+      name: 'Nhà Lan',
+      level: 'admin',
+      plan: 'free',
+      planUntil: '',
+    });
     expect(detail.clan).toBeNull();
     expect(detail.sysAdmin).toBe(false);
   });
@@ -438,6 +444,7 @@ describe('systemAdmin: trang quản trị hệ thống', () => {
     // lan là admin của F1 và F2, nhưng chỉ là member của C1.
     await db.doc('families/F2').set({ name: 'Nhà Phụ' });
     await db.doc('families/F2/members/lan').set({ level: 'admin' });
+    await db.doc('clans/C1/members/lan').set({ level: 'member' });
     await db.doc('users/lan').set({ familyId: 'F1', familyIds: ['F1', 'F2'], clanId: 'C1' });
 
     await call('boss', {
