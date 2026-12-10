@@ -1,15 +1,8 @@
-name: Deploy web (Firebase Hosting)
+name: Deploy Web (Firebase Hosting)
 
-# Mỗi lần code vào main (phần app hoặc cấu hình hosting) thì tự build bản web
-# và đưa lên https://gia-ky.web.app, kèm trang quản trị hệ thống ở
-# https://gia-ky-admin.web.app. Cũng bấm tay được ở tab Actions.
+# Bấm tay ở tab Actions để build bản web và đưa lên https://gia-ky.web.app,
+# kèm trang quản trị hệ thống ở https://gia-ky-admin.web.app.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'mobile/**'
-      - 'firebase/firebase.json'
-      - '.github/workflows/deploy-web.yml'
   workflow_dispatch:
 
 # Hai lần push sát nhau thì chỉ giữ lần mới nhất.
