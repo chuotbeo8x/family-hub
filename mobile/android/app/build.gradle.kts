@@ -60,6 +60,9 @@ android {
             signingConfig = signingConfigs.getByName(
                 if (keyPropsFile.exists()) "upload" else "dev"
             )
+            ndk {
+                abiFilters += "arm64-v8a"
+            }
         }
     }
 }
