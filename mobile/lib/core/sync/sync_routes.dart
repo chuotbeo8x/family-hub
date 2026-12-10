@@ -49,6 +49,7 @@ class SyncRoute {
 const _f = SyncScope.family;
 const _l = SyncScope.localOnly;
 const _c = SyncScope.clan;
+const _p = SyncScope.personal;
 
 /// Dữ liệu dòng họ từng bị gửi nhầm vào nhà (phần 1). Engine nhà bỏ qua các
 /// khoá này: không gửi, không nhận, không xoá gì trên máy hay server.
@@ -99,16 +100,16 @@ const syncRoutes = <String, SyncRoute>{
   'vaultAuditLogs': SyncRoute('vaultAuditLogs', _l, RouteShape.singleDoc),
   'emergencyGrant': SyncRoute('emergencyGrant', _l, RouteShape.singleDoc),
   'sosLog': SyncRoute('sosLog', _l, RouteShape.singleDoc),
-  'splits': SyncRoute('splits', _l, RouteShape.singleDoc),
-  'wheelOptions': SyncRoute('wheelOptions', _l, RouteShape.singleDoc),
+  'splits': SyncRoute('splits', _p, RouteShape.singleDoc),
+  'wheelOptions': SyncRoute('wheelOptions', _p, RouteShape.singleDoc),
   'readNotificationIds':
-      SyncRoute('readNotificationIds', _l, RouteShape.singleDoc),
+      SyncRoute('readNotificationIds', _p, RouteShape.singleDoc),
   'archivedNotificationIds':
-      SyncRoute('archivedNotificationIds', _l, RouteShape.singleDoc),
+      SyncRoute('archivedNotificationIds', _p, RouteShape.singleDoc),
   'snoozedNotificationUntilIso':
-      SyncRoute('snoozedNotificationUntilIso', _l, RouteShape.singleDoc),
+      SyncRoute('snoozedNotificationUntilIso', _p, RouteShape.singleDoc),
   'savedNotifications':
-      SyncRoute('savedNotifications', _l, RouteShape.singleDoc),
+      SyncRoute('savedNotifications', _p, RouteShape.singleDoc),
   'activeSpaceInstanceIds':
       SyncRoute('activeSpaceInstanceIds', _l, RouteShape.singleDoc),
   'spaceInstances': SyncRoute('spaceInstances', _l, RouteShape.singleDoc),
@@ -116,9 +117,9 @@ const syncRoutes = <String, SyncRoute>{
   'genealogy': SyncRoute('genealogy', _l, RouteShape.singleDoc),
   'treeChanges': SyncRoute('treeChanges', _c, RouteShape.list),
   'mergeSnapshots': SyncRoute('mergeSnapshots', _l, RouteShape.singleDoc),
-  'userProfile': SyncRoute('userProfile', _l, RouteShape.singleDoc),
+  'userProfile': SyncRoute('userProfile', _p, RouteShape.singleDoc),
   'careMutedPersonIds':
-      SyncRoute('careMutedPersonIds', _l, RouteShape.singleDoc),
+      SyncRoute('careMutedPersonIds', _p, RouteShape.singleDoc),
   'categoryBudgets': SyncRoute('categoryBudgets', _f, RouteShape.singleDoc,
       spaceSubKey: true),
   'menu': SyncRoute('menu', _f, RouteShape.mapOfDocs),
@@ -207,8 +208,10 @@ abstract final class SyncRoutes {
     'customEvents',
     'heritageArticles',
     'medicalVisits',
+    'medicineDoses',
     'vitals',
     'vaccines',
+    'examSchedules',
     'vehicles',
     'appliances',
     'applianceRepairs',
@@ -237,7 +240,9 @@ abstract final class SyncRoutes {
       case SyncScope.personal:
         return [
           for (final r in syncRoutes.values)
-            if (_personalMultiSpaceKeys.contains(r.jsonKey)) r,
+            if (r.defaultScope == SyncScope.personal ||
+                _personalMultiSpaceKeys.contains(r.jsonKey))
+              r,
         ];
       case SyncScope.localOnly:
         return const [];

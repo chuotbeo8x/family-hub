@@ -498,6 +498,25 @@ class CloudFamilyService {
     await _refreshKnownFamiliesSafe(user, activeFamilyId: activeFid);
   }
 
+  /// Cập nhật tên nhà trên tài liệu gốc `families/{fid}.name` để bộ chọn
+  /// Không gian, xem trước mã mời và trang quản trị luôn khớp với tên mới.
+  Future<void> updateFamilyName(String name) async {
+    final fid = _state.cloudFamilyId;
+    final clean = name.trim();
+    if (fid == null ||
+        fid.isEmpty ||
+        clean.isEmpty ||
+        _state.isExploreMode ||
+        _state.authAccount.cloudLevel != 'admin') {
+      return;
+    }
+    try {
+      await _remote.apply([
+        UpsertOp(_families, fid, {'name': clean}, merge: true),
+      ], deviceId: _sync.deviceId);
+    } catch (_) {}
+  }
+
   /// Tạo mã mời vào nhà đang ở. Chỉ quản trị của nhà mới tạo được.
   Future<String> createInviteCode({
     Duration ttl = const Duration(days: 7),

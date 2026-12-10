@@ -3010,8 +3010,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           showHubSnackBar(pageCtx, 'Nhập tên không gian.');
           return false;
         }
+        final newName = nameCtrl.text.trim();
         state.updateSpaceSettings(cfg.copyWith(
-          name: nameCtrl.text.trim(),
+          name: newName,
           subtitle: subCtrl.text.trim(),
           clanBranch: branchCtrl.text.trim(),
           clanHeadName: headCtrl.text.trim(),
@@ -3019,6 +3020,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           genealogyBookPreface: prefaceCtrl.text.trim(),
           anniversaryRemindDaysBefore: remindDays,
         ));
+        final cloud = CloudScope.maybeOf(context);
+        if (cloud != null && !state.isExploreMode) {
+          if (cfg.space == AppSpace.family) {
+            unawaited(cloud.family.updateFamilyName(newName));
+          } else if (cfg.space == AppSpace.clan) {
+            unawaited(cloud.clan?.updateClanName(newName));
+          }
+        }
         return true;
       },
       builder: (pageCtx, setFormState) => [
