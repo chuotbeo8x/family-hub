@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:family_hub/core/l10n/app_locale.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../tool/check_l10n.dart';
@@ -12,6 +13,29 @@ void main() {
 
   test('app lấy được chữ tiếng Việt khi không có BuildContext', () {
     expect(appL10n.commonClose, 'Đóng');
+  });
+
+  testWidgets('context.l10n dùng được cả khi MaterialApp thiếu tệp ngôn ngữ',
+      (t) async {
+    String? withDelegates;
+    String? withoutDelegates;
+    await t.pumpWidget(MaterialApp(
+      locale: kAppLocale,
+      supportedLocales: kAppSupportedLocales,
+      localizationsDelegates: kAppLocalizationsDelegates,
+      home: Builder(builder: (ctx) {
+        withDelegates = ctx.l10n.commonClose;
+        return const SizedBox();
+      }),
+    ));
+    await t.pumpWidget(MaterialApp(
+      home: Builder(builder: (ctx) {
+        withoutDelegates = ctx.l10n.commonClose;
+        return const SizedBox();
+      }),
+    ));
+    expect(withDelegates, 'Đóng');
+    expect(withoutDelegates, 'Đóng');
   });
 
   test('bắt câu tiếng Việt viết thẳng trong dòng code mới thêm', () {

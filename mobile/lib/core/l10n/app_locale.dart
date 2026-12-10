@@ -27,8 +27,11 @@ const List<LocalizationsDelegate<dynamic>> kAppLocalizationsDelegates = [
 ];
 
 extension AppL10nContext on BuildContext {
-  /// Chữ của app theo ngôn ngữ đang dùng.
-  AppLocalizations get l10n => AppLocalizations.of(this);
+  /// Chữ của app theo ngôn ngữ đang dùng. Màn hình dựng trong MaterialApp
+  /// thiếu [kAppLocalizationsDelegates] (một số test) thì dùng ngôn ngữ mặc
+  /// định thay vì báo lỗi.
+  AppLocalizations get l10n =>
+      Localizations.of<AppLocalizations>(this, AppLocalizations) ?? appL10n;
 }
 
 /// Chữ của app ở nơi không có [BuildContext] (dịch vụ, trạng thái, thông báo
