@@ -12,6 +12,7 @@ import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 
 import type { AdminAuthApi, AuthRecord } from './admin';
+import { syncSpacePlanFromAdmins, USER_PLAN_DOC } from './limits';
 
 export type SpaceKind = 'families' | 'clans';
 
@@ -70,8 +71,14 @@ function lastActiveMs(u: AuthRecord): number {
   return Number.isFinite(t) ? t : 0;
 }
 
-export function userRow(u: AuthRecord, ptr: Record<string, unknown>, prev?: number) {
+export function userRow(
+  u: AuthRecord,
+  ptr: Record<string, unknown>,
+  prev?: number,
+  planData?: Record<string, unknown>,
+) {
   const created = Date.parse(u.metadata.creationTime ?? '');
+  const p = planData ?? {};
   return {
     uid: u.uid,
     name: u.displayName ?? '',
@@ -84,6 +91,8 @@ export function userRow(u: AuthRecord, ptr: Record<string, unknown>, prev?: numb
     lastActiveMs: Math.max(lastActiveMs(u), prev ?? 0),
     familyId: str(ptr.familyId),
     clanId: str(ptr.clanId),
+    plan: p.plan === 'plus' ? 'plus' : 'free',
+    planUntil: str(p.until),
   };
 }
 
@@ -109,9 +118,13 @@ export async function indexUser(
     }
     throw err;
   }
-  const [ptr, prev] = await Promise.all([db.doc(`users/${uid}`).get(), ref.get()]);
+  const [ptr, prev, plan] = await Promise.all([
+    db.doc(`users/${uid}`).get(),
+    ref.get(),
+    db.doc(USER_PLAN_DOC(uid)).get(),
+  ]);
   const prevMs = Math.max(Number(prev.data()?.lastActiveMs) || 0, activeAtMs ?? 0);
-  await ref.set(userRow(u, ptr.data() ?? {}, prevMs));
+  await ref.set(userRow(u, ptr.data() ?? {}, prevMs, plan.data()));
 }
 
 export async function spaceRow(db: Firestore, kind: SpaceKind, id: string, name: string) {
@@ -132,6 +145,8 @@ export async function spaceRow(db: Firestore, kind: SpaceKind, id: string, name:
     adminCount: admins.data().count,
     plan: p.plan === 'plus' ? 'plus' : 'free',
     planUntil: str(p.until),
+    planSource: str(p.source),
+    planOwnerUid: str(p.ownerUid),
   };
 }
 
@@ -166,11 +181,19 @@ export async function rebuildStep(
     const prevs = page.users.length
       ? await db.getAll(...page.users.map((u) => db.doc(`${USERS}/${u.uid}`)))
       : [];
+    const plans = page.users.length
+      ? await db.getAll(...page.users.map((u) => db.doc(USER_PLAN_DOC(u.uid))))
+      : [];
     const batch = db.batch();
     page.users.forEach((u, i) =>
       batch.set(
         db.doc(`${USERS}/${u.uid}`),
-        userRow(u, ptrs[i]?.data() ?? {}, Number(prevs[i]?.data()?.lastActiveMs) || 0),
+        userRow(
+          u,
+          ptrs[i]?.data() ?? {},
+          Number(prevs[i]?.data()?.lastActiveMs) || 0,
+          plans[i]?.data(),
+        ),
       ),
     );
     await batch.commit();
@@ -258,7 +281,9 @@ export const adminIndexFamilyMember = onDocumentWritten(
   async (event) => {
     if (!levelChanged(event.data?.before, event.data?.after)) return;
     ensureDefaultApp();
-    await indexSpace(getFirestore(), 'families', event.params.id);
+    const db = getFirestore();
+    await syncSpacePlanFromAdmins(db, 'families', event.params.id);
+    await indexSpace(db, 'families', event.params.id);
   },
 );
 
@@ -267,6 +292,8 @@ export const adminIndexClanMember = onDocumentWritten(
   async (event) => {
     if (!levelChanged(event.data?.before, event.data?.after)) return;
     ensureDefaultApp();
-    await indexSpace(getFirestore(), 'clans', event.params.id);
+    const db = getFirestore();
+    await syncSpacePlanFromAdmins(db, 'clans', event.params.id);
+    await indexSpace(db, 'clans', event.params.id);
   },
 );

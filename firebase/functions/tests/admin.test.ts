@@ -433,4 +433,62 @@ describe('systemAdmin: trang quản trị hệ thống', () => {
       code: 'permission-denied',
     });
   });
+
+  test('setUserPlan: nâng gói tài khoản tự lan sang các Nhà/Họ mà tài khoản làm quản trị (không nâng nơi chỉ là thành viên)', async () => {
+    // lan là admin của F1 và F2, nhưng chỉ là member của C1.
+    await db.doc('families/F2').set({ name: 'Nhà Phụ' });
+    await db.doc('families/F2/members/lan').set({ level: 'admin' });
+    await db.doc('users/lan').set({ familyId: 'F1', familyIds: ['F1', 'F2'], clanId: 'C1' });
+
+    await call('boss', {
+      action: 'setUserPlan',
+      uid: 'lan',
+      plan: 'plus',
+      until: '2027-06-30',
+    });
+
+    // userPlans/lan và adminUsers/lan đều cập nhật.
+    expect((await db.doc('userPlans/lan').get()).data()).toMatchObject({
+      plan: 'plus',
+      until: '2027-06-30',
+    });
+    expect((await db.doc('adminUsers/lan').get()).data()).toMatchObject({
+      plan: 'plus',
+      planUntil: '2027-06-30',
+    });
+
+    // F1 và F2 (lan là admin) tự ăn theo plus; C1 (lan chỉ là member) vẫn free.
+    expect((await db.doc('spacePlans/families_F1').get()).data()).toMatchObject({
+      plan: 'plus',
+      until: '2027-06-30',
+      source: 'account',
+      ownerUid: 'lan',
+    });
+    expect((await db.doc('spacePlans/families_F2').get()).data()).toMatchObject({
+      plan: 'plus',
+      until: '2027-06-30',
+      source: 'account',
+      ownerUid: 'lan',
+    });
+    expect((await db.doc('spacePlans/clans_C1').get()).exists).toBe(false);
+
+    // Trao quyền admin C1 cho lan -> C1 tự hưởng plus ngay.
+    await call('boss', { action: 'setSpaceAdmin', kind: 'clans', id: 'C1', uid: 'lan' });
+    expect((await db.doc('spacePlans/clans_C1').get()).data()).toMatchObject({
+      plan: 'plus',
+      source: 'account',
+      ownerUid: 'lan',
+    });
+
+    // getUser trả về đủ plan và cả 2 nhà trong families.
+    const detail = await call('boss', { action: 'getUser', uid: 'lan' });
+    expect(detail).toMatchObject({ plan: 'plus', planUntil: '2027-06-30' });
+    expect((detail.families as Array<{ id: string }>).map((x) => x.id).sort()).toEqual(['F1', 'F2']);
+
+    // Hạ gói lan về free -> F1, F2, C1 tự về free.
+    await call('boss', { action: 'setUserPlan', uid: 'lan', plan: 'free' });
+    expect((await db.doc('spacePlans/families_F1').get()).data()?.plan).toBe('free');
+    expect((await db.doc('spacePlans/families_F2').get()).data()?.plan).toBe('free');
+    expect((await db.doc('spacePlans/clans_C1').get()).data()?.plan).toBe('free');
+  });
 });

@@ -96,8 +96,9 @@ Thiếu bước này thì bấm "Đăng nhập bằng Google" sẽ báo lỗi t�
 
 ## Gói
 
-Gói lưu ở `spacePlans/{families|clans}_{id}`, gồm `plan` (`free` hoặc `plus`) và `until`.
-Hiện app chưa giới hạn gì theo gói. Đây là chỗ để sau này gắn giới hạn hoặc tính năng trả phí.
+- **Gói chính theo tài khoản**: lưu ở `userPlans/{uid}` (`plan`: `free` hoặc `plus`, `until`), chỉnh bằng nút **Đổi gói tài khoản** trong trang chi tiết Người dùng (`setUserPlan`).
+- **Tự động ăn theo**: mọi Nhà và Dòng họ mà tài khoản đó làm quản trị (`level == 'admin'`, kể cả tạo mới sau này) tự động được máy chủ cập nhật gói hiệu lực vào `spacePlans/{families|clans}_{id}` (`source: 'account'`). Nếu một Nhà/Họ có nhiều quản trị thì chỉ cần ít nhất 1 quản trị còn gói `plus` là Nhà/Họ đó được hưởng `plus`.
+- Vẫn giữ nút ghi đè gói riêng từng Nhà/Họ (`setSpacePlan`, `source: 'manual'`) cho trường hợp ngoại lệ.
 
 ## Ghi chú kỹ thuật
 

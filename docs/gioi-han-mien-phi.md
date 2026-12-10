@@ -16,7 +16,7 @@ plus:    { familyMembers: -1, familyStorageMb: 10240, familyGenerations: 5,
 account: { familiesCreated: 2, clansCreated: 1, vaultDocs: 10, vaultStorageMb: 200 }
 ```
 
-- `free`: nhà/họ mặc định. `plus`: nhà/họ được bật gói ở trang quản trị (`spacePlans/{kind}_{id}`).
+- `free`: nhà/họ mặc định. `plus`: bật theo **tài khoản** ở trang quản trị (`userPlans/{uid}` → lệnh `setUserPlan`), máy chủ tự động lan truyền xuống `spacePlans/{kind}_{id}` của mọi nhà/họ mà tài khoản đó làm quản trị (kể cả nhà/họ tạo mới hoặc mới được trao quyền quản trị). Vẫn hỗ trợ ghi đè riêng từng nhà/họ (`setSpacePlan`, `source: 'manual'`).
 - `account`: theo từng tài khoản. Quản trị hệ thống (`sysAdmins/{uid}`) không bị giới hạn ở nhóm này. Két không giới hạn số giấy tờ khi nhà đang ở có gói Gia đình.
 
 ## Chặn ở đâu
