@@ -58,6 +58,32 @@ Future<void> commitOrQueue(
   }
 }
 
+/// Như [commitOrQueue] nhưng cho người gọi biết lô đã tới server hay còn
+/// chờ trên máy: trong [timeout] thì [TrackedWrite.confirmed] true; quá hạn
+/// thì false và [TrackedWrite.serverAck] xong khi server nhận sau đó.
+Future<TrackedWrite> trackCommit(
+  Future<void> commit, {
+  required Duration timeout,
+  void Function()? onQueued,
+  void Function()? onLateDone,
+  void Function(Object error)? onLateError,
+}) async {
+  final ack = commit.then<void>(
+    (_) {},
+    onError: (Object e) => throw mapFirestoreError(e),
+  );
+  try {
+    await ack.timeout(timeout);
+    return TrackedWrite(confirmed: true, serverAck: Future<void>.value());
+  } on TimeoutException {
+    onQueued?.call();
+    ack.then<void>((_) => onLateDone?.call(), onError: (Object e) {
+      onLateError?.call(e);
+    });
+    return TrackedWrite(confirmed: false, serverAck: ack);
+  }
+}
+
 /// Đổi giá trị Firestore sang dạng JSON của app (bản sao sâu):
 /// Timestamp thành chuỗi ISO-8601 UTC; số nguyên và số thực giữ nguyên kiểu.
 dynamic _fromFirestore(dynamic v) {
@@ -79,7 +105,8 @@ class FirestoreRemoteStore
         RemoteStore,
         StrictOnlineRemoteStore,
         ServerReadableRemoteStore,
-        DeltaRemoteStore {
+        DeltaRemoteStore,
+        TrackedRemoteStore {
   FirestoreRemoteStore(
     this._db, {
     required String deviceId,
@@ -158,9 +185,7 @@ class FirestoreRemoteStore
     return coll.where(filter.field, arrayContains: filter.arrayContains);
   }
 
-  @override
-  Future<void> apply(List<RemoteOp> ops, {required String deviceId}) async {
-    if (ops.isEmpty) return;
+  WriteBatch _batchOf(List<RemoteOp> ops, String deviceId) {
     final batch = _db.batch();
     for (final op in ops) {
       final ref = _coll(op.path).doc(op.id);
@@ -189,12 +214,21 @@ class FirestoreRemoteStore
           );
       }
     }
-    final Future<void> commit;
+    return batch;
+  }
+
+  Future<void> _startCommit(List<RemoteOp> ops, String deviceId) {
     try {
-      commit = batch.commit();
+      return _batchOf(ops, deviceId).commit();
     } catch (e) {
       throw mapFirestoreError(e);
     }
+  }
+
+  @override
+  Future<void> apply(List<RemoteOp> ops, {required String deviceId}) async {
+    if (ops.isEmpty) return;
+    final commit = _startCommit(ops, deviceId);
     await commitOrQueue(
       commit,
       timeout: commitTimeout,
@@ -203,6 +237,20 @@ class FirestoreRemoteStore
       onLateDone: () => onLateDone?.call(),
     );
   }
+
+  @override
+  Future<TrackedWrite> applyTracked(
+    List<RemoteOp> ops, {
+    required String deviceId,
+    required Duration timeout,
+  }) async =>
+      trackCommit(
+        ops.isEmpty ? Future<void>.value() : _startCommit(ops, deviceId),
+        timeout: timeout,
+        onQueued: () => onQueued?.call(),
+        onLateDone: () => onLateDone?.call(),
+        onLateError: (e) => onLateError?.call(e),
+      );
 
   @override
   Future<void> applySingleCreateStrictOnline({

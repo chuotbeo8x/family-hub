@@ -92,6 +92,38 @@ class IncomingSosAlert {
 
 const _idAlphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
+/// Chờ server xác nhận báo khẩn tối đa chừng này rồi mới báo "đang chờ
+/// mạng". Ngắn hơn hạn ghi thường vì người bấm SOS cần biết ngay để gọi điện.
+const sosConfirmTimeout = Duration(seconds: 5);
+
+enum SosSendStatus {
+  /// Server đã nhận, máy chủ sẽ gửi thông báo cho cả nhà.
+  sent,
+
+  /// Máy đang mất mạng hoặc mạng chậm: bản ghi nằm chờ trên máy và tự gửi
+  /// khi có mạng. Cả nhà CHƯA nhận được gì.
+  queued,
+
+  /// Không ghi được (ví dụ bị từ chối quyền).
+  failed,
+}
+
+/// Kết quả một lần bấm Báo khẩn cho cả nhà.
+class SosSendOutcome {
+  const SosSendOutcome({
+    required this.status,
+    required this.alert,
+    this.delivered,
+  });
+
+  final SosSendStatus status;
+  final IncomingSosAlert alert;
+
+  /// Chỉ có khi [status] là [SosSendStatus.queued]: xong với true khi server
+  /// nhận bản ghi sau đó, false khi server từ chối.
+  final Future<bool>? delivered;
+}
+
 /// Gửi cảnh báo SOS tức thì lên Firestore (`families/{fid}/sosAlerts/{id}`)
 /// và đọc chi tiết cảnh báo khi người thân mở thông báo.
 class SosAlertService {
@@ -102,7 +134,9 @@ class SosAlertService {
     AuthService? auth,
     DateTime Function()? now,
     Random? random,
+    Duration confirmTimeout = sosConfirmTimeout,
   })  : _remote = remote,
+        _confirmTimeout = confirmTimeout,
         _state = state,
         _deviceId = deviceId,
         _auth = auth,
@@ -115,17 +149,19 @@ class SosAlertService {
   final AuthService? _auth;
   final DateTime Function() _now;
   final Random _random;
+  final Duration _confirmTimeout;
 
   String _pick(int n) => String.fromCharCodes([
         for (var i = 0; i < n; i++)
           _idAlphabet.codeUnitAt(_random.nextInt(_idAlphabet.length)),
       ]);
 
-  /// Ghi ngay một bản ghi SOS thật lên `families/{fid}/sosAlerts/{id}`.
-  /// Tự bỏ qua nếu chưa gắn nhà trên server, đang ở chế độ Dùng thử, đang thử
-  /// SOS (`isTest: true`), hoặc thiếu `uid`. Không bao giờ ném lỗi để tránh làm
-  /// chậm hoặc chặn cuộc gọi điện khẩn cấp.
-  Future<IncomingSosAlert?> sendSosAlert({
+  /// Ghi ngay một bản ghi SOS thật lên `families/{fid}/sosAlerts/{id}` và cho
+  /// biết server đã nhận thật chưa ([SosSendOutcome.status]).
+  /// Trả null (không ghi gì) nếu chưa gắn nhà trên server, đang ở chế độ Dùng
+  /// thử, đang thử SOS (`isTest: true`), hoặc thiếu `uid`. Không bao giờ ném
+  /// lỗi để tránh làm chậm hoặc chặn cuộc gọi điện khẩn cấp.
+  Future<SosSendOutcome?> sendSosAlert({
     double? lat,
     double? lng,
     double? accuracyM,
@@ -178,23 +214,37 @@ class SosAlertService {
       calledPhone: resolvedCalledPhone,
     );
 
+    final ops = [
+      UpsertOp(
+        'families/$fid/sosAlerts',
+        id,
+        {
+          ...alert.toJson(),
+          'isTest': false,
+        },
+      ),
+    ];
+    final remote = _remote;
     try {
-      await _remote.apply(
-        [
-          UpsertOp(
-            'families/$fid/sosAlerts',
-            id,
-            {
-              ...alert.toJson(),
-              'isTest': false,
-            },
-          ),
-        ],
+      if (remote is! TrackedRemoteStore) {
+        await remote.apply(ops, deviceId: _deviceId);
+        return SosSendOutcome(status: SosSendStatus.sent, alert: alert);
+      }
+      final write = await (remote as TrackedRemoteStore).applyTracked(
+        ops,
         deviceId: _deviceId,
+        timeout: _confirmTimeout,
       );
-      return alert;
+      if (write.confirmed) {
+        return SosSendOutcome(status: SosSendStatus.sent, alert: alert);
+      }
+      return SosSendOutcome(
+        status: SosSendStatus.queued,
+        alert: alert,
+        delivered: write.serverAck.then((_) => true, onError: (_) => false),
+      );
     } catch (_) {
-      return null;
+      return SosSendOutcome(status: SosSendStatus.failed, alert: alert);
     }
   }
 

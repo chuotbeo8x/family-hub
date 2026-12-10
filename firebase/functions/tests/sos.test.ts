@@ -7,7 +7,12 @@ import {
   shouldSuppressByQuietHours,
   type MessagingLike,
 } from '../src/fcm';
-import { handleSosAlertCreated } from '../src/sos';
+import {
+  handleSosAlertCreated,
+  SOS_CLAIM_STALE_MS,
+  SOS_MAX_EVENT_AGE_MS,
+  SosRetryableError,
+} from '../src/sos';
 
 const PROJECT_ID = 'demo-familyhub';
 
@@ -479,5 +484,124 @@ describe('Cloud Functions sos.ts & fcm.ts', () => {
     expect(staleSnap.data()?.fcmToken).toBeUndefined();
     const validSnap = await db.doc('users/u_son/devices/d_504').get();
     expect(validSnap.data()?.fcmToken).toBe('tok_504');
+  });
+  describe('gửi đúng một lần và thử lại khi lỗi tạm thời', () => {
+    async function seedFamily(): Promise<void> {
+      await db.doc('families/F1/members/u_senior').set({ personId: 'p_senior' });
+      await db.doc('families/F1/members/u_son').set({ personId: 'p_son' });
+      await db.doc('users/u_son/devices/d_son').set({
+        fcmToken: 'tok_son',
+        platform: 'android',
+      });
+    }
+
+    const alert = {
+      id: 'sos_once',
+      familyId: 'F1',
+      senderUid: 'u_senior',
+      senderName: 'Bà Hoa',
+    };
+
+    test('cùng một báo khẩn chạy hai lần chỉ gửi một lần', async () => {
+      await seedFamily();
+      const messaging = new FakeMessaging();
+      const args = { db, messaging, familyId: 'F1', alertId: 'sos_once', alert };
+      await handleSosAlertCreated(args);
+      const second = await handleSosAlertCreated(args);
+      expect(second.attemptedTokens).toBe(0);
+      expect(messaging.sent).toHaveLength(1);
+      const marker = await db.doc('families/F1/sentReminders/sos_sos_once').get();
+      expect(marker.data()?.status).toBe('sent');
+    });
+
+    test('gửi hỏng hết vì lỗi tạm thời: ném lỗi để chạy lại, lần sau gửi được', async () => {
+      await seedFamily();
+      const broken = new FakeMessaging();
+      broken.nextResponseFactory = (msg) => ({
+        successCount: 0,
+        failureCount: msg.tokens.length,
+        responses: msg.tokens.map(() => ({
+          success: false,
+          error: { code: 'messaging/internal-error', message: 'x' } as never,
+        })),
+      });
+      await expect(
+        handleSosAlertCreated({
+          db,
+          messaging: broken,
+          familyId: 'F1',
+          alertId: 'sos_once',
+          alert,
+        }),
+      ).rejects.toBeInstanceOf(SosRetryableError);
+      const marker = await db.doc('families/F1/sentReminders/sos_sos_once').get();
+      expect(marker.exists).toBe(false);
+
+      const ok = new FakeMessaging();
+      const res = await handleSosAlertCreated({
+        db,
+        messaging: ok,
+        familyId: 'F1',
+        alertId: 'sos_once',
+        alert,
+      });
+      expect(res.successCount).toBe(1);
+      expect(ok.sent).toHaveLength(1);
+    });
+
+    test('lần chạy trước chết giữa chừng quá lâu: lần chạy lại gửi thay', async () => {
+      await seedFamily();
+      const now = new Date('2026-12-11T03:00:00.000Z');
+      await db.doc('families/F1/sentReminders/sos_sos_once').set({
+        status: 'sending',
+        claimedAtMs: now.getTime() - SOS_CLAIM_STALE_MS - 1000,
+      });
+      const messaging = new FakeMessaging();
+      await handleSosAlertCreated({
+        db,
+        messaging,
+        familyId: 'F1',
+        alertId: 'sos_once',
+        alert,
+        nowDate: now,
+      });
+      expect(messaging.sent).toHaveLength(1);
+    });
+
+    test('lần chạy khác đang gửi (mới nhận): không gửi trùng', async () => {
+      await seedFamily();
+      const now = new Date('2026-12-11T03:00:00.000Z');
+      await db.doc('families/F1/sentReminders/sos_sos_once').set({
+        status: 'sending',
+        claimedAtMs: now.getTime() - 5000,
+      });
+      const messaging = new FakeMessaging();
+      await handleSosAlertCreated({
+        db,
+        messaging,
+        familyId: 'F1',
+        alertId: 'sos_once',
+        alert,
+        nowDate: now,
+      });
+      expect(messaging.sent).toHaveLength(0);
+    });
+
+    test('báo khẩn đã tới máy chủ quá lâu mà vẫn chạy lại: thôi không gửi', async () => {
+      await seedFamily();
+      const now = new Date('2026-12-11T03:00:00.000Z');
+      const messaging = new FakeMessaging();
+      const res = await handleSosAlertCreated({
+        db,
+        messaging,
+        familyId: 'F1',
+        alertId: 'sos_once',
+        alert,
+        nowDate: now,
+        eventTime: new Date(now.getTime() - SOS_MAX_EVENT_AGE_MS - 1000),
+      });
+      expect(res.attemptedTokens).toBe(0);
+      expect(messaging.sent).toHaveLength(0);
+    });
   });
 });

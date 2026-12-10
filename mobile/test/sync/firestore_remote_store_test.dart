@@ -438,6 +438,58 @@ void main() {
     });
   });
 
+  group('trackCommit (ghi co theo doi, dung cho bao khan SOS)', () {
+    test('server nhan trong han: confirmed true', () async {
+      final w = await trackCommit(Future<void>.value(),
+          timeout: const Duration(seconds: 1));
+      expect(w.confirmed, isTrue);
+      await w.serverAck;
+    });
+
+    test('qua han: confirmed false, serverAck xong khi server nhan sau do',
+        () async {
+      final c = Completer<void>();
+      var queued = 0;
+      var lateDone = 0;
+      final w = await trackCommit(c.future,
+          timeout: const Duration(milliseconds: 10),
+          onQueued: () => queued++,
+          onLateDone: () => lateDone++);
+      expect(w.confirmed, isFalse);
+      expect(queued, 1);
+      var acked = false;
+      unawaited(w.serverAck.then((_) => acked = true));
+      await Future<void>.delayed(Duration.zero);
+      expect(acked, isFalse);
+      c.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(acked, isTrue);
+      expect(lateDone, 1);
+    });
+
+    test('qua han roi server tu choi: serverAck bao loi chung', () async {
+      final c = Completer<void>();
+      final late = <Object>[];
+      final w = await trackCommit(c.future,
+          timeout: const Duration(milliseconds: 10), onLateError: late.add);
+      c.completeError(FirebaseException(
+          plugin: 'cloud_firestore', code: 'permission-denied'));
+      await expectLater(
+          w.serverAck, throwsA(isA<RemotePermissionException>()));
+      expect(late.single, isA<RemotePermissionException>());
+    });
+
+    test('loi trong han: nem loi chung', () async {
+      await expectLater(
+        trackCommit(
+            Future<void>.error(FirebaseException(
+                plugin: 'cloud_firestore', code: 'permission-denied')),
+            timeout: const Duration(seconds: 1)),
+        throwsA(isA<RemotePermissionException>()),
+      );
+    });
+  });
+
   group('Dong bo Quy ho qua FirestoreRemoteStore (Task 4)', () {
     late FakeFirebaseFirestore db;
     late _FirestoreClanDevice a;
