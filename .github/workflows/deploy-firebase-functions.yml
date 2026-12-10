@@ -1,0 +1,55 @@
+name: Deploy Cloud Functions
+
+# Bấm tay ở tab Actions để build và deploy Cloud Functions lên project gia-ky.
+# Tách riêng khỏi Rules/Web để chỉ chạy khi có thay đổi trong firebase/functions/.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-firebase-functions
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Deploy Cloud Functions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kiểm tra khoá deploy
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GIA_KY }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::error::Chưa có secret FIREBASE_SERVICE_ACCOUNT_GIA_KY."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: firebase/functions/package-lock.json
+
+      - name: Cài thư viện và build Cloud Functions
+        working-directory: firebase/functions
+        run: |
+          npm ci
+          npm run build
+
+      - name: Deploy Cloud Functions lên Firebase (gia-ky)
+        working-directory: firebase
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GIA_KY }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+
+          npx --yes firebase-tools@latest deploy \
+            --only functions \
+            --project gia-ky \
+            --non-interactive \
+            --force

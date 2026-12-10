@@ -1,0 +1,48 @@
+name: Deploy Firebase Rules & Indexes
+
+# Bấm tay ở tab Actions để deploy Firestore rules, Firestore indexes và Storage
+# rules lên project gia-ky. Chạy rất nhanh (~15 giây), miễn phí hoàn toàn và
+# không động vào Cloud Functions hay Artifact Registry.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-firebase-rules
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy Rules & Indexes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kiểm tra khoá deploy
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GIA_KY }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::error::Chưa có secret FIREBASE_SERVICE_ACCOUNT_GIA_KY."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Deploy Rules & Indexes lên Firebase (gia-ky)
+        working-directory: firebase
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GIA_KY }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+
+          npx --yes firebase-tools@latest deploy \
+            --only firestore:rules,firestore:indexes,storage \
+            --project gia-ky \
+            --non-interactive \
+            --force
