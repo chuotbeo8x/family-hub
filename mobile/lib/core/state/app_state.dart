@@ -10401,12 +10401,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             spaceSettings(AppSpace.clan).anniversaryRemindDaysBefore;
         if (nextAnniv != null && nextAnniv.daysUntil <= (remindBefore + 14)) {
           final annivInvite = invitationForEventKey(
-              'u_anniv_${nextAnniv.member.id}_${nextAnniv.solarDate.year}');
+              'u_anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(nextAnniv.member.id, nextAnniv.solarDate)}');
           final daysText = nextAnniv.daysUntil == 0
               ? 'Hôm nay'
               : 'Còn ${nextAnniv.daysUntil} ngày tới';
           addItem(HubNotification(
-            id: 'live_anniv_${nextAnniv.member.id}_${nextAnniv.solarDate.year}',
+            id: 'live_anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(nextAnniv.member.id, nextAnniv.solarDate)}',
             space: AppSpace.clan,
             priority: nextAnniv.daysUntil <= remindBefore
                 ? NotificationPriority.p1Action
@@ -16971,7 +16971,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           );
           if (annivSolar == solar) {
             items.add(UnifiedCalendarItem(
-              id: 'u_anniv_${m.id}_${date.year}',
+              id: 'u_anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(m.id, solar)}',
               sourceId: m.id,
               sourceType: CalendarSourceType.anniversary,
               space: AppSpace.clan,
@@ -17386,7 +17386,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         );
         if (solarForLunarYear == date) {
           results.add(CustomCalendarEvent(
-            id: 'anniv_${m.id}_${date.year}',
+            id: 'anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(m.id, date)}',
             title: 'Giỗ ${m.relation} (${m.name})',
             solarDate: date,
             lunarLabel:

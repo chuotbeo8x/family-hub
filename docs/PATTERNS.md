@@ -35,6 +35,7 @@ Một vấn đề — một cách giải. Trước khi viết mới, xem bảng 
 | Tiền | `formatVnd(x)` → "21.030.000 đ"; `formatVndDigits(x)` → "21.030.000" | `core/utils/money_format.dart` |
 | Chữ hiển thị (nút, tiêu đề, câu báo, thông báo trên máy) | Thêm khoá vào `lib/l10n/app_vi.arb` **và** `app_en.arb`, dùng `context.l10n.tenKhoa` trong màn hình, `appL10n.tenKhoa` khi không có `context`. Không viết thẳng câu trong code; CI (`tool/check_l10n.dart`) báo khi dòng mới có câu tiếng Việt. Từ ngữ theo `docs/thuat-ngu.md` | `core/l10n/app_locale.dart`, `lib/l10n/` |
 | Ghi mà người dùng cần biết chắc đã tới máy chủ (báo khẩn SOS) | `TrackedRemoteStore.applyTracked(ops, timeout: …)`: `confirmed` false nghĩa là lô còn nằm chờ trên máy, chờ `serverAck` rồi mới báo "Đã gửi". `apply` thường coi lô quá hạn chờ là đã gửi nên không dùng cho việc này | `core/sync/remote_store.dart`, `core/cloud/sos_alert_service.dart` |
+| Ngày giỗ âm sang dương | Theo năm âm: `VietnameseLunarCalendar.getDeathAnniversarySolar` (ngày 30 tháng thiếu lùi về 29). Theo năm dương (thẻ, PDF): `anniversariesInSolarYear` (0, 1 hoặc 2 lần). Mã một lần giỗ: `anniversaryOccurrenceKey` (theo năm âm). Máy chủ dùng `lunarToSolarSafe`; cả hai kiểm bằng `test-fixtures/lunar_anniversary_cases.json` | `core/utils/lunar_calendar.dart`, `firebase/functions/src/lunar.ts` |
 
 ## Máy chủ
 

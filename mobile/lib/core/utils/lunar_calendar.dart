@@ -294,21 +294,49 @@ class VietnameseLunarCalendar {
     return jdToDate(monthStart + lunar.day - 1);
   }
 
-  /// Calculates the solar date of a lunar death anniversary in [targetLunarYear].
-  /// Handles leap-month anniversaries safely even in non-leap years.
+  /// Ngày dương của ngày giỗ âm trong năm âm [targetLunarYear].
+  ///
+  /// Giỗ ngày 30 mà tháng năm đó thiếu thì lùi về ngày 29 (không trôi sang
+  /// mùng 1 tháng sau); giỗ tháng nhuận mà năm đó không nhuận tháng ấy thì
+  /// tính theo tháng thường. Cùng cách tính với máy chủ (`lunarToSolarSafe`
+  /// trong `functions/src/lunar.ts`), kiểm bằng
+  /// `test-fixtures/lunar_anniversary_cases.json`.
   static SolarDate getDeathAnniversarySolar(
     int lunarDay,
     int lunarMonth,
     bool isLeap,
     int targetLunarYear,
   ) {
-    return lunarToSolar(LunarDate(
+    return lunarToSolarSafe(LunarDate(
       day: lunarDay,
       month: lunarMonth,
       year: targetLunarYear,
       leap: isLeap,
     ));
   }
+
+  /// Các ngày giỗ rơi trong năm dương [solarYear], theo thứ tự ngày.
+  ///
+  /// Năm dương không trùng năm âm: giỗ tháng 11, 12 âm có năm rơi hai lần
+  /// (đầu và cuối năm dương), có năm không lần nào.
+  static List<SolarDate> anniversariesInSolarYear(
+    int lunarDay,
+    int lunarMonth,
+    bool isLeap,
+    int solarYear,
+  ) {
+    final out = <SolarDate>[
+      for (final lunarYear in [solarYear - 1, solarYear])
+        getDeathAnniversarySolar(lunarDay, lunarMonth, isLeap, lunarYear),
+    ].where((s) => s.year == solarYear).toList()
+      ..sort((a, b) => a.toDateTime().compareTo(b.toDateTime()));
+    return out;
+  }
+
+  /// Khoá của một lần giỗ: mã người và năm âm của lần giỗ đó. Dùng năm âm vì
+  /// một năm dương có thể có hai lần giỗ của cùng một người.
+  static String anniversaryOccurrenceKey(String memberId, SolarDate date) =>
+      '${memberId}_${solarToLunar(date).year}';
 
   /// Calculates the upcoming solar date on or after [referenceDate].
   static SolarDate getUpcomingAnniversarySolar(
