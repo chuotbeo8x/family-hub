@@ -358,22 +358,23 @@ class NativeActionsService {
 
     for (final m in members) {
       if (!m.isAlive && m.deathLunarDay != null && m.deathLunarMonth != null) {
-        final solar = VietnameseLunarCalendar.getDeathAnniversarySolar(
+        final lunarStr =
+            '${m.deathLunarDay.toString().padLeft(2, '0')}/${m.deathLunarMonth.toString().padLeft(2, '0')}${m.deathLunarLeap ? " nhuan" : ""} Am';
+        // Năm dương [year] có thể có 0, 1 hoặc 2 lần giỗ của cùng một người.
+        for (final solar in VietnameseLunarCalendar.anniversariesInSolarYear(
           m.deathLunarDay!,
           m.deathLunarMonth!,
           m.deathLunarLeap,
           year,
-        );
-        final weekday =
-            VietnameseLunarCalendar.getWeekdayVietnamese(solar.toDateTime());
-        final lunarStr =
-            '${m.deathLunarDay.toString().padLeft(2, '0')}/${m.deathLunarMonth.toString().padLeft(2, '0')}${m.deathLunarLeap ? " nhuan" : ""} Am';
-        entries.add((
-          member: m,
-          solar: solar,
-          weekday: weekday,
-          lunarLabel: lunarStr,
-        ));
+        )) {
+          entries.add((
+            member: m,
+            solar: solar,
+            weekday:
+                VietnameseLunarCalendar.getWeekdayVietnamese(solar.toDateTime()),
+            lunarLabel: lunarStr,
+          ));
+        }
       }
     }
 

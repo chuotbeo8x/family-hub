@@ -104,18 +104,18 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
             m.deathLunarMonth != null)
         .toList();
 
-    final anniversaryPreview = deceased.map((m) {
-      final solar = VietnameseLunarCalendar.getDeathAnniversarySolar(
+    final anniversaryPreview = deceased.expand((m) {
+      return VietnameseLunarCalendar.anniversariesInSolarYear(
         m.deathLunarDay!,
         m.deathLunarMonth!,
         m.deathLunarLeap,
         _selectedYear,
-      );
-      return (
-        member: m,
-        solar: solar,
-        weekday: VietnameseLunarCalendar.getWeekdayVietnamese(solar.toDateTime()),
-      );
+      ).map((solar) => (
+            member: m,
+            solar: solar,
+            weekday: VietnameseLunarCalendar.getWeekdayVietnamese(
+                solar.toDateTime()),
+          ));
     }).toList()
       ..sort((a, b) => a.solar.toDateTime().compareTo(b.solar.toDateTime()));
 

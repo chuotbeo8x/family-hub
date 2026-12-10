@@ -9,6 +9,7 @@ on:
     paths:
       - 'mobile/**'
       - 'firebase/**'
+      - 'test-fixtures/**'
       - '.github/workflows/ci.yml'
   workflow_dispatch:
 

@@ -1663,7 +1663,7 @@ class _TodayScreenState extends State<TodayScreen> {
                       }
                       final dt = nextAnniversary.solarDate.toDateTime();
                       final annivItem = UnifiedCalendarItem(
-                        id: 'u_anniv_${nextAnniversary.member.id}_${dt.year}',
+                        id: 'u_anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(nextAnniversary.member.id, nextAnniversary.solarDate)}',
                         sourceId: nextAnniversary.member.id,
                         sourceType: CalendarSourceType.anniversary,
                         space: AppSpace.clan,
