@@ -29,7 +29,10 @@ jobs:
       run:
         working-directory: mobile
     steps:
+      # Lấy đủ lịch sử để so dòng code mới với nhánh gốc (bước kiểm chữ).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # Cùng bản với deploy-web.yml và scripts/cai-flutter-cloud.sh.
       - uses: subosito/flutter-action@v2
@@ -40,6 +43,18 @@ jobs:
 
       - name: Lấy thư viện
         run: flutter pub get
+
+      # Tệp ngôn ngữ đủ khoá; dòng code mới không viết thẳng chữ tiếng Việt
+      # (chữ cũ chuyển dần, không bị bắt). Xem tool/check_l10n.dart.
+      - name: Kiểm chữ đa ngôn ngữ
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            dart run tool/check_l10n.dart --base "origin/$BASE_REF"
+          else
+            dart run tool/check_l10n.dart
+          fi
 
       # Lỗi (error) và cảnh báo (warning) làm hỏng CI. Gợi ý (info), ví dụ thư
       # viện sắp bỏ, hiện có hơn trăm chỗ nên chỉ hiện ra, không chặn.

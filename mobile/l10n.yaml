@@ -1,0 +1,9 @@
+# Bộ đa ngôn ngữ chuẩn của Flutter (gen-l10n).
+# Chữ hiển thị nằm trong lib/l10n/app_<mã ngôn ngữ>.arb; tiếng Việt là bản gốc.
+# File Dart sinh tự động (lib/l10n/app_localizations*.dart) không đưa lên git:
+# `flutter pub get`, `flutter test`, `flutter build` tự sinh lại.
+arb-dir: lib/l10n
+template-arb-file: app_vi.arb
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: false
