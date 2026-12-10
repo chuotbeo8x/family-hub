@@ -79,6 +79,76 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 );
               },
             ),
+          if (_activeTab == 0 && state.computeInboxNotifications().isNotEmpty)
+            PopupMenuButton<String>(
+              tooltip: 'Dọn thông báo',
+              icon: const Icon(Icons.cleaning_services_outlined, size: 20),
+              onSelected: (action) async {
+                if (action == 'clear_read') {
+                  HubHaptics.light();
+                  final n = state.clearReadNotifications();
+                  if (!context.mounted) return;
+                  showHubSnackBar(
+                    context,
+                    n > 0
+                        ? 'Đã dọn $n thông báo đã đọc.'
+                        : 'Chưa có thông báo đã đọc nào để dọn.',
+                    icon: Icons.cleaning_services_outlined,
+                  );
+                } else if (action == 'clear_all') {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Xóa tất cả thông báo?'),
+                      content: const Text(
+                        'Toàn bộ thông báo hiện tại trong hộp thư sẽ được dọn sạch (không ảnh hưởng lịch hay dữ liệu gốc).',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Huỷ'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('Xóa hết'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (ok != true || !context.mounted) return;
+                  HubHaptics.medium();
+                  final n = state.clearAllNotifications();
+                  if (!context.mounted) return;
+                  showHubSnackBar(
+                    context,
+                    'Đã dọn sạch $n thông báo.',
+                    icon: Icons.delete_sweep_rounded,
+                  );
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'clear_read',
+                  child: Row(
+                    children: [
+                      Icon(Icons.mark_email_read_outlined, size: 18),
+                      SizedBox(width: 10),
+                      Text('Xóa thông báo đã đọc'),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'clear_all',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_sweep_outlined, size: 18),
+                      SizedBox(width: 10),
+                      Text('Xóa tất cả thông báo'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
       body: Column(
