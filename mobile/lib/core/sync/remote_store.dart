@@ -128,6 +128,34 @@ abstract interface class StrictOnlineRemoteStore {
   });
 }
 
+/// Kết quả một lần ghi có theo dõi ([TrackedRemoteStore.applyTracked]).
+class TrackedWrite {
+  const TrackedWrite({required this.confirmed, required this.serverAck});
+
+  /// true: server đã nhận lô trong thời gian chờ.
+  /// false: lô đang nằm trong hàng đợi trên máy (mất mạng hoặc mạng chậm),
+  /// sẽ tự gửi khi có mạng.
+  final bool confirmed;
+
+  /// Xong khi server nhận lô; báo lỗi (đã đổi sang lỗi chung của
+  /// [RemoteStore]) khi server từ chối. Khi [confirmed] là true thì đã xong.
+  final Future<void> serverAck;
+}
+
+/// Giao diện tuỳ chọn: ghi một lô và cho biết server đã nhận thật hay lô còn
+/// nằm chờ trên máy. Dùng cho việc mà người dùng cần biết chắc đã gửi tới
+/// nơi, ví dụ báo khẩn SOS. [RemoteStore.apply] coi lô quá hạn chờ là đã gửi
+/// nên không dùng được cho việc này.
+abstract interface class TrackedRemoteStore {
+  /// Lỗi trong [timeout] (ví dụ bị từ chối quyền) thì ném lỗi chung của
+  /// [RemoteStore]. Quá [timeout] thì trả [TrackedWrite.confirmed] false.
+  Future<TrackedWrite> applyTracked(
+    List<RemoteOp> ops, {
+    required String deviceId,
+    required Duration timeout,
+  });
+}
+
 /// Giao diện tuỳ chọn cho kho từ xa hỗ trợ đọc trực tiếp một bản ghi từ
 /// server (không đọc bộ nhớ đệm cục bộ); mất mạng thì ném
 /// [RemoteOfflineException].

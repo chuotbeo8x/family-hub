@@ -3,5 +3,57 @@
   "commonClose": "Đóng",
   "@commonClose": {
     "description": "Nút đóng chung cho hộp thoại, bảng trượt."
+  },
+  "sosAlertSendButton": "Báo khẩn cho cả nhà",
+  "@sosAlertSendButton": {
+    "description": "Nút gửi báo khẩn tới mọi máy trong gia đình (màn SOS)"
+  },
+  "sosAlertSendingButton": "Đang báo cho cả nhà...",
+  "@sosAlertSendingButton": {
+    "description": "Nút báo khẩn lúc đang gửi"
+  },
+  "sosAlertSentButton": "Đã báo khẩn cho cả nhà",
+  "@sosAlertSentButton": {
+    "description": "Nút báo khẩn sau khi server đã nhận"
+  },
+  "sosAlertQueuedButton": "Đang chờ có mạng để báo",
+  "@sosAlertQueuedButton": {
+    "description": "Nút báo khẩn khi máy mất mạng, bản ghi đang chờ"
+  },
+  "sosAlertSentNote": "Đã gửi thông báo khẩn cho các máy trong gia đình.",
+  "@sosAlertSentNote": {
+    "description": "Ghi chú dưới nút khi server đã nhận báo khẩn"
+  },
+  "sosAlertQueuedNote": "Chưa gửi được vì máy đang mất mạng. Máy sẽ tự gửi khi có mạng lại. Hãy gọi điện hoặc nhắn tin bên dưới ngay.",
+  "@sosAlertQueuedNote": {
+    "description": "Ghi chú khi báo khẩn còn nằm chờ mạng: cả nhà chưa nhận được gì"
+  },
+  "sosAlertDeliveredLateNote": "Đã có mạng lại và đã gửi thông báo khẩn cho các máy trong gia đình.",
+  "@sosAlertDeliveredLateNote": {
+    "description": "Ghi chú khi báo khẩn chờ mạng nay đã tới server"
+  },
+  "sosAlertFailedNote": "Chưa gửi được thông báo lúc này. Hãy gọi hoặc nhắn tin bên dưới.",
+  "@sosAlertFailedNote": {
+    "description": "Ghi chú khi gửi báo khẩn thất bại"
+  },
+  "sosAlertTestNote": "Đây là thử. Lúc thật sẽ gửi thông báo khẩn cho cả nhà.",
+  "@sosAlertTestNote": {
+    "description": "Ghi chú khi bấm báo khẩn ở chế độ thử"
+  },
+  "sosAlertNotLinkedNote": "Chưa kết nối gia đình trên mạng. Hãy gọi hoặc nhắn tin bên dưới.",
+  "@sosAlertNotLinkedNote": {
+    "description": "Ghi chú khi chưa gắn nhà trên server"
+  },
+  "sosLogAlertSent": "đã báo khẩn cho cả nhà",
+  "@sosLogAlertSent": {
+    "description": "Một mục trong nhật ký SOS, viết thường"
+  },
+  "sosLogAlertQueued": "báo khẩn đang chờ mạng",
+  "@sosLogAlertQueued": {
+    "description": "Một mục trong nhật ký SOS, viết thường"
+  },
+  "sosLogAlertTest": "thử: báo khẩn cho cả nhà",
+  "@sosLogAlertTest": {
+    "description": "Một mục trong nhật ký SOS khi thử, viết thường"
   }
 }
