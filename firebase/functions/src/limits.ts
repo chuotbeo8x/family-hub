@@ -78,6 +78,7 @@ export const DEFAULT_LIMITS: Limits = {
 
 export const LIMITS_DOC = 'appConfig/limits';
 export const PLAN_DOC = (kind: SpaceKind, id: string) => `spacePlans/${kind}_${id}`;
+export const USER_PLAN_DOC = (uid: string) => `userPlans/${uid}`;
 export const SPACE_USAGE_DOC = (kind: SpaceKind, id: string) => `spaceUsage/${kind}_${id}`;
 export const USER_USAGE_DOC = (uid: string) => `userUsage/${uid}`;
 
@@ -119,6 +120,120 @@ export async function readTier(
   nowMs = Date.now(),
 ): Promise<Tier> {
   return tierOf((await db.doc(PLAN_DOC(kind, id)).get()).data(), nowMs);
+}
+
+/**
+ * Tính lại gói hiệu lực của một nhà/họ dựa trên `userPlans/{uid}` của các
+ * quản trị viên (`level == 'admin'`).
+ * - Có ít nhất 1 quản trị đang ở gói `plus` còn hạn -> nhà/họ ăn theo `plus`
+ *   (ưu tiên không thời hạn `untilMs == 0`, hoặc hạn dài nhất).
+ * - Không còn quản trị nào là `plus` -> hạ về `free` (trừ khi nhà/họ đang có
+ *   ghi đè thủ công `source == 'manual'` còn hiệu lực).
+ */
+export async function syncSpacePlanFromAdmins(
+  db: Firestore,
+  kind: SpaceKind,
+  id: string,
+  nowMs = Date.now(),
+): Promise<{ plan: Tier; until: string; untilMs: number; ownerUid: string } | null> {
+  if (!id) return null;
+  const spaceSnap = await db.doc(`${kind}/${id}`).get();
+  if (!spaceSnap.exists) return null;
+
+  const adminsSnap = await db.collection(`${kind}/${id}/members`).where('level', '==', 'admin').get();
+  const adminUids = adminsSnap.docs.map((d) => d.id);
+  const planSnaps = adminUids.length
+    ? await db.getAll(...adminUids.map((uid) => db.doc(USER_PLAN_DOC(uid))))
+    : [];
+
+  let best: { until: string; untilMs: number; ownerUid: string } | null = null;
+  for (let i = 0; i < adminUids.length; i++) {
+    const data = planSnaps[i]?.data();
+    if (tierOf(data, nowMs) !== 'plus') continue;
+    const until = typeof data?.until === 'string' ? data.until.trim() : '';
+    const untilMs = typeof data?.untilMs === 'number' ? data.untilMs : 0;
+    if (!best) {
+      best = { until, untilMs, ownerUid: adminUids[i] };
+    } else if (untilMs === 0 && best.untilMs !== 0) {
+      best = { until: '', untilMs: 0, ownerUid: adminUids[i] };
+    } else if (best.untilMs !== 0 && untilMs > best.untilMs) {
+      best = { until, untilMs, ownerUid: adminUids[i] };
+    }
+  }
+
+  const planRef = db.doc(PLAN_DOC(kind, id));
+  if (best) {
+    await planRef.set({
+      kind,
+      spaceId: id,
+      plan: 'plus',
+      until: best.until,
+      untilMs: best.untilMs,
+      source: 'account',
+      ownerUid: best.ownerUid,
+      updatedAtMs: nowMs,
+    });
+    await applySpaceStorageLimit(db, kind, id);
+    return { plan: 'plus', until: best.until, untilMs: best.untilMs, ownerUid: best.ownerUid };
+  }
+
+  const existing = (await planRef.get()).data();
+  if (existing?.source === 'manual' && tierOf(existing, nowMs) === 'plus') {
+    const until = typeof existing.until === 'string' ? existing.until : '';
+    const untilMs = typeof existing.untilMs === 'number' ? existing.untilMs : 0;
+    return { plan: 'plus', until, untilMs, ownerUid: '' };
+  }
+
+  if (existing && (existing.plan === 'plus' || existing.source === 'account')) {
+    await planRef.set({
+      kind,
+      spaceId: id,
+      plan: 'free',
+      until: '',
+      untilMs: 0,
+      source: 'account',
+      ownerUid: '',
+      updatedAtMs: nowMs,
+    });
+    await applySpaceStorageLimit(db, kind, id);
+  }
+  return { plan: 'free', until: '', untilMs: 0, ownerUid: '' };
+}
+
+/**
+ * Lan truyền gói của tài khoản `uid` xuống tất cả Nhà và Dòng họ mà `uid`
+ * đang tham gia (chỉ Nhà/Họ mà `uid` là `admin` mới hưởng gói của `uid`).
+ */
+export async function syncSpacesForUserPlan(
+  db: Firestore,
+  uid: string,
+  nowMs = Date.now(),
+): Promise<Array<{ kind: SpaceKind; id: string; plan: Tier }>> {
+  const ptr = (await db.doc(`users/${uid}`).get()).data() ?? {};
+  const familyIds = new Set<string>();
+  const clanIds = new Set<string>();
+  const addId = (set: Set<string>, raw: unknown) => {
+    if (typeof raw === 'string' && raw.trim()) set.add(raw.trim());
+  };
+  addId(familyIds, ptr.familyId);
+  if (Array.isArray(ptr.familyIds)) {
+    for (const fid of ptr.familyIds) addId(familyIds, fid);
+  }
+  addId(clanIds, ptr.clanId);
+  if (Array.isArray(ptr.clanIds)) {
+    for (const cid of ptr.clanIds) addId(clanIds, cid);
+  }
+
+  const results: Array<{ kind: SpaceKind; id: string; plan: Tier }> = [];
+  for (const fid of familyIds) {
+    const res = await syncSpacePlanFromAdmins(db, 'families', fid, nowMs);
+    if (res) results.push({ kind: 'families', id: fid, plan: res.plan });
+  }
+  for (const cid of clanIds) {
+    const res = await syncSpacePlanFromAdmins(db, 'clans', cid, nowMs);
+    if (res) results.push({ kind: 'clans', id: cid, plan: res.plan });
+  }
+  return results;
 }
 
 /** Quản trị hệ thống (có `sysAdmins/{uid}`): không bị giới hạn theo tài khoản. */

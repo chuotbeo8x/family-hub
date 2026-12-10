@@ -40,11 +40,14 @@ import {
 import {
   DEFAULT_LIMITS,
   LIMITS_DOC,
+  USER_PLAN_DOC,
   defaultBucketLister,
   isSysAdmin,
   mergeLimits,
   recountSpaceUsage,
   recountUserUsage,
+  syncSpacePlanFromAdmins,
+  syncSpacesForUserPlan,
   type BucketLister,
   type Limits,
 } from './limits';
@@ -168,6 +171,17 @@ async function audit(
 async function planOf(db: Firestore, kind: SpaceKind, id: string) {
   const d = (await db.doc(`spacePlans/${kind}_${id}`).get()).data() ?? {};
   const plan = PLANS.includes(d.plan) ? (d.plan as Plan) : 'free';
+  return {
+    plan,
+    planUntil: str(d.until),
+    planSource: str(d.source),
+    planOwnerUid: str(d.ownerUid),
+  };
+}
+
+async function userPlanOf(db: Firestore, uid: string) {
+  const d = (await db.doc(USER_PLAN_DOC(uid)).get()).data() ?? {};
+  const plan = PLANS.includes(d.plan) ? (d.plan as Plan) : 'free';
   return { plan, planUntil: str(d.until) };
 }
 
@@ -234,6 +248,8 @@ async function userItems(db: Firestore, docs: DocumentSnapshot[]) {
       name: str(u.name),
       email: str(u.email),
       disabled: u.disabled === true,
+      plan: u.plan === 'plus' ? 'plus' : 'free',
+      planUntil: str(u.planUntil),
       lastActiveAt: ms ? new Date(ms).toISOString() : '',
       familyId: names.has(fam) ? str(u.familyId) : '',
       familyName: names.get(fam) ?? '',
@@ -372,21 +388,47 @@ export async function handleSystemAdmin(
         if (isNotFound(err)) throw new HttpsError('not-found', 'Không có tài khoản này.');
         throw err;
       }
-      const ptr = (await db.doc(`users/${uid}`).get()).data() ?? {};
+      const [ptrSnap, userPlan, sysAdmin] = await Promise.all([
+        db.doc(`users/${uid}`).get(),
+        userPlanOf(db, uid),
+        isSysAdmin(db, uid),
+      ]);
+      const ptr = ptrSnap.data() ?? {};
       const spaceOf = async (kind: SpaceKind, id: string) => {
         if (!id) return null;
-        const [space, member] = await Promise.all([
+        const [space, member, sp] = await Promise.all([
           db.doc(`${kind}/${id}`).get(),
           db.doc(`${kind}/${id}/members/${uid}`).get(),
+          planOf(db, kind, id),
         ]);
         if (!space.exists || !member.exists) return null;
-        return { id, name: str(space.data()?.name), level: str(member.data()?.level) };
+        return {
+          id,
+          name: str(space.data()?.name),
+          level: str(member.data()?.level),
+          plan: sp.plan,
+          planUntil: sp.planUntil,
+        };
       };
+      const familyIds = new Set<string>();
+      if (str(ptr.familyId)) familyIds.add(str(ptr.familyId));
+      if (Array.isArray(ptr.familyIds)) {
+        for (const raw of ptr.familyIds) {
+          const fid = str(raw);
+          if (fid) familyIds.add(fid);
+        }
+      }
+      const families = (
+        await Promise.all([...familyIds].map((fid) => spaceOf('families', fid)))
+      ).filter((x): x is NonNullable<typeof x> => x !== null);
+      const clan = await spaceOf('clans', str(ptr.clanId));
       return {
         user,
-        family: await spaceOf('families', str(ptr.familyId)),
-        clan: await spaceOf('clans', str(ptr.clanId)),
-        sysAdmin: await isSysAdmin(db, uid),
+        ...userPlan,
+        family: families[0] ?? null,
+        families,
+        clan,
+        sysAdmin,
       };
     }
 
@@ -514,10 +556,50 @@ export async function handleSystemAdmin(
       if (!member.exists) {
         throw new HttpsError('not-found', 'Người này không ở trong nhà/họ đó.');
       }
-      await ref.update({ level: 'admin', _by: 'system_admin', _at: new Date(deps.nowMs ?? Date.now()).toISOString() });
+      const nowMs = deps.nowMs ?? Date.now();
+      await ref.update({ level: 'admin', _by: 'system_admin', _at: new Date(nowMs).toISOString() });
+      await syncSpacePlanFromAdmins(db, kind, id, nowMs);
       await indexSpace(db, kind, id);
       await audit(deps, callerUid, 'setSpaceAdmin', `${kind}/${id}`, { uid });
       return { ok: true };
+    }
+
+    case 'setUserPlan': {
+      const uid = docId(data.uid);
+      const plan = str(data.plan);
+      if (!(PLANS as readonly string[]).includes(plan)) {
+        throw new HttpsError('invalid-argument', 'Gói không hợp lệ.');
+      }
+      const until = str(data.until);
+      if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) {
+        throw new HttpsError('invalid-argument', 'Ngày hết hạn phải dạng YYYY-MM-DD.');
+      }
+      try {
+        await deps.auth.getUser(uid);
+      } catch (err) {
+        if (isNotFound(err)) throw new HttpsError('not-found', 'Không có tài khoản này.');
+        throw err;
+      }
+      const nowMs = deps.nowMs ?? Date.now();
+      await db.doc(USER_PLAN_DOC(uid)).set({
+        uid,
+        plan,
+        until: plan === 'free' ? '' : until,
+        untilMs: plan === 'free' || !until ? 0 : endOfDayVnMs(until),
+        updatedAtMs: nowMs,
+        updatedBy: callerUid,
+      });
+      const synced = await syncSpacesForUserPlan(db, uid, nowMs);
+      for (const s of synced) {
+        await indexSpace(db, s.kind, s.id);
+      }
+      await indexUser(db, deps.auth, uid);
+      await audit(deps, callerUid, 'setUserPlan', uid, {
+        plan,
+        until,
+        syncedSpaces: synced.length,
+      });
+      return { ok: true, syncedSpaces: synced.length };
     }
 
     case 'setSpacePlan': {
@@ -541,6 +623,8 @@ export async function handleSystemAdmin(
         until: plan === 'free' ? '' : until,
         // Luật Firestore/Storage so giờ bằng số này: hết ngày `until` theo giờ VN.
         untilMs: plan === 'free' || !until ? 0 : endOfDayVnMs(until),
+        source: 'manual',
+        ownerUid: '',
         updatedAtMs: deps.nowMs ?? Date.now(),
         updatedBy: callerUid,
       });

@@ -1078,6 +1078,10 @@ List<Widget> _userRow(Map<String, dynamic> u, AdminOpen open) {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w500))),
+      if (u['plan'] == 'plus') ...[
+        const SizedBox(width: 8),
+        const AdminBadge('Plus', tone: AdminTone.ok),
+      ],
       if (u['disabled'] == true) ...[
         const SizedBox(width: 8),
         const AdminBadge('Đang khoá', tone: AdminTone.danger),
@@ -1328,9 +1332,30 @@ class UserDetailPage extends StatelessWidget {
             }
           }
 
-          Widget belong(String kind, Object? raw) {
-            final s = asMap(raw);
-            if (s.isEmpty) return _muted('Chưa vào');
+          Future<void> changeUserPlan() async {
+            final picked = await _pickPlanDialog(
+              context,
+              title: 'Đổi gói tài khoản',
+              note:
+                  'Gói áp dụng cho tài khoản này; mọi Nhà và Dòng họ mà tài khoản làm quản trị sẽ tự động hưởng gói theo.',
+              initialPlan: _s(d['plan']).ifEmpty('free'),
+              initialUntil: _s(d['planUntil']),
+            );
+            if (picked == null || !context.mounted) return;
+            if (await _act(
+                context,
+                () => api.run('setUserPlan', {
+                      'uid': uid,
+                      'plan': picked.plan,
+                      'until': picked.until,
+                    }),
+                'Đã đổi gói tài khoản và đồng bộ Nhà/Họ quản trị.')) {
+              reload();
+            }
+          }
+
+          Widget belongRow(String kind, Map<String, dynamic> s) {
+            final spPlan = _s(s['plan']);
             return Row(children: [
               Flexible(
                 child: AdminLink(_nameOr(s, 'id'),
@@ -1339,8 +1364,23 @@ class UserDetailPage extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               AdminBadge(_levelText(_s(s['level']))),
+              if (spPlan.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                _planBadge(spPlan, _s(s['planUntil'])),
+              ],
             ]);
           }
+
+          Widget belong(String kind, Object? raw) {
+            final s = asMap(raw);
+            if (s.isEmpty) return _muted('Chưa vào');
+            return belongRow(kind, s);
+          }
+
+          final families = asMapList(d['families']);
+          final familyList = families.isNotEmpty
+              ? families
+              : (asMap(d['family']).isNotEmpty ? [asMap(d['family'])] : const <Map<String, dynamic>>[]);
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1350,6 +1390,7 @@ class UserDetailPage extends StatelessWidget {
                 subtitle: Text(_s(u['email']).ifEmpty('Không có email'),
                     style: Theme.of(context).textTheme.bodySmall),
                 badges: [
+                  _planBadge(_s(d['plan']).ifEmpty('free'), _s(d['planUntil'])),
                   if (disabled)
                     const AdminBadge('Đang khoá', tone: AdminTone.danger)
                   else
@@ -1357,26 +1398,30 @@ class UserDetailPage extends StatelessWidget {
                   if (d['sysAdmin'] == true)
                     const AdminBadge('Quản trị hệ thống'),
                 ],
-                actions: isSelf
-                    ? const []
-                    : [
-                        OutlinedButton(
-                          onPressed: toggleLock,
-                          child: Text(disabled ? 'Mở khoá' : 'Khoá tài khoản'),
-                        ),
-                        OutlinedButton(
-                          onPressed: () => _act(
-                              context,
-                              () => api.run('revokeSessions', {'uid': uid}),
-                              'Đã đăng xuất mọi máy.'),
-                          child: const Text('Đăng xuất mọi máy'),
-                        ),
-                        OutlinedButton(
-                          style: _dangerOutline,
-                          onPressed: delete,
-                          child: const Text('Xoá tài khoản'),
-                        ),
-                      ],
+                actions: [
+                  OutlinedButton(
+                    onPressed: changeUserPlan,
+                    child: const Text('Đổi gói tài khoản'),
+                  ),
+                  if (!isSelf) ...[
+                    OutlinedButton(
+                      onPressed: toggleLock,
+                      child: Text(disabled ? 'Mở khoá' : 'Khoá tài khoản'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => _act(
+                          context,
+                          () => api.run('revokeSessions', {'uid': uid}),
+                          'Đã đăng xuất mọi máy.'),
+                      child: const Text('Đăng xuất mọi máy'),
+                    ),
+                    OutlinedButton(
+                      style: _dangerOutline,
+                      onPressed: delete,
+                      child: const Text('Xoá tài khoản'),
+                    ),
+                  ],
+                ],
               ),
               if (isSelf)
                 const Padding(
@@ -1389,7 +1434,20 @@ class UserDetailPage extends StatelessWidget {
                 title: 'Thuộc về',
                 padded: true,
                 child: Column(children: [
-                  AdminField('Nhà', belong('families', d['family'])),
+                  AdminField(
+                    'Nhà',
+                    familyList.isEmpty
+                        ? _muted('Chưa vào')
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (var i = 0; i < familyList.length; i++) ...[
+                                if (i > 0) const SizedBox(height: 6),
+                                belongRow('families', familyList[i]),
+                              ],
+                            ],
+                          ),
+                  ),
                   AdminField('Dòng họ', belong('clans', d['clan'])),
                 ]),
               ),
@@ -1418,6 +1476,81 @@ class UserDetailPage extends StatelessWidget {
 
 // ---------------------------------------------------------------------------
 
+Future<({String plan, String until})?> _pickPlanDialog(
+  BuildContext context, {
+  required String title,
+  String? note,
+  required String initialPlan,
+  required String initialUntil,
+}) async {
+  var plan = initialPlan.isEmpty ? 'free' : initialPlan;
+  var until = initialUntil;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => AlertDialog(
+        title: Text(title),
+        content: SizedBox(
+          width: 380,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (note != null) ...[
+              Text(note,
+                  style: const TextStyle(
+                      fontSize: 13, color: AdminColors.muted)),
+              const SizedBox(height: 8),
+            ],
+            RadioGroup<String>(
+              groupValue: plan,
+              onChanged: (v) => set(() => plan = v ?? plan),
+              child: Column(children: [
+                for (final e in planLabels.entries)
+                  RadioListTile<String>(
+                    value: e.key,
+                    contentPadding: EdgeInsets.zero,
+                    activeColor: AdminColors.ink,
+                    title: Text(e.value),
+                  ),
+              ]),
+            ),
+            if (plan != 'free')
+              Row(children: [
+                Expanded(
+                    child: Text(until.isEmpty ? 'Không hạn' : 'Đến $until')),
+                OutlinedButton(
+                  child: const Text('Chọn ngày'),
+                  onPressed: () async {
+                    final now = DateTime.now();
+                    final picked = await showDatePicker(
+                      context: ctx,
+                      firstDate: now,
+                      lastDate: DateTime(now.year + 10),
+                      initialDate: DateTime.tryParse(until) ??
+                          DateTime(now.year + 1, now.month, now.day),
+                    );
+                    if (picked != null) {
+                      set(() => until =
+                          '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}');
+                    }
+                  },
+                ),
+              ]),
+          ]),
+        ),
+        actions: [
+          OutlinedButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Huỷ')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Lưu')),
+        ],
+      ),
+    ),
+  );
+  if (ok != true) return null;
+  return (plan: plan, until: plan == 'free' ? '' : until);
+}
+
 class SpaceDetailPage extends StatelessWidget {
   const SpaceDetailPage({
     super.key,
@@ -1433,69 +1566,23 @@ class SpaceDetailPage extends StatelessWidget {
 
   Future<void> _changePlan(
       BuildContext context, Map<String, dynamic> d, VoidCallback reload) async {
-    var plan = _s(d['plan']).ifEmpty('free');
-    var until = _s(d['planUntil']);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) => AlertDialog(
-          title: const Text('Đổi gói'),
-          content: SizedBox(
-            width: 380,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              RadioGroup<String>(
-                groupValue: plan,
-                onChanged: (v) => set(() => plan = v ?? plan),
-                child: Column(children: [
-                  for (final e in planLabels.entries)
-                    RadioListTile<String>(
-                      value: e.key,
-                      contentPadding: EdgeInsets.zero,
-                      activeColor: AdminColors.ink,
-                      title: Text(e.value),
-                    ),
-                ]),
-              ),
-              if (plan != 'free')
-                Row(children: [
-                  Expanded(
-                      child: Text(until.isEmpty ? 'Không hạn' : 'Đến $until')),
-                  OutlinedButton(
-                    child: const Text('Chọn ngày'),
-                    onPressed: () async {
-                      final now = DateTime.now();
-                      final picked = await showDatePicker(
-                        context: ctx,
-                        firstDate: now,
-                        lastDate: DateTime(now.year + 10),
-                        initialDate: DateTime.tryParse(until) ??
-                            DateTime(now.year + 1, now.month, now.day),
-                      );
-                      if (picked != null) {
-                        set(() => until =
-                            '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}');
-                      }
-                    },
-                  ),
-                ]),
-            ]),
-          ),
-          actions: [
-            OutlinedButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Huỷ')),
-            FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Lưu')),
-          ],
-        ),
-      ),
+    final picked = await _pickPlanDialog(
+      context,
+      title: 'Đổi gói riêng cho ${_kindText(kind).toLowerCase()}',
+      note:
+          'Mặc định gói ăn theo tài khoản quản trị. Chỉ dùng ở đây khi cần ghi đè riêng cho ${_kindText(kind).toLowerCase()} này.',
+      initialPlan: _s(d['plan']).ifEmpty('free'),
+      initialUntil: _s(d['planUntil']),
     );
-    if (ok != true || !context.mounted) return;
+    if (picked == null || !context.mounted) return;
     if (await _act(
         context,
-        () => api.run('setSpacePlan',
-            {'kind': kind, 'id': id, 'plan': plan, 'until': until}),
+        () => api.run('setSpacePlan', {
+              'kind': kind,
+              'id': id,
+              'plan': picked.plan,
+              'until': picked.until,
+            }),
         'Đã đổi gói.')) {
       reload();
     }
@@ -1528,6 +1615,8 @@ class SpaceDetailPage extends StatelessWidget {
           final admins = (d['adminCount'] as num?)?.toInt() ?? 0;
           final related = asMapList(d['related']);
           final otherKind = kind == 'families' ? 'clans' : 'families';
+          final plan = _s(d['plan']).ifEmpty('free');
+          final planSource = _s(d['planSource']);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1540,7 +1629,11 @@ class SpaceDetailPage extends StatelessWidget {
                   TextSpan(text: id, style: adminMonoStyle),
                 ])),
                 badges: [
-                  _planBadge(_s(d['plan']).ifEmpty('free'), _s(d['planUntil'])),
+                  _planBadge(plan, _s(d['planUntil'])),
+                  if (plan == 'plus' && planSource == 'account')
+                    const AdminBadge('Theo tài khoản quản trị')
+                  else if (plan == 'plus' && planSource == 'manual')
+                    const AdminBadge('Ghi đè riêng'),
                   if (admins == 0)
                     const AdminBadge('Chưa có quản trị',
                         tone: AdminTone.danger),
@@ -1646,7 +1739,8 @@ class AuditPage extends StatelessWidget {
         'revokeSessions' => 'Đăng xuất mọi máy',
         'deleteUser' => 'Xoá tài khoản',
         'setSpaceAdmin' => 'Trao quyền quản trị',
-        'setSpacePlan' => 'Đổi gói',
+        'setUserPlan' => 'Đổi gói tài khoản',
+        'setSpacePlan' => 'Đổi gói nhà/họ',
         'rebuildIndex' => 'Dựng lại dữ liệu tìm kiếm',
         'setLimits' => 'Đổi giới hạn miễn phí',
         'setVersionPolicy' => 'Đổi bản tối thiểu',

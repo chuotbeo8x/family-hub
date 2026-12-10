@@ -907,6 +907,10 @@ service cloud.firestore {
                       && isClanMember(id.replace('^clans_', '')));
       allow write: if false;
     }
+    match /userPlans/{uid} {
+      allow read: if signedIn() && uid == request.auth.uid;
+      allow write: if false;
+    }
     // Số đã dùng (DEC-034): chỉ Cloud Function ghi. Người trong nhà/họ đọc được
     // số của nhà/họ mình, mỗi người đọc được số của tài khoản mình.
     match /spaceUsage/{key} {
