@@ -10757,6 +10757,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     DateTime? nowOverride,
   }) async {
     _savedNotifications.insert(0, notification);
+    pruneNotifications(nowOverride: nowOverride, commit: false);
     _commit();
 
     final now = nowOverride ?? hubNow();
@@ -10887,9 +10888,128 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return list;
   }
 
+  static const Duration notificationRetention = Duration(days: 30);
+  static const int maxSavedNotifications = 100;
+  static const int maxNotificationStateIds = 300;
+
+  /// Tự động dọn rác thông báo:
+  /// - Xoá hẳn thông báo lưu đã quá 30 ngày hoặc đã lưu trữ.
+  /// - Giữ tối đa [maxSavedNotifications] thông báo lưu mới nhất.
+  /// - Dọn lịch hoãn nhắc đã hết hạn và cắt gọn tập ID đọc/ẩn nếu phình lớn.
+  /// Trả về tổng số mục đã dọn.
+  int pruneNotifications({DateTime? nowOverride, bool commit = true}) {
+    final now = nowOverride ?? hubNow();
+    final cutoff = now.subtract(notificationRetention);
+    var removed = 0;
+
+    final beforeSaved = _savedNotifications.length;
+    _savedNotifications.removeWhere((n) {
+      if (_archivedNotificationIds.contains(n.id)) return true;
+      final created = DateTime.tryParse(n.createdAtIso);
+      return created != null && created.isBefore(cutoff);
+    });
+    if (_savedNotifications.length > maxSavedNotifications) {
+      _savedNotifications.sort(
+        (a, b) => b.createdAtIso.compareTo(a.createdAtIso),
+      );
+      _savedNotifications.removeRange(
+        maxSavedNotifications,
+        _savedNotifications.length,
+      );
+    }
+    removed += beforeSaved - _savedNotifications.length;
+
+    final expiredSnoozeKeys = <String>[];
+    _snoozedNotificationUntilIso.forEach((id, iso) {
+      final until = DateTime.tryParse(iso);
+      if (until == null || !until.isAfter(now)) {
+        expiredSnoozeKeys.add(id);
+      }
+    });
+    for (final k in expiredSnoozeKeys) {
+      _snoozedNotificationUntilIso.remove(k);
+    }
+    removed += expiredSnoozeKeys.length;
+
+    void trimIdSet(Set<String> set) {
+      if (set.length <= maxNotificationStateIds) return;
+      final keep = set.skip(set.length - maxNotificationStateIds).toList();
+      removed += set.length - keep.length;
+      set
+        ..clear()
+        ..addAll(keep);
+    }
+
+    trimIdSet(_readNotificationIds);
+    trimIdSet(_archivedNotificationIds);
+
+    if (removed > 0 && commit) _commit();
+    return removed;
+  }
+
   void archiveNotification(String id) {
-    _archivedNotificationIds.add(id);
+    final beforeLen = _savedNotifications.length;
+    _savedNotifications.removeWhere((n) => n.id == id);
+    final wasSaved = _savedNotifications.length < beforeLen;
+    _snoozedNotificationUntilIso.remove(id);
+    if (wasSaved) {
+      // Thông báo lưu tĩnh: xoá hẳn, không để rác trong _archivedNotificationIds.
+      _readNotificationIds.remove(id);
+    } else {
+      // Thông báo động sinh từ lịch/hóa đơn: ghi nhận ẩn để không hiện lại.
+      _archivedNotificationIds.add(id);
+    }
+    pruneNotifications(commit: false);
     _commit();
+  }
+
+  /// Chủ động dọn toàn bộ thông báo đã đọc (xoá hẳn thông báo lưu, ẩn thông báo động).
+  int clearReadNotifications() {
+    final visible = computeInboxNotifications();
+    final readIds = <String>{
+      for (final n in visible)
+        if (n.isRead) n.id,
+      for (final n in _savedNotifications)
+        if (n.isRead || _readNotificationIds.contains(n.id)) n.id,
+    };
+    if (readIds.isEmpty) return 0;
+
+    final savedIds = {for (final n in _savedNotifications) n.id};
+    _savedNotifications.removeWhere((n) => readIds.contains(n.id));
+    for (final id in readIds) {
+      _snoozedNotificationUntilIso.remove(id);
+      if (savedIds.contains(id)) {
+        _readNotificationIds.remove(id);
+      } else {
+        _archivedNotificationIds.add(id);
+      }
+    }
+    pruneNotifications(commit: false);
+    _commit();
+    return readIds.length;
+  }
+
+  /// Chủ động dọn sạch toàn bộ thông báo đang hiện trong hộp thư.
+  int clearAllNotifications() {
+    final visible = computeInboxNotifications();
+    final savedIds = {for (final n in _savedNotifications) n.id};
+    final count = {
+      for (final n in visible) n.id,
+      ...savedIds,
+    }.length;
+    if (count == 0) return 0;
+
+    _savedNotifications.clear();
+    _snoozedNotificationUntilIso.clear();
+    _readNotificationIds.removeAll(savedIds);
+    for (final n in visible) {
+      if (!savedIds.contains(n.id)) {
+        _archivedNotificationIds.add(n.id);
+      }
+    }
+    pruneNotifications(commit: false);
+    _commit();
+    return count;
   }
 
   // ---- Structured 3-Channel Messaging ----
@@ -17742,6 +17862,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             .map((k, v) => MapEntry(k, v.toString())));
     }
     if (!partial) {
+      pruneNotifications(commit: false);
       loadList('familyMessages', _familyMessages, FamilyMessage.fromJson);
     } else {
       List<FamilyMessage>? nextFamilyMessages;
