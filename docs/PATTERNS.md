@@ -34,6 +34,7 @@ Một vấn đề — một cách giải. Trước khi viết mới, xem bảng 
 | Chữ cái avatar | `personInitials(name)` / `PersonMonogramAvatar` | `core/widgets/hub_components.dart` |
 | Tiền | `formatVnd(x)` → "21.030.000 đ"; `formatVndDigits(x)` → "21.030.000" | `core/utils/money_format.dart` |
 | Chữ hiển thị (nút, tiêu đề, câu báo, thông báo trên máy) | Thêm khoá vào `lib/l10n/app_vi.arb` **và** `app_en.arb`, dùng `context.l10n.tenKhoa` trong màn hình, `appL10n.tenKhoa` khi không có `context`. Không viết thẳng câu trong code; CI (`tool/check_l10n.dart`) báo khi dòng mới có câu tiếng Việt. Từ ngữ theo `docs/thuat-ngu.md` | `core/l10n/app_locale.dart`, `lib/l10n/` |
+| Ngày giỗ âm sang dương | Theo năm âm: `VietnameseLunarCalendar.getDeathAnniversarySolar` (ngày 30 tháng thiếu lùi về 29). Theo năm dương (thẻ, PDF): `anniversariesInSolarYear` (0, 1 hoặc 2 lần). Mã một lần giỗ: `anniversaryOccurrenceKey` (theo năm âm). Máy chủ dùng `lunarToSolarSafe`; cả hai kiểm bằng `test-fixtures/lunar_anniversary_cases.json` | `core/utils/lunar_calendar.dart`, `firebase/functions/src/lunar.ts` |
 
 ## Máy chủ
 

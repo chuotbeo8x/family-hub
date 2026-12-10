@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import {
   daysUntilLunarAnniversary,
@@ -187,5 +188,36 @@ describe('lunar.ts', () => {
       isoDate: '2027-01-01',
       minutesOfDay: 0,
     });
+  });
+});
+
+interface SharedSafeCase {
+  lunarDay: number;
+  lunarMonth: number;
+  leap: boolean;
+  lunarYear: number;
+  solar: string;
+}
+
+describe('bộ ví dụ chung với app (test-fixtures/lunar_anniversary_cases.json)', () => {
+  const shared = JSON.parse(
+    readFileSync(
+      new URL('../../../test-fixtures/lunar_anniversary_cases.json', import.meta.url),
+      'utf8',
+    ),
+  ) as { safe: SharedSafeCase[] };
+
+  test('ngày giỗ theo năm âm khớp với app', () => {
+    expect(shared.safe.length).toBeGreaterThan(0);
+    for (const c of shared.safe) {
+      const s = lunarToSolarSafe({
+        day: c.lunarDay,
+        month: c.lunarMonth,
+        year: c.lunarYear,
+        isLeap: c.leap,
+      });
+      const got = `${String(s.day).padStart(2, '0')}/${String(s.month).padStart(2, '0')}/${s.year}`;
+      expect(got, JSON.stringify(c)).toBe(c.solar);
+    }
   });
 });

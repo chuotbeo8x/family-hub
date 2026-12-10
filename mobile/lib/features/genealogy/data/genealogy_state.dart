@@ -392,19 +392,20 @@ class ClanMember {
     );
   }
 
-  /// Dynamically computes solar equivalent of lunar death anniversary for [year]
-  /// using Ho Ngoc Duc's algorithm.
+  /// Ngày dương của các lần giỗ trong năm dương [year] (có năm hai lần,
+  /// cách nhau bằng dấu phẩy). Không lần nào thì null.
   String? computeSolarAnniversaryForYear(int year) {
     if (isAlive || deathLunarDay == null || deathLunarMonth == null) {
       return solarEquivalent;
     }
-    final solar = VietnameseLunarCalendar.getDeathAnniversarySolar(
+    final dates = VietnameseLunarCalendar.anniversariesInSolarYear(
       deathLunarDay!,
       deathLunarMonth!,
       deathLunarLeap,
       year,
     );
-    return solar.formatted;
+    if (dates.isEmpty) return null;
+    return dates.map((d) => d.formatted).join(', ');
   }
 }
 
