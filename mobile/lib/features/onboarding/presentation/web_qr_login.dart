@@ -84,6 +84,9 @@ class WebQrLoginScreen extends StatelessWidget {
 
 /// Trang đăng nhập QR chuyên biệt cho bản Web (layout 2 cột trên máy tính,
 /// gọn gàng trên màn hình nhỏ, tách biệt khỏi màn chào của app điện thoại).
+/// Chiều cao dải màu trên cùng của trang đăng nhập QR.
+const double webQrBandHeight = 220;
+
 class WebQrLoginPage extends StatelessWidget {
   const WebQrLoginPage({
     super.key,
@@ -110,12 +113,15 @@ class WebQrLoginPage extends StatelessWidget {
       child: Stack(
         children: [
           // Dải màu thương hiệu phía trên (kiểu trang đăng nhập Web hiện đại).
+          // Nội dung xếp từ trên xuống, nên logo trắng luôn nằm trên dải này
+          // và thẻ luôn đè lên mép dưới của dải, dù màn hình cao bao nhiêu.
           Positioned(
             top: 0,
             left: 0,
             right: 0,
-            height: 220,
+            height: webQrBandHeight,
             child: Container(
+              key: const ValueKey('web_qr_band'),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
@@ -135,204 +141,201 @@ class WebQrLoginPage extends StatelessWidget {
                     horizontal: wide ? 32 : 16,
                     vertical: wide ? 28 : 16,
                   ),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: (constraints.maxHeight - (wide ? 56 : 32))
-                          .clamp(0, double.infinity),
-                    ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 880),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // Thanh thương hiệu phía trên thẻ.
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                left: 4,
-                                right: 4,
-                                bottom: HubSpacing.md,
-                              ),
-                              child: Row(
-                                children: [
-                                  Semantics(
-                                    label: context.l10n.webQrAppLabel,
-                                    child: ExcludeSemantics(
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Image.asset(
-                                            'assets/brand/giaky_mark_white.png',
-                                            height: 30,
-                                          ),
-                                          const SizedBox(width: HubSpacing.xs),
-                                          Image.asset(
-                                            'assets/brand/giaky_wordmark_white.png',
-                                            height: 25,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: HubSpacing.sm),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.16),
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.28),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      context.l10n.webQrDesktop,
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  if (onBack != null)
-                                    TextButton.icon(
-                                      style: TextButton.styleFrom(
-                                        foregroundColor: Colors.white,
-                                      ),
-                                      icon: const Icon(
-                                        Icons.arrow_back_rounded,
-                                        size: 18,
-                                      ),
-                                      label: Text(context.l10n.commonBack),
-                                      onPressed: onBack,
-                                    ),
-                                ],
-                              ),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 880),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Thanh thương hiệu phía trên thẻ.
+                          Padding(
+                            key: const ValueKey('web_qr_brand'),
+                            padding: const EdgeInsets.only(
+                              left: 4,
+                              right: 4,
+                              bottom: HubSpacing.md,
                             ),
-
-                            // Thẻ đăng nhập QR trung tâm.
-                            Container(
-                              padding: EdgeInsets.all(wide ? 40 : 22),
-                              decoration: BoxDecoration(
-                                color: surface,
-                                borderRadius: BorderRadius.circular(24),
-                                border: Border.all(color: border),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(
-                                      alpha: isDark ? 0.35 : 0.08,
-                                    ),
-                                    blurRadius: 32,
-                                    offset: const Offset(0, 12),
-                                  ),
-                                ],
-                              ),
-                              child: wide
-                                  ? Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.center,
+                            child: Row(
+                              children: [
+                                Semantics(
+                                  label: context.l10n.webQrAppLabel,
+                                  child: ExcludeSemantics(
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Expanded(
-                                          flex: 6,
-                                          child: _WebQrGuideColumn(
-                                            muted: muted,
-                                            wide: true,
-                                          ),
+                                        Image.asset(
+                                          'assets/brand/giaky_mark_white.png',
+                                          height: 30,
                                         ),
-                                        Container(
-                                          width: 1,
-                                          height: 300,
-                                          margin: const EdgeInsets.symmetric(
-                                            horizontal: 32,
-                                          ),
-                                          color: border,
-                                        ),
-                                        SizedBox(
-                                          width: 280,
-                                          child: WebQrLoginPanel(
-                                            client: client,
-                                            auth: auth,
-                                            onSignedIn: onSignedIn,
-                                            showGuide: false,
-                                          ),
+                                        const SizedBox(width: HubSpacing.xs),
+                                        Image.asset(
+                                          'assets/brand/giaky_wordmark_white.png',
+                                          height: 25,
                                         ),
                                       ],
-                                    )
-                                  : Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        Text(
-                                          context.l10n.commonSignInWithPhone,
-                                          textAlign: TextAlign.center,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleLarge
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w800,
-                                              ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: HubSpacing.sm),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        Colors.white.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: Colors.white
+                                          .withValues(alpha: 0.28),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    context.l10n.webQrDesktop,
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                const Spacer(),
+                                if (onBack != null)
+                                  TextButton.icon(
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.arrow_back_rounded,
+                                      size: 18,
+                                    ),
+                                    label: Text(context.l10n.commonBack),
+                                    onPressed: onBack,
+                                  ),
+                              ],
+                            ),
+                          ),
+
+                          // Thẻ đăng nhập QR trung tâm.
+                          Container(
+                            key: const ValueKey('web_qr_card'),
+                            padding: EdgeInsets.all(wide ? 40 : 22),
+                            decoration: BoxDecoration(
+                              color: surface,
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(color: border),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(
+                                    alpha: isDark ? 0.35 : 0.08,
+                                  ),
+                                  blurRadius: 32,
+                                  offset: const Offset(0, 12),
+                                ),
+                              ],
+                            ),
+                            child: wide
+                                ? Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      Expanded(
+                                        flex: 6,
+                                        child: _WebQrGuideColumn(
+                                          muted: muted,
+                                          wide: true,
                                         ),
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          context.l10n.webQrScanHint,
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            fontSize: HubFontSize.small,
-                                            color: muted,
-                                            height: 1.4,
-                                          ),
+                                      ),
+                                      Container(
+                                        width: 1,
+                                        height: 300,
+                                        margin: const EdgeInsets.symmetric(
+                                          horizontal: 32,
                                         ),
-                                        const SizedBox(height: HubSpacing.lg),
-                                        WebQrLoginPanel(
+                                        color: border,
+                                      ),
+                                      SizedBox(
+                                        width: 280,
+                                        child: WebQrLoginPanel(
                                           client: client,
                                           auth: auth,
                                           onSignedIn: onSignedIn,
                                           showGuide: false,
                                         ),
-                                        const SizedBox(height: HubSpacing.lg),
-                                        Divider(color: border, height: 1),
-                                        const SizedBox(height: HubSpacing.md),
-                                        _WebQrGuideColumn(
-                                          muted: muted,
-                                          wide: false,
-                                        ),
-                                      ],
-                                    ),
-                            ),
-
-                            // Chú thích chân trang gọn nhẹ.
-                            Padding(
-                              padding: const EdgeInsets.only(top: HubSpacing.md),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.lock_outline_rounded,
-                                    size: 15,
-                                    color: muted,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Flexible(
-                                    child: Text(
-                                      context.l10n.webQrSecure,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: HubFontSize.small,
-                                        color: muted,
                                       ),
+                                    ],
+                                  )
+                                : Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text(
+                                        context.l10n.commonSignInWithPhone,
+                                        textAlign: TextAlign.center,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        context.l10n.webQrScanHint,
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: HubFontSize.small,
+                                          color: muted,
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                      const SizedBox(height: HubSpacing.lg),
+                                      WebQrLoginPanel(
+                                        client: client,
+                                        auth: auth,
+                                        onSignedIn: onSignedIn,
+                                        showGuide: false,
+                                      ),
+                                      const SizedBox(height: HubSpacing.lg),
+                                      Divider(color: border, height: 1),
+                                      const SizedBox(height: HubSpacing.md),
+                                      _WebQrGuideColumn(
+                                        muted: muted,
+                                        wide: false,
+                                      ),
+                                    ],
+                                  ),
+                          ),
+
+                          // Chú thích chân trang gọn nhẹ.
+                          Padding(
+                            padding: const EdgeInsets.only(top: HubSpacing.md),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.lock_outline_rounded,
+                                  size: 15,
+                                  color: muted,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    context.l10n.webQrSecure,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: HubFontSize.small,
+                                      color: muted,
                                     ),
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
