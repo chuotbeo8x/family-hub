@@ -351,7 +351,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
 - **Lý do:** chủ dự án thích Google Sans; chữ tròn, thân thiện, dễ đọc. Trước đó app không đặt font → Android hiện Roboto, iPhone hiện SF Pro.
 - **Phương án đã loại:** Google Sans gốc / Product Sans (độc quyền); tải font qua mạng bằng gói `google_fonts` (mất mạng thì hiện font khác, thêm phụ thuộc).
 - **Lưu ý:** thẻ chào màn Hôm nay chỉ đổi font theo cả app, không đổi bố cục (DEC-025). Ký hiệu ₫ không có trong font (app dùng chữ "đ"). `textStyle:` của nút và `labelStyle:` của thanh tab phải ghi `fontFamily: AppTheme.fontFamily` vì không tự thừa hưởng font của theme (có test).
-- **Kèm theo — dung lượng APK:** bản gộp 3 loại chip ~65 MB; build tách theo chip (`--split-per-abi`) mỗi file ~20 MB; lên Google Play dùng `.aab`. Lệnh trong `README.md`.
+- **Kèm theo — dung lượng APK:** bản gộp 3 loại chip ~65 MB; build tách theo chip (`--split-per-abi`) mỗi file ~20 MB; lên Google Play dùng `.aab`. Lệnh trong `docs/gioi-thieu.md`.
 
 ## DEC-028: Vị trí & thời tiết — hỏi một lần, tự cập nhật, theo nơi đang đứng
 - **Trạng thái:** Đã chốt (28/11/2026).
