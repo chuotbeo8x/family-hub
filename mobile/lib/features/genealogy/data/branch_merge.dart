@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../core/utils/vietnamese_utils.dart';
+import '../../../core/l10n/app_locale.dart';
 import 'genealogy_state.dart';
 import '../../../core/utils/hub_clock.dart';
 
@@ -193,8 +194,8 @@ MergePlan planMerge(
         // Assume the same person for planning the children below.
         mapped[c.id] = elsewhere.id;
         final reason = elsewhere.generation != c.generation
-            ? 'Trùng tên với ${elsewhere.name} nhưng lệch đời'
-            : 'Trùng tên với ${elsewhere.name} nhưng khác cha';
+            ? appL10n.genealogyMergeSameNameOtherGeneration(elsewhere.name)
+            : appL10n.genealogyMergeSameNameOtherFather(elsewhere.name);
         items.add(MergeItem(
             incoming: c,
             kind: MergeKind.conflict,
@@ -233,6 +234,7 @@ MergePlan planMerge(
 /// Fills my empty fields from [inc]; differing values go to the story as
 /// "Theo nhánh ghép: …" so nothing is lost.
 ClanMember mergeFields(ClanMember mine, ClanMember inc) {
+  final t = appL10n;
   final notes = <String>[];
   T pick<T>(T mineV, T incV, bool Function(T) isEmpty, String label) {
     if (isEmpty(mineV)) return incV;
@@ -243,20 +245,20 @@ ClanMember mergeFields(ClanMember mine, ClanMember inc) {
   bool emptyStr(String? s) => s == null || s.trim().isEmpty;
   bool emptyInt(int? v) => v == null;
 
-  final birthYear = pick<int?>(mine.birthYear, inc.birthYear, emptyInt, 'năm sinh');
-  final birthDate = pick<String?>(mine.birthDate, inc.birthDate, emptyStr, 'ngày sinh');
-  final phone = pick<String>(mine.phone, inc.phone, emptyStr, 'số điện thoại');
-  final province = pick<String>(mine.province, inc.province, emptyStr, 'nơi ở');
+  final birthYear = pick<int?>(mine.birthYear, inc.birthYear, emptyInt, t.genealogyChangeBirthYear);
+  final birthDate = pick<String?>(mine.birthDate, inc.birthDate, emptyStr, t.genealogyChangeBirthDate);
+  final phone = pick<String>(mine.phone, inc.phone, emptyStr, t.genealogyChangePhone);
+  final province = pick<String>(mine.province, inc.province, emptyStr, t.genealogyChangeResidence);
   final burialPlace =
-      pick<String>(mine.burialPlace, inc.burialPlace, emptyStr, 'nơi an nghỉ');
+      pick<String>(mine.burialPlace, inc.burialPlace, emptyStr, t.genealogyChangeResting);
   var bio = emptyStr(mine.biography) ? inc.biography : mine.biography;
   if (!emptyStr(mine.biography) &&
       !emptyStr(inc.biography) &&
       mine.biography != inc.biography) {
-    notes.add('tiểu sử: ${inc.biography}');
+    notes.add('${t.genealogyChangeBiography}: ${inc.biography}');
   }
   if (notes.isNotEmpty) {
-    bio = [if (bio.trim().isNotEmpty) bio.trim(), 'Theo nhánh ghép: ${notes.join('; ')}.']
+    bio = [if (bio.trim().isNotEmpty) bio.trim(), t.genealogyMergeNote(notes.join('; '))]
         .join('\n');
   }
   return mine.copyWith(

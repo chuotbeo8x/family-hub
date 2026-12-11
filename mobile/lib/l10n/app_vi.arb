@@ -19082,5 +19082,193 @@
   "regionHighlands": "Tây Nguyên",
   "@regionHighlands": {
     "description": "Region group in the province picker."
+  },
+  "genealogyMarriageLiving": "Đang chung sống",
+  "@genealogyMarriageLiving": {
+    "description": "Marriage status: still together."
+  },
+  "genealogyMarriageDivorced": "Đã ly hôn",
+  "@genealogyMarriageDivorced": {
+    "description": "Marriage status."
+  },
+  "genealogyMarriageWidowed": "Vợ/chồng đã khuất",
+  "@genealogyMarriageWidowed": {
+    "description": "Marriage status."
+  },
+  "genealogyGraveGood": "Mộ tốt",
+  "@genealogyGraveGood": {
+    "description": "Grave status."
+  },
+  "genealogyGraveNeedsRepair": "Cần tu sửa",
+  "@genealogyGraveNeedsRepair": {
+    "description": "Grave status."
+  },
+  "genealogyGraveRepaired": "Đã tu sửa",
+  "@genealogyGraveRepaired": {
+    "description": "Grave status."
+  },
+  "genealogyEldestSon": "Con trai trưởng",
+  "@genealogyEldestSon": {
+    "description": "Sibling position of a son."
+  },
+  "genealogyEldestDaughter": "Con gái trưởng",
+  "@genealogyEldestDaughter": {
+    "description": "Sibling position of a daughter."
+  },
+  "genealogyYoungestSon": "Con trai út",
+  "@genealogyYoungestSon": {
+    "description": "Sibling position of a son."
+  },
+  "genealogyYoungestDaughter": "Con gái út",
+  "@genealogyYoungestDaughter": {
+    "description": "Sibling position of a daughter."
+  },
+  "genealogyChildNth": "Con thứ {rank}",
+  "@genealogyChildNth": {
+    "description": "Sibling position in the middle.",
+    "placeholders": {
+      "rank": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyChangeName": "tên",
+  "@genealogyChangeName": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeRelation": "vai vế",
+  "@genealogyChangeRelation": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeBranch": "chi",
+  "@genealogyChangeBranch": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeGeneration": "đời",
+  "@genealogyChangeGeneration": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeFather": "cha",
+  "@genealogyChangeFather": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeMother": "mẹ",
+  "@genealogyChangeMother": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeBirthOrder": "thứ tự anh em",
+  "@genealogyChangeBirthOrder": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeGender": "giới tính",
+  "@genealogyChangeGender": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeBirthYear": "năm sinh",
+  "@genealogyChangeBirthYear": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeBirthDate": "ngày sinh",
+  "@genealogyChangeBirthDate": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeAlive": "còn sống / đã khuất",
+  "@genealogyChangeAlive": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeAnniversary": "ngày giỗ",
+  "@genealogyChangeAnniversary": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeDeathYear": "năm mất",
+  "@genealogyChangeDeathYear": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeTabooName": "tên huý",
+  "@genealogyChangeTabooName": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeCourtesyName": "tên tự",
+  "@genealogyChangeCourtesyName": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangePhone": "số điện thoại",
+  "@genealogyChangePhone": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeBiography": "tiểu sử",
+  "@genealogyChangeBiography": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeGrave": "mộ phần",
+  "@genealogyChangeGrave": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeTitle": "chức danh",
+  "@genealogyChangeTitle": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangeSpouse": "vợ / chồng",
+  "@genealogyChangeSpouse": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyChangePhoto": "ảnh",
+  "@genealogyChangePhoto": {
+    "description": "Field name in the tree change history (lowercase, joined with commas)."
+  },
+  "genealogyImportNeedRows": "Cần một dòng tiêu đề và ít nhất một người.",
+  "@genealogyImportNeedRows": {
+    "description": "Import error from a pasted family tree table."
+  },
+  "genealogyImportNoNameColumn": "Không thấy cột \"Họ và tên\".",
+  "@genealogyImportNoNameColumn": {
+    "description": "Import error: the name column is missing. Keep the Vietnamese column name, it is what the table template uses."
+  },
+  "genealogyImportFatherNotFound": "Dòng {line}: không tìm thấy cha \"{father}\".",
+  "@genealogyImportFatherNotFound": {
+    "description": "Import problem for one row.",
+    "placeholders": {
+      "line": {
+        "type": "int"
+      },
+      "father": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyMergeSameNameOtherGeneration": "Trùng tên với {name} nhưng lệch đời",
+  "@genealogyMergeSameNameOtherGeneration": {
+    "description": "Why a person in a grafted branch needs a check.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyMergeSameNameOtherFather": "Trùng tên với {name} nhưng khác cha",
+  "@genealogyMergeSameNameOtherFather": {
+    "description": "Why a person in a grafted branch needs a check.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyChangeResidence": "nơi ở",
+  "@genealogyChangeResidence": {
+    "description": "Field name (lowercase) in merge notes."
+  },
+  "genealogyChangeResting": "nơi an nghỉ",
+  "@genealogyChangeResting": {
+    "description": "Field name (lowercase) in merge notes."
+  },
+  "genealogyMergeNote": "Theo nhánh ghép: {notes}.",
+  "@genealogyMergeNote": {
+    "description": "Line added to the biography with values that differ in a grafted branch.",
+    "placeholders": {
+      "notes": {
+        "type": "String"
+      }
+    }
   }
 }
