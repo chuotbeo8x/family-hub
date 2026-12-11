@@ -1925,8 +1925,8 @@ void main() {
 
       final huyenCat =
           scholarshipCategories.firstWhere((c) => c.id == 'hsg_huyen');
-      expect(huyenCat.label, 'Học sinh giỏi cấp xã / phường');
-      expect(huyenCat.label, isNot(contains('huyện')));
+      expect(scholarshipCategoryLabel(huyenCat.id), 'Học sinh giỏi cấp xã / phường');
+      expect(scholarshipCategoryLabel(huyenCat.id), isNot(contains('huyện')));
     });
 
     testWidgets('gợi ý địa chỉ nhà (115) và quê quán Nhà thờ tổ không còn chữ Huyện', (tester) async {

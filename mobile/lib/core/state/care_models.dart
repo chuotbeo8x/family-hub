@@ -882,18 +882,30 @@ class AssetDeadline {
 /// (DEC-016 part 2). Approved ones go on the golden board.
 /// Kinds of achievement and the default reward of each (the clan edits
 /// its own rates per round). 0 = the board decides.
-const scholarshipCategories = <({String id, String label, int reward})>[
-  (id: 'hsg_truong', label: 'Học sinh giỏi cấp trường', reward: 200000),
-  (id: 'hsg_huyen', label: 'Học sinh giỏi cấp xã / phường', reward: 300000),
-  (id: 'hsg_tinh', label: 'Học sinh giỏi cấp tỉnh', reward: 500000),
-  (id: 'hsg_qg', label: 'Học sinh giỏi quốc gia', reward: 1000000),
-  (id: 'dai_hoc', label: 'Đỗ đại học', reward: 1000000),
-  (id: 'thu_khoa', label: 'Thủ khoa, á khoa', reward: 2000000),
-  (id: 'khac', label: 'Khác', reward: 0),
+const scholarshipCategories = <({String id, int reward})>[
+  (id: 'hsg_truong', reward: 200000),
+  (id: 'hsg_huyen', reward: 300000),
+  (id: 'hsg_tinh', reward: 500000),
+  (id: 'hsg_qg', reward: 1000000),
+  (id: 'dai_hoc', reward: 1000000),
+  (id: 'thu_khoa', reward: 2000000),
+  (id: 'khac', reward: 0),
 ];
 
-String scholarshipCategoryLabel(String id) =>
-    scholarshipCategories.where((c) => c.id == id).firstOrNull?.label ?? '';
+/// Name of an achievement kind; '' for an unknown id.
+String scholarshipCategoryLabel(String id, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (id) {
+    'hsg_truong' => t.scholarCatSchool,
+    'hsg_huyen' => t.scholarCatCommune,
+    'hsg_tinh' => t.scholarCatProvince,
+    'hsg_qg' => t.scholarCatNational,
+    'dai_hoc' => t.scholarCatUniversity,
+    'thu_khoa' => t.scholarCatTopScorer,
+    'khac' => t.commonOther,
+    _ => '',
+  };
+}
 
 /// "2025–2026" for the school year that [d] falls in (starts in September).
 String schoolYearOf(DateTime d) {
@@ -1020,8 +1032,10 @@ class ScholarshipSubmission {
   });
 
   /// "Học sinh giỏi cấp xã / phường · môn Toán".
-  String get title {
-    final c = scholarshipCategoryLabel(category);
+  String get title => titleIn();
+
+  String titleIn([AppLocalizations? l10n]) {
+    final c = scholarshipCategoryLabel(category, l10n);
     if (c.isEmpty || category == 'khac') return achievement;
     return achievement.isEmpty ? c : '$c · $achievement';
   }

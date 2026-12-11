@@ -1770,8 +1770,10 @@ class ScholarshipAward {
     this.fundEntryId = '',
   });
 
-  String get title {
-    final c = scholarshipCategoryLabel(category);
+  String get title => titleIn();
+
+  String titleIn([AppLocalizations? l10n]) {
+    final c = scholarshipCategoryLabel(category, l10n);
     if (c.isEmpty || category == 'khac') return achievement;
     return achievement.isEmpty ? c : '$c · $achievement';
   }

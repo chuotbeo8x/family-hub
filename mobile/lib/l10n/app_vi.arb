@@ -9567,5 +9567,610 @@
   "healthNotNoted": "Chưa ghi.",
   "@healthNotNoted": {
     "description": "Health and care screens"
+  },
+  "scholarModuleName": "Khuyến học",
+  "@scholarModuleName": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarCatSchool": "Học sinh giỏi cấp trường",
+  "@scholarCatSchool": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarCatCommune": "Học sinh giỏi cấp xã / phường",
+  "@scholarCatCommune": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarCatProvince": "Học sinh giỏi cấp tỉnh",
+  "@scholarCatProvince": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarCatNational": "Học sinh giỏi quốc gia",
+  "@scholarCatNational": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarCatUniversity": "Đỗ đại học",
+  "@scholarCatUniversity": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarCatTopScorer": "Thủ khoa, á khoa",
+  "@scholarCatTopScorer": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarAchievement": "Thành tích",
+  "@scholarAchievement": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarPickAchievement": "Chọn thành tích",
+  "@scholarPickAchievement": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarBoardDecides": "Ban khuyến học quyết mức thưởng",
+  "@scholarBoardDecides": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarRewardOf": "Thưởng {amount}",
+  "@scholarRewardOf": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarYourSubmissions": "Hồ sơ bạn đã nộp",
+  "@scholarYourSubmissions": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarReturned": "Trả lại",
+  "@scholarReturned": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarReturnedWithNote": "Trả lại: {note}",
+  "@scholarReturnedWithNote": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarPending": "Đang chờ duyệt",
+  "@scholarPending": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarEditResend": "Sửa, nộp lại",
+  "@scholarEditResend": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarWithdraw": "Rút lại",
+  "@scholarWithdraw": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarWithdrawTitle": "Rút hồ sơ của {name}?",
+  "@scholarWithdrawTitle": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarWithdrawMessage": "Ban khuyến học sẽ không thấy hồ sơ này nữa. Bạn nộp lại được khi còn hạn.",
+  "@scholarWithdrawMessage": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarAddDirect": "Ghi thẳng vào Bảng vàng",
+  "@scholarAddDirect": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarAwaitingBoard": "Chờ ban khuyến học duyệt ({count})",
+  "@scholarAwaitingBoard": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scholarHonourBoard": "Bảng vàng",
+  "@scholarHonourBoard": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarHonourBoardYear": "Bảng vàng {year} ({count})",
+  "@scholarHonourBoardYear": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scholarNoOneThisRound": "Chưa có ai trong đợt này.",
+  "@scholarNoOneThisRound": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarRoundEmpty": "Đợt này chưa có ai.",
+  "@scholarRoundEmpty": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarPastRounds": "Các đợt trước",
+  "@scholarPastRounds": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarRoundYear": "Đợt {year}",
+  "@scholarRoundYear": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarAwardedLine": "{count, plural, other{{count} người · đã trao {amount}}}",
+  "@scholarAwardedLine": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarWaitingPart": "chờ trao {amount}",
+  "@scholarWaitingPart": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarBackToCurrent": "Quay lại đợt hiện tại",
+  "@scholarBackToCurrent": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarToCurrent": "Về đợt hiện tại",
+  "@scholarToCurrent": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarPrintHonourList": "In danh sách vinh danh",
+  "@scholarPrintHonourList": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarRoundSettings": "Cài đặt đợt",
+  "@scholarRoundSettings": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarSubmit": "Nộp thành tích",
+  "@scholarSubmit": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarClosedLine": "{reason} Không nhận thêm hồ sơ.",
+  "@scholarClosedLine": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarNoRound": "Chưa mở đợt khuyến học",
+  "@scholarNoRound": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarNoRoundBoard": "Mở đợt cho năm học này: đặt hạn nộp, ngày trao và mức thưởng.",
+  "@scholarNoRoundBoard": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarNoRoundMember": "Ban khuyến học chưa mở đợt năm nay. Khi mở đợt, cả họ sẽ nhận thông báo để nộp thành tích.",
+  "@scholarNoRoundMember": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarOpenNewRound": "Mở đợt mới",
+  "@scholarOpenNewRound": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarRoundTitle": "Đợt khuyến học {year}",
+  "@scholarRoundTitle": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarDeadlineOn": "Hạn nộp {date}",
+  "@scholarDeadlineOn": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarAwardDayOn": "trao ngày {date}",
+  "@scholarAwardDayOn": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarApproved": "Đã duyệt",
+  "@scholarApproved": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarPeopleCount": "{count, plural, other{{count} người}}",
+  "@scholarPeopleCount": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scholarAwaitingReview": "Chờ duyệt",
+  "@scholarAwaitingReview": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarYourAwaiting": "Bạn chờ duyệt",
+  "@scholarYourAwaiting": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarSubmissionCount": "{count, plural, other{{count} hồ sơ}}",
+  "@scholarSubmissionCount": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scholarHandedOver": "Đã trao",
+  "@scholarHandedOver": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarToHandOver": "Chờ trao",
+  "@scholarToHandOver": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarFundEnough": "Quỹ \"{fund}\" còn {balance}, đủ để trao.",
+  "@scholarFundEnough": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "fund": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarFundShort": "Quỹ \"{fund}\" còn {balance}, cần thêm {missing}.",
+  "@scholarFundShort": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "fund": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      },
+      "missing": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarHandedOverToFund": "Đã trao {name}, ghi chi vào quỹ.",
+  "@scholarHandedOverToFund": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarHandedOverTo": "Đã trao {name}.",
+  "@scholarHandedOverTo": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarCongratsPost": "Chúc mừng {name} đạt {achievement}{year}. Cả họ tự hào về cháu!",
+  "@scholarCongratsPost": {
+    "description": "Post on the clan board; year is empty or the school-year part",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "achievement": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarCongratsDefault": "thành tích học tập",
+  "@scholarCongratsDefault": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarCongratsYear": ", năm học {year}",
+  "@scholarCongratsYear": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarCongratsPosted": "Đã đăng lời chúc mừng lên bảng tin dòng họ.",
+  "@scholarCongratsPosted": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarReviewTitle": "Duyệt khuyến học",
+  "@scholarReviewTitle": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarSentBy": "{year} · {name} gửi",
+  "@scholarSentBy": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarReward": "Phần thưởng",
+  "@scholarReward": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarRateFor": "Theo mức của đợt cho \"{category}\"",
+  "@scholarRateFor": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarNoteOrReason": "Lời nhắn, hoặc lý do trả lại",
+  "@scholarNoteOrReason": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarNeedReason": "Ghi lý do để người nộp sửa lại.",
+  "@scholarNeedReason": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarReturnToFix": "Trả lại để sửa",
+  "@scholarReturnToFix": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarOnBoard": "{name} đã lên Bảng vàng.",
+  "@scholarOnBoard": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarApproveToBoard": "Duyệt, lên Bảng vàng",
+  "@scholarApproveToBoard": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarRoundLine": "Đợt: {year}",
+  "@scholarRoundLine": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarSchoolYearLine": "Năm học: {year}",
+  "@scholarSchoolYearLine": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarRewardLine": "Phần thưởng: {amount}",
+  "@scholarRewardLine": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarUndoHandOver": "Huỷ trao",
+  "@scholarUndoHandOver": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarUndoneHandOver": "Đã huỷ trao, quỹ ghi bút toán điều chỉnh.",
+  "@scholarUndoneHandOver": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarViewCertificate": "Xem giấy khen",
+  "@scholarViewCertificate": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarCongratulate": "Chúc mừng trên bảng tin",
+  "@scholarCongratulate": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarRemoveFromBoard": "Xoá khỏi Bảng vàng",
+  "@scholarRemoveFromBoard": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarRemovedFromBoard": "Đã xoá khỏi Bảng vàng.",
+  "@scholarRemovedFromBoard": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarRound": "Đợt",
+  "@scholarRound": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarSchoolYear": "Năm học",
+  "@scholarSchoolYear": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarCertificate": "Giấy khen",
+  "@scholarCertificate": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarHasPhoto": "Có ảnh",
+  "@scholarHasPhoto": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarEditAndResend": "Sửa và nộp lại",
+  "@scholarEditAndResend": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarSendToBoard": "Gửi ban khuyến học",
+  "@scholarSendToBoard": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarPickPerson": "Chọn người được khen.",
+  "@scholarPickPerson": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarDescribeAchievement": "Ghi rõ thành tích.",
+  "@scholarDescribeAchievement": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarRoundClosedResend": "Đợt khuyến học này đã đóng, không nộp lại được.",
+  "@scholarRoundClosedResend": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarSent": "Đã gửi. Ban khuyến học duyệt xong sẽ báo bạn.",
+  "@scholarSent": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarBoardSays": "Ban khuyến học nhắn: {note}",
+  "@scholarBoardSays": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarWhoHonoured": "Ai được khen",
+  "@scholarWhoHonoured": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarDetailLabel": "Chi tiết (môn, trường…)",
+  "@scholarDetailLabel": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarCertificatePhoto": "Ảnh giấy khen",
+  "@scholarCertificatePhoto": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarNoCertificate": "Chưa có ảnh giấy khen",
+  "@scholarNoCertificate": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarHasCertificate": "Có ảnh giấy khen",
+  "@scholarHasCertificate": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarAddToBoard": "Ghi vào Bảng vàng",
+  "@scholarAddToBoard": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarEditOnBoard": "Sửa trên Bảng vàng",
+  "@scholarEditOnBoard": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarOpenRound": "Mở đợt khuyến học",
+  "@scholarOpenRound": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarDeadline": "Hạn nộp",
+  "@scholarDeadline": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarAwardDay": "Ngày trao thưởng",
+  "@scholarAwardDay": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarPayFromFund": "Chi từ quỹ",
+  "@scholarPayFromFund": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarNoFund": "Không gắn quỹ",
+  "@scholarNoFund": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarRoundEnded": "Đã kết thúc đợt",
+  "@scholarRoundEnded": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarRates": "Mức thưởng",
+  "@scholarRates": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarOtherHint": "\"Khác\": ban khuyến học quyết khi duyệt.",
+  "@scholarOtherHint": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarNoOneOnBoard": "Đợt này chưa có ai trên Bảng vàng.",
+  "@scholarNoOneOnBoard": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarUnknownBranch": "Chưa rõ chi",
+  "@scholarUnknownBranch": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarPdfTitle": "Vinh danh khuyến học {year}",
+  "@scholarPdfTitle": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarPdfHeading": "DANH SÁCH VINH DANH KHUYẾN HỌC",
+  "@scholarPdfHeading": {
+    "description": "Study awards (Khuyến học) screens"
+  },
+  "scholarPdfYear": "Năm học {year}",
+  "@scholarPdfYear": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarPdfTotal": "{count, plural, other{Tổng {count} cháu · tổng thưởng {amount}}}",
+  "@scholarPdfTotal": {
+    "description": "Study awards (Khuyến học) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
   }
 }
