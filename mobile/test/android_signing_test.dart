@@ -13,7 +13,10 @@ void main() {
     // Kiểu cũ: thiếu key.properties thì tự rơi về khoá dev.
     expect(gradle, isNot(contains('else "dev"')));
     expect(gradle, contains('System.getenv("GIAKY_DEV_SIGNING") == "1"'));
-    expect(gradle, contains('allowDevRelease -> signingConfigs.getByName("dev")'));
+    expect(
+      gradle,
+      contains('allowDevRelease && hasDevKey -> signingConfigs.getByName("dev")'),
+    );
     expect(gradle, contains('else -> null'));
   });
 
@@ -30,5 +33,20 @@ void main() {
 
   test('workflow build APK cài thử bật khoá dev một cách rõ ràng', () {
     expect(workflow, contains("GIAKY_DEV_SIGNING: '1'"));
+  });
+
+  test('khoá ký bản cài thử không nằm trong repo', () {
+    // Khoá cũ và mật khẩu của nó đã bỏ; khoá mới lấy từ máy hoặc Secrets.
+    expect(File('android/app/familyhub-dev.jks').existsSync(), isFalse);
+    expect(gradle, isNot(contains('familyhub-dev')));
+    expect(gradle, contains('rootProject.file("dev-key.properties")'));
+    expect(gradle, contains('GIAKY_TEST_KEYSTORE_FILE'));
+    expect(gradle, contains('allowDevRelease && !hasDevKey'));
+    expect(workflow, contains('secrets.GIAKY_TEST_KEYSTORE_BASE64'));
+    expect(workflow, contains('secrets.GIAKY_TEST_STORE_PASSWORD'));
+    expect(workflow, isNot(contains('familyhub-dev')));
+    final gitignore = File('../.gitignore').readAsStringSync();
+    expect(gitignore, contains('mobile/android/dev-key.properties'));
+    expect(gitignore, contains('mobile/android/*.jks'));
   });
 }

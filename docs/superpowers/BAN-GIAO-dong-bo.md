@@ -145,7 +145,7 @@ Flutter và Android SDK của phiên trước nằm trong thư mục tạm, nên
   Gửi file `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. Không gửi bản gộp (94 MB).
 - Firebase:
   - project `gia-ky`, gói `com.giaky.familyhub`;
-  - khoá ký thử `mobile/android/app/familyhub-dev.jks`, mật khẩu `familyhub-dev`, alias `familyhub`.
+  - khoá ký thử không nằm trong repo: trên máy đọc từ `mobile/android/dev-key.properties`, trên GitHub lấy từ Secrets (`docs/doi-khoa-ky-thu.md`).
 
 ## 5. Sổ theo dõi phần 1.5 (chép vào `progress.md`)
 

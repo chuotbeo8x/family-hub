@@ -7,7 +7,7 @@ Tài liệu gom mọi thứ cần cho lần phát hành đầu tiên trên Googl
 - **Bỏ các quyền Google Play hạn chế.** Đã bỏ `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM` và `USE_FULL_SCREEN_INTENT`.
   - Nhắc lịch vẫn chạy như cũ, vì app vốn dùng chế độ nhắc không chính xác tuyệt đối (inexact).
   - SOS của người nhà vẫn hiện thông báo ưu tiên cao nhất, có chuông và rung. Chỉ khác là không còn bật sáng cả màn hình khi máy đang khoá.
-- **Khoá ký.** App đọc khoá upload từ `mobile/android/key.properties`. Chưa có file này thì build release (APK hay AAB) dừng với lỗi rõ ràng, không còn tự ký bằng khoá dev. Chỉ cần bản cài thử ký khoá dev thì chạy với biến `GIAKY_DEV_SIGNING=1` (workflow **Build Android APK** đã bật sẵn), ví dụ `GIAKY_DEV_SIGNING=1 flutter build apk --release`. Trên Windows PowerShell: `$env:GIAKY_DEV_SIGNING="1"; flutter build apk --release`.
+- **Khoá ký.** App đọc khoá upload từ `mobile/android/key.properties`. Chưa có file này thì build release (APK hay AAB) dừng với lỗi rõ ràng, không còn tự ký bằng khoá dev. Chỉ cần bản cài thử ký khoá dev thì chạy với biến `GIAKY_DEV_SIGNING=1` (workflow **Build Android APK** đã bật sẵn); khoá dev không nằm trong repo, cách tạo ở `docs/doi-khoa-ky-thu.md`, ví dụ `GIAKY_DEV_SIGNING=1 flutter build apk --release`. Trên Windows PowerShell: `$env:GIAKY_DEV_SIGNING="1"; flutter build apk --release`.
 - **Build bản AAB:** đã build thử thành công.
 - **Crashlytics:** đã gắn sẵn. Bản release tự gửi lỗi văng app về Firebase Console, mục **Crashlytics**.
 

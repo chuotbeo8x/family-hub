@@ -48,6 +48,7 @@ flutter test
 
 # Bản release cần khoá upload ở android/key.properties (docs/phat-hanh-google-play.md).
 # Chỉ cần APK cài thử ký khoá dev thì đặt trước: export GIAKY_DEV_SIGNING=1
+# (khoá dev ở android/dev-key.properties, xem docs/doi-khoa-ky-thu.md)
 # APK nhẹ cho Android, mỗi file cho một loại chip (~20–33 MB thay vì bản gộp)
 flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols
 # Bản riêng cho điện thoại Android 64-bit phổ thông (arm64-v8a)

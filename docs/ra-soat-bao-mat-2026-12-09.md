@@ -64,6 +64,8 @@ Vài chỗ nên làm thêm, cần người dùng quyết.
 - **B-007 — PHẦN CODE ĐÃ SỬA (11/12/2026):** bản release không còn tự dùng khoá dev khi thiếu
   `key.properties`: build dừng với lỗi rõ ràng, trừ khi bật `GIAKY_DEV_SIGNING=1` cho bản cài thử
   (workflow Build Android APK bật sẵn). Phần còn lại là việc của chủ dự án: tạo khoá upload.
+  Ngày 12/12/2026 khoá dev cũ đã bỏ khỏi repo; khoá cài thử mới chỉ ở máy chủ dự án và GitHub
+  Secrets (`docs/doi-khoa-ky-thu.md`). Chủ dự án tạo khoá mới, thêm SHA-1 vào Firebase rồi xoá SHA-1 cũ.
   Mô tả cũ: khoá ký APK bản dev (`mobile/android/app/familyhub-dev.jks`, mật khẩu trong
   `build.gradle.kts`) nằm trong repo, và bản release tự dùng khoá này khi thiếu `key.properties`.
   Repo đang riêng tư nên chấp nhận được. Bản lên Google Play phải ký bằng khoá upload riêng
