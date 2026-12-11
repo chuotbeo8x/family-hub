@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/services/platform_file_share.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -17,7 +18,7 @@ Future<void> exportGenealogyToExcel(BuildContext context, GenealogyState state) 
     bytes: Uint8List.fromList(utf8.encode(csv)),
     fileName: 'gia_pha.csv',
     mimeType: 'text/csv',
-    subject: 'Gia phả (mở bằng Excel)',
+    subject: context.l10n.genealogyExportSubject,
   );
 }
 
@@ -28,50 +29,51 @@ void openGenealogyImport(BuildContext context, GenealogyState state) {
   GenealogyImportResult? preview;
   openFullScreenForm(
     context: context,
-    title: 'Nhập từ Excel',
-    saveLabel: 'Thêm vào cây',
+    title: context.l10n.genealogyImportTitle,
+    saveLabel: context.l10n.genealogyImportSave,
     accentColor: AppTheme.primaryAmber,
     onSave: (pageCtx, _) {
       if (ctrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Dán bảng vào ô trước.');
+        showHubSnackBar(pageCtx, context.l10n.genealogyImportPasteFirst);
         return false;
       }
       final r = importGenealogyTable(state, ctrl.text);
       showHubSnackBar(
         pageCtx,
-        'Đã thêm ${r.added} người${r.skipped > 0 ? ', bỏ qua ${r.skipped} người đã có' : ''}'
-        '${r.problems.isNotEmpty ? '. ${r.problems.length} dòng chưa thêm được.' : '.'}',
+        [
+          context.l10n.genealogyImportAdded(r.added),
+          if (r.skipped > 0) context.l10n.genealogyImportSkipped(r.skipped),
+          if (r.problems.isNotEmpty) context.l10n.genealogyImportProblems(r.problems.length),
+        ].join(' '),
       );
       return r.added > 0 || r.problems.isEmpty;
     },
     builder: (ctx, setForm) => [
       HubFormSection(
-        title: 'Cách làm',
+        title: context.l10n.genealogyImportHowTo,
         children: [
           Text(
-            '1. Bấm "Chép mẫu" rồi dán vào Excel hoặc Google Sheets để có đủ cột.\n'
-            '2. Điền mỗi người một dòng. "Mã" là số tự đặt (1, 2, 3…); "Mã cha" ghi mã hoặc họ tên người cha.\n'
-            '3. Chọn cả bảng (cả dòng tiêu đề), chép, rồi dán vào ô dưới.',
+            context.l10n.genealogyImportSteps,
             style: HubText.bodySmall(ctx),
           ),
           HubGap.sm,
           OutlinedButton.icon(
             icon: const Icon(Icons.copy_rounded, size: 18),
-            label: hubButtonLabel('Chép mẫu'),
+            label: hubButtonLabel(context.l10n.genealogyImportCopyTemplate),
             onPressed: () async {
               await Clipboard.setData(ClipboardData(
                 text: '${genealogyTableColumns.join('\t')}\n'
                     '1\tNguyễn Văn A\tNam\t1\tChi 1\t\t\t\t1920\t1990\t15/3\t\t\n'
                     '2\tNguyễn Văn B\tNam\t2\tChi 1\t1\t\t1\t1950\t\t\t\t\n',
               ));
-              if (ctx.mounted) showHubSnackBar(ctx, 'Đã chép mẫu, dán vào Excel.');
+              if (ctx.mounted) showHubSnackBar(ctx, context.l10n.genealogyImportTemplateCopied);
             },
           ),
         ],
       ),
       HubGap.md,
       HubFormSection(
-        title: 'Dán bảng',
+        title: context.l10n.genealogyImportPasteSection,
         children: [
           TextField(
             controller: ctrl,
@@ -81,13 +83,15 @@ void openGenealogyImport(BuildContext context, GenealogyState state) {
             onChanged: (_) => setForm(() {
               preview = ctrl.text.trim().isEmpty ? null : importGenealogyTable(state, ctrl.text, dryRun: true);
             }),
-            decoration: const InputDecoration(labelText: 'Dán ở đây', alignLabelWithHint: true),
+            decoration: InputDecoration(labelText: context.l10n.genealogyImportPasteHere, alignLabelWithHint: true),
           ),
           if (preview != null) ...[
             HubGap.sm,
             Text(
-              'Sẽ thêm ${preview!.added} người'
-              '${preview!.skipped > 0 ? ', bỏ qua ${preview!.skipped} người đã có' : ''}.',
+              [
+                context.l10n.genealogyImportWillAdd(preview!.added),
+                if (preview!.skipped > 0) context.l10n.genealogyImportSkipped(preview!.skipped),
+              ].join(' '),
               style: HubText.bodySmall(ctx).copyWith(fontWeight: FontWeight.w700),
             ),
             for (final pr in preview!.problems.take(5))
@@ -113,8 +117,8 @@ void showTreeHistory(BuildContext context, GenealogyState state) {
     context,
     icon: Icons.history_rounded,
     accent: AppTheme.primaryAmber,
-    title: 'Lịch sử sửa gia phả',
-    subtitle: list.isEmpty ? 'Chưa có thay đổi nào.' : '${state.history.length} thay đổi',
+    title: context.l10n.genealogyTreeHistoryTitle,
+    subtitle: list.isEmpty ? context.l10n.genealogyNoChanges : context.l10n.genealogyChangeCount(state.history.length),
     lines: [
       for (final e in list)
         HubDetailLine(
@@ -167,8 +171,8 @@ void showPersonHistory(
     context,
     icon: Icons.history_rounded,
     accent: AppTheme.primaryAmber,
-    title: 'Lịch sử sửa',
-    subtitle: '$personName · $total thay đổi',
+    title: context.l10n.genealogyPersonHistoryTitle,
+    subtitle: '$personName · ${context.l10n.genealogyChangeCount(total)}',
     lines: [
       for (final g in groups)
         HubDetailLine(
@@ -177,7 +181,7 @@ void showPersonHistory(
               : (g.last.action == 'add'
                   ? Icons.person_add_alt_outlined
                   : Icons.edit_outlined),
-          '${_editLabel(g.last)}${g.count > 1 ? ' · ${g.count} lần' : ''}',
+          '${_editLabel(g.last)}${g.count > 1 ? ' · ${context.l10n.genealogyTimes(g.count)}' : ''}',
           [
             if (g.last.byName.isNotEmpty) g.last.byName,
             _when(g.last.atIso),
@@ -217,7 +221,7 @@ class PersonHistoryRow extends StatelessWidget {
             const SizedBox(width: HubSpacing.xs),
             Expanded(
               child: Text(
-                'Sửa lần cuối ${_when(last.atIso)}'
+                '${context.l10n.genealogyLastEdited(_when(last.atIso))}'
                 '${last.byName.isNotEmpty ? ' · ${last.byName}' : ''}',
                 maxLines: 1,
                 softWrap: false,
@@ -227,7 +231,7 @@ class PersonHistoryRow extends StatelessWidget {
             ),
             const SizedBox(width: HubSpacing.xs),
             Text(
-              'Lịch sử (${all.length})',
+              context.l10n.genealogyHistoryCount(all.length),
               maxLines: 1,
               softWrap: false,
               style: TextStyle(

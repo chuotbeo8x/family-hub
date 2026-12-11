@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/kinship_resolver.dart';
@@ -80,8 +81,8 @@ class _KinshipLookupScreenState extends State<KinshipLookupScreen> {
         HubSelectOption<String>(
           value: m.id,
           label: m.name,
-          subtitle: 'Đời ${m.generation}${m.branch.isEmpty ? '' : ' · ${m.branch}'}',
-          group: 'Đời ${m.generation}',
+          subtitle: '${context.l10n.commonGeneration(m.generation)}${m.branch.isEmpty ? '' : ' · ${m.branch}'}',
+          group: context.l10n.commonGeneration(m.generation),
           icon: Icons.person_outline_rounded,
         ),
     ];
@@ -93,35 +94,35 @@ class _KinshipLookupScreenState extends State<KinshipLookupScreen> {
 
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
-      appBar: AppBar(title: const Text('Tra cứu xưng hô')),
+      appBar: AppBar(title: Text(context.l10n.genealogyKinshipTitle)),
       body: ListView(
         physics: AppTheme.scrollPhysics,
         padding: const EdgeInsets.fromLTRB(
             HubSpacing.md, HubSpacing.xs, HubSpacing.md, HubSpacing.xl),
         children: [
           HubSelectField<String>(
-            label: 'Người thứ nhất',
-            sheetTitle: 'Chọn người thứ nhất',
+            label: context.l10n.genealogyKinshipFirst,
+            sheetTitle: context.l10n.genealogyKinshipChooseFirst,
             value: _a,
             options: options,
             enableSearch: true,
-            searchHint: 'Tìm tên',
+            searchHint: context.l10n.commonSearchName,
             onChanged: (v) => setState(() => _a = v),
           ),
           HubGap.sm,
           HubSelectField<String>(
-            label: 'Người thứ hai',
-            sheetTitle: 'Chọn người thứ hai',
+            label: context.l10n.genealogyKinshipSecond,
+            sheetTitle: context.l10n.genealogyKinshipChooseSecond,
             value: _b,
             options: options,
             enableSearch: true,
-            searchHint: 'Tìm tên',
+            searchHint: context.l10n.commonSearchName,
             onChanged: (v) => setState(() => _b = v),
           ),
           HubGap.md,
           if (!ready)
             Text(
-              'Chọn hai người khác nhau trên gia phả.',
+              context.l10n.genealogyKinshipPickTwo,
               style: HubText.bodySmall(context)
                   .copyWith(color: AppTheme.muted(context)),
             )
@@ -135,7 +136,7 @@ class _KinshipLookupScreenState extends State<KinshipLookupScreen> {
                   TextSpan(
                     style: HubText.title(context),
                     children: [
-                      TextSpan(text: '${from.name} gọi ${to.name} là '),
+                      TextSpan(text: context.l10n.genealogyKinshipCalls(from.name, to.name)),
                       TextSpan(
                         text: kinshipCall(state, from.id, to.id).toLowerCase(),
                         style: TextStyle(
@@ -150,12 +151,11 @@ class _KinshipLookupScreenState extends State<KinshipLookupScreen> {
               HubGap.xs,
             ],
             HubGap.sm,
-            Text('Đường nối', style: HubText.heading(context)),
+            Text(context.l10n.genealogyKinshipPath, style: HubText.heading(context)),
             HubGap.xs,
             if (path == null)
               Text(
-                'Hai người không cùng dòng máu trên cây; có thể là họ hàng '
-                'bên vợ hoặc bên chồng.',
+                context.l10n.genealogyKinshipNoBlood,
                 style: HubText.bodySmall(context)
                     .copyWith(color: AppTheme.muted(context)),
               )
@@ -217,8 +217,8 @@ class _PathView extends StatelessWidget {
                                   .copyWith(fontWeight: FontWeight.w600)),
                           Text(
                             steps[i].id == path.ancestor.id
-                                ? 'Tổ chung gần nhất · Đời ${steps[i].generation}'
-                                : 'Đời ${steps[i].generation}',
+                                ? context.l10n.genealogyKinshipNearestAncestor(steps[i].generation)
+                                : context.l10n.commonGeneration(steps[i].generation),
                             style: HubText.caption(context),
                           ),
                         ],

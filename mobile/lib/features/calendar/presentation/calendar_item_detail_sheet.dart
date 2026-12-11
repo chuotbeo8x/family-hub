@@ -176,7 +176,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                   child: Text(customEv.place,
                       style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.ink(context))),
                 ),
-                Text(context.l10n.calendarDirections,
+                Text(context.l10n.commonDirections,
                     style: const TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w700, color: AppTheme.primaryEmerald)),
               ],
             ),

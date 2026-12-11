@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -20,19 +21,21 @@ Future<void> openTombJourney(BuildContext context) {
 }
 
 /// Graves grouped by cemetery ("Chưa ghi nơi an nghỉ" last).
-Map<String, List<ClanMember>> tombGroups(Iterable<ClanMember> members) {
+Map<String, List<ClanMember>> tombGroups(Iterable<ClanMember> members,
+    [AppLocalizations? l10n]) {
+  final noPlace = (l10n ?? appL10n).genealogyNoBurialPlace;
   final out = <String, List<ClanMember>>{};
   for (final m in members) {
     if (m.isAlive || !m.hasBurialInfo) continue;
     final place = m.burialPlace.trim().isEmpty
-        ? 'Chưa ghi nơi an nghỉ'
+        ? noPlace
         : m.burialPlace.trim();
     out.putIfAbsent(place, () => []).add(m);
   }
   final keys = out.keys.toList()
     ..sort((a, b) {
-      if (a == 'Chưa ghi nơi an nghỉ') return 1;
-      if (b == 'Chưa ghi nơi an nghỉ') return -1;
+      if (a == noPlace) return 1;
+      if (b == noPlace) return -1;
       return a.compareTo(b);
     });
   return {for (final k in keys) k: out[k]!..sort((a, b) => a.generation.compareTo(b.generation))};
@@ -75,19 +78,19 @@ class _TombJourneyScreenState extends State<TombJourneyScreen> {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
-    final groups = tombGroups(state.genealogy.members);
+    final groups = tombGroups(state.genealogy.members, context.l10n);
     final all = groups.values.expand((e) => e).toList();
     final route = tombRouteUrl(all);
     final accent = AppTheme.primaryAmber;
 
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
-      appBar: AppBar(title: const Text('Hành trình tảo mộ')),
+      appBar: AppBar(title: Text(context.l10n.genealogyTombTitle)),
       body: all.isEmpty
-          ? const HubEmptyState(
+          ? HubEmptyState(
               icon: Icons.place_outlined,
-              title: 'Chưa có mộ phần nào',
-              subtitle: 'Ghi nơi an nghỉ trong hồ sơ người đã khuất trên gia phả.',
+              title: context.l10n.genealogyTombEmpty,
+              subtitle: context.l10n.genealogyTombEmptyHint,
             )
           : ListView(
               physics: AppTheme.scrollPhysics,
@@ -105,11 +108,11 @@ class _TombJourneyScreenState extends State<TombJourneyScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Đã viếng ${_visited.length}/${all.length}',
+                              context.l10n.genealogyTombVisited(_visited.length, all.length),
                               style: HubText.heading(context),
                             ),
                             Text(
-                              '${groups.length} khu · ${all.where((g) => g.hasBurialCoords).length} mộ có vị trí',
+                              context.l10n.genealogyTombSummary(groups.length, all.where((g) => g.hasBurialCoords).length),
                               style: HubText.caption(context),
                             ),
                           ],
@@ -118,7 +121,7 @@ class _TombJourneyScreenState extends State<TombJourneyScreen> {
                       if (route != null)
                         FilledButton.icon(
                           icon: const Icon(Icons.route_rounded, size: 18),
-                          label: const Text('Đi lần lượt'),
+                          label: Text(context.l10n.genealogyTombRoute),
                           onPressed: () => launchUrl(Uri.parse(route),
                               mode: LaunchMode.externalApplication),
                         ),
@@ -169,7 +172,7 @@ class _GraveRow extends StatelessWidget {
       iconColor: visited ? HubColors.success(context).fg : AppTheme.primaryAmber,
       title: '${g.relation.isEmpty ? '' : '${g.relation} · '}${g.name}',
       subtitle: [
-        if (g.deathAnniversaryLunar != null) 'Giỗ ${g.deathAnniversaryLunar}',
+        if (g.deathAnniversaryLunar != null) context.l10n.commonAnniversaryShort(g.deathAnniversaryLunar!),
         if (g.burialNote.isNotEmpty) g.burialNote,
       ].join(' · '),
       meta: [
@@ -178,7 +181,7 @@ class _GraveRow extends StatelessWidget {
       ].join(' · '),
       onTap: () => _showGraveSheet(context, g),
       trailing: IconButton(
-        tooltip: 'Chỉ đường',
+        tooltip: context.l10n.commonDirections,
         icon: const Icon(Icons.directions_rounded),
         onPressed: () => NativeActionsService.openGoogleMapsNavigation(
           lat: g.burialLat,
@@ -213,7 +216,7 @@ class _GraveRow extends StatelessWidget {
               HubGap.sm,
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Đã viếng lần này'),
+                title: Text(context.l10n.genealogyTombVisitedNow),
                 value: visited,
                 onChanged: (_) {
                   onToggleVisited();
@@ -221,7 +224,7 @@ class _GraveRow extends StatelessWidget {
                 },
               ),
               HubChoiceChips<String>(
-                label: 'Tình trạng mộ',
+                label: context.l10n.genealogyGraveStatus,
                 value: status,
                 options: [
                   for (final e in graveStatusLabels.entries)
@@ -233,7 +236,7 @@ class _GraveRow extends StatelessWidget {
               TextField(
                 controller: noteCtrl,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(labelText: 'Ghi chú tu sửa'),
+                decoration: InputDecoration(labelText: context.l10n.genealogyGraveRepairNote),
               ),
               HubGap.md,
               FilledButton(
@@ -246,7 +249,7 @@ class _GraveRow extends StatelessWidget {
                   ));
                   Navigator.pop(ctx);
                 },
-                child: const Text('Lưu'),
+                child: Text(context.l10n.commonSave),
               ),
             ],
           ),
