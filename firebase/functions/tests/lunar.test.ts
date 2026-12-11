@@ -1,12 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import {
+  anniversaryOccurrences,
   daysUntilLunarAnniversary,
+  deathAnniversaryDate,
+  jdFromDate,
   lunarToSolar,
   lunarToSolarSafe,
+  nextAnniversaryOccurrences,
+  parseAnniversaryCustom,
   parseVnDate,
   solarToLunar,
   toVnDateComponents,
+  type AnniversaryLeapRule,
+  type AnniversaryObserve,
   type LunarDateParts,
 } from '../src/lunar';
 
@@ -222,6 +229,91 @@ describe('bộ ví dụ chung với app (test-fixtures/lunar_anniversary_cases.j
   });
 });
 
+interface SharedOccurrence {
+  kind: string;
+  solar: string;
+  lunarYear: number;
+  notes: string[];
+}
+
+interface SharedCustomCase {
+  lunarDay: number;
+  lunarMonth: number;
+  leap: boolean;
+  lunarYear?: number;
+  ref?: string;
+  leapRule: AnniversaryLeapRule;
+  observe: AnniversaryObserve;
+  occurrences: SharedOccurrence[];
+}
+
+const fmtSolar = (s: { day: number; month: number; year: number }) =>
+  `${String(s.day).padStart(2, '0')}/${String(s.month).padStart(2, '0')}/${s.year}`;
+
+describe('nếp giỗ của họ: bộ ví dụ chung với app (DEC-036)', () => {
+  const shared = JSON.parse(
+    readFileSync(
+      new URL('../../../test-fixtures/lunar_anniversary_cases.json', import.meta.url),
+      'utf8',
+    ),
+  ) as { custom: SharedCustomCase[]; next: SharedCustomCase[] };
+  const asShared = (o: ReturnType<typeof anniversaryOccurrences>) =>
+    o.map((x) => ({
+      kind: x.kind,
+      solar: fmtSolar(x.solar),
+      lunarYear: x.lunarYear,
+      notes: x.notes,
+    }));
+
+  test('các ngày cúng theo năm âm khớp với app', () => {
+    expect(shared.custom.length).toBeGreaterThan(0);
+    for (const c of shared.custom) {
+      const got = anniversaryOccurrences(
+        c.lunarDay,
+        c.lunarMonth,
+        c.leap,
+        c.lunarYear!,
+        { leapRule: c.leapRule, observe: c.observe },
+      );
+      expect(asShared(got), JSON.stringify(c)).toEqual(c.occurrences);
+    }
+  });
+
+  test('lần giỗ kế tiếp từ một ngày khớp với app', () => {
+    expect(shared.next.length).toBeGreaterThan(0);
+    for (const c of shared.next) {
+      const [day, month, year] = c.ref!.split('/').map(Number);
+      const got = nextAnniversaryOccurrences(
+        c.lunarDay,
+        c.lunarMonth,
+        c.leap,
+        { day, month, year },
+        { leapRule: c.leapRule, observe: c.observe },
+      );
+      expect(asShared(got), JSON.stringify(c)).toEqual(c.occurrences);
+    }
+  });
+
+  test('đọc nếp từ cài đặt: thiếu hoặc lạ thì dùng mặc định', () => {
+    expect(parseAnniversaryCustom({})).toEqual({
+      leapRule: 'regular',
+      observe: 'exact',
+    });
+    expect(
+      parseAnniversaryCustom({
+        anniversaryLeapRule: 'leap',
+        anniversaryObserve: 'both',
+      }),
+    ).toEqual({ leapRule: 'leap', observe: 'both' });
+    expect(
+      parseAnniversaryCustom({
+        anniversaryLeapRule: 'sau',
+        anniversaryObserve: 'dayAfter',
+      }),
+    ).toEqual({ leapRule: 'regular', observe: 'exact' });
+  });
+});
+
 describe('giỗ không bao giờ rơi sau ngày mất', () => {
   // Phong tục: giỗ làm đúng ngày hoặc sớm hơn, không ai làm sau ngày giỗ.
   // Quét mọi tháng của các năm 1950–2100: ngày tính ra phải cùng tháng âm,
@@ -244,6 +336,48 @@ describe('giỗ không bao giờ rơi sau ngày mất', () => {
               problems.push(
                 `${day}/${month}${isLeap ? ' nhuận' : ''}/${year} → ${back.day}/${back.month}${back.isLeap ? ' nhuận' : ''}/${back.year}`,
               );
+            }
+          }
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  test('quét 1950–2100 với mọi nếp giỗ: không ngày cúng nào sau ngày mất', () => {
+    const problems: string[] = [];
+    const rules: AnniversaryLeapRule[] = ['regular', 'leap'];
+    const observes: AnniversaryObserve[] = ['exact', 'dayBefore', 'both'];
+    for (let year = 1950; year <= 2100; year++) {
+      for (let month = 1; month <= 12; month++) {
+        for (const day of [1, 15, 29, 30]) {
+          for (const isLeap of [false, true]) {
+            for (const leapRule of rules) {
+              const main = deathAnniversaryDate(day, month, isLeap, year, leapRule);
+              const back = solarToLunar(main.solar.day, main.solar.month, main.solar.year);
+              const mainJd = jdFromDate(main.solar.day, main.solar.month, main.solar.year);
+              const mainOk =
+                back.year === year &&
+                back.month === month &&
+                (back.day === day || (day === 30 && back.day === 29)) &&
+                (!back.isLeap || (isLeap && leapRule === 'leap'));
+              if (!mainOk) {
+                problems.push(`${day}/${month}${isLeap ? 'n' : ''}/${year} ${leapRule}`);
+              }
+              for (const observe of observes) {
+                for (const o of anniversaryOccurrences(day, month, isLeap, year, {
+                  leapRule,
+                  observe,
+                })) {
+                  const jd = jdFromDate(o.solar.day, o.solar.month, o.solar.year);
+                  const want = o.kind === 'tienThuong' ? mainJd - 1 : mainJd;
+                  if (jd !== want) {
+                    problems.push(
+                      `${day}/${month}${isLeap ? 'n' : ''}/${year} ${leapRule} ${observe} ${o.kind}`,
+                    );
+                  }
+                }
+              }
             }
           }
         }

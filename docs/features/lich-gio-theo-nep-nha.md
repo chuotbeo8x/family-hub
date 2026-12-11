@@ -1,6 +1,6 @@
 # Đặc tả: Lịch giỗ theo nếp từng nhà
 
-- Trạng thái: **chờ duyệt**
+- Trạng thái: **đã duyệt** (11/12/2026), đang làm
 - Ngày: 11/12/2026
 - Hướng đã chọn: **bản nhỏ** (DEC-036). Tài liệu tìm hiểu: Claude Doc "Gia Ký: tìm hiểu lịch giỗ theo nếp từng nhà".
 - Công sức: **Nhỏ**
@@ -15,7 +15,7 @@ Người lo việc giỗ trong nhà hoặc trong họ muốn cài một lần c�
 
 **Có:**
 - Đổi mặc định: người mất vào tháng nhuận thì giỗ hằng năm ở **tháng chính**, kể cả năm lại nhuận đúng tháng ấy.
-- Hai lựa chọn "nếp nhà" cho mỗi nhà và mỗi họ:
+- Hai lựa chọn "nếp giỗ" cho mỗi họ (ngày mất và giỗ chỉ nằm trong gia phả của họ, nên Gia đình không có mục này):
   1. **Người mất tháng nhuận:** luôn giỗ tháng chính (mặc định), hoặc giỗ tháng nhuận khi năm đó có nhuận đúng tháng ấy.
   2. **Nhà cúng giỗ:** đúng ngày mất (mặc định), trước một ngày, hoặc cả hai ngày (tiên thường hôm trước, chánh kỵ hôm sau).
 - Ngày 30 mà năm đó tháng thiếu: giữ cách lùi về ngày 29 như hiện nay.

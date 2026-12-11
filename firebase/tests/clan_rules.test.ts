@@ -933,6 +933,46 @@ describe('Thành viên họ, Chỉ xem (viewer) và tự sửa tên / hồ sơ',
   });
 });
 
+describe('Nếp giỗ của họ (DEC-036)', () => {
+  it('Ban lễ nghi chỉ đổi được nếp giỗ trong cài đặt họ, không đổi gì khác', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'clans/C1/spaceSettings/flat'), {
+        name: 'Họ Nguyễn',
+        anniversaryRemindDaysBefore: 3,
+        anniversaryLeapRule: 'regular',
+        anniversaryObserve: 'exact',
+      });
+    });
+    const ref = (uid: string) => doc(db(uid), 'clans/C1/spaceSettings/flat');
+    await assertSucceeds(
+      updateDoc(ref('rites'), {
+        anniversaryLeapRule: 'leap',
+        anniversaryObserve: 'both',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(ref('rites'), { name: 'Hack', ...stamp() }),
+    );
+    await assertFails(
+      updateDoc(ref('rites'), {
+        anniversaryObserve: 'exact',
+        anniversaryRemindDaysBefore: 7,
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(ref('member'), { anniversaryObserve: 'exact', ...stamp() }),
+    );
+    await assertFails(
+      updateDoc(ref('viewer'), { anniversaryObserve: 'exact', ...stamp() }),
+    );
+    await assertSucceeds(
+      updateDoc(ref('admin'), { anniversaryObserve: 'dayBefore', ...stamp() }),
+    );
+  });
+});
+
 describe('Biên tập chi (manager) và Thư ký gia phả (secretary)', () => {
   it('biên tập chi chỉ ghi/xoá clanPersons thuộc chi mình, không chuyển chi', async () => {
     const m = db('mgr2');
