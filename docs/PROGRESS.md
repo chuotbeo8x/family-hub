@@ -17,6 +17,8 @@
 
 ## Đã xong
 
+- 11/12/2026 — Đổi sang nhà khác phản hồi ngay: bấm một nhà trong bộ chọn Không gian là hiện liền hộp "Đang chuyển sang …" (`lib/app/space_switch_progress.dart`), chặn bấm thêm trong lúc app hỏi máy chủ và tải dữ liệu nhà đó, xong thì tự đóng, lỗi vẫn báo như cũ. Bớt thời gian chờ: `switchFamily` hỏi tài liệu thành viên, tài liệu tài khoản và gửi phần còn chờ cùng lúc, bỏ lần ghi tài khoản khi không có gì đổi; `findAllFamilies` hỏi mọi nhà cùng lúc thay vì lần lượt. Đổi Cá nhân/Gia đình/Họ trên máy vốn không hỏi máy chủ nên không đổi. Không cần deploy. Test: `test/space_switch_progress_test.dart`.
+
 - 11/12/2026 — Sửa trang đăng nhập QR trên web: nội dung xếp từ trên xuống thay vì căn giữa màn hình, nên logo trắng luôn nằm trên dải xanh và thẻ đè lên mép dưới dải, kể cả trên màn hình cao. Test: `test/web_qr_login_test.dart` (ba cỡ màn hình).
 
 - 11/12/2026 — Đợt 5, tiếng Anh và giờ theo nơi ở (DEC-041, `docs/features/tieng-anh-mui-gio.md`). Cài đặt → Hiển thị có thêm "Ngôn ngữ": Tiếng Việt (mặc định), English, Theo máy; lưu trên từng máy (khoá `app_language`), đổi là app đổi ngay, kể cả chữ thông báo trên máy (`appL10n` theo lựa chọn) và ngôn ngữ gửi lên máy chủ cho thông báo đẩy. Nhắc có giờ trên máy kêu theo giờ nơi máy đang ở (`device_time_zone_io.dart` chọn múi giờ theo giờ lệch tháng 1 và tháng 7, ưu tiên giờ Việt Nam); mở app hoặc quay lại app mà múi giờ đã đổi thì đặt lại các nhắc (`syncAlarmTimeZone`). Ngày âm, ngày giỗ vẫn tính theo UTC+7 như cũ. Thẻ chi tiết ngày giỗ và ngày lễ trên Lịch có dòng "Ở Việt Nam là … ; chỗ bạn là …" khi máy không ở giờ Việt Nam (`vn_time.dart`). Kiểm tự động: tệp tiếng Anh không còn câu tiếng Việt ngoài danh sách tên riêng. Không cần deploy. Test: `test/app_language_test.dart`.

@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'app/space_switch_progress.dart';
 import 'core/auth/auth_service.dart';
 import 'core/auth/firebase_auth_service.dart';
 import 'core/cloud/app_update_policy.dart';

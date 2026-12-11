@@ -17104,6 +17104,15 @@
       }
     }
   },
+  "spaceSwitching": "Đang chuyển sang \"{name}\"…",
+  "@spaceSwitching": {
+    "description": "App shell: shown right after tapping another family while it loads",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "spaceSwitchFailed": "Chưa chuyển nhà được lúc này. {reason}",
   "@spaceSwitchFailed": {
     "description": "App shell",
