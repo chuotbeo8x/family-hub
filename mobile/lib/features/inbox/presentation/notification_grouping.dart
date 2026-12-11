@@ -146,7 +146,7 @@ extension NotificationActionShortLabel on NotificationActionType {
     return switch (this) {
       NotificationActionType.markMedicineTaken => t.commonMarkTaken,
       NotificationActionType.markBillPaid => t.notifActionPaid,
-      NotificationActionType.completeTask => t.notifActionDone,
+      NotificationActionType.completeTask => t.commonDone,
       NotificationActionType.openRsvp => t.notifActionRsvp,
       NotificationActionType.approveClaim => t.commonApprove,
       NotificationActionType.cancelBreakGlass => t.commonRevoke,

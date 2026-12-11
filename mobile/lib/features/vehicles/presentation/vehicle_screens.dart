@@ -8,6 +8,7 @@ import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/utils/hub_clock.dart';
 
 // Phương tiện: cars and motorbikes, petrol or electric. Each vehicle has a
@@ -18,6 +19,15 @@ import '../../../core/utils/hub_clock.dart';
 int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 String _km(int km) => FamilyHubState.formatKm(km);
 String _dmy(DateTime d) => FamilyHubState.formatDdMmYyyy(d);
+
+/// "At 12,000 km or 01/06/2027", or only one of the two.
+String _nextLine(AppLocalizations t, MaintenanceLog log) {
+  final km = log.nextKm > 0 ? _km(log.nextKm) : '';
+  if (km.isNotEmpty && log.nextDate.isNotEmpty) return t.vehicleNextAtKmOrDate(km, log.nextDate);
+  if (km.isNotEmpty) return t.vehicleNextAtKm(km);
+  if (log.nextDate.isNotEmpty) return t.commonDateLine(log.nextDate);
+  return '';
+}
 
 IconData vehicleIcon(VehicleRecord v) => switch (v.kind) {
       'ecar' => Icons.electric_car_rounded,
@@ -34,11 +44,11 @@ Color _dueColor(BuildContext context, int daysLeft, {int soon = 30}) => daysLeft
         ? HubColors.warning(context).fg
         : HubColors.success(context).fg;
 
-String _leftText(int daysLeft) => daysLeft < 0
-    ? 'Quá ${-daysLeft} ngày'
+String _leftText(AppLocalizations t, int daysLeft) => daysLeft < 0
+    ? t.commonDaysOverdue(-daysLeft)
     : daysLeft == 0
-        ? 'Hôm nay'
-        : 'Còn $daysLeft ngày';
+        ? t.commonToday
+        : t.commonDaysLeft(daysLeft);
 
 // ===========================================================================
 // LIST
@@ -77,7 +87,7 @@ class _VehiclesViewState extends State<VehiclesView> {
           floatingActionButton: showFab
               ? FloatingActionButton.extended(
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Thêm xe'),
+                  label: Text(context.l10n.vehicleAdd),
                   onPressed: () => showVehicleForm(context),
                 )
               : null,
@@ -96,7 +106,7 @@ class _VehiclesViewState extends State<VehiclesView> {
                     width: double.infinity,
                     child: FilledButton.icon(
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: hubButtonLabel('Thêm xe'),
+                      label: hubButtonLabel(listCtx.l10n.vehicleAdd),
                       onPressed: () => showVehicleForm(listCtx),
                     ),
                   ),
@@ -105,13 +115,13 @@ class _VehiclesViewState extends State<VehiclesView> {
                 VehicleDueSection(
                   onOpenVehicle: split ? (id) => setState(() => _selectedVehicleId = id) : null,
                 ),
-                SectionHeader(title: 'Phương tiện (${list.length})'),
+                SectionHeader(title: listCtx.l10n.vehicleListTitle(list.length)),
                 HubGap.xs,
                 if (list.isEmpty)
-                  const HubEmptyState(
+                  HubEmptyState(
                     icon: Icons.directions_car_outlined,
-                    title: 'Chưa có xe nào',
-                    subtitle: 'Thêm xe để được nhắc đăng kiểm, bảo hiểm, bảo dưỡng và tiền thuê pin.',
+                    title: listCtx.l10n.vehicleEmptyTitle,
+                    subtitle: listCtx.l10n.vehicleEmptyHint,
                   )
                 else
                   HubListGroup(children: [
@@ -125,7 +135,7 @@ class _VehiclesViewState extends State<VehiclesView> {
                           v.kindInfo.label,
                           if (v.odometerKm > 0) '${_km(v.odometerKm)} km',
                         ].join(' · '),
-                        meta: v.driver.isEmpty ? null : 'Người lái: ${v.driver}',
+                        meta: v.driver.isEmpty ? null : listCtx.l10n.vehicleDriverLine(v.driver),
                         highlight: split && selectedVehicle?.id == v.id
                             ? HubColors.accent(listCtx, AppTheme.accentSky)
                             : null,
@@ -147,9 +157,9 @@ class _VehiclesViewState extends State<VehiclesView> {
                     ? HubEmptyState(
                         icon: Icons.directions_car_outlined,
                         color: AppTheme.accentSky,
-                        title: 'Chưa có xe nào',
-                        subtitle: 'Thêm xe để được nhắc đăng kiểm, bảo hiểm, bảo dưỡng và tiền thuê pin.',
-                        actionLabel: 'Thêm xe',
+                        title: context.l10n.vehicleEmptyTitle,
+                        subtitle: context.l10n.vehicleEmptyHint,
+                        actionLabel: context.l10n.vehicleAdd,
                         onAction: () => showVehicleForm(context),
                       )
                     : VehicleDetailBody(
@@ -190,7 +200,7 @@ class VehicleDueSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionHeader(title: 'Sắp đến hạn (${services.length + dates.length})'),
+          SectionHeader(title: context.l10n.vehicleDueTitle(services.length + dates.length)),
           HubGap.xs,
           HubListGroup(children: [
             for (final d in dates)
@@ -208,7 +218,7 @@ class VehicleDueSection extends StatelessWidget {
                 iconColor: (d.kmLeft <= 0 || (d.daysLeft ?? 1) < 0)
                     ? HubColors.danger(context).fg
                     : HubColors.warning(context).fg,
-                title: '${d.log.kind}: ${d.vehicle.name}',
+                title: '${vehicleServiceLabel(d.log.kind, context.l10n)}: ${d.vehicle.name}',
                 subtitle: FamilyHubState.serviceDueText(d.log, d.kmLeft, d.daysLeft),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => handleOpen(d.vehicle.id),
@@ -249,7 +259,7 @@ class VehicleDetailScreen extends StatelessWidget {
         title: Text(v.name),
         actions: [
           IconButton(
-            tooltip: 'Sửa xe',
+            tooltip: context.l10n.vehicleEdit,
             icon: const Icon(Icons.edit_outlined),
             onPressed: () => showVehicleForm(context, existing: v),
           ),
@@ -257,7 +267,7 @@ class VehicleDetailScreen extends StatelessWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Ghi lại'),
+        label: Text(context.l10n.vehicleLogAction),
         onPressed: () => showVehicleLogForm(context, v),
       ),
       body: VehicleDetailBody(vehicleId: vehicleId),
@@ -294,8 +304,8 @@ class VehicleDetailBody extends StatelessWidget {
         icon: icon,
         iconColor: left == null ? AppTheme.muted(context) : _dueColor(context, left),
         title: label,
-        subtitle: d == null ? 'Chưa nhập' : raw,
-        meta: left == null ? null : _leftText(left),
+        subtitle: d == null ? context.l10n.vehicleNotSet : raw,
+        meta: left == null ? null : _leftText(context.l10n, left),
         trailing: action == null
             ? null
             : TextButton(onPressed: onAction, child: Text(action)),
@@ -341,12 +351,12 @@ class VehicleDetailBody extends StatelessWidget {
                   children: [
                     FilledButton.icon(
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: hubButtonLabel('Ghi lại'),
+                      label: hubButtonLabel(context.l10n.vehicleLogAction),
                       onPressed: () => showVehicleLogForm(context, v),
                     ),
                     OutlinedButton.icon(
                       icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: hubButtonLabel('Sửa xe'),
+                      label: hubButtonLabel(context.l10n.vehicleEdit),
                       onPressed: () => showVehicleForm(context, existing: v),
                     ),
                   ],
@@ -361,38 +371,38 @@ class VehicleDetailBody extends StatelessWidget {
             icon: vehicleIcon(v),
             iconColor: AppTheme.accentSky,
             title: [k.label, if (v.plate.isNotEmpty) v.plate].join(' · '),
-            subtitle: v.driver.isEmpty ? 'Chưa chọn người lái' : 'Người lái: ${v.driver}',
+            subtitle: v.driver.isEmpty ? context.l10n.vehicleNoDriver : context.l10n.vehicleDriverLine(v.driver),
           ),
           HubListRow(
             icon: Icons.speed_rounded,
             iconColor: AppTheme.accentIndigo,
-            title: v.odometerKm > 0 ? 'Đã đi ${_km(v.odometerKm)} km' : 'Chưa nhập số km',
+            title: v.odometerKm > 0 ? context.l10n.vehicleDriven(_km(v.odometerKm)) : context.l10n.vehicleNoOdometer,
             trailing: TextButton(
               onPressed: () => _editOdo(context, state, v),
-              child: const Text('Cập nhật'),
+              child: Text(context.l10n.vehicleUpdate),
             ),
           ),
           HubListRow(
             icon: Icons.payments_outlined,
             iconColor: AppTheme.primaryEmerald,
-            title: 'Chi phí năm ${today.year}',
-            subtitle: 'Bảo dưỡng, sửa chữa, đăng kiểm${k.electric ? ', sạc, thuê pin' : ''}',
-            meta: state.maskMoney('${formatVndDigits(yearCost)} đ'),
+            title: context.l10n.vehicleYearCost('${today.year}'),
+            subtitle: k.electric ? context.l10n.vehicleYearCostHintElectric : context.l10n.vehicleYearCostHint,
+            meta: state.maskMoney(formatVnd(yearCost)),
           ),
         ]),
         HubGap.md,
-        const SectionHeader(title: 'Hạn giấy tờ'),
+        SectionHeader(title: context.l10n.vehiclePapers),
         HubGap.xs,
         HubListGroup(children: [
           if (k.isCar)
-            dateRow('Đăng kiểm', v.inspectionDue, Icons.fact_check_outlined,
-                action: 'Đã đi', onAction: () => showInspectionForm(context, v)),
-          if (k.isCar) dateRow('Phí đường bộ', v.roadFeeDue, Icons.add_road_rounded),
-          dateRow('Bảo hiểm', v.insuranceDue, Icons.verified_user_outlined),
+            dateRow(context.l10n.vehicleInspection, v.inspectionDue, Icons.fact_check_outlined,
+                action: context.l10n.vehicleInspectionDoneAction, onAction: () => showInspectionForm(context, v)),
+          if (k.isCar) dateRow(context.l10n.vehicleRoadFee, v.roadFeeDue, Icons.add_road_rounded),
+          dateRow(context.l10n.vehicleInsurance, v.insuranceDue, Icons.verified_user_outlined),
         ]),
         if (k.electric) ...[
           HubGap.md,
-          const SectionHeader(title: 'Pin'),
+          SectionHeader(title: context.l10n.vehicleBattery),
           HubGap.xs,
           HubListGroup(children: [
             if (v.rentsBattery)
@@ -401,25 +411,27 @@ class VehicleDetailBody extends StatelessWidget {
                 iconColor: rentDue == null
                     ? AppTheme.muted(context)
                     : _dueColor(context, rentDue.difference(DateTime(today.year, today.month, today.day)).inDays, soon: 5),
-                title: 'Thuê pin ${state.maskMoney('${formatVndDigits(v.batteryRent)} đ')}/tháng',
-                subtitle: rentDue == null ? '' : 'Hạn đóng ${_dmy(rentDue)} (ngày ${v.batteryRentDay} hằng tháng)',
+                title: context.l10n.vehicleBatteryRentLine(state.maskMoney(formatVnd(v.batteryRent))),
+                subtitle: rentDue == null
+                    ? ''
+                    : context.l10n.vehicleRentDueLine(_dmy(rentDue), '${v.batteryRentDay}'),
                 trailing: TextButton(
                   onPressed: () => _payRent(context, state, v),
-                  child: const Text('Đã đóng'),
+                  child: Text(context.l10n.commonPaid),
                 ),
               )
             else
-              dateRow('Bảo hành pin', v.batteryWarrantyUntil, Icons.battery_full_rounded),
+              dateRow(context.l10n.vehicleBatteryWarranty, v.batteryWarrantyUntil, Icons.battery_full_rounded),
             if (!v.rentsBattery && v.batteryWarrantyKm > 0)
               HubListRow(
                 icon: Icons.route_outlined,
                 iconColor: v.odometerKm >= v.batteryWarrantyKm
                     ? HubColors.danger(context).fg
                     : HubColors.success(context).fg,
-                title: 'Bảo hành pin tới ${_km(v.batteryWarrantyKm)} km',
+                title: context.l10n.vehicleBatteryWarrantyKm(_km(v.batteryWarrantyKm)),
                 meta: v.odometerKm >= v.batteryWarrantyKm
-                    ? 'Đã quá'
-                    : 'Còn ${_km(v.batteryWarrantyKm - v.odometerKm)} km',
+                    ? context.l10n.vehiclePassed
+                    : context.l10n.vehicleKmLeft(_km(v.batteryWarrantyKm - v.odometerKm)),
               ),
             HubListRow(
               icon: Icons.battery_std_rounded,
@@ -430,19 +442,21 @@ class VehicleDetailBody extends StatelessWidget {
                       : v.batteryHealth < 80
                           ? HubColors.warning(context).fg
                           : HubColors.success(context).fg,
-              title: v.batteryHealth == 0 ? 'Tình trạng pin: chưa ghi' : 'Tình trạng pin ${v.batteryHealth}%',
-              subtitle: v.batteryCheckedDate.isEmpty ? '' : 'Ghi ngày ${v.batteryCheckedDate}',
-              meta: v.batteryHealth > 0 && v.batteryHealth < 70 ? 'Nên kiểm tra thay pin' : null,
+              title: v.batteryHealth == 0
+                  ? context.l10n.vehicleBatteryHealthUnset
+                  : context.l10n.vehicleBatteryHealthLine('${v.batteryHealth}'),
+              subtitle: v.batteryCheckedDate.isEmpty ? '' : context.l10n.vehicleRecordedOn(v.batteryCheckedDate),
+              meta: v.batteryHealth > 0 && v.batteryHealth < 70 ? context.l10n.vehicleCheckBattery : null,
               trailing: TextButton(
                 onPressed: () => _editBatteryHealth(context, state, v),
-                child: const Text('Ghi'),
+                child: Text(context.l10n.commonLog),
               ),
             ),
           ]),
         ],
         if (next.isNotEmpty) ...[
           HubGap.md,
-          const SectionHeader(title: 'Bảo dưỡng lần tới'),
+          SectionHeader(title: context.l10n.vehicleNextService),
           HubGap.xs,
           HubListGroup(children: [
             for (final n in next)
@@ -453,20 +467,17 @@ class VehicleDetailBody extends StatelessWidget {
                     : (n.kmLeft <= maintenanceSoonKm || (n.daysLeft ?? 999) <= maintenanceSoonDays)
                         ? HubColors.warning(context).fg
                         : HubColors.success(context).fg,
-                title: n.log.kind,
-                subtitle: [
-                  if (n.log.nextKm > 0) 'Mốc ${_km(n.log.nextKm)} km',
-                  if (n.log.nextDate.isNotEmpty) 'hoặc ${n.log.nextDate}',
-                ].join(' ').replaceFirst(RegExp(r'^hoặc '), 'Ngày '),
+                title: vehicleServiceLabel(n.log.kind, context.l10n),
+                subtitle: _nextLine(context.l10n, n.log),
                 meta: FamilyHubState.serviceDueText(n.log, n.kmLeft, n.daysLeft),
               ),
           ]),
         ],
         HubGap.md,
-        SectionHeader(title: 'Nhật ký (${logs.length})'),
+        SectionHeader(title: context.l10n.vehicleLogTitle(logs.length)),
         HubGap.xs,
         if (logs.isEmpty)
-          Text('Chưa ghi lần nào.', style: HubText.bodySmall(context))
+          Text(context.l10n.vehicleLogEmpty, style: HubText.bodySmall(context))
         else
           HubPaged<MaintenanceLog>(
             items: logs,
@@ -481,13 +492,13 @@ class VehicleDetailBody extends StatelessWidget {
                     _ => Icons.build_outlined,
                   },
                   iconColor: AppTheme.muted(context),
-                  title: m.kind,
+                  title: vehicleServiceLabel(m.kind, context.l10n),
                   subtitle: [
                     m.date,
                     if (m.km > 0 && m.isService) '${_km(m.km)} km',
                     if (m.note.isNotEmpty) m.note,
                   ].join(' · '),
-                  meta: m.cost > 0 ? state.maskMoney('${formatVndDigits(m.cost)} đ') : null,
+                  meta: m.cost > 0 ? state.maskMoney(formatVnd(m.cost)) : null,
                   onTap: () => _logDetail(context, state, v, m),
                 ),
             ]),
@@ -497,24 +508,25 @@ class VehicleDetailBody extends StatelessWidget {
   }
 
   void _logDetail(BuildContext context, FamilyHubState state, VehicleRecord v, MaintenanceLog m) {
+    final t = context.l10n;
     showHubDetailSheet(
       context,
       icon: Icons.build_outlined,
       accent: AppTheme.accentIndigo,
-      title: m.kind,
+      title: vehicleServiceLabel(m.kind, context.l10n),
       subtitle: v.name,
       lines: [
-        HubDetailLine(Icons.event_outlined, 'Ngày', m.date),
-        if (m.km > 0) HubDetailLine(Icons.speed_rounded, 'Ở mốc', '${_km(m.km)} km'),
-        if (m.nextKm > 0) HubDetailLine(Icons.flag_outlined, 'Lần tới', '${_km(m.nextKm)} km'),
-        if (m.nextDate.isNotEmpty) HubDetailLine(Icons.event_repeat_outlined, 'Hoặc ngày', m.nextDate),
+        HubDetailLine(Icons.event_outlined, t.commonDate, m.date),
+        if (m.km > 0) HubDetailLine(Icons.speed_rounded, t.vehicleAtKm, '${_km(m.km)} km'),
+        if (m.nextKm > 0) HubDetailLine(Icons.flag_outlined, t.vehicleNextTime, '${_km(m.nextKm)} km'),
+        if (m.nextDate.isNotEmpty) HubDetailLine(Icons.event_repeat_outlined, t.vehicleOrDate, m.nextDate),
         if (m.cost > 0)
-          HubDetailLine(Icons.payments_outlined, 'Chi phí', state.maskMoney('${formatVndDigits(m.cost)} đ')),
+          HubDetailLine(Icons.payments_outlined, t.vehicleCost, state.maskMoney(formatVnd(m.cost))),
       ],
       note: m.note.isEmpty ? null : m.note,
-      deleteLabel: 'Xoá khỏi nhật ký',
+      deleteLabel: t.vehicleRemoveFromLog,
       onDelete: () => deleteWithUndo(context,
-          state: state, message: 'Đã xoá.', delete: () => state.removeMaintenance(m.id)),
+          state: state, message: t.commonDeleted, delete: () => state.removeMaintenance(m.id)),
     );
   }
 
@@ -523,7 +535,7 @@ class VehicleDetailBody extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Số km trên đồng hồ'),
+        title: Text(context.l10n.vehicleOdometerTitle),
         content: TextField(
           controller: ctrl,
           autofocus: true,
@@ -531,8 +543,8 @@ class VehicleDetailBody extends StatelessWidget {
           decoration: const InputDecoration(suffixText: 'km'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Huỷ')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Lưu')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.l10n.commonSave)),
         ],
       ),
     );
@@ -541,7 +553,10 @@ class VehicleDetailBody extends StatelessWidget {
     final warn = state.odometerCheck(v.id, km);
     if (warn != null &&
         !await showHubDialog(
-            context: context, title: 'Số km có đúng không?', message: warn, confirmLabel: 'Vẫn lưu')) {
+            context: context,
+            title: context.l10n.vehicleOdometerCheckTitle,
+            message: warn,
+            confirmLabel: context.l10n.vehicleSaveAnyway)) {
       return;
     }
     state.setOdometer(v.id, km);
@@ -552,19 +567,19 @@ class VehicleDetailBody extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Tình trạng pin'),
+        title: Text(context.l10n.vehicleBatteryHealth),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             suffixText: '%',
-            helperText: 'Xem trên màn hình xe hoặc phiếu kiểm tra của hãng.',
+            helperText: context.l10n.vehicleBatteryHealthHint,
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Huỷ')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Lưu')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.l10n.commonSave)),
         ],
       ),
     );
@@ -578,27 +593,29 @@ class VehicleDetailBody extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
-          title: const Text('Đã đóng tiền thuê pin'),
+          title: Text(ctx.l10n.vehicleRentPaidTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Builder(builder: (_) {
                 final due = state.batteryRentDue(v);
-                return Text('${formatVndDigits(v.batteryRent)} đ cho ${v.name}'
-                    '${due == null ? '' : ', tháng ${due.month}/${due.year}'}.');
+                final amount = formatVnd(v.batteryRent);
+                return Text(due == null
+                    ? ctx.l10n.vehicleRentPaidFor(amount, v.name)
+                    : ctx.l10n.vehicleRentPaidForMonth(amount, v.name, '${due.month}/${due.year}'));
               }),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 value: toFinance,
                 onChanged: (x) => setD(() => toFinance = x),
-                title: const Text('Ghi vào Thu chi'),
+                title: Text(ctx.l10n.vehicleLogToMoney),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Huỷ')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Xong')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l10n.commonCancel)),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.l10n.commonDone)),
           ],
         ),
       ),
@@ -606,7 +623,7 @@ class VehicleDetailBody extends StatelessWidget {
     if (ok == true) {
       final month = state.payBatteryRent(v.id, toFinance: toFinance);
       if (context.mounted && month != null) {
-        showHubSnackBar(context, 'Đã ghi tiền thuê pin tháng $month.');
+        showHubSnackBar(context, context.l10n.vehicleRentLogged(month));
       }
     }
   }
@@ -639,30 +656,31 @@ Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
       text: (existing?.batteryWarrantyKm ?? 0) > 0 ? '${existing!.batteryWarrantyKm}' : '');
   final noteCtrl = TextEditingController(text: existing?.maintenanceNote ?? '');
 
+  final t = context.l10n;
   return openFullScreenForm(
     context: context,
-    title: existing == null ? 'Thêm xe' : 'Sửa xe',
+    title: existing == null ? t.vehicleAdd : t.vehicleEdit,
     accentColor: AppTheme.accentSky,
-    deleteLabel: 'Xoá xe này',
+    deleteLabel: t.vehicleDelete,
     onDelete: existing == null ? null : () => state.removeVehicle(existing.id),
     onSave: (pageCtx, _) {
       final k = vehicleKindOf(kind);
       if (kind.isEmpty || nameCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Chọn loại xe và nhập tên xe.');
+        showHubSnackBar(pageCtx, t.vehicleNeedKindAndName);
         return false;
       }
       if (k.needsPlate && plateCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Nhập biển số.');
+        showHubSnackBar(pageCtx, t.vehicleNeedPlate);
         return false;
       }
       final dup = state.vehicleWithPlate(plateCtrl.text, exceptId: existing?.id);
       if (dup != null) {
-        showHubSnackBar(pageCtx, 'Biển số này đã có ở xe "${dup.name}".');
+        showHubSnackBar(pageCtx, t.vehiclePlateTaken(dup.name));
         return false;
       }
       final rent = k.electric && rents ? _digits(rentCtrl.text) : 0;
       if (k.electric && rents && rent <= 0) {
-        showHubSnackBar(pageCtx, 'Nhập tiền thuê pin mỗi tháng.');
+        showHubSnackBar(pageCtx, t.vehicleNeedRent);
         return false;
       }
       final v = VehicleRecord(
@@ -698,10 +716,10 @@ Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
       final k = kind.isEmpty ? null : vehicleKindOf(kind);
       return [
         HubFormSection(
-          title: 'Xe',
+          title: t.vehicleSection,
           children: [
             HubChoiceChips<String>(
-              label: 'Loại xe',
+              label: t.vehicleKind,
               value: kind,
               options: [for (final x in vehicleKinds) HubSelectOption(value: x.id, label: x.label)],
               onChanged: (x) => setForm(() => kind = x),
@@ -710,21 +728,21 @@ Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
             TextField(
               controller: nameCtrl,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Tên xe'),
+              decoration: InputDecoration(labelText: t.vehicleName),
             ),
             HubGap.sm,
             TextField(
               controller: plateCtrl,
               textCapitalization: TextCapitalization.characters,
               decoration: InputDecoration(
-                labelText: k != null && !k.needsPlate ? 'Biển số (nếu có)' : 'Biển số',
+                labelText: k != null && !k.needsPlate ? t.vehiclePlateOptional : t.vehiclePlate,
               ),
             ),
             HubGap.sm,
             HubMemberPicker(
               state: state,
               space: space,
-              label: 'Người lái chính',
+              label: t.vehicleMainDriver,
               selectedIds: driverIds,
               fallbackSelectedText: driverName,
               onSelected: (picked) => setForm(() {
@@ -736,25 +754,25 @@ Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
             TextField(
               controller: odoCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Số km đã đi', suffixText: 'km'),
+              decoration: InputDecoration(labelText: t.vehicleOdometerField, suffixText: 'km'),
             ),
           ],
         ),
         if (k != null) ...[
           HubGap.md,
           HubFormSection(
-            title: 'Hạn giấy tờ',
+            title: t.vehiclePapers,
             children: [
               if (k.isCar) ...[
                 HubDatePickerField(
-                  label: 'Hạn đăng kiểm',
+                  label: t.vehicleInspectionDue,
                   value: insp,
                   allowClear: true,
                   onChanged: (x) => setForm(() => insp = x),
                 ),
                 HubGap.sm,
                 HubDatePickerField(
-                  label: 'Hạn phí đường bộ',
+                  label: t.vehicleRoadFeeDue,
                   value: road,
                   allowClear: true,
                   onChanged: (x) => setForm(() => road = x),
@@ -762,7 +780,7 @@ Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
                 HubGap.sm,
               ],
               HubDatePickerField(
-                label: 'Hạn bảo hiểm',
+                label: t.vehicleInsuranceDue,
                 value: ins,
                 allowClear: true,
                 onChanged: (x) => setForm(() => ins = x),
@@ -772,33 +790,33 @@ Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
           if (k.electric) ...[
             HubGap.md,
             HubFormSection(
-              title: 'Pin',
+              title: t.vehicleBattery,
               children: [
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   value: rents,
                   onChanged: (x) => setForm(() => rents = x),
-                  title: const Text('Thuê pin'),
-                  subtitle: const Text('Trả tiền thuê pin hằng tháng cho hãng'),
+                  title: Text(t.vehicleRentsBattery),
+                  subtitle: Text(t.vehicleRentsBatteryHint),
                 ),
                 if (rents) ...[
                   TextField(
                     controller: rentCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Tiền thuê mỗi tháng', suffixText: 'đ'),
+                    decoration: InputDecoration(labelText: t.vehicleRentPerMonth, suffixText: vndSign),
                   ),
                   HubGap.sm,
                   DropdownButtonFormField<int>(
                     initialValue: rentDay,
-                    decoration: const InputDecoration(labelText: 'Đóng vào ngày'),
+                    decoration: InputDecoration(labelText: t.vehicleRentDay),
                     items: [
-                      for (var d = 1; d <= 28; d++) DropdownMenuItem(value: d, child: Text('Ngày $d hằng tháng')),
+                      for (var d = 1; d <= 28; d++) DropdownMenuItem(value: d, child: Text(t.financeBillDueDay(d))),
                     ],
                     onChanged: (x) => setForm(() => rentDay = x ?? 1),
                   ),
                 ] else ...[
                   HubDatePickerField(
-                    label: 'Bảo hành pin tới ngày',
+                    label: t.vehicleWarrantyUntil,
                     value: warranty,
                     allowClear: true,
                     onChanged: (x) => setForm(() => warranty = x),
@@ -807,10 +825,10 @@ Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
                   TextField(
                     controller: warrantyKmCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Hoặc tới số km',
+                    decoration: InputDecoration(
+                      labelText: t.vehicleWarrantyKmField,
                       suffixText: 'km',
-                      helperText: 'Hết bảo hành khi tới ngày hoặc số km, cái nào đến trước.',
+                      helperText: t.vehicleWarrantyHint,
                     ),
                   ),
                 ],
@@ -819,15 +837,15 @@ Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
           ],
           HubGap.md,
           HubFormSection(
-            title: 'Ghi chú',
+            title: t.commonNote,
             children: [
               TextField(
                 controller: noteCtrl,
                 minLines: 2,
                 maxLines: 4,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Gara quen, lưu ý khi bảo dưỡng',
+                decoration: InputDecoration(
+                  labelText: t.vehicleNoteHint,
                   alignLabelWithHint: true,
                 ),
               ),
@@ -854,30 +872,34 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
   final costCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
   var toFinance = true;
+  final t = context.l10n;
   return openFullScreenForm(
     context: context,
-    title: 'Ghi lại',
+    title: t.vehicleLogAction,
     onSave: (pageCtx, _) async {
       final km = kind == 'Sạc điện' ? 0 : _digits(kmCtrl.text);
       final cost = _digits(costCtrl.text);
       if (kind == 'Sạc điện' && cost <= 0) {
-        showHubSnackBar(pageCtx, 'Nhập số tiền sạc.');
+        showHubSnackBar(pageCtx, t.vehicleNeedChargeCost);
         return false;
       }
       final gap = k.services[kind];
       if (gap != null && gap.km > 0 && km <= 0) {
-        showHubSnackBar(pageCtx, 'Nhập số km lúc làm, để biết lần tới.');
+        showHubSnackBar(pageCtx, t.vehicleNeedKmAtService);
         return false;
       }
       final next0 = _digits(nextCtrl.text);
       if (next0 > 0 && next0 <= km) {
-        showHubSnackBar(pageCtx, 'Mốc lần tới phải lớn hơn số km lúc làm.');
+        showHubSnackBar(pageCtx, t.vehicleNextMustBeHigher);
         return false;
       }
       final warn = state.odometerCheck(v.id, km);
       if (warn != null &&
           !await showHubDialog(
-              context: pageCtx, title: 'Số km có đúng không?', message: warn, confirmLabel: 'Vẫn lưu')) {
+              context: pageCtx,
+              title: t.vehicleOdometerCheckTitle,
+              message: warn,
+              confirmLabel: t.vehicleSaveAnyway)) {
         return false;
       }
       final next = _digits(nextCtrl.text);
@@ -901,9 +923,9 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
           title: v.name,
           children: [
             HubChoiceChips<String>(
-              label: 'Việc gì',
+              label: t.vehicleWhatJob,
               value: kind,
-              options: [for (final x in kinds) HubSelectOption(value: x, label: x)],
+              options: [for (final x in kinds) HubSelectOption(value: x, label: vehicleServiceLabel(x, t))],
               onChanged: (x) => setForm(() => kind = x),
             ),
             HubGap.sm,
@@ -912,7 +934,7 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
                 controller: kmCtrl,
                 keyboardType: TextInputType.number,
                 onChanged: (_) => setForm(() {}),
-                decoration: const InputDecoration(labelText: 'Số km lúc làm', suffixText: 'km'),
+                decoration: InputDecoration(labelText: t.vehicleKmAtService, suffixText: 'km'),
               ),
               HubGap.sm,
             ],
@@ -921,36 +943,37 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
                 controller: nextCtrl,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
-                  labelText: 'Lần tới ở km',
+                  labelText: t.vehicleNextKmField,
                   suffixText: 'km',
-                  helperText: km > 0
-                      ? 'Để trống: tự đặt ${_km(km + gap.km)} km'
-                          '${gap.months > 0 ? ' hoặc sau ${gap.months} tháng' : ''}'
-                      : null,
+                  helperText: km <= 0
+                      ? null
+                      : gap.months > 0
+                          ? t.vehicleNextAutoOrMonths(_km(km + gap.km), gap.months)
+                          : t.vehicleNextAuto(_km(km + gap.km)),
                 ),
               ),
               HubGap.sm,
             ],
             if (isService && gap.km == 0 && gap.months > 0) ...[
-              Text('Lần tới: sau ${gap.months} tháng.', style: HubText.caption(ctx)),
+              Text(t.vehicleNextInMonths(gap.months), style: HubText.caption(ctx)),
               HubGap.sm,
             ],
             TextField(
               controller: costCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Chi phí', suffixText: 'đ'),
+              decoration: InputDecoration(labelText: t.vehicleCost, suffixText: vndSign),
             ),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               value: toFinance,
               onChanged: (x) => setForm(() => toFinance = x),
-              title: const Text('Ghi vào Thu chi'),
-              subtitle: const Text('Vào mục "Xe cộ"'),
+              title: Text(t.vehicleLogToMoney),
+              subtitle: Text(t.vehicleToCategory(vehicleExpenseCategory)),
             ),
             TextField(
               controller: noteCtrl,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Ghi chú (làm ở đâu…)'),
+              decoration: InputDecoration(labelText: t.vehicleLogNoteHint),
             ),
           ],
         ),
@@ -965,13 +988,14 @@ Future<void> showInspectionForm(BuildContext context, VehicleRecord v) {
   var next = '';
   final costCtrl = TextEditingController();
   var toFinance = true;
+  final t = context.l10n;
   return openFullScreenForm(
     context: context,
-    title: 'Đã đi đăng kiểm',
+    title: t.vehicleInspectionDoneTitle,
     onSave: (pageCtx, _) {
       final d = FamilyHubState.parseDdMmYyyy(next);
       if (d == null) {
-        showHubSnackBar(pageCtx, 'Chọn hạn đăng kiểm mới (ghi trên tem).');
+        showHubSnackBar(pageCtx, t.vehicleNeedNewInspection);
         return false;
       }
       state.recordInspection(v.id, nextDue: d, cost: _digits(costCtrl.text), toFinance: toFinance);
@@ -982,7 +1006,7 @@ Future<void> showInspectionForm(BuildContext context, VehicleRecord v) {
         title: v.name,
         children: [
           HubDatePickerField(
-            label: 'Hạn đăng kiểm mới',
+            label: t.vehicleNewInspectionDue,
             value: next,
             firstDate: hubNow(),
             onChanged: (x) => setForm(() => next = x),
@@ -991,13 +1015,13 @@ Future<void> showInspectionForm(BuildContext context, VehicleRecord v) {
           TextField(
             controller: costCtrl,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Phí đăng kiểm', suffixText: 'đ'),
+            decoration: InputDecoration(labelText: t.vehicleInspectionFee, suffixText: vndSign),
           ),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             value: toFinance,
             onChanged: (x) => setForm(() => toFinance = x),
-            title: const Text('Ghi vào Thu chi'),
+            title: Text(t.vehicleLogToMoney),
           ),
         ],
       ),

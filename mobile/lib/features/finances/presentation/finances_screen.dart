@@ -748,7 +748,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
               ),
             ),
             onPressed: () => _handleQuickLog(state),
-            child: Text(context.l10n.financeLogButton, style: const TextStyle(fontSize: HubFontSize.small)),
+            child: Text(context.l10n.commonLog, style: const TextStyle(fontSize: HubFontSize.small)),
           ),
         ],
       ),
@@ -995,7 +995,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
           minimumSize: const Size(64, 44),
         ),
         onPressed: () => _submitQuickEntry(state),
-        child: Text(context.l10n.financeLogButton, maxLines: 1, softWrap: false),
+        child: Text(context.l10n.commonLog, maxLines: 1, softWrap: false),
       ),
     );
 

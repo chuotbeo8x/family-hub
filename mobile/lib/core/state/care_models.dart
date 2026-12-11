@@ -627,7 +627,6 @@ class MaintenanceLog {
 /// One kind of vehicle and what it needs.
 class VehicleKind {
   final String id;
-  final String label;
   final bool electric;
 
   /// Cars need periodic inspection (đăng kiểm) and a road fee.
@@ -641,18 +640,30 @@ class VehicleKind {
 
   const VehicleKind({
     required this.id,
-    required this.label,
     required this.electric,
     required this.isCar,
     required this.needsPlate,
     required this.services,
   });
+
+  String get label => labelIn();
+
+  String labelIn([AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    return switch (id) {
+      'car' => t.vehicleKindCar,
+      'ecar' => t.vehicleKindEcar,
+      'moto' => t.vehicleKindMoto,
+      'emoto' => t.vehicleKindEmoto,
+      'ebike' => t.vehicleKindEbike,
+      _ => id,
+    };
+  }
 }
 
 const vehicleKinds = <VehicleKind>[
   VehicleKind(
     id: 'car',
-    label: 'Ô tô xăng, dầu',
     electric: false,
     isCar: true,
     needsPlate: true,
@@ -667,7 +678,6 @@ const vehicleKinds = <VehicleKind>[
   ),
   VehicleKind(
     id: 'ecar',
-    label: 'Ô tô điện',
     electric: true,
     isCar: true,
     needsPlate: true,
@@ -682,7 +692,6 @@ const vehicleKinds = <VehicleKind>[
   ),
   VehicleKind(
     id: 'moto',
-    label: 'Xe máy xăng',
     electric: false,
     isCar: false,
     needsPlate: true,
@@ -695,7 +704,6 @@ const vehicleKinds = <VehicleKind>[
   ),
   VehicleKind(
     id: 'emoto',
-    label: 'Xe máy điện',
     electric: true,
     isCar: false,
     needsPlate: true,
@@ -708,7 +716,6 @@ const vehicleKinds = <VehicleKind>[
   ),
   VehicleKind(
     id: 'ebike',
-    label: 'Xe đạp điện',
     electric: true,
     isCar: false,
     needsPlate: false,
@@ -722,6 +729,29 @@ const vehicleKinds = <VehicleKind>[
 
 VehicleKind vehicleKindOf(String id) =>
     vehicleKinds.firstWhere((k) => k.id == id, orElse: () => vehicleKinds.first);
+
+/// The name of a service or log entry to show. They are saved in Vietnamese
+/// ([VehicleKind.services], [vehicleOtherLogKinds]); a name the user typed or
+/// one not known here is shown as saved.
+String vehicleServiceLabel(String kind, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (kind) {
+    'Thay dầu' => t.vehicleSvcOilChange, // l10n-ignore: saved value
+    'Bảo dưỡng định kỳ' => t.vehicleSvcRoutine, // l10n-ignore: saved value
+    'Thay lọc gió' => t.vehicleSvcAirFilter, // l10n-ignore: saved value
+    'Thay má phanh' => t.vehicleSvcBrakePads, // l10n-ignore: saved value
+    'Thay dầu phanh' => t.vehicleSvcBrakeFluid, // l10n-ignore: saved value
+    'Thay lốp' => t.vehicleSvcTyres, // l10n-ignore: saved value
+    'Kiểm tra pin và hệ thống điện' => t.vehicleSvcBatteryAndElectrics, // l10n-ignore: saved value
+    'Thay lọc gió điều hoà' => t.vehicleSvcCabinFilter, // l10n-ignore: saved value
+    'Kiểm tra pin' => t.vehicleSvcBatteryCheck, // l10n-ignore: saved value
+    'Đăng kiểm' => t.vehicleInspection, // l10n-ignore: saved value
+    'Sửa chữa' => t.vehicleLogRepair, // l10n-ignore: saved value
+    'Sạc điện' => t.vehicleLogCharge, // l10n-ignore: saved value
+    'Thuê pin' => t.vehicleLogBatteryRent, // l10n-ignore: saved value
+    _ => kind,
+  };
+}
 
 /// Log entries that are not services with a "next one".
 const vehicleOtherLogKinds = {'Đăng kiểm', 'Sửa chữa', 'Sạc điện', 'Thuê pin'};
