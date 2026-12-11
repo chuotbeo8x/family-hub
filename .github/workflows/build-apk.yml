@@ -20,16 +20,16 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      # Khoá ký bản cài thử nằm trong GitHub Secrets, không nằm trong repo.
-      # Cách tạo và thêm secret: docs/doi-khoa-ky-thu.md.
-      - name: Lấy khoá ký bản cài thử từ Secrets
+      # Có khoá riêng trong GitHub Secrets thì ký bằng khoá đó; chưa có thì
+      # Gradle dùng khoá cũ trong repo. Cách đổi: docs/doi-khoa-ky-thu.md.
+      - name: Lấy khoá ký bản cài thử từ Secrets (nếu có)
         env:
           KEYSTORE_BASE64: ${{ secrets.GIAKY_TEST_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.GIAKY_TEST_STORE_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ]; then
-            echo "::error::Chưa có secret GIAKY_TEST_KEYSTORE_BASE64 hoặc GIAKY_TEST_STORE_PASSWORD, xem docs/doi-khoa-ky-thu.md"
-            exit 1
+            echo "Chưa có khoá riêng trong Secrets, dùng khoá cũ trong repo."
+            exit 0
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/giaky-test.jks"
           echo "GIAKY_TEST_KEYSTORE_FILE=$RUNNER_TEMP/giaky-test.jks" >> "$GITHUB_ENV"
@@ -69,8 +69,8 @@ jobs:
         working-directory: mobile
         run: flutter test
 
-      # Bản cài thử: ký bằng khoá dev lấy từ Secrets (cùng SHA-1 đã khai trên
-      # Firebase). Không dùng file này để lên Google Play; bản lên Play build AAB
+      # Bản cài thử: ký bằng khoá dev (khoá riêng trong Secrets, hoặc khoá cũ trong
+      # repo; SHA-1 của khoá đang dùng phải có trên Firebase). Không dùng file này để lên Google Play; bản lên Play build AAB
       # bằng khoá upload riêng (docs/phat-hanh-google-play.md). Thiếu
       # GIAKY_DEV_SIGNING thì build release sẽ dừng vì chưa có key.properties.
       - name: Build APK (Release arm64-v8a, ký khoá dev để cài thử)

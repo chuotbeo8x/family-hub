@@ -28,7 +28,9 @@ Khoá Firebase (chuỗi bắt đầu bằng `AIza…`) nằm sẵn trong app nê
 **Khoá Android** (tên có chữ Android):
 
 1. Bấm vào tên khoá. Ở **Application restrictions**, chọn **Android apps**.
-2. Bấm **Add**, điền **Package name** `com.giaky.familyhub` và **SHA-1** của khoá ký bản cài thử (lấy như `docs/doi-khoa-ky-thu.md`, Bước 3).
+2. Bấm **Add**, điền **Package name** `com.giaky.familyhub` và **SHA-1** của khoá ký bản cài thử. Khoá cũ trong repo:
+   `1A:E4:0C:76:82:78:4A:29:8F:1E:24:72:85:17:BD:60:64:FF:1C:83`
+   (đã đổi sang khoá riêng thì lấy SHA-1 như `docs/doi-khoa-ky-thu.md`, Bước 3).
 3. Khi đã lên Google Play, thêm hai dòng nữa cùng package name: SHA-1 của khoá upload và SHA-1 của khoá ký ứng dụng do Google giữ (lấy như `docs/phat-hanh-google-play.md`, Việc 1). Thiếu thì bản tải từ Play không dùng được Firebase.
 4. Bấm **Save**.
 
