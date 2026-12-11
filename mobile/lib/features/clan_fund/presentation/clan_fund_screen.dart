@@ -581,7 +581,7 @@ class _PendingRow extends StatelessWidget {
         if (entry.note.isNotEmpty) entry.note,
       ].join(' · '),
       trailing: HubRowAction(
-        label: context.l10n.clanFundConfirm,
+        label: context.l10n.commonConfirm,
         onPressed: () {
           state.confirmFundEntry(entry.id);
           showHubSnackBar(context, context.l10n.clanFundConfirmedOf(entry.personName),

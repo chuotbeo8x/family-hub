@@ -1530,7 +1530,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 subtitle: u.detail,
                 trailing: switch (u.kind) {
                   'dose' => HubRowAction(
-                      label: context.l10n.todayMarkTaken,
+                      label: context.l10n.commonMarkTaken,
                       onPressed: () =>
                           state.toggleMedicineTaken(int.parse(u.id)),
                     ),
@@ -2742,7 +2742,7 @@ class _MedicineRow extends StatelessWidget {
                       // Cùng kiểu nút với việc cần làm: chưa uống thì nút
                       // nhạt "Đã uống"; uống rồi thì nút viền để hoàn tác.
                       HubRowAction(
-                        label: dose.taken ? context.l10n.commonUndo : context.l10n.todayMarkTaken,
+                        label: dose.taken ? context.l10n.commonUndo : context.l10n.commonMarkTaken,
                         outlined: dose.taken,
                         onPressed: onToggle,
                       ),

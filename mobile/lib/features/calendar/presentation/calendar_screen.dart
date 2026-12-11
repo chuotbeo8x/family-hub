@@ -412,7 +412,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       HubSpaceFilterBar(
                         state: state,
                         selectedSpace: _spaceFilter,
-                        allTooltip: context.l10n.calendarAllSpaces,
+                        allTooltip: context.l10n.commonAllSpaces,
                         onChanged: (sp) => setState(() => _spaceFilter = sp),
                       ),
                       if (_spaceFilter == AppSpace.clan && !state.hasClan) ...[

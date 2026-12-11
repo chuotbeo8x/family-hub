@@ -11,19 +11,6 @@ enum NotificationPriority {
 
 extension NotificationPriorityX on NotificationPriority {
   int get sortWeight => index;
-
-  String get label {
-    switch (this) {
-      case NotificationPriority.p0Emergency:
-        return 'Khẩn cấp';
-      case NotificationPriority.p1Action:
-        return 'Cần xử lý';
-      case NotificationPriority.p2Reminder:
-        return 'Nhắc lịch';
-      case NotificationPriority.p3Social:
-        return 'Gắn kết';
-    }
-  }
 }
 
 enum NotificationCategory {
@@ -38,25 +25,18 @@ enum NotificationCategory {
 }
 
 extension NotificationCategoryX on NotificationCategory {
-  String get label {
-    switch (this) {
-      case NotificationCategory.medicine:
-        return 'Y tế & Thuốc';
-      case NotificationCategory.anniversary:
-        return 'Lịch & Giỗ chạp';
-      case NotificationCategory.finance:
-        return 'Tài chính';
-      case NotificationCategory.task:
-        return 'Việc nhà & Kế hoạch';
-      case NotificationCategory.care:
-        return 'Nhịp cầu yêu thương';
-      case NotificationCategory.approval:
-        return 'Duyệt & Thành viên';
-      case NotificationCategory.security:
-        return 'An toàn & Két giấy tờ';
-      case NotificationCategory.message:
-        return 'Tin nhắn & Hộp thư';
-    }
+  String labelIn([AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    return switch (this) {
+      NotificationCategory.medicine => t.notifCategoryMedicine,
+      NotificationCategory.anniversary => t.notifCategoryAnniversary,
+      NotificationCategory.finance => t.notifCategoryFinance,
+      NotificationCategory.task => t.notifCategoryTask,
+      NotificationCategory.care => t.notifCategoryCare,
+      NotificationCategory.approval => t.notifCategoryApproval,
+      NotificationCategory.security => t.notifCategorySecurity,
+      NotificationCategory.message => t.notifCategoryMessage,
+    };
   }
 }
 
@@ -198,32 +178,6 @@ enum MessageChannelType {
 }
 
 extension MessageChannelTypeX on MessageChannelType {
-  String get shortLabel {
-    switch (this) {
-      case MessageChannelType.familyChat:
-        return 'Gia đình';
-      case MessageChannelType.clanBroadcast:
-        return 'Bảng tin Họ';
-      case MessageChannelType.seniorMailbox:
-        return 'Thư Ông/Bà';
-      case MessageChannelType.direct:
-        return 'Nhắn riêng';
-    }
-  }
-
-  String get description {
-    switch (this) {
-      case MessageChannelType.familyChat:
-        return 'Trao đổi trong tổ ấm • Gợi ý ghi Thu Chi & Việc nhà 1 chạm';
-      case MessageChannelType.clanBroadcast:
-        return 'Thông báo chính thức từ ban quản trị dòng họ';
-      case MessageChannelType.seniorMailbox:
-        return 'Lời chúc & hỏi thăm 2 chiều hiển thị chữ lớn trên máy Ông/Bà';
-      case MessageChannelType.direct:
-        return 'Tin nhắn riêng giữa hai người';
-    }
-  }
-
   AppSpace get space =>
       this == MessageChannelType.clanBroadcast ? AppSpace.clan : AppSpace.family;
 }
@@ -780,11 +734,16 @@ class TreeChangeRequest {
     required this.createdAtIso,
   });
 
-  String get kindLabel => switch (kind) {
-        'structure' => 'Sửa cha/mẹ hoặc vai vế',
-        'remove' => 'Xoá khỏi gia phả',
-        _ => 'Sửa thông tin khác',
-      };
+  String get kindLabel => kindLabelIn();
+
+  String kindLabelIn([AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    return switch (kind) {
+      'structure' => t.treeChangeStructure,
+      'remove' => t.treeChangeRemove,
+      _ => t.treeChangeOther,
+    };
+  }
 
   TreeChangeRequest copyWith({String? status}) => TreeChangeRequest(
         id: id,

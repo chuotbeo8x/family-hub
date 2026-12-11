@@ -497,8 +497,8 @@
       }
     }
   },
-  "todayMarkTaken": "Đã uống",
-  "@todayMarkTaken": {
+  "commonMarkTaken": "Đã uống",
+  "@commonMarkTaken": {
     "description": "Nút đánh dấu đã uống thuốc."
   },
   "todayMarkPaid": "Đã đóng",
@@ -896,8 +896,8 @@
   "@calendarAllCalendars": {
     "description": "Lựa chọn xem mọi loại lịch."
   },
-  "calendarAllSpaces": "Tất cả không gian",
-  "@calendarAllSpaces": {
+  "commonAllSpaces": "Tất cả không gian",
+  "@commonAllSpaces": {
     "description": "Gợi ý nút xem mọi không gian."
   },
   "calendarPrevious": "Lùi lại",
@@ -4030,8 +4030,8 @@
   "@clanFundCloseAnyway": {
     "description": "Dialog button"
   },
-  "clanFundConfirm": "Xác nhận",
-  "@clanFundConfirm": {
+  "commonConfirm": "Xác nhận",
+  "@commonConfirm": {
     "description": "Button that confirms a contribution"
   },
   "clanFundConfirmedOf": "Đã xác nhận khoản của {name}.",
@@ -6932,8 +6932,8 @@
   "@adminRebuild": {
     "description": "Admin overview button"
   },
-  "adminView": "Xem",
-  "@adminView": {
+  "commonView": "Xem",
+  "@commonView": {
     "description": "Admin overview button"
   },
   "adminToDo": "Cần xử lý",
@@ -7939,5 +7939,803 @@
   "invitationKindOther": "Đi chơi, việc khác",
   "@invitationKindOther": {
     "description": "Invitation kind"
+  },
+  "inboxTitle": "Hộp thư & thông báo",
+  "@inboxTitle": {
+    "description": "Inbox screen"
+  },
+  "inboxReadAll": "Đọc hết",
+  "@inboxReadAll": {
+    "description": "Inbox screen"
+  },
+  "inboxAllRead": "Đã đọc hết.",
+  "@inboxAllRead": {
+    "description": "Inbox screen"
+  },
+  "inboxCleanUp": "Dọn thông báo",
+  "@inboxCleanUp": {
+    "description": "Inbox screen"
+  },
+  "inboxClearedRead": "{count, plural, other{Đã dọn {count} thông báo đã đọc.}}",
+  "@inboxClearedRead": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inboxNothingToClear": "Chưa có thông báo đã đọc nào để dọn.",
+  "@inboxNothingToClear": {
+    "description": "Inbox screen"
+  },
+  "inboxClearAllConfirm": "Xóa tất cả thông báo?",
+  "@inboxClearAllConfirm": {
+    "description": "Inbox screen"
+  },
+  "inboxClearAllMessage": "Toàn bộ thông báo hiện tại trong hộp thư sẽ được dọn sạch (không ảnh hưởng lịch hay dữ liệu gốc).",
+  "@inboxClearAllMessage": {
+    "description": "Inbox screen"
+  },
+  "inboxClearAllButton": "Xóa hết",
+  "@inboxClearAllButton": {
+    "description": "Inbox screen"
+  },
+  "inboxClearedAll": "{count, plural, other{Đã dọn sạch {count} thông báo.}}",
+  "@inboxClearedAll": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inboxClearRead": "Xóa thông báo đã đọc",
+  "@inboxClearRead": {
+    "description": "Inbox screen"
+  },
+  "inboxClearAll": "Xóa tất cả thông báo",
+  "@inboxClearAll": {
+    "description": "Inbox screen"
+  },
+  "inboxTabNotifications": "Thông báo",
+  "@inboxTabNotifications": {
+    "description": "Inbox screen"
+  },
+  "inboxTabNotificationsCount": "Thông báo ({count})",
+  "@inboxTabNotificationsCount": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inboxTabMessages": "Tin nhắn",
+  "@inboxTabMessages": {
+    "description": "Inbox screen"
+  },
+  "inboxTabMessagesCount": "Tin nhắn ({count})",
+  "@inboxTabMessagesCount": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inboxTabApprovals": "Cần duyệt",
+  "@inboxTabApprovals": {
+    "description": "Inbox screen"
+  },
+  "inboxTabApprovalsCount": "Cần duyệt ({count})",
+  "@inboxTabApprovalsCount": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inboxQuietHours": "Giờ yên tĩnh {start}–{end}, chỉ SOS đổ chuông.",
+  "@inboxQuietHours": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxUnread": "Chưa đọc",
+  "@inboxUnread": {
+    "description": "Inbox screen"
+  },
+  "inboxUnreadCount": "Chưa đọc {count}",
+  "@inboxUnreadCount": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inboxToDo": "Cần làm",
+  "@inboxToDo": {
+    "description": "Inbox screen"
+  },
+  "inboxEmptyTitle": "Không có thông báo nào",
+  "@inboxEmptyTitle": {
+    "description": "Inbox screen"
+  },
+  "inboxEmptyFiltered": "Chọn \"Tất cả\" để xem mọi thông báo.",
+  "@inboxEmptyFiltered": {
+    "description": "Inbox screen"
+  },
+  "inboxEmpty": "Chưa có thông báo.",
+  "@inboxEmpty": {
+    "description": "Inbox screen"
+  },
+  "inboxShow": "Hiện",
+  "@inboxShow": {
+    "description": "Inbox screen"
+  },
+  "inboxSnooze30": "Nhắc lại sau 30 phút",
+  "@inboxSnooze30": {
+    "description": "Inbox screen"
+  },
+  "inboxHide": "Ẩn thông báo",
+  "@inboxHide": {
+    "description": "Inbox screen"
+  },
+  "inboxSnoozed": "Sẽ nhắc lại sau 30 phút.",
+  "@inboxSnoozed": {
+    "description": "Inbox screen"
+  },
+  "inboxHidden": "Đã ẩn thông báo.",
+  "@inboxHidden": {
+    "description": "Inbox screen"
+  },
+  "inboxMuted": "Đã tắt loại nhắc này. Bật lại trong Cài đặt, mục Thông báo.",
+  "@inboxMuted": {
+    "description": "Inbox screen"
+  },
+  "inboxUnmute": "Bật lại",
+  "@inboxUnmute": {
+    "description": "Inbox screen"
+  },
+  "inboxReadCount": "{count, plural, other{Đã đọc {count} nhắc.}}",
+  "@inboxReadCount": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inboxExpand": "Mở ra",
+  "@inboxExpand": {
+    "description": "Inbox screen"
+  },
+  "inboxSosRecorded": "Đã ghi nhận cảnh báo khẩn cấp.",
+  "@inboxSosRecorded": {
+    "description": "Inbox screen"
+  },
+  "inboxNoticeRecorded": "Đã ghi nhận thông báo.",
+  "@inboxNoticeRecorded": {
+    "description": "Inbox screen"
+  },
+  "inboxOpenMessages": "Mở Tin nhắn",
+  "@inboxOpenMessages": {
+    "description": "Inbox screen"
+  },
+  "inboxOpenApprovals": "Mở Cần duyệt",
+  "@inboxOpenApprovals": {
+    "description": "Inbox screen"
+  },
+  "inboxOpenCalendar": "Mở Lịch",
+  "@inboxOpenCalendar": {
+    "description": "Inbox screen"
+  },
+  "inboxOpenHealth": "Mở Sức khoẻ",
+  "@inboxOpenHealth": {
+    "description": "Inbox screen"
+  },
+  "inboxOpenFinance": "Mở Thu chi",
+  "@inboxOpenFinance": {
+    "description": "Inbox screen"
+  },
+  "inboxOpenTasks": "Mở Việc nhà",
+  "@inboxOpenTasks": {
+    "description": "Inbox screen"
+  },
+  "inboxOpenVault": "Mở Két giấy tờ",
+  "@inboxOpenVault": {
+    "description": "Inbox screen"
+  },
+  "inboxOpenAppliances": "Mở Thiết bị",
+  "@inboxOpenAppliances": {
+    "description": "Inbox screen"
+  },
+  "inboxNoSelection": "Chưa chọn thông báo",
+  "@inboxNoSelection": {
+    "description": "Inbox screen"
+  },
+  "inboxNoSelectionHint": "Chọn một thông báo ở cột bên trái để xem chi tiết.",
+  "@inboxNoSelectionHint": {
+    "description": "Inbox screen"
+  },
+  "inboxEmergency": "Khẩn cấp",
+  "@inboxEmergency": {
+    "description": "Inbox screen"
+  },
+  "inboxTimeLine": "Thời gian: {time}",
+  "@inboxTimeLine": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxSosDetail": "Chi tiết cảnh báo SOS",
+  "@inboxSosDetail": {
+    "description": "Inbox screen"
+  },
+  "inboxSecurityDetail": "Chi tiết thông báo bảo mật",
+  "@inboxSecurityDetail": {
+    "description": "Inbox screen"
+  },
+  "inboxMedicineTaken": "Đã uống thuốc.",
+  "@inboxMedicineTaken": {
+    "description": "Inbox screen"
+  },
+  "inboxBillPaid": "Đã trả, đã ghi vào Thu chi.",
+  "@inboxBillPaid": {
+    "description": "Inbox screen"
+  },
+  "inboxTaskDone": "Đã xong việc.",
+  "@inboxTaskDone": {
+    "description": "Inbox screen"
+  },
+  "inboxApproved": "Đã duyệt.",
+  "@inboxApproved": {
+    "description": "Inbox screen"
+  },
+  "inboxVaultRevoked": "Đã thu hồi quyền mở Két.",
+  "@inboxVaultRevoked": {
+    "description": "Inbox screen"
+  },
+  "inboxVaultRevokeAdminOnly": "Chỉ quản trị mới được thu hồi mở két khẩn cấp.",
+  "@inboxVaultRevokeAdminOnly": {
+    "description": "Inbox screen"
+  },
+  "inboxVaultOpenWarning": "Đang cho người thân mở Két",
+  "@inboxVaultOpenWarning": {
+    "description": "Inbox screen"
+  },
+  "inboxVaultOpenBy": "{name} đang mở được. Không phải bạn cho phép? Thu hồi ngay.",
+  "@inboxVaultOpenBy": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxVaultRevokeNow": "Thu hồi quyền mở két ngay",
+  "@inboxVaultRevokeNow": {
+    "description": "Inbox screen"
+  },
+  "inboxClaimsTitle": "Duyệt nhận hồ sơ thành viên ({count})",
+  "@inboxClaimsTitle": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inboxNoClaims": "Không có ai chờ duyệt.",
+  "@inboxNoClaims": {
+    "description": "Inbox screen"
+  },
+  "inboxClaimLine": "{name} xin nhận hồ sơ \"{profile}\"",
+  "@inboxClaimLine": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxPhoneSuffix": " • SĐT: {phone}",
+  "@inboxPhoneSuffix": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "commonReject": "Từ chối",
+  "@commonReject": {
+    "description": "Reject button"
+  },
+  "commonApprove": "Duyệt",
+  "@commonApprove": {
+    "description": "Approve button"
+  },
+  "inboxClaimApproved": "Đã duyệt \"{profile}\".",
+  "@inboxClaimApproved": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxScholarshipPending": "Khuyến học chờ duyệt ({count})",
+  "@inboxScholarshipPending": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inboxFundPending": "Quỹ họ chờ xác nhận ({count})",
+  "@inboxFundPending": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inboxOpenFund": "Mở quỹ",
+  "@inboxOpenFund": {
+    "description": "Inbox screen"
+  },
+  "inboxFundConfirmed": "Đã xác nhận khoản của {name}.",
+  "@inboxFundConfirmed": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxTreeChangesTitle": "Đề nghị sửa gia phả ({count})",
+  "@inboxTreeChangesTitle": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inboxTreeChangeLine": "{name}: {kind} \"{person}\"",
+  "@inboxTreeChangeLine": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "kind": {
+        "type": "String"
+      },
+      "person": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxApproveRemove": "Duyệt xoá",
+  "@inboxApproveRemove": {
+    "description": "Inbox screen"
+  },
+  "inboxMarkFixed": "Đã sửa",
+  "@inboxMarkFixed": {
+    "description": "Inbox screen"
+  },
+  "inboxRemovedFromTree": "Đã xoá \"{name}\" khỏi gia phả.",
+  "@inboxRemovedFromTree": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxMarkedFixed": "Đã đánh dấu xong. Sửa trên cây nếu cần.",
+  "@inboxMarkedFixed": {
+    "description": "Inbox screen"
+  },
+  "inboxInvitationsTitle": "Lời mời ({count})",
+  "@inboxInvitationsTitle": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inboxNoInvitations": "Chưa có lời mời nào. Mời mọi người từ một sự kiện trong Lịch.",
+  "@inboxNoInvitations": {
+    "description": "Inbox screen"
+  },
+  "inboxActiveCodes": "Mã mời đang hoạt động ({count})",
+  "@inboxActiveCodes": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inboxGroupCode": "Mã nhóm ({used}/{max})",
+  "@inboxGroupCode": {
+    "description": "Inbox screen",
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "commonRevoke": "Thu hồi",
+  "@commonRevoke": {
+    "description": "Revoke button"
+  },
+  "treeChangeStructure": "Sửa cha/mẹ hoặc vai vế",
+  "@treeChangeStructure": {
+    "description": "Family tree change request kind"
+  },
+  "treeChangeRemove": "Xoá khỏi gia phả",
+  "@treeChangeRemove": {
+    "description": "Family tree change request kind"
+  },
+  "treeChangeOther": "Sửa thông tin khác",
+  "@treeChangeOther": {
+    "description": "Family tree change request kind"
+  },
+  "notifCategoryMedicine": "Y tế & Thuốc",
+  "@notifCategoryMedicine": {
+    "description": "Notification kind"
+  },
+  "notifCategoryAnniversary": "Lịch & Giỗ chạp",
+  "@notifCategoryAnniversary": {
+    "description": "Notification kind"
+  },
+  "notifCategoryFinance": "Tài chính",
+  "@notifCategoryFinance": {
+    "description": "Notification kind"
+  },
+  "notifCategoryTask": "Việc nhà & Kế hoạch",
+  "@notifCategoryTask": {
+    "description": "Notification kind"
+  },
+  "notifCategoryCare": "Nhịp cầu yêu thương",
+  "@notifCategoryCare": {
+    "description": "Notification kind"
+  },
+  "notifCategoryApproval": "Duyệt & Thành viên",
+  "@notifCategoryApproval": {
+    "description": "Notification kind"
+  },
+  "notifCategorySecurity": "An toàn & Két giấy tờ",
+  "@notifCategorySecurity": {
+    "description": "Notification kind"
+  },
+  "notifCategoryMessage": "Tin nhắn & Hộp thư",
+  "@notifCategoryMessage": {
+    "description": "Notification kind"
+  },
+  "notifSectionUrgent": "Cần làm ngay",
+  "@notifSectionUrgent": {
+    "description": "Notification list section"
+  },
+  "notifSectionUpcoming": "Sắp tới",
+  "@notifSectionUpcoming": {
+    "description": "Notification list section"
+  },
+  "notifSectionSocial": "Gắn kết",
+  "@notifSectionSocial": {
+    "description": "Notification list section"
+  },
+  "notifSectionRead": "Đã xem",
+  "@notifSectionRead": {
+    "description": "Notification list section"
+  },
+  "notifGroupMedicine": "{count, plural, other{Uống thuốc · {count} cữ}}",
+  "@notifGroupMedicine": {
+    "description": "Grouped notification title",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifGroupTask": "{count, plural, other{Việc nhà · {count} việc}}",
+  "@notifGroupTask": {
+    "description": "Grouped notification title",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifActionPaid": "Đã trả",
+  "@notifActionPaid": {
+    "description": "Notification button"
+  },
+  "notifActionDone": "Xong",
+  "@notifActionDone": {
+    "description": "Notification button"
+  },
+  "notifActionRsvp": "Đi dự",
+  "@notifActionRsvp": {
+    "description": "Notification button"
+  },
+  "msgNoMembers": "Chưa có thành viên nào",
+  "@msgNoMembers": {
+    "description": "Messages screen"
+  },
+  "msgNoMembersHint": "Mời người thân trong Cài đặt.",
+  "@msgNoMembersHint": {
+    "description": "Messages screen"
+  },
+  "msgDirectTo": "Nhắn riêng cho",
+  "@msgDirectTo": {
+    "description": "Messages screen"
+  },
+  "msgNoConversation": "Chưa có cuộc trò chuyện",
+  "@msgNoConversation": {
+    "description": "Messages screen"
+  },
+  "msgNoConversationHint": "Chọn một kênh hoặc bắt đầu tin nhắn mới.",
+  "@msgNoConversationHint": {
+    "description": "Messages screen"
+  },
+  "msgDirect": "Nhắn riêng",
+  "@msgDirect": {
+    "description": "Messages screen"
+  },
+  "msgNew": "Tin nhắn mới",
+  "@msgNew": {
+    "description": "Messages screen"
+  },
+  "msgNoDirect": "Chưa có tin nhắn riêng.",
+  "@msgNoDirect": {
+    "description": "Messages screen"
+  },
+  "msgNoMessages": "Chưa có tin nhắn",
+  "@msgNoMessages": {
+    "description": "Messages screen"
+  },
+  "msgSearch": "Tìm trong tin nhắn",
+  "@msgSearch": {
+    "description": "Messages screen"
+  },
+  "commonViewProfile": "Xem hồ sơ",
+  "@commonViewProfile": {
+    "description": "Button"
+  },
+  "msgHintFamily": "Nhắn cả nhà",
+  "@msgHintFamily": {
+    "description": "Messages screen"
+  },
+  "msgHintClan": "Đăng tin cho dòng họ",
+  "@msgHintClan": {
+    "description": "Messages screen"
+  },
+  "msgHintSenior": "Nhắn ông bà",
+  "@msgHintSenior": {
+    "description": "Messages screen"
+  },
+  "msgHintDirect": "Nhắn {name}",
+  "@msgHintDirect": {
+    "description": "Messages screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "msgSayHello": "Gửi lời hỏi thăm {name}.",
+  "@msgSayHello": {
+    "description": "Messages screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "msgSendFirst": "Gửi tin đầu tiên.",
+  "@msgSendFirst": {
+    "description": "Messages screen"
+  },
+  "msgOlder": "Xem tin cũ hơn (còn {count})",
+  "@msgOlder": {
+    "description": "Messages screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "msgClanPostAdminOnly": "Chỉ trưởng họ và ban quản trị được đăng tin mới.",
+  "@msgClanPostAdminOnly": {
+    "description": "Messages screen"
+  },
+  "msgThread": "Chuỗi trả lời",
+  "@msgThread": {
+    "description": "Messages screen"
+  },
+  "msgDeleted": "Tin nhắn đã bị xoá",
+  "@msgDeleted": {
+    "description": "Messages screen"
+  },
+  "msgDeletedHint": "Quay lại để xem các tin khác.",
+  "@msgDeletedHint": {
+    "description": "Messages screen"
+  },
+  "msgReplyTo": "Trả lời {name}",
+  "@msgReplyTo": {
+    "description": "Messages screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "msgNoReplies": "Chưa có trả lời",
+  "@msgNoReplies": {
+    "description": "Messages screen"
+  },
+  "msgReplyCount": "{count, plural, other{{count} trả lời}}",
+  "@msgReplyCount": {
+    "description": "Messages screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "msgExpenseLogged": "Đã ghi Thu Chi",
+  "@msgExpenseLogged": {
+    "description": "Messages screen"
+  },
+  "msgLogExpense": "Ghi Thu Chi ({amount}k)",
+  "@msgLogExpense": {
+    "description": "Messages screen",
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
+  "msgExpenseLoggedNamed": "Đã ghi khoản \"{title}\" vào Thu Chi.",
+  "@msgExpenseLoggedNamed": {
+    "description": "Messages screen",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "msgAnswerInvitation": "Trả lời lời mời",
+  "@msgAnswerInvitation": {
+    "description": "Messages screen"
+  },
+  "msgTaskCreated": "Đã tạo Việc nhà",
+  "@msgTaskCreated": {
+    "description": "Messages screen"
+  },
+  "msgReactLove": "Thương",
+  "@msgReactLove": {
+    "description": "Messages screen"
+  },
+  "msgReactLike": "Thích",
+  "@msgReactLike": {
+    "description": "Messages screen"
+  },
+  "msgReactThanks": "Cảm ơn",
+  "@msgReactThanks": {
+    "description": "Messages screen"
+  },
+  "msgSeenCount": "{count} đã xem",
+  "@msgSeenCount": {
+    "description": "Messages screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "msgReply": "Trả lời",
+  "@msgReply": {
+    "description": "Messages screen"
+  },
+  "msgUnpin": "Bỏ ghim tin",
+  "@msgUnpin": {
+    "description": "Messages screen"
+  },
+  "msgPin": "Ghim tin",
+  "@msgPin": {
+    "description": "Messages screen"
+  },
+  "msgMakeTask": "Tạo việc nhà từ tin này",
+  "@msgMakeTask": {
+    "description": "Messages screen"
+  },
+  "msgShare": "Chuyển tiếp sang Zalo / SMS",
+  "@msgShare": {
+    "description": "Messages screen"
+  },
+  "msgDeleteWithReplies": "{count, plural, other{Xoá tin nhắn và {count} trả lời}}",
+  "@msgDeleteWithReplies": {
+    "description": "Messages screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "msgDelete": "Xoá tin nhắn",
+  "@msgDelete": {
+    "description": "Messages screen"
+  },
+  "msgAddedToTasks": "Đã thêm vào Việc.",
+  "@msgAddedToTasks": {
+    "description": "Messages screen"
+  },
+  "msgDeletedSnack": "Đã xoá tin nhắn.",
+  "@msgDeletedSnack": {
+    "description": "Messages screen"
+  },
+  "msgReactionVoters": "{count, plural, other{{label}, {count} người}}",
+  "@msgReactionVoters": {
+    "description": "Messages screen",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "msgNewCount": "{count} mới",
+  "@msgNewCount": {
+    "description": "Messages screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "msgInviteToEvent": "Mời dự sự kiện",
+  "@msgInviteToEvent": {
+    "description": "Messages screen"
+  },
+  "commonSend": "Gửi",
+  "@commonSend": {
+    "description": "Send button"
+  },
+  "msgSearchLabel": "Tìm chữ trong tin nhắn",
+  "@msgSearchLabel": {
+    "description": "Messages screen"
+  },
+  "msgSearchNone": "Không thấy tin nào có chữ này.",
+  "@msgSearchNone": {
+    "description": "Messages screen"
   }
 }
