@@ -38,6 +38,29 @@ jobs:
           npm ci
           npm run build
 
+      # firebase-tools 15.39.0 cập nhật hàm thế hệ 2 với "updateMask" chỉ gồm
+      # buildConfig.source.storageSource.bucket và .object, bỏ sót .generation.
+      # Hàm đã có generation cũ (ở đây là hai hàm limitsStorage* ở us-east1)
+      # nên Google đi tìm bản mã cũ không còn nữa: "Could not clone object ...
+      # No such object". Xem firebase/firebase-tools#11709. Vá: thay cả
+      # buildConfig.source một lần, như gcloud vẫn làm. Ghim đúng bản để chỗ vá
+      # không trượt; khi firebase-tools sửa xong thì bỏ bước này.
+      - name: Cài firebase-tools và vá lỗi cập nhật hàm
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/firebase-tools"
+          npm install --prefix "$dir" --no-audit --no-fund firebase-tools@15.39.0
+          f="$dir/node_modules/firebase-tools/lib/gcp/cloudfunctionsv2.js"
+          old='"buildConfig.environmentVariables");'
+          new='"buildConfig.environmentVariables", "buildConfig.source");'
+          if [ "$(grep -cF "$old" "$f")" -ne 1 ]; then
+            echo "::error::Không tìm thấy đúng chỗ cần vá trong $f"
+            exit 1
+          fi
+          sed -i "s/\"buildConfig.environmentVariables\");/\"buildConfig.environmentVariables\", \"buildConfig.source\");/" "$f"
+          grep -qF "$new" "$f"
+          echo "$dir/node_modules/.bin" >> "$GITHUB_PATH"
+
       - name: Deploy Cloud Functions lên Firebase (gia-ky)
         working-directory: firebase
         env:
@@ -47,38 +70,9 @@ jobs:
           printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
           trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-
-          deploy() {
-            npx --yes firebase-tools@latest deploy \
-              --only "$1" \
-              --project gia-ky \
-              --non-interactive \
-              --force
-          }
-
-          # Lần 1: deploy tất cả. Hàm theo dõi Storage ở us-east1 (cùng vùng kho
-          # ảnh), các hàm khác ở asia-southeast1; firebase-tools đôi khi chép mã
-          # nguồn từ vùng này sang vùng kia không kịp ("Could not clone object
-          # ... No such object"), làm riêng các hàm us-east1 hỏng.
-          log="$RUNNER_TEMP/deploy-functions.log"
-          set +e
-          deploy functions 2>&1 | tee "$log"
-          status=${PIPESTATUS[0]}
-          set -e
-          [ "$status" -eq 0 ] && exit 0
-
-          # Lần 2: deploy lại riêng những hàm hỏng, mỗi vùng một lượt, để mã
-          # nguồn tải thẳng lên đúng vùng đó.
-          failed=$(sed 's/\x1b\[[0-9;]*m//g' "$log" \
-            | grep -oE 'Failed to (update|create) function [A-Za-z0-9_-]+ in region [a-z0-9-]+' \
-            | sed -E 's/.* function ([^ ]+) in region ([^ ]+)/\2 \1/' \
-            | sort -u || true)
-          if [ -z "$failed" ]; then
-            echo "::error::Deploy hỏng nhưng không đọc được hàm nào hỏng, xem log ở trên."
-            exit "$status"
-          fi
-          for region in $(echo "$failed" | cut -d' ' -f1 | sort -u); do
-            only=$(echo "$failed" | awk -v r="$region" '$1 == r { print "functions:" $2 }' | paste -sd, -)
-            echo "::warning::Deploy lại riêng vùng $region: $only"
-            deploy "$only"
-          done
+          firebase --version
+          firebase deploy \
+            --only functions \
+            --project gia-ky \
+            --non-interactive \
+            --force
