@@ -17,7 +17,10 @@
 
 ## Đã xong
 
+- 11/12/2026 — Đợt 5, máy đăng nhập web (DEC-039, `docs/features/may-dang-nhap-web.md`). Máy chủ: hàm `registerWebSession` ghi một dòng `users/{uid}/webSessions/{id}` mỗi lần bản web đăng nhập (trình duyệt, hệ điều hành, cách đăng nhập, giờ), bỏ dòng quá 30 ngày và giữ tối đa 20 dòng; hàm `signOutAllWebSessions` xoá hết dòng, thu hồi mọi phiên của tài khoản rồi trả vé để điện thoại đăng nhập lại. Luật: chỉ chủ tài khoản đọc và xoá, bản web chỉ được cập nhật lần dùng gần nhất, không ai tự tạo dòng. App: màn "Máy đăng nhập web" trong bảng Tài khoản (đăng xuất từng máy, đăng xuất tất cả, "Máy này" trên web); bản web tự gắn vào dòng của mình, thấy dòng bị xoá hoặc bỏ không quá 30 ngày thì tự thoát và báo lý do; đăng xuất thường trên web xoá dòng của mình. Lõi ở `core/cloud/web_session_service.dart`. **Chưa deploy** functions + firestore:rules.
+
 - 11/12/2026 — Đợt 5, gom nhắc trong ngày (DEC-038, `docs/features/gom-nhac-trong-ngay.md`). Lần nhắc 7:30 sáng gửi mỗi máy một thông báo: một việc thì giữ câu cũ, nhiều việc thì "Hôm nay có {số} việc cần nhớ", nội dung ghi tối đa 3 việc (giỗ hôm nay, tiên thường, giỗ sắp tới, hạn xe; gần trước) và "và {số} việc khác". Mỗi máy chỉ có phần mình bật; giờ yên lặng vẫn hẹn gửi sau. Dấu chống gửi trùng giữ theo từng việc. `sendPushToUids` thêm `perDevice` (câu và dữ liệu riêng từng máy). App: bấm thông báo gộp (`type: today`) mở màn Hôm nay. Cần deploy `functions`.
+
 
 - 11/12/2026 — Đợt 5, SOS biết ai đã nhận, phần app (DEC-037). Màn báo SOS của người nhận có nút lớn "Tôi đang xử lý" phía trên Gọi, bấm xong thành "Bạn đang xử lý" và hiện danh sách "Đã nhận: {tên} {giờ}"; SOS quá 30 phút chỉ xem. Màn SOS của người gửi hiện "Đang chờ người nhà nhận…" / "{tên} đang xử lý"; 3 phút sau khi báo tới máy chủ mà chưa ai nhận thì gợi ý gọi người kế tiếp trong danh sách SOS (hết người thì 115). Chế độ thử ghi rõ không ai nhận được. Thêm `SosAlertService.acknowledge/watchAcks`, `sosNextCall`, `sos_ack_widgets.dart`; nút "Xong" ở màn SOS chuyển sang tệp ngôn ngữ.
 

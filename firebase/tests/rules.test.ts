@@ -175,6 +175,45 @@ describe('Cấu hình chung và phiên đăng nhập web', () => {
     await assertFails(getDoc(doc(db('admin'), 'webLogins/abc')));
     await assertFails(setDoc(doc(db('admin'), 'webLogins/abc'), { status: 'approved', uid: 'admin' }));
   });
+
+  it('máy đăng nhập web: chủ tài khoản xem, xoá, chạm giờ dùng; không tự tạo hay sửa nội dung', async () => {
+    const path = 'users/member/webSessions/s1';
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore() as unknown as Firestore;
+      await setDoc(doc(f, path), {
+        browser: 'Chrome',
+        os: 'Windows',
+        method: 'qr',
+        createdAt: new Date('2026-12-01T00:00:00.000Z'),
+        _at: new Date('2026-12-01T00:00:00.000Z'),
+        _by: 'server',
+      });
+    });
+    const owner = db('member');
+    await assertSucceeds(getDoc(doc(owner, path)));
+    await assertSucceeds(getDocs(collection(owner, 'users/member/webSessions')));
+    await assertFails(getDoc(doc(db('admin'), path)));
+    await assertFails(getDocs(collection(db('admin'), 'users/member/webSessions')));
+    await assertFails(getDoc(doc(anon(), path)));
+
+    // Chạm giờ dùng gần nhất: chỉ _by và _at, _at là giờ máy chủ.
+    await assertSucceeds(setDoc(doc(owner, path), stamp(), { merge: true }));
+    await assertFails(
+      setDoc(doc(owner, path), { _by: 'web', _at: new Date('2030-01-01T00:00:00.000Z') }, { merge: true }),
+    );
+    await assertFails(setDoc(doc(owner, path), { method: 'google', ...stamp() }, { merge: true }));
+    await assertFails(setDoc(doc(db('admin'), path), stamp(), { merge: true }));
+
+    // Không tự tạo dòng mới, kể cả tạo lại dòng vừa bị xoá.
+    await assertFails(
+      setDoc(doc(owner, 'users/member/webSessions/s2'), {
+        browser: 'Chrome', os: 'Windows', method: 'qr', ...stamp(),
+      }),
+    );
+    await assertFails(deleteDoc(doc(db('admin'), path)));
+    await assertSucceeds(deleteDoc(doc(owner, path)));
+    await assertFails(setDoc(doc(owner, path), stamp(), { merge: true }));
+  });
 });
 
 describe('Thành viên', () => {

@@ -29,6 +29,8 @@ Future<CloudServices> buildCloudServicesWith({
   MediaLocalCache? mediaCache,
   CloudVaultSyncService? vaultSync,
   WebLoginClient? webLogin,
+  WebSessionApi? webSessionApi,
+  bool? webSessionsIsWeb,
   int vaultPbkdf2Iterations = VaultCryptoV2.defaultPbkdf2Iterations,
 }) async {
   await migrateSyncKeys(
@@ -143,6 +145,9 @@ Future<CloudServices> buildCloudServicesWith({
         storageBackend: memStorage,
         deviceId: deviceId,
       );
+  // Kho riêng cho máy đăng nhập web: lỗi ghi muộn ở đây không làm bộ đồng
+  // bộ nhà báo lỗi.
+  final webSessionRemote = remoteFactory(deviceId);
   return CloudServices(
     auth: auth,
     family: CloudFamilyService(
@@ -169,6 +174,17 @@ Future<CloudServices> buildCloudServicesWith({
     media: resolvedMedia,
     vaultSync: resolvedVaultSync,
     webLogin: webLogin,
+    webSessions: WebSessionService(
+      remote: webSessionRemote,
+      store: syncStore,
+      deviceId: deviceId,
+      api: webSessionApi ??
+          MemoryWebSessionApi(
+            remote: webSessionRemote,
+            uid: () => state.authAccount.cloudUid ?? auth.currentUser?.uid,
+          ),
+      isWeb: webSessionsIsWeb ?? isWebBuild,
+    ),
     usageLimits: UsageLimitsService(
       remote: remote,
       uid: () => state.authAccount.cloudUid ?? auth.currentUser?.uid,
@@ -192,6 +208,7 @@ Future<CloudServices?> _buildCloudServices(
     inviteClient: CloudFunctionsInviteClient(),
     membershipClient: CloudFunctionsMembershipClient(),
     webLogin: CloudFunctionsWebLoginClient(),
+    webSessionApi: CloudFunctionsWebSessionApi(),
     pushAdapter: FirebasePushMessagingAdapter(),
     storageBackend: FirebaseStorageBackend(),
     mediaCache: createPlatformMediaLocalCache(),

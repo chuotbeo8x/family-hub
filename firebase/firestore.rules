@@ -890,6 +890,18 @@ service cloud.firestore {
         allow read, write: if signedIn() && uid == request.auth.uid;
       }
 
+      // Máy đăng nhập web (DEC-039): máy chủ tạo dòng khi web đăng nhập.
+      // Chủ tài khoản xem và xoá (đăng xuất máy đó); bản web chỉ được
+      // cập nhật lần dùng gần nhất, không tự tạo lại dòng đã bị xoá.
+      match /webSessions/{sessionId} {
+        allow read, delete: if signedIn() && uid == request.auth.uid;
+        allow create: if false;
+        allow update: if signedIn()
+          && uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['_by', '_at'])
+          && request.resource.data._at == request.time;
+      }
+
       // Sổ Cá Nhân riêng theo tài khoản: tuyệt đối chỉ chính chủ uid đọc/ghi.
       match /personal/v1/{col}/{docId} {
         allow read, write: if signedIn() && uid == request.auth.uid;

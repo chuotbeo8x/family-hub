@@ -1,6 +1,7 @@
 # Đặc tả: Quản lý máy đăng nhập web
 
-- Trạng thái: **đã duyệt** (11/12/2026), đang làm
+- Trạng thái: **đã làm** (11/12/2026, PR máy đăng nhập web). Chờ deploy `functions` và `firestore:rules`.
+- Chưa làm: dòng phụ "{số} máy" trong Cài đặt (mục nằm trong bảng Tài khoản, mở ra mới thấy danh sách).
 - Ngày: 11/12/2026
 - Hướng đã chọn: **cách A** (DEC-039). Tài liệu tìm hiểu: Claude Doc "Gia Ký: tìm hiểu 5 hướng nâng cấp còn lại (Đợt 5)".
 - Công sức: **Nhỏ đến Vừa**

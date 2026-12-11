@@ -7,6 +7,7 @@ import '../../../core/cloud/cloud_family_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/cloud/invite_redeem_client.dart';
 import '../../../core/cloud/space_membership_client.dart';
+import '../../../core/cloud/web_session_service.dart';
 import '../../../core/sync/remote_store.dart';
 import '../../../core/l10n/app_locale.dart';
 import '../../../core/theme/app_theme.dart';
@@ -228,10 +229,17 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
-  Future<void> _google() =>
-      _run(() async => _done(await widget.auth.signInWithGoogle()));
+  /// Bản web: ghi đúng cách đăng nhập vào dòng "máy đăng nhập web".
+  void _markWebSignIn(WebSessionMethod method) =>
+      CloudScope.maybeOf(context)?.webSessions?.markNextSignInMethod(method);
+
+  Future<void> _google() => _run(() async {
+        _markWebSignIn(WebSessionMethod.google);
+        _done(await widget.auth.signInWithGoogle());
+      });
 
   Future<void> _email() => _run(() async {
+        _markWebSignIn(WebSessionMethod.email);
         final email = _emailCtrl.text.trim();
         final password = _passwordCtrl.text;
         if (_register) {

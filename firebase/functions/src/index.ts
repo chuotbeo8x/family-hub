@@ -13,6 +13,7 @@ export * from './membership';
 export * from './clan_members';
 export * from './account';
 export * from './web_login';
+export * from './web_sessions';
 export * from './admin';
 export * from './limits';
 export * from './sync_deletes';
