@@ -1138,5 +1138,24 @@
         "type": "String"
       }
     }
+  },
+  "calendarUpcomingAnniversaryHeader": "NGÀY GIỖ SẮP TỚI",
+  "@calendarUpcomingAnniversaryHeader": {
+    "description": "Nhãn chữ hoa trên thẻ ngày giỗ sắp tới."
+  },
+  "calendarAnniversaryDates": "{solar} (Âm {lunar}) • {countdown}",
+  "@calendarAnniversaryDates": {
+    "description": "Ngày dương, ngày âm và số ngày còn lại của ngày giỗ.",
+    "placeholders": {
+      "solar": {
+        "type": "String"
+      },
+      "lunar": {
+        "type": "String"
+      },
+      "countdown": {
+        "type": "String"
+      }
+    }
   }
 }

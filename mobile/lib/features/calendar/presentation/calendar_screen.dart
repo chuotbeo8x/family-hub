@@ -894,7 +894,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'NGÀY GIỖ SẮP TỚI',
+                  context.l10n.calendarUpcomingAnniversaryHeader,
                   style: TextStyle(
                     fontSize: HubFontSize.caption,
                     fontWeight: FontWeight.w700,
@@ -912,7 +912,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ),
                 ),
                 Text(
-                  '${nextAnniv.solarDate.formatted} (Âm ${nextAnniv.member.deathAnniversaryLunar}) • ${daysLeftLabel(nextAnniv.daysUntil)}',
+                  context.l10n.calendarAnniversaryDates(nextAnniv.solarDate.formatted, nextAnniv.member.deathAnniversaryLunar, daysLeftLabel(nextAnniv.daysUntil)),
                   style: TextStyle(
                     fontSize: HubFontSize.caption,
                     color: AppTheme.muted(context),

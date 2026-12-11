@@ -203,5 +203,7 @@
   "calendarPlaceAttendeesNote": "Place, attendees, notes",
   "calendarPlaceOptional": "Place (optional)",
   "calendarWhoAttends": "Who is coming",
-  "commonAnniversaryOf": "Death anniversary: {relation} ({name})"
+  "commonAnniversaryOf": "Death anniversary: {relation} ({name})",
+  "calendarUpcomingAnniversaryHeader": "UPCOMING DEATH ANNIVERSARY",
+  "calendarAnniversaryDates": "{solar} (lunar {lunar}) • {countdown}"
 }
