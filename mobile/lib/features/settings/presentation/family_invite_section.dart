@@ -6,6 +6,7 @@ import '../../../core/widgets/usage_limit_sheet.dart';
 import '../../../core/cloud/usage_limits.dart';
 import '../../../core/cloud/cloud_family_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -14,6 +15,10 @@ import '../../onboarding/presentation/sign_in_screen.dart'
     show cloudErrorMessage;
 
 String _two(int n) => n.toString().padLeft(2, '0');
+
+/// "Valid until dd/mm/yyyy" for an invite code (family and clan).
+String inviteExpiryText(DateTime d, [AppLocalizations? l10n]) =>
+    (l10n ?? appL10n).inviteExpiresOn('${_two(d.day)}/${_two(d.month)}/${d.year}');
 
 /// Không gian > Gia đình: mời người vào nhà (chỉ quản trị, khi nhà đã lên
 /// máy chủ và phiên còn hạn). Tách khỏi thẻ tài khoản (L-001).
@@ -132,24 +137,31 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
   }
 
   String _expiryText(DateTime d) {
-    return 'Hạn dùng đến ${_two(d.day)}/${_two(d.month)}/${d.year}';
+    return inviteExpiryText(d, context.l10n);
   }
 
   Future<void> _copyInvite(ActiveInviteCode invite) async {
+    final copied = context.l10n.inviteCopiedCode(invite.code);
     await Clipboard.setData(ClipboardData(text: invite.code));
     HubHaptics.selection();
-    _snack('Đã sao chép mã ${invite.code}');
+    _snack(copied);
   }
 
   Future<void> _shareInvite(ActiveInviteCode invite) async {
-    final text = invite.presetLevel == 'senior'
-        ? 'Mã ghép máy Gia Ký${invite.targetName != null ? ' cho ${invite.targetName}' : ''}: ${invite.code}. Mở Gia Ký, chọn "Máy của ông bà" rồi nhập mã (dùng trong 30 phút).'
-        : 'Mã vào nhà trên Gia Ký${invite.targetName != null ? ' cho ${invite.targetName}' : ''}: ${invite.code}. Mở Gia Ký, bấm "Bắt đầu", chọn "Tôi có mã mời". ${_expiryText(invite.expiresAt)}.';
+    final l10n = context.l10n;
+    final name = invite.targetName;
+    final senior = invite.presetLevel == 'senior';
+    final expiry = _expiryText(invite.expiresAt);
+    final text = senior
+        ? (name != null
+            ? l10n.inviteShareSeniorFor(name, invite.code)
+            : l10n.inviteShareSenior(invite.code))
+        : (name != null
+            ? l10n.inviteShareMemberFor(name, invite.code, expiry)
+            : l10n.inviteShareMember(invite.code, expiry));
     await SharePlus.instance.share(ShareParams(
       text: text,
-      subject: invite.presetLevel == 'senior'
-          ? 'Mã ghép máy Ông/Bà'
-          : 'Mã mời vào nhà',
+      subject: senior ? l10n.inviteShareSubjectSenior : l10n.inviteShareSubjectMember,
     ));
   }
 
@@ -173,7 +185,7 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!widget.embedded) ...[
-          const SectionHeader(title: 'Mời người vào nhà'),
+          SectionHeader(title: context.l10n.inviteSectionTitle),
           const SizedBox(height: HubSpacing.xs),
         ],
         SoftSurfaceCard(
@@ -182,17 +194,17 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               HubChoiceChips<String>(
-                label: 'Loại mã mời',
+                label: context.l10n.inviteKind,
                 value: _invitePresetLevel,
-                options: const [
+                options: [
                   HubSelectOption(
                     value: 'member',
-                    label: 'Thành viên',
+                    label: context.l10n.roleMember,
                     icon: Icons.group_add_rounded,
                   ),
                   HubSelectOption(
                     value: 'senior',
-                    label: 'Máy của ông bà',
+                    label: context.l10n.inviteSeniorDevice,
                     icon: Icons.elderly_rounded,
                   ),
                 ],
@@ -205,14 +217,14 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
                 const SizedBox(height: HubSpacing.sm),
                 HubSelectField<String>(
                   label: isSenior
-                      ? 'Hồ sơ ông bà (tuỳ chọn)'
-                      : 'Gắn với hồ sơ (tuỳ chọn)',
+                      ? context.l10n.inviteSeniorProfile
+                      : context.l10n.inviteLinkProfile,
                   placeholder: isSenior
-                      ? 'Tự tạo hồ sơ mới khi ghép'
-                      : 'Người vào tự có hồ sơ mới',
+                      ? context.l10n.inviteSeniorNewProfile
+                      : context.l10n.inviteMemberNewProfile,
                   value: validTargetId,
                   allowClear: true,
-                  clearLabel: 'Không gắn sẵn hồ sơ',
+                  clearLabel: context.l10n.inviteNoPresetProfile,
                   leadingIcon:
                       isSenior ? Icons.elderly_rounded : Icons.person_rounded,
                   options: targetOptions,
@@ -235,7 +247,7 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                label: hubButtonLabel('Tạo mã mời'),
+                label: hubButtonLabel(context.l10n.inviteCreate),
                 onPressed:
                     _inviteBusy ? null : () => _createInvite(cloud, state),
               ),
@@ -260,9 +272,12 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
 
   Widget _inviteBox(BuildContext context, ActiveInviteCode invite) {
     final isSenior = invite.presetLevel == 'senior';
-    final meta = isSenior
-        ? 'Máy của ông bà${invite.targetName != null ? ' · ${invite.targetName}' : ''} · Dùng trong 30 phút'
-        : '${invite.targetName != null ? 'Cho ${invite.targetName} · ' : ''}${_expiryText(invite.expiresAt)}';
+    final l10n = context.l10n;
+    final name = invite.targetName;
+    final meta = (isSenior
+            ? [l10n.inviteSeniorDevice, if (name != null) name, l10n.inviteValid30Min]
+            : [if (name != null) l10n.inviteFor(name), _expiryText(invite.expiresAt)])
+        .join(' · ');
     return Container(
       padding: const EdgeInsets.all(HubSpacing.sm),
       decoration: BoxDecoration(
@@ -302,13 +317,13 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
             ),
           ),
           IconButton.filledTonal(
-            tooltip: 'Sao chép mã',
+            tooltip: l10n.inviteCopyCode,
             icon: const Icon(Icons.copy_rounded, size: 20),
             onPressed: () => _copyInvite(invite),
           ),
           const SizedBox(width: HubSpacing.xxs),
           IconButton.filledTonal(
-            tooltip: 'Chia sẻ mã',
+            tooltip: l10n.inviteShareCode,
             icon: const Icon(Icons.share_rounded, size: 20),
             onPressed: () => _shareInvite(invite),
           ),

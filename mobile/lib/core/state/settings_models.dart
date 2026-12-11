@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_locale.dart';
 import 'identity_models.dart';
 
 enum AppSpace {
@@ -632,30 +633,26 @@ enum SpaceAccessLevel {
 extension SpaceAccessLevelX on SpaceAccessLevel {
   /// App roles only (DEC-002). Traditional titles such as "Trưởng họ"
   /// live on the family-tree person (`ClanMember.traditionalTitle`).
-  String labelFor(AppSpace space) {
-    switch (this) {
-      case SpaceAccessLevel.admin:
-        return space == AppSpace.clan ? 'Quản trị' : 'Quản trị';
-      case SpaceAccessLevel.manager:
-        return space == AppSpace.clan ? 'Phụ trách chi' : 'Đồng quản trị';
-      case SpaceAccessLevel.member:
-        return space == AppSpace.clan ? 'Thành viên họ' : 'Thành viên';
-      case SpaceAccessLevel.viewer:
-        return space == AppSpace.clan ? 'Chỉ xem' : 'Cần chăm sóc / Chỉ xem';
-    }
+  String labelFor(AppSpace space, [AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    final clan = space == AppSpace.clan;
+    return switch (this) {
+      SpaceAccessLevel.admin => t.roleAdmin,
+      SpaceAccessLevel.manager => clan ? t.roleClanManager : t.roleFamilyManager,
+      SpaceAccessLevel.member => clan ? t.roleClanMember : t.roleMember,
+      SpaceAccessLevel.viewer => clan ? t.roleViewer : t.roleFamilyViewer,
+    };
   }
 
-  String shortLabelFor(AppSpace space) {
-    switch (this) {
-      case SpaceAccessLevel.admin:
-        return 'Quản trị';
-      case SpaceAccessLevel.manager:
-        return space == AppSpace.clan ? 'Biên tập' : 'Đồng quản trị';
-      case SpaceAccessLevel.member:
-        return 'Thành viên';
-      case SpaceAccessLevel.viewer:
-        return space == AppSpace.clan ? 'Chỉ xem' : 'Chăm sóc';
-    }
+  String shortLabelFor(AppSpace space, [AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    final clan = space == AppSpace.clan;
+    return switch (this) {
+      SpaceAccessLevel.admin => t.roleAdmin,
+      SpaceAccessLevel.manager => clan ? t.roleClanManagerShort : t.roleFamilyManager,
+      SpaceAccessLevel.member => t.roleMember,
+      SpaceAccessLevel.viewer => clan ? t.roleViewer : t.roleFamilyViewerShort,
+    };
   }
 
   Color get color {
@@ -684,23 +681,15 @@ extension SpaceAccessLevelX on SpaceAccessLevel {
     }
   }
 
-  String descriptionFor(AppSpace space) {
-    switch (this) {
-      case SpaceAccessLevel.admin:
-        return space == AppSpace.clan
-            ? 'Làm được mọi việc, giao cấp quyền và nhiệm vụ'
-            : 'Sửa mọi thứ, phân quyền';
-      case SpaceAccessLevel.manager:
-        return space == AppSpace.clan
-            ? 'Sửa gia phả và duyệt người trong chi mình; việc chung của họ'
-            : 'Sửa thu chi, giấy tờ, thành viên';
-      case SpaceAccessLevel.member:
-        return space == AppSpace.clan
-            ? 'Xem, nộp thành tích, đóng góp, đề nghị sửa gia phả'
-            : 'Xem lịch, nhận việc, viết ghi chú';
-      case SpaceAccessLevel.viewer:
-        return space == AppSpace.clan ? 'Chỉ xem' : 'Xem lịch và nhắc thuốc';
-    }
+  String descriptionFor(AppSpace space, [AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    final clan = space == AppSpace.clan;
+    return switch (this) {
+      SpaceAccessLevel.admin => clan ? t.roleClanAdminDesc : t.roleFamilyAdminDesc,
+      SpaceAccessLevel.manager => clan ? t.roleClanManagerDesc : t.roleFamilyManagerDesc,
+      SpaceAccessLevel.member => clan ? t.roleClanMemberDesc : t.roleFamilyMemberDesc,
+      SpaceAccessLevel.viewer => clan ? t.roleViewer : t.roleFamilyViewerDesc,
+    };
   }
 
   static List<SpaceAccessLevel> optionsFor(AppSpace space) {

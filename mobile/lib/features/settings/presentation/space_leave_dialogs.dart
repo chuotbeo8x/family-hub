@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/sync/cloud_member_info.dart';
 import '../../../core/theme/app_theme.dart';
@@ -29,22 +30,17 @@ int _successorPriority(String level) => switch (level) {
       _ => 1,
     };
 
-String _roleSubtitle(AppSpace space, String level) {
-  if (space == AppSpace.clan) {
-    return switch (level) {
-      'admin' => 'Quản trị',
-      'manager' => 'Phụ trách chi',
-      'viewer' => 'Chỉ xem',
-      _ => 'Thành viên họ',
-    };
-  }
-  return switch (level) {
-    'admin' => 'Quản trị',
-    'manager' => 'Đồng quản trị',
-    'senior' => 'Cần chăm sóc / Chỉ xem',
-    'viewer' => 'Chỉ xem',
-    _ => 'Thành viên',
+/// Server level ('senior' is a family viewer) shown with the shared
+/// [SpaceAccessLevelX.labelFor] names.
+String _roleSubtitle(AppSpace space, String level, AppLocalizations l10n) {
+  final access = switch (level) {
+    'admin' => SpaceAccessLevel.admin,
+    'manager' => SpaceAccessLevel.manager,
+    'viewer' => SpaceAccessLevel.viewer,
+    'senior' when space == AppSpace.family => SpaceAccessLevel.viewer,
+    _ => SpaceAccessLevel.member,
   };
+  return access.labelFor(space, l10n);
 }
 
 Future<bool> _showSingleLineConfirmDialog({
@@ -52,7 +48,7 @@ Future<bool> _showSingleLineConfirmDialog({
   required String title,
   required String message,
   required String confirmLabel,
-  String cancelLabel = 'Huỷ',
+  String? cancelLabel,
   bool filledDanger = true,
 }) async {
   final confirmed = await showDialog<bool>(
@@ -63,7 +59,7 @@ Future<bool> _showSingleLineConfirmDialog({
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: hubButtonLabel(cancelLabel),
+          child: hubButtonLabel(cancelLabel ?? ctx.l10n.commonCancel),
         ),
         if (filledDanger)
           FilledButton(
@@ -194,11 +190,11 @@ Future<void> _dispatchMemberBasedLeaveOrDelete({
   if (!isMeAdmin || hasOtherAdmin) {
     final ok = await _showSingleLineConfirmDialog(
       context: context,
-      title: isFamily ? 'Rời nhà?' : 'Rời dòng họ?',
+      title: isFamily ? context.l10n.spaceLeaveFamilyTitle : context.l10n.spaceLeaveClanTitle,
       message: isFamily
-          ? 'Bạn sẽ không còn xem dữ liệu của nhà này nữa. Dữ liệu cá nhân và Két trên máy vẫn giữ lại.'
-          : 'Dữ liệu dòng họ trên máy này sẽ được xoá. Gia đình và mục Cá nhân giữ nguyên.',
-      confirmLabel: isFamily ? 'Rời nhà' : 'Rời dòng họ',
+          ? context.l10n.spaceLeaveFamilyMessage
+          : context.l10n.spaceLeaveClanMessage,
+      confirmLabel: isFamily ? context.l10n.spaceLeaveFamily : context.l10n.spaceLeaveClan,
       filledDanger: true,
     );
     if (!ok || !context.mounted) return;
@@ -207,7 +203,7 @@ Future<void> _dispatchMemberBasedLeaveOrDelete({
       if (context.mounted) {
         showHubSnackBar(
           context,
-          isFamily ? 'Đã rời nhà.' : 'Đã rời dòng họ.',
+          isFamily ? context.l10n.spaceLeftFamily : context.l10n.spaceLeftClan,
         );
       }
     } catch (e) {
@@ -229,8 +225,8 @@ Future<void> _dispatchMemberBasedLeaveOrDelete({
     for (final m in sortedOthers)
       HubSelectOption<CloudMemberInfo>(
         value: m,
-        label: m.name.trim().isNotEmpty ? m.name.trim() : 'Thành viên',
-        subtitle: _roleSubtitle(space, m.level),
+        label: m.name.trim().isNotEmpty ? m.name.trim() : context.l10n.roleMember,
+        subtitle: _roleSubtitle(space, m.level, context.l10n),
         icon: (m.level == 'senior' || m.level == 'viewer')
             ? Icons.visibility_outlined
             : Icons.person_rounded,
@@ -245,27 +241,27 @@ Future<void> _dispatchMemberBasedLeaveOrDelete({
   final picked = await showHubSelectSheet<CloudMemberInfo>(
     context: context,
     title: isFamily
-        ? 'Chọn người quản trị nhà thay bạn'
-        : 'Chọn người quản trị họ thay bạn',
+        ? context.l10n.spacePickFamilyAdmin
+        : context.l10n.spacePickClanAdmin,
     options: options,
     selectedValue: null,
-    searchHint: 'Tìm thành viên',
+    searchHint: context.l10n.spaceSearchMember,
   );
   if (picked == null || picked.value == null || !context.mounted) return;
 
   final successor = picked.value!;
   final successorName =
-      successor.name.trim().isNotEmpty ? successor.name.trim() : 'Thành viên';
+      successor.name.trim().isNotEmpty ? successor.name.trim() : context.l10n.roleMember;
 
   final confirmed = await _showSingleLineConfirmDialog(
     context: context,
     title: isFamily
-        ? 'Trao quyền quản trị cho $successorName và rời nhà?'
-        : 'Trao quyền quản trị cho $successorName và rời dòng họ?',
+        ? context.l10n.spaceHandOverFamilyTitle(successorName)
+        : context.l10n.spaceHandOverClanTitle(successorName),
     message: isFamily
-        ? 'Sau khi rời, $successorName sẽ thành quản trị của nhà. Dữ liệu cá nhân và Két trên máy vẫn giữ lại.'
-        : 'Sau khi rời, $successorName sẽ thành quản trị của dòng họ. Gia đình và mục Cá nhân trên máy vẫn giữ lại.',
-    confirmLabel: 'Trao quyền và rời',
+        ? context.l10n.spaceHandOverFamilyMessage(successorName)
+        : context.l10n.spaceHandOverClanMessage(successorName),
+    confirmLabel: context.l10n.spaceHandOverAndLeave,
     filledDanger: true,
   );
   if (!confirmed || !context.mounted) return;
@@ -276,8 +272,8 @@ Future<void> _dispatchMemberBasedLeaveOrDelete({
       showHubSnackBar(
         context,
         isFamily
-            ? 'Đã trao quyền quản trị cho $successorName và rời nhà.'
-            : 'Đã trao quyền quản trị cho $successorName và rời dòng họ.',
+            ? context.l10n.spaceHandedOverFamily(successorName)
+            : context.l10n.spaceHandedOverClan(successorName),
       );
     }
   } catch (e) {
@@ -317,12 +313,11 @@ Future<void> _runDeleteSpaceConfirmation({
 
   final step1 = await _showSingleLineConfirmDialog(
     context: context,
-    title: isFamily ? 'Xoá nhà?' : 'Xoá họ?',
+    title: isFamily ? context.l10n.spaceDeleteFamilyTitle : context.l10n.spaceDeleteClanTitle,
     message: isFamily
-        ? 'Toàn bộ dữ liệu của nhà trên mạng, mã mời và ảnh trong nhà sẽ bị xoá vĩnh viễn và không thể khôi phục.\n\nDữ liệu Cá nhân, Két và Dòng họ trên máy này vẫn được giữ lại.'
-        : 'Toàn bộ dữ liệu của dòng họ trên mạng, mã mời họ và ảnh trong họ sẽ bị xoá vĩnh viễn và không thể khôi phục.\n\nDữ liệu Cá nhân, Két và Gia đình trên máy này vẫn được giữ lại.',
-    confirmLabel: 'Tiếp tục',
-    cancelLabel: 'Huỷ',
+        ? context.l10n.spaceDeleteFamilyMessage
+        : context.l10n.spaceDeleteClanMessage,
+    confirmLabel: context.l10n.commonContinue,
     filledDanger: false,
   );
   if (!step1 || !context.mounted) return;
@@ -341,7 +336,7 @@ Future<void> _runDeleteSpaceConfirmation({
     if (context.mounted) {
       showHubSnackBar(
         context,
-        isFamily ? 'Đã xoá nhà.' : 'Đã xoá họ.',
+        isFamily ? context.l10n.spaceDeletedFamily : context.l10n.spaceDeletedClan,
       );
     }
   } catch (e) {
@@ -381,9 +376,10 @@ class _DeleteSpaceConfirmDialogState extends State<_DeleteSpaceConfirmDialog> {
   @override
   Widget build(BuildContext context) {
     final isFamily = widget.space == AppSpace.family;
-    final actionLabel = isFamily ? 'Xoá nhà' : 'Xoá họ';
-    final title = isFamily ? 'Xác nhận xoá nhà' : 'Xác nhận xoá họ';
-    final fieldLabel = isFamily ? 'Tên nhà' : 'Tên dòng họ';
+    final l10n = context.l10n;
+    final actionLabel = isFamily ? l10n.spaceDeleteFamily : l10n.spaceDeleteClan;
+    final title = isFamily ? l10n.spaceConfirmDeleteFamily : l10n.spaceConfirmDeleteClan;
+    final fieldLabel = isFamily ? l10n.spaceFamilyName : l10n.spaceClanName;
     return AlertDialog(
       title: Text(title),
       content: SingleChildScrollView(
@@ -392,7 +388,7 @@ class _DeleteSpaceConfirmDialogState extends State<_DeleteSpaceConfirmDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Nhập chính xác tên "${widget.expectedName}" để xác nhận xoá vĩnh viễn.',
+              l10n.spaceTypeNameToDelete(widget.expectedName),
               style: HubText.bodySmall(context),
             ),
             const SizedBox(height: HubSpacing.sm),
@@ -409,7 +405,7 @@ class _DeleteSpaceConfirmDialogState extends State<_DeleteSpaceConfirmDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(null),
-          child: hubButtonLabel('Huỷ'),
+          child: hubButtonLabel(l10n.commonCancel),
         ),
         FilledButton(
           style: FilledButton.styleFrom(

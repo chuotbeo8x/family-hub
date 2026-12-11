@@ -4411,5 +4411,793 @@
   "clanFundVietQrNote": "Mã QR theo chuẩn VietQR của Napas, quét được bằng mọi app ngân hàng.",
   "@clanFundVietQrNote": {
     "description": "Note under the account form"
+  },
+  "settingsDutiesTitle": "Ban và nhiệm vụ",
+  "@settingsDutiesTitle": {
+    "description": "Section title listing clan duties"
+  },
+  "settingsWhoCanDoWhat": "Ai làm được gì",
+  "@settingsWhoCanDoWhat": {
+    "description": "Link and sheet title explaining permissions"
+  },
+  "settingsDutyNoneAdminCovers": "Chưa có ai, quản trị làm thay",
+  "@settingsDutyNoneAdminCovers": {
+    "description": "Subtitle when a duty has no holder"
+  },
+  "settingsDutyUnassignedLine": "chưa giao, quản trị làm thay",
+  "@settingsDutyUnassignedLine": {
+    "description": "Inline text after a duty name when no one holds it"
+  },
+  "commonChange": "Thay đổi",
+  "@commonChange": {
+    "description": "Button to change something"
+  },
+  "settingsDutyAllows": "Được làm: {rights}",
+  "@settingsDutyAllows": {
+    "description": "What a duty lets its holder do",
+    "placeholders": {
+      "rights": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDutyHolders": "Người giữ",
+  "@settingsDutyHolders": {
+    "description": "Heading above the people who hold a duty"
+  },
+  "settingsDutyNoHolder": "Chưa có ai giữ nhiệm vụ này. Quản trị làm thay.",
+  "@settingsDutyNoHolder": {
+    "description": "Shown in the duty sheet when no one holds it"
+  },
+  "commonRemove": "Bỏ",
+  "@commonRemove": {
+    "description": "Button that removes something from a list"
+  },
+  "settingsDutyAssignOther": "Giao cho người khác",
+  "@settingsDutyAssignOther": {
+    "description": "Button to assign a duty"
+  },
+  "settingsDutyAssignTitle": "Giao {duty}",
+  "@settingsDutyAssignTitle": {
+    "description": "Title of the sheet to pick who gets a duty; duty is already lowercase",
+    "placeholders": {
+      "duty": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDutyAdminOnly": "Chỉ quản trị được giao nhiệm vụ.",
+  "@settingsDutyAdminOnly": {
+    "description": "Shown to non-admins"
+  },
+  "settingsWhoCanDoWhatIntro": "Mỗi người có một cấp quyền. Nhiệm vụ cho thêm quyền làm một việc cụ thể, một người giữ được nhiều nhiệm vụ.",
+  "@settingsWhoCanDoWhatIntro": {
+    "description": "Intro of the permissions sheet"
+  },
+  "settingsAccessLevels": "Cấp quyền",
+  "@settingsAccessLevels": {
+    "description": "Heading"
+  },
+  "settingsDuties": "Nhiệm vụ",
+  "@settingsDuties": {
+    "description": "Heading"
+  },
+  "settingsWhoCanDoWhatFooter": "Nhiệm vụ chưa có ai giữ thì quản trị làm thay. Chỉ quản trị được đổi cấp quyền và giao nhiệm vụ.",
+  "@settingsWhoCanDoWhatFooter": {
+    "description": "Footer of the permissions sheet"
+  },
+  "roleAdmin": "Quản trị",
+  "@roleAdmin": {
+    "description": "Access level: admin"
+  },
+  "roleClanManager": "Phụ trách chi",
+  "@roleClanManager": {
+    "description": "Clan access level: manager"
+  },
+  "roleFamilyManager": "Đồng quản trị",
+  "@roleFamilyManager": {
+    "description": "Family access level: manager"
+  },
+  "roleClanMember": "Thành viên họ",
+  "@roleClanMember": {
+    "description": "Clan access level: member"
+  },
+  "roleMember": "Thành viên",
+  "@roleMember": {
+    "description": "Access level: member"
+  },
+  "roleViewer": "Chỉ xem",
+  "@roleViewer": {
+    "description": "Access level: viewer"
+  },
+  "roleFamilyViewer": "Cần chăm sóc / Chỉ xem",
+  "@roleFamilyViewer": {
+    "description": "Family access level: viewer, also used for grandparents"
+  },
+  "roleClanManagerShort": "Biên tập",
+  "@roleClanManagerShort": {
+    "description": "Short clan manager label in lists"
+  },
+  "roleFamilyViewerShort": "Chăm sóc",
+  "@roleFamilyViewerShort": {
+    "description": "Short family viewer label in lists"
+  },
+  "roleClanAdminDesc": "Làm được mọi việc, giao cấp quyền và nhiệm vụ",
+  "@roleClanAdminDesc": {
+    "description": "What a clan admin can do"
+  },
+  "roleFamilyAdminDesc": "Sửa mọi thứ, phân quyền",
+  "@roleFamilyAdminDesc": {
+    "description": "What a family admin can do"
+  },
+  "roleClanManagerDesc": "Sửa gia phả và duyệt người trong chi mình; việc chung của họ",
+  "@roleClanManagerDesc": {
+    "description": "What a clan branch editor can do"
+  },
+  "roleFamilyManagerDesc": "Sửa thu chi, giấy tờ, thành viên",
+  "@roleFamilyManagerDesc": {
+    "description": "What a family co-admin can do"
+  },
+  "roleClanMemberDesc": "Xem, nộp thành tích, đóng góp, đề nghị sửa gia phả",
+  "@roleClanMemberDesc": {
+    "description": "What a clan member can do"
+  },
+  "roleFamilyMemberDesc": "Xem lịch, nhận việc, viết ghi chú",
+  "@roleFamilyMemberDesc": {
+    "description": "What a family member can do"
+  },
+  "roleFamilyViewerDesc": "Xem lịch và nhắc thuốc",
+  "@roleFamilyViewerDesc": {
+    "description": "What a family viewer can do"
+  },
+  "commonCancel": "Huỷ",
+  "@commonCancel": {
+    "description": "Button that cancels a dialog"
+  },
+  "commonContinue": "Tiếp tục",
+  "@commonContinue": {
+    "description": "Button that goes to the next step"
+  },
+  "spaceLeaveOrDeleteFamily": "Rời hoặc xoá nhà",
+  "@spaceLeaveOrDeleteFamily": {
+    "description": "Link and page title"
+  },
+  "spaceLeaveOrDeleteClan": "Rời hoặc xoá dòng họ",
+  "@spaceLeaveOrDeleteClan": {
+    "description": "Link and page title"
+  },
+  "spaceLeaveFamily": "Rời nhà",
+  "@spaceLeaveFamily": {
+    "description": "Button"
+  },
+  "spaceLeaveClan": "Rời dòng họ",
+  "@spaceLeaveClan": {
+    "description": "Button"
+  },
+  "spaceDeleteFamily": "Xoá nhà",
+  "@spaceDeleteFamily": {
+    "description": "Button"
+  },
+  "spaceDeleteClan": "Xoá họ",
+  "@spaceDeleteClan": {
+    "description": "Button"
+  },
+  "spaceSoloFamilyNote": "Bạn là người duy nhất trong nhà này. Xoá nhà thì mọi dữ liệu của nhà trên mạng mất hẳn, không lấy lại được.",
+  "@spaceSoloFamilyNote": {
+    "description": "Shown to the only member before deleting"
+  },
+  "spaceSoloClanNote": "Bạn là người duy nhất trong dòng họ này. Xoá dòng họ thì mọi dữ liệu của dòng họ trên mạng mất hẳn, không lấy lại được.",
+  "@spaceSoloClanNote": {
+    "description": "Shown to the only member before deleting"
+  },
+  "spaceLeaveFamilyNote": "Rời nhà thì máy này không còn thấy dữ liệu của nhà. Người khác trong nhà vẫn dùng bình thường. Muốn quay lại thì xin mã mời mới.",
+  "@spaceLeaveFamilyNote": {
+    "description": "Shown before leaving"
+  },
+  "spaceLeaveClanNote": "Rời dòng họ thì máy này không còn thấy dữ liệu của dòng họ. Người khác trong dòng họ vẫn dùng bình thường. Muốn quay lại thì xin mã mời mới.",
+  "@spaceLeaveClanNote": {
+    "description": "Shown before leaving"
+  },
+  "spaceLeaveSoleAdminNote": "Nếu bạn là quản trị duy nhất, app sẽ hỏi chọn người quản trị thay trước khi rời.",
+  "@spaceLeaveSoleAdminNote": {
+    "description": "Shown before leaving"
+  },
+  "spaceLeaveFamilyTitle": "Rời nhà?",
+  "@spaceLeaveFamilyTitle": {
+    "description": "Dialog title"
+  },
+  "spaceLeaveClanTitle": "Rời dòng họ?",
+  "@spaceLeaveClanTitle": {
+    "description": "Dialog title"
+  },
+  "spaceLeaveFamilyMessage": "Bạn sẽ không còn xem dữ liệu của nhà này nữa. Dữ liệu cá nhân và Két trên máy vẫn giữ lại.",
+  "@spaceLeaveFamilyMessage": {
+    "description": "Dialog message"
+  },
+  "spaceLeaveClanMessage": "Dữ liệu dòng họ trên máy này sẽ được xoá. Gia đình và mục Cá nhân giữ nguyên.",
+  "@spaceLeaveClanMessage": {
+    "description": "Dialog message"
+  },
+  "spaceLeftFamily": "Đã rời nhà.",
+  "@spaceLeftFamily": {
+    "description": "Shown after leaving"
+  },
+  "spaceLeftClan": "Đã rời dòng họ.",
+  "@spaceLeftClan": {
+    "description": "Shown after leaving"
+  },
+  "spacePickFamilyAdmin": "Chọn người quản trị nhà thay bạn",
+  "@spacePickFamilyAdmin": {
+    "description": "Sheet title"
+  },
+  "spacePickClanAdmin": "Chọn người quản trị họ thay bạn",
+  "@spacePickClanAdmin": {
+    "description": "Sheet title"
+  },
+  "spaceSearchMember": "Tìm thành viên",
+  "@spaceSearchMember": {
+    "description": "Search hint"
+  },
+  "spaceHandOverFamilyTitle": "Trao quyền quản trị cho {name} và rời nhà?",
+  "@spaceHandOverFamilyTitle": {
+    "description": "Dialog title",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "spaceHandOverClanTitle": "Trao quyền quản trị cho {name} và rời dòng họ?",
+  "@spaceHandOverClanTitle": {
+    "description": "Dialog title",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "spaceHandOverFamilyMessage": "Sau khi rời, {name} sẽ thành quản trị của nhà. Dữ liệu cá nhân và Két trên máy vẫn giữ lại.",
+  "@spaceHandOverFamilyMessage": {
+    "description": "Dialog message",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "spaceHandOverClanMessage": "Sau khi rời, {name} sẽ thành quản trị của dòng họ. Gia đình và mục Cá nhân trên máy vẫn giữ lại.",
+  "@spaceHandOverClanMessage": {
+    "description": "Dialog message",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "spaceHandOverAndLeave": "Trao quyền và rời",
+  "@spaceHandOverAndLeave": {
+    "description": "Dialog button"
+  },
+  "spaceHandedOverFamily": "Đã trao quyền quản trị cho {name} và rời nhà.",
+  "@spaceHandedOverFamily": {
+    "description": "Shown after handing over",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "spaceHandedOverClan": "Đã trao quyền quản trị cho {name} và rời dòng họ.",
+  "@spaceHandedOverClan": {
+    "description": "Shown after handing over",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "spaceDeleteFamilyTitle": "Xoá nhà?",
+  "@spaceDeleteFamilyTitle": {
+    "description": "Dialog title"
+  },
+  "spaceDeleteClanTitle": "Xoá họ?",
+  "@spaceDeleteClanTitle": {
+    "description": "Dialog title"
+  },
+  "spaceDeleteFamilyMessage": "Toàn bộ dữ liệu của nhà trên mạng, mã mời và ảnh trong nhà sẽ bị xoá vĩnh viễn và không thể khôi phục.\n\nDữ liệu Cá nhân, Két và Dòng họ trên máy này vẫn được giữ lại.",
+  "@spaceDeleteFamilyMessage": {
+    "description": "Dialog message"
+  },
+  "spaceDeleteClanMessage": "Toàn bộ dữ liệu của dòng họ trên mạng, mã mời họ và ảnh trong họ sẽ bị xoá vĩnh viễn và không thể khôi phục.\n\nDữ liệu Cá nhân, Két và Gia đình trên máy này vẫn được giữ lại.",
+  "@spaceDeleteClanMessage": {
+    "description": "Dialog message"
+  },
+  "spaceDeletedFamily": "Đã xoá nhà.",
+  "@spaceDeletedFamily": {
+    "description": "Shown after deleting"
+  },
+  "spaceDeletedClan": "Đã xoá họ.",
+  "@spaceDeletedClan": {
+    "description": "Shown after deleting"
+  },
+  "spaceConfirmDeleteFamily": "Xác nhận xoá nhà",
+  "@spaceConfirmDeleteFamily": {
+    "description": "Dialog title"
+  },
+  "spaceConfirmDeleteClan": "Xác nhận xoá họ",
+  "@spaceConfirmDeleteClan": {
+    "description": "Dialog title"
+  },
+  "spaceFamilyName": "Tên nhà",
+  "@spaceFamilyName": {
+    "description": "Field label"
+  },
+  "spaceClanName": "Tên dòng họ",
+  "@spaceClanName": {
+    "description": "Field label"
+  },
+  "spaceTypeNameToDelete": "Nhập chính xác tên \"{name}\" để xác nhận xoá vĩnh viễn.",
+  "@spaceTypeNameToDelete": {
+    "description": "Dialog message",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteExpiresOn": "Hạn dùng đến {date}",
+  "@inviteExpiresOn": {
+    "description": "Invite code expiry",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteCopiedCode": "Đã sao chép mã {code}",
+  "@inviteCopiedCode": {
+    "description": "Shown after copying",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteShareSenior": "Mã ghép máy Gia Ký: {code}. Mở Gia Ký, chọn \"Máy của ông bà\" rồi nhập mã (dùng trong 30 phút).",
+  "@inviteShareSenior": {
+    "description": "Shared message for a grandparent device code",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteShareSeniorFor": "Mã ghép máy Gia Ký cho {name}: {code}. Mở Gia Ký, chọn \"Máy của ông bà\" rồi nhập mã (dùng trong 30 phút).",
+  "@inviteShareSeniorFor": {
+    "description": "Shared message for a grandparent device code",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteShareMember": "Mã vào nhà trên Gia Ký: {code}. Mở Gia Ký, bấm \"Bắt đầu\", chọn \"Tôi có mã mời\". {expiry}.",
+  "@inviteShareMember": {
+    "description": "Shared message for a family invite code",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "expiry": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteShareMemberFor": "Mã vào nhà trên Gia Ký cho {name}: {code}. Mở Gia Ký, bấm \"Bắt đầu\", chọn \"Tôi có mã mời\". {expiry}.",
+  "@inviteShareMemberFor": {
+    "description": "Shared message for a family invite code",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      },
+      "expiry": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteShareSubjectSenior": "Mã ghép máy Ông/Bà",
+  "@inviteShareSubjectSenior": {
+    "description": "Share subject"
+  },
+  "inviteShareSubjectMember": "Mã mời vào nhà",
+  "@inviteShareSubjectMember": {
+    "description": "Share subject"
+  },
+  "inviteSectionTitle": "Mời người vào nhà",
+  "@inviteSectionTitle": {
+    "description": "Section title"
+  },
+  "inviteKind": "Loại mã mời",
+  "@inviteKind": {
+    "description": "Choice label"
+  },
+  "inviteSeniorDevice": "Máy của ông bà",
+  "@inviteSeniorDevice": {
+    "description": "Invite type for a grandparent device"
+  },
+  "inviteSeniorProfile": "Hồ sơ ông bà (tuỳ chọn)",
+  "@inviteSeniorProfile": {
+    "description": "Field label"
+  },
+  "inviteLinkProfile": "Gắn với hồ sơ (tuỳ chọn)",
+  "@inviteLinkProfile": {
+    "description": "Field label"
+  },
+  "inviteSeniorNewProfile": "Tự tạo hồ sơ mới khi ghép",
+  "@inviteSeniorNewProfile": {
+    "description": "Field placeholder"
+  },
+  "inviteMemberNewProfile": "Người vào tự có hồ sơ mới",
+  "@inviteMemberNewProfile": {
+    "description": "Field placeholder"
+  },
+  "inviteNoPresetProfile": "Không gắn sẵn hồ sơ",
+  "@inviteNoPresetProfile": {
+    "description": "Option that clears the link"
+  },
+  "inviteCreate": "Tạo mã mời",
+  "@inviteCreate": {
+    "description": "Button"
+  },
+  "inviteFor": "Cho {name}",
+  "@inviteFor": {
+    "description": "Who an invite code is for",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteValid30Min": "Dùng trong 30 phút",
+  "@inviteValid30Min": {
+    "description": "How long a grandparent code lasts"
+  },
+  "inviteCopyCode": "Sao chép mã",
+  "@inviteCopyCode": {
+    "description": "Tooltip"
+  },
+  "inviteShareCode": "Chia sẻ mã",
+  "@inviteShareCode": {
+    "description": "Tooltip"
+  },
+  "accountSignOutWarning": "Đăng xuất chỉ thoát tài khoản trên máy này, không phải rời nhà. Bạn vẫn là thành viên của nhà, đăng nhập lại là thấy đủ dữ liệu.\n\nDữ liệu trên máy này sẽ được dọn đi, dữ liệu của nhà vẫn còn trên mạng. Nên sao lưu Két giấy tờ trước khi đăng xuất.",
+  "@accountSignOutWarning": {
+    "description": "Message before signing out"
+  },
+  "spaceYourFamily": "Nhà của bạn",
+  "@spaceYourFamily": {
+    "description": "Name shown when the family has no name"
+  },
+  "commonClan": "Dòng họ",
+  "@commonClan": {
+    "description": "Name shown when the clan has no name"
+  },
+  "syncUpdated": "Đã cập nhật",
+  "@syncUpdated": {
+    "description": "Sync status"
+  },
+  "syncUpdatedAt": "Đã cập nhật lúc {time}",
+  "@syncUpdatedAt": {
+    "description": "Sync status with time",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "syncOffline": "Chưa có mạng, sẽ gửi khi có mạng",
+  "@syncOffline": {
+    "description": "Sync status"
+  },
+  "syncSyncing": "Đang cập nhật",
+  "@syncSyncing": {
+    "description": "Sync status"
+  },
+  "syncError": "Chưa cập nhật được, thử lại",
+  "@syncError": {
+    "description": "Sync status"
+  },
+  "syncOff": "Chưa lưu lên mạng",
+  "@syncOff": {
+    "description": "Sync status"
+  },
+  "accountWrongAccount": "Hãy đăng nhập đúng tài khoản trước đó hoặc đăng xuất trước.",
+  "@accountWrongAccount": {
+    "description": "Shown when someone signs in with another account"
+  },
+  "accountExitTrialTitle": "Thoát dùng thử?",
+  "@accountExitTrialTitle": {
+    "description": "Dialog title"
+  },
+  "accountExitTrialMessage": "Quay về sổ của bạn hoặc màn chào.",
+  "@accountExitTrialMessage": {
+    "description": "Dialog message"
+  },
+  "accountExitTrial": "Thoát dùng thử",
+  "@accountExitTrial": {
+    "description": "Button"
+  },
+  "accountReplaceLocalTitle": "Thay dữ liệu trên máy?",
+  "@accountReplaceLocalTitle": {
+    "description": "Dialog title"
+  },
+  "accountEnterFamily": "Vào nhà",
+  "@accountEnterFamily": {
+    "description": "Button"
+  },
+  "accountBackInFamily": "Đã vào lại nhà của bạn.",
+  "@accountBackInFamily": {
+    "description": "Shown after re-entering a family"
+  },
+  "accountShareWithFamily": "Dùng chung với cả nhà",
+  "@accountShareWithFamily": {
+    "description": "Sheet title"
+  },
+  "accountUploadBook": "Đưa sổ này lên mạng",
+  "@accountUploadBook": {
+    "description": "Button"
+  },
+  "accountJoinWithCode": "Vào nhà bằng mã",
+  "@accountJoinWithCode": {
+    "description": "Button"
+  },
+  "accountBookUploaded": "Đã đưa sổ lên mạng.",
+  "@accountBookUploaded": {
+    "description": "Shown after creating a family online"
+  },
+  "accountJoinedFamily": "Đã vào nhà.",
+  "@accountJoinedFamily": {
+    "description": "Shown after joining"
+  },
+  "accountGoogleLinked": "Đã liên kết Google.",
+  "@accountGoogleLinked": {
+    "description": "Shown after linking Google"
+  },
+  "accountSetPassword": "Đặt mật khẩu",
+  "@accountSetPassword": {
+    "description": "Form title, button and menu action"
+  },
+  "accountPasswordTooShort": "Mật khẩu cần ít nhất 6 ký tự.",
+  "@accountPasswordTooShort": {
+    "description": "Validation message"
+  },
+  "accountPasswordMismatch": "Hai lần nhập chưa giống nhau.",
+  "@accountPasswordMismatch": {
+    "description": "Validation message"
+  },
+  "accountNewPassword": "Mật khẩu mới",
+  "@accountNewPassword": {
+    "description": "Form section title"
+  },
+  "accountSetPasswordNote": "Sau khi đặt, bạn vào được bằng Google hoặc bằng email {email} và mật khẩu này. Vẫn là tài khoản này, nhà và dòng họ giữ nguyên.",
+  "@accountSetPasswordNote": {
+    "description": "Explains setting a password",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "accountPassword": "Mật khẩu",
+  "@accountPassword": {
+    "description": "Field label"
+  },
+  "accountPasswordAgain": "Nhập lại mật khẩu",
+  "@accountPasswordAgain": {
+    "description": "Field label"
+  },
+  "accountPasswordSet": "Đã đặt mật khẩu. Lần sau vào bằng email cũng được.",
+  "@accountPasswordSet": {
+    "description": "Shown after setting a password"
+  },
+  "accountSignOutTitle": "Đăng xuất?",
+  "@accountSignOutTitle": {
+    "description": "Dialog title"
+  },
+  "accountSignOut": "Đăng xuất",
+  "@accountSignOut": {
+    "description": "Button"
+  },
+  "accountNeedSignInToDelete": "Cần đăng nhập để xoá tài khoản.",
+  "@accountNeedSignInToDelete": {
+    "description": "Shown when not signed in"
+  },
+  "accountDeleteTitle": "Xoá tài khoản?",
+  "@accountDeleteTitle": {
+    "description": "Dialog title"
+  },
+  "accountDeleteMessage": "Tài khoản sẽ bị xoá hẳn, không khôi phục được. Bạn sẽ rời nhà và dòng họ; dữ liệu riêng như Két và thiết bị nhận thông báo bị xoá. Những gì đã ghi chung trong nhà, họ vẫn giữ cho người còn lại.",
+  "@accountDeleteMessage": {
+    "description": "Dialog message"
+  },
+  "accountDelete": "Xoá tài khoản",
+  "@accountDelete": {
+    "description": "Button and menu action"
+  },
+  "accountDeleted": "Đã xoá tài khoản.",
+  "@accountDeleted": {
+    "description": "Shown after deleting"
+  },
+  "accountTitle": "Tài khoản",
+  "@accountTitle": {
+    "description": "Section and sheet title; also fallback name"
+  },
+  "accountWebLogin": "Đăng nhập máy tính",
+  "@accountWebLogin": {
+    "description": "Menu action"
+  },
+  "accountPrivacy": "Chính sách riêng tư",
+  "@accountPrivacy": {
+    "description": "Menu action"
+  },
+  "accountSignIn": "Đăng nhập",
+  "@accountSignIn": {
+    "description": "Row title"
+  },
+  "accountNoFamily": "Chưa vào nhà nào",
+  "@accountNoFamily": {
+    "description": "Row title"
+  },
+  "accountSignInHint": "Cả nhà dùng chung sổ, đổi máy không mất dữ liệu.",
+  "@accountSignInHint": {
+    "description": "Row subtitle"
+  },
+  "accountNoFamilyHint": "Bấm để tạo nhà hoặc vào nhà bằng mã.",
+  "@accountNoFamilyHint": {
+    "description": "Row subtitle"
+  },
+  "accountSessionExpired": "Bạn cần đăng nhập lại",
+  "@accountSessionExpired": {
+    "description": "Banner"
+  },
+  "accountSignInAgain": "Đăng nhập lại",
+  "@accountSignInAgain": {
+    "description": "Button"
+  },
+  "accountLinkedClan": "Đang gắn dòng họ: {name}",
+  "@accountLinkedClan": {
+    "description": "Shown when only a clan is linked",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountEnterHomeFamily": "Vào nhà gia đình",
+  "@accountEnterHomeFamily": {
+    "description": "Button"
+  },
+  "commonRetry": "Thử lại",
+  "@commonRetry": {
+    "description": "Button"
+  },
+  "accountLinkGoogle": "Liên kết Google",
+  "@accountLinkGoogle": {
+    "description": "Button"
+  },
+  "clanJoined": "Đã vào dòng họ.",
+  "@clanJoined": {
+    "description": "Join result"
+  },
+  "clanCodeNotFound": "Không có mã này. Kiểm tra lại.",
+  "@clanCodeNotFound": {
+    "description": "Join result"
+  },
+  "clanCodeExpired": "Mã đã hết hạn. Xin người mời mã mới.",
+  "@clanCodeExpired": {
+    "description": "Join result"
+  },
+  "clanCodeUsed": "Mã đã dùng hết lượt.",
+  "@clanCodeUsed": {
+    "description": "Join result"
+  },
+  "clanAlreadyMember": "Bạn đã ở trong họ này.",
+  "@clanAlreadyMember": {
+    "description": "Join result"
+  },
+  "clanBackIn": "Đã vào lại dòng họ.",
+  "@clanBackIn": {
+    "description": "Shown after re-entering a clan"
+  },
+  "clanCreatedOnline": "Đã lập dòng họ trên mạng.",
+  "@clanCreatedOnline": {
+    "description": "Shown after creating a clan"
+  },
+  "clanJoinWithCode": "Vào họ bằng mã mời",
+  "@clanJoinWithCode": {
+    "description": "Form title and button"
+  },
+  "clanJoin": "Vào họ",
+  "@clanJoin": {
+    "description": "Save button"
+  },
+  "clanEnterCode": "Nhập mã mời.",
+  "@clanEnterCode": {
+    "description": "Validation message"
+  },
+  "clanInviteCode": "Mã mời dòng họ",
+  "@clanInviteCode": {
+    "description": "Form section title"
+  },
+  "clanEnterCodeHint": "Nhập mã 6 ký tự người trong họ gửi cho bạn.",
+  "@clanEnterCodeHint": {
+    "description": "Form hint"
+  },
+  "commonInviteCode": "Mã mời",
+  "@commonInviteCode": {
+    "description": "Field label"
+  },
+  "clanShareText": "Mã vào dòng họ trên Gia Ký: {code}. {expiry}.",
+  "@clanShareText": {
+    "description": "Shared clan invite message",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "expiry": {
+        "type": "String"
+      }
+    }
+  },
+  "clanOnlineTitle": "Dòng họ trên mạng",
+  "@clanOnlineTitle": {
+    "description": "Section title"
+  },
+  "clanInTrial": "Đang ở bản Dùng thử.",
+  "@clanInTrial": {
+    "description": "Shown in the trial"
+  },
+  "clanExitTrialHint": "Thoát dùng thử để lập hoặc vào dòng họ trên mạng.",
+  "@clanExitTrialHint": {
+    "description": "Shown in the trial"
+  },
+  "clanSignInHint": "Đăng nhập để lập hoặc vào dòng họ trên mạng.",
+  "@clanSignInHint": {
+    "description": "Shown when signed out"
+  },
+  "clanSignInButton": "Đăng nhập để dùng dòng họ trên mạng",
+  "@clanSignInButton": {
+    "description": "Button"
+  },
+  "clanCreateOnline": "Lập dòng họ trên mạng",
+  "@clanCreateOnline": {
+    "description": "Button"
+  },
+  "clanMyDuties": "Nhiệm vụ: {duties}",
+  "@clanMyDuties": {
+    "description": "The duties the user holds",
+    "placeholders": {
+      "duties": {
+        "type": "String"
+      }
+    }
+  },
+  "clanNoEditRight": "Bạn chưa có quyền sửa mục này. Thay đổi chỉ nằm trên máy.",
+  "@clanNoEditRight": {
+    "description": "Sync status when the server refuses a change"
+  },
+  "clanInviteLevel": "Cấp khi vào bằng mã",
+  "@clanInviteLevel": {
+    "description": "Choice label"
+  },
+  "clanCreateInvite": "Tạo mã mời họ",
+  "@clanCreateInvite": {
+    "description": "Button"
   }
 }
