@@ -221,8 +221,42 @@ extension FamilyHubClanFund on FamilyHubState {
       recordedBy: actingDisplayName,
     );
     _fundEntries.add(e);
+    // Một lần chuyển số dư sang đợt khác ghi hai dòng (chi ở đợt cũ, thu ở
+    // đợt mới). Huỷ một dòng thì huỷ luôn dòng kia, để hai sổ khớp nhau.
+    final partner = _carryPartnerOf(target);
+    if (partner != null && !isFundEntryVoided(partner.id)) {
+      _fundEntries.add(FundEntry(
+        id: _newFundId('fe'),
+        campaignId: partner.campaignId,
+        kind: 'void',
+        personName: actingDisplayName,
+        amount: partner.amount,
+        note: reason.trim(),
+        atIso: e.atIso,
+        voidOf: partner.id,
+        recordedBy: actingDisplayName,
+      ));
+    }
     _commit();
     return e;
+  }
+
+  /// The other half of a balance carried between campaigns: the carry-in
+  /// entry and the carry-out entry share their time and amount.
+  FundEntry? _carryPartnerOf(FundEntry entry) {
+    final carryIn = entry.isIn && entry.personId == FamilyHubState.fundCarryId;
+    if (!carryIn && !entry.isOut) return null;
+    for (final o in _fundEntries) {
+      if (o.id == entry.id ||
+          o.campaignId == entry.campaignId ||
+          o.atIso != entry.atIso ||
+          o.amount != entry.amount) {
+        continue;
+      }
+      final otherIn = o.isIn && o.personId == FamilyHubState.fundCarryId;
+      if (carryIn ? o.isOut : otherIn) return o;
+    }
+    return null;
   }
 
   /// Treasurer did not see a transfer arrive: the pending entry is voided
@@ -256,13 +290,21 @@ extension FamilyHubClanFund on FamilyHubState {
   /// Did [personId] give to this campaign? Only what the treasurer has
   /// confirmed counts: a transfer the member only reported is not money in
   /// the fund yet, so the deadline reminder keeps running (Gói 3, L2).
-  bool hasGivenToFund(String campaignId, String personId) => _fundEntries.any(
-      (e) =>
-          e.campaignId == campaignId &&
-          e.isIn &&
-          e.confirmed &&
-          e.personId == personId &&
-          !isFundEntryVoided(e.id));
+  ///
+  /// Cash the treasurer wrote down by hand carries only a name, so an entry
+  /// with no person is matched on [name] too (accents and case ignored).
+  bool hasGivenToFund(String campaignId, String personId, {String? name}) {
+    final wanted = normalizeVietnamese(name ?? '');
+    return _fundEntries.any((e) =>
+        e.campaignId == campaignId &&
+        e.isIn &&
+        e.confirmed &&
+        (e.personId == personId ||
+            (wanted.isNotEmpty &&
+                (e.personId == null || e.personId!.isEmpty) &&
+                normalizeVietnamese(e.personName) == wanted)) &&
+        !isFundEntryVoided(e.id));
+  }
 
   /// Has [personId] reported a transfer to this campaign that the treasurer
   /// has not confirmed yet?
@@ -332,7 +374,7 @@ extension FamilyHubClanFund on FamilyHubState {
           space: AppSpace.clan,
           priority: NotificationPriority.p1Action,
           category: NotificationCategory.approval,
-          title: appL10n.fundRejectTitle('${FamilyHubState.formatKm(e.amount)}$vndSign'),
+          title: appL10n.fundRejectTitle(formatVnd(e.amount)),
           body: '${c.title}: ${v.note}',
           createdAtIso: v.atIso,
           timeLabel: appL10n.fundCheckAgain,
@@ -346,7 +388,7 @@ extension FamilyHubClanFund on FamilyHubState {
           space: AppSpace.clan,
           priority: NotificationPriority.p3Social,
           category: NotificationCategory.approval,
-          title: appL10n.fundOkTitle('${FamilyHubState.formatKm(e.amount)}$vndSign'),
+          title: appL10n.fundOkTitle(formatVnd(e.amount)),
           body: appL10n.fundOkBody(c.title, e.confirmedBy),
           createdAtIso: e.atIso,
           timeLabel: appL10n.fundRecorded,
@@ -354,7 +396,7 @@ extension FamilyHubClanFund on FamilyHubState {
       }
     }
     for (final c in _fundCampaigns) {
-      if (c.closed || c.deadline.isEmpty || hasGivenToFund(c.id, me)) continue;
+      if (c.closed || c.deadline.isEmpty || hasGivenToFund(c.id, me, name: actingDisplayName)) continue;
       final due = parseDdMmYyyy(c.deadline);
       if (due == null) continue;
       final left = due.difference(today).inDays;

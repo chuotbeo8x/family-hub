@@ -313,7 +313,7 @@ class SplitDetailScreen extends StatelessWidget {
         ],
       ),
     );
-    if (ok == true) state.setSplitTotal(r.id, parseDigits(ctrl.text));
+    if (ok == true) state.setSplitTotal(r.id, parseMoney(ctrl.text));
   }
 
   Future<void> _editWeight(BuildContext context, FamilyHubState state, SplitRecord r, int i) {
@@ -413,7 +413,7 @@ class _AdvancedFieldState extends State<_AdvancedField> {
   }
 
   void _save() {
-    final v = parseDigits(_ctrl.text);
+    final v = parseMoney(_ctrl.text);
     if (v != widget.initial) widget.onDone(v);
   }
 
@@ -449,7 +449,7 @@ Future<void> showSplitForm(BuildContext context) {
     title: context.l10n.toolsNewSplit,
     saveLabel: context.l10n.commonCreate,
     onSave: (pageCtx, _) {
-      final total = parseDigits(totalCtrl.text);
+      final total = parseMoney(totalCtrl.text);
       final names = parseNames(namesCtrl.text);
       if (total <= 0 || names.isEmpty) {
         showHubSnackBar(pageCtx, pageCtx.l10n.toolsNeedTotalAndNames);
@@ -461,7 +461,7 @@ Future<void> showSplitForm(BuildContext context) {
       return false;
     },
     builder: (ctx, setForm) {
-      final total = parseDigits(totalCtrl.text);
+      final total = parseMoney(totalCtrl.text);
       final names = parseNames(namesCtrl.text);
       return [
         HubFormSection(

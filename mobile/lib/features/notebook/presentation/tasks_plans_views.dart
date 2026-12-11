@@ -952,7 +952,7 @@ class PlansModuleView extends StatefulWidget {
             endDate: endDate,
             leader: leader,
             leaderId: leaderId,
-            budgetVnd: parseDigits(budgetCtrl.text),
+            budgetVnd: parseMoney(budgetCtrl.text),
             note: noteCtrl.text.trim(),
             spaceOwner: targetSpace,
           ));
@@ -964,8 +964,8 @@ class PlansModuleView extends StatefulWidget {
             leader: leader,
             leaderId: leaderId,
             clearLeader: leaderId == null,
-            budgetVnd: parseDigits(budgetCtrl.text),
-            spentVnd: parseDigits(spentCtrl.text),
+            budgetVnd: parseMoney(budgetCtrl.text),
+            spentVnd: parseMoney(spentCtrl.text),
             note: noteCtrl.text.trim(),
           ));
         }
@@ -1463,7 +1463,7 @@ void _openPlanExpenseForm(BuildContext context, FamilyHubState state, FamilyPlan
     saveLabel: context.l10n.notebookRecordSpend,
     accentColor: AppTheme.accentViolet,
     onSave: (pageCtx, _) {
-      final amount = parseDigits(amountCtrl.text);
+      final amount = parseMoney(amountCtrl.text);
       if (amount <= 0) {
         showHubSnackBar(pageCtx, pageCtx.l10n.financeEnterAmount);
         return false;

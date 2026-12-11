@@ -676,7 +676,7 @@ Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
         showHubSnackBar(pageCtx, t.vehiclePlateTaken(dup.name));
         return false;
       }
-      final rent = k.electric && rents ? parseDigits(rentCtrl.text) : 0;
+      final rent = k.electric && rents ? parseMoney(rentCtrl.text) : 0;
       if (k.electric && rents && rent <= 0) {
         showHubSnackBar(pageCtx, t.vehicleNeedRent);
         return false;
@@ -876,7 +876,7 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
     title: t.vehicleLogAction,
     onSave: (pageCtx, _) async {
       final km = kind == 'Sạc điện' ? 0 : parseDigits(kmCtrl.text); // l10n-ignore: saved value
-      final cost = parseDigits(costCtrl.text);
+      final cost = parseMoney(costCtrl.text);
       if (kind == 'Sạc điện' && cost <= 0) { // l10n-ignore: saved value
         showHubSnackBar(pageCtx, t.vehicleNeedChargeCost);
         return false;
@@ -996,7 +996,7 @@ Future<void> showInspectionForm(BuildContext context, VehicleRecord v) {
         showHubSnackBar(pageCtx, t.vehicleNeedNewInspection);
         return false;
       }
-      state.recordInspection(v.id, nextDue: d, cost: parseDigits(costCtrl.text), toFinance: toFinance);
+      state.recordInspection(v.id, nextDue: d, cost: parseMoney(costCtrl.text), toFinance: toFinance);
       return true;
     },
     builder: (ctx, setForm) => [

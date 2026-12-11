@@ -1062,7 +1062,7 @@ class _InlineSubmissionReviewCardState
                     state.reviewScholarship(
                       s.id,
                       approve: true,
-                      reward: parseDigits(_rewardCtrl.text),
+                      reward: parseMoney(_rewardCtrl.text),
                       note: _noteCtrl.text,
                     );
                     showHubSnackBar(
@@ -1495,7 +1495,7 @@ Future<void> showScholarshipReview(BuildContext context, ScholarshipSubmission s
       ),
     ],
     onSave: (pageCtx, _) {
-      state.reviewScholarship(s.id, approve: true, reward: parseDigits(rewardCtrl.text), note: noteCtrl.text);
+      state.reviewScholarship(s.id, approve: true, reward: parseMoney(rewardCtrl.text), note: noteCtrl.text);
       showHubSnackBar(pageCtx, context.l10n.scholarOnBoard(s.studentName), icon: Icons.emoji_events_rounded);
       return true;
     },
@@ -1610,7 +1610,7 @@ Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) a
         memberIds: ids,
         achievement: detailCtrl.text.trim(),
         category: category,
-        rewardAmount: parseDigits(rewardCtrl.text),
+        rewardAmount: parseMoney(rewardCtrl.text),
         photoPath: resolvedPhoto,
         clearPhoto: resolvedPhoto == null,
       );
@@ -1702,7 +1702,7 @@ Future<void> showRoundForm(BuildContext context, {ScholarshipRound? existing}) a
         awardDate: awardDate,
         fundCampaignId: fund,
         closed: closed,
-        rates: {for (final e in rateCtrls.entries) e.key: parseDigits(e.value.text)},
+        rates: {for (final e in rateCtrls.entries) e.key: parseMoney(e.value.text)},
       ));
       return true;
     },

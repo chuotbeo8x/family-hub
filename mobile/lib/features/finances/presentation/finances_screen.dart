@@ -370,7 +370,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       onDelete:
           existing != null ? () => state.removeExpense(existing.id) : null,
       onSave: (pageCtx, _) {
-        final amt = parseDigits(amountCtrl.text);
+        final amt = parseMoney(amountCtrl.text);
         if (titleCtrl.text.trim().isEmpty || amt <= 0) {
           showHubSnackBar(pageCtx, context.l10n.financeMissingTitleAmount);
           return false;
@@ -517,7 +517,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       saveLabel: context.l10n.financeBillPaid,
       accentColor: AppTheme.primaryEmeraldDark,
       onSave: (pageCtx, _) {
-        final amt = parseDigits(ctrl.text);
+        final amt = parseMoney(ctrl.text);
         if (amt <= 0) {
           showHubSnackBar(pageCtx, context.l10n.financeBillMissingAmount);
           return false;
@@ -608,7 +608,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       title: existing == null ? context.l10n.financeBillAddTitle : context.l10n.financeBillEditTitle,
       accentColor: AppTheme.primaryAmberDark,
       onSave: (pageCtx, _) {
-        final amt = parseDigits(amtCtrl.text);
+        final amt = parseMoney(amtCtrl.text);
         if (titleCtrl.text.trim().isEmpty || amt <= 0 || dueDay == null) {
           showHubSnackBar(
             pageCtx,
@@ -772,7 +772,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       state.userProfile.defaultExpenseShared;
 
   void _submitQuickEntry(FamilyHubState state) {
-    final amount = parseMoneyInput(_qeAmountCtrl.text);
+    final amount = parseMoney(_qeAmountCtrl.text);
     final title = _qeTitleCtrl.text.trim();
     if (amount <= 0 || title.isEmpty) {
       showHubSnackBar(
@@ -2120,7 +2120,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       saveLabel: context.l10n.commonSave,
       onSave: (pageCtx, _) {
         for (final e in ctrls.entries) {
-          final v = parseDigits(e.value.text);
+          final v = parseMoney(e.value.text);
           if (v != (current[e.key] ?? 0)) {
             state.setCategoryBudget(e.key, v, space: space);
           }
@@ -2626,26 +2626,6 @@ class _DesktopTransactionRow extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Đọc số tiền gõ tay: "250000", "250.000", "250k", "1,5tr".
-int parseMoneyInput(String raw) {
-  final t = raw.trim().toLowerCase().replaceAll(' ', '');
-  final m = RegExp(r'^(\d+(?:[.,]\d+)*)(k|nghìn|nghin|tr|triệu|trieu|đ|d)?$') // l10n-ignore: typed input
-      .firstMatch(t);
-  if (m == null) return 0;
-  final unit = m.group(2) ?? '';
-  final digits = m.group(1)!;
-  final multiplier = switch (unit) {
-    'k' || 'nghìn' || 'nghin' => 1000, // l10n-ignore: typed input
-    'tr' || 'triệu' || 'trieu' => 1000000, // l10n-ignore: typed input
-    _ => 0,
-  };
-  if (multiplier == 0) {
-    return int.tryParse(digits.replaceAll(RegExp(r'[.,]'), '')) ?? 0;
-  }
-  final value = double.tryParse(digits.replaceAll(',', '.'));
-  return value == null ? 0 : (value * multiplier).round();
 }
 
 /// Gợi ý danh mục theo nội dung (không dấu, khớp theo từ). Trả về null nếu

@@ -10,6 +10,7 @@ import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/theme/app_theme.dart';
 import 'package:family_hub/core/utils/hub_clock.dart';
+import 'package:family_hub/core/utils/money_format.dart';
 import 'package:family_hub/core/widgets/hub_components.dart';
 import 'package:family_hub/features/finances/presentation/finances_screen.dart';
 import 'package:family_hub/features/notebook/presentation/notebook_hub_screen.dart';
@@ -80,10 +81,10 @@ void main() {
     expect(s('điện thoại mới'), isNull);
     expect(s('lương tháng 12', income: true), 'Lương');
     expect(s('đám cưới bạn', space: AppSpace.personal), isNull);
-    expect(parseMoneyInput('250k'), 250000);
-    expect(parseMoneyInput('250.000'), 250000);
-    expect(parseMoneyInput('1,5tr'), 1500000);
-    expect(parseMoneyInput('abc'), 0);
+    expect(parseMoney('250k'), 250000);
+    expect(parseMoney('250.000'), 250000);
+    expect(parseMoney('1,5tr'), 1500000);
+    expect(parseMoney('abc'), 0);
   });
 
   testWidgets('Thu chi 1440x900: thanh tren, nhap nhanh Tab/Enter, khung phai 360, Esc ve tong quan', (t) async {

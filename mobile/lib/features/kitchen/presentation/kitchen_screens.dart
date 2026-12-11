@@ -1091,7 +1091,7 @@ Future<void> showShoppingItemForm(BuildContext context, ShoppingItem i) {
         name: nameCtrl.text.trim(),
         quantity: qtyCtrl.text.trim(),
         note: noteCtrl.text.trim(),
-        price: parseDigits(priceCtrl.text),
+        price: parseMoney(priceCtrl.text),
         category: category,
       ));
       return true;
@@ -1144,7 +1144,7 @@ Future<void> showShoppingCheckout(BuildContext context) {
     title: context.l10n.kitchenCheckoutTitle,
     saveLabel: context.l10n.commonLogToMoney,
     onSave: (pageCtx, _) {
-      final total = parseDigits(totalCtrl.text);
+      final total = parseMoney(totalCtrl.text);
       if (total <= 0) {
         showHubSnackBar(pageCtx, pageCtx.l10n.kitchenNeedTotal);
         return false;
