@@ -12,7 +12,6 @@ import 'package:flutter/material.dart';
 import '../l10n/app_locale.dart';
 import '../sync/sync_engine.dart';
 import 'hub_components.dart';
-import 'hub_kit.dart';
 
 class SyncConflictPrompter {
   SyncConflictPrompter({

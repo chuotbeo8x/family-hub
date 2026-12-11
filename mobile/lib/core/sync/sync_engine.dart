@@ -366,6 +366,12 @@ class SyncEngine {
   /// Dùng để biết bản server mới hay lần sửa trên máy, cái nào sau.
   final Map<String, DateTime> _editAt = {};
 
+  /// Bản ghi trên máy ngay sau khi nhận bản server, theo `đường dẫn|mã`.
+  /// App có thể chuẩn hoá dữ liệu khi đọc (ví dụ năm học "2026-2027" thành
+  /// "2026–2027"), nên bản trên máy khác shadow dù người dùng chưa sửa gì.
+  /// So với bản này mới biết máy có thật sự sửa hay không.
+  final Map<String, Object?> _baseline = {};
+
   /// Lần dữ liệu trên máy đổi gần nhất.
   DateTime? _lastLocalChangeAt;
 
@@ -617,6 +623,7 @@ class SyncEngine {
     _hold = 0;
     _spaceId = null;
     _editAt.clear();
+    _baseline.clear();
     _lastLocalChangeAt = null;
     _heldDeletes.clear();
     _conflicts.value = const [];
@@ -1084,6 +1091,7 @@ class SyncEngine {
         await _remote.apply(chunk, deviceId: _deviceId);
         for (final op in chunk) {
           _editAt.remove('${op.path}|${op.id}');
+          _baseline.remove('${op.path}|${op.id}');
         }
         sentSome = true;
         pushedAny = true;
@@ -2139,6 +2147,11 @@ class SyncEngine {
     var pendingLeft = false;
     Object? newLocal;
     Object? newShadow = _shadow[key];
+    // Mã bản ghi mà sau lô này máy khớp đúng bản server (không còn phần sửa
+    // chờ gửi): ghi lại bản trên máy làm mốc so.
+    final settled = <String>{};
+    // Mã bản ghi còn phần sửa chờ gửi: bỏ mốc cũ, so lại với shadow.
+    final unsettled = <String>{};
 
     switch (r.shape) {
       case RouteShape.list:
@@ -2197,12 +2210,13 @@ class SyncEngine {
           }
           if (rem == null) {
             if (li != -1 && !r.upsertOnly) {
-              if (_hasUnsentEdit(r, l, s)) {
+              if (_hasUnsentEdit(r, c.id, l, s)) {
                 // Máy khác xoá lúc máy này đang sửa dở: giữ lại và hỏi.
                 _holdDelete(r, c.id, l);
                 continue;
               }
               list.removeAt(li);
+              settled.add(c.id);
               localChanged = true;
             } else if (key == 'clanEdges' && s != null && !r.upsertOnly) {
               localChanged = true;
@@ -2220,7 +2234,12 @@ class SyncEngine {
           } else {
             n = rem;
           }
-          if (!_deepEq(n, rem)) pendingLeft = true;
+          if (!_deepEq(n, rem)) {
+            pendingLeft = true;
+            unsettled.add(c.id);
+          } else {
+            settled.add(c.id);
+          }
           if (li == -1) {
             list.insert(insertAt++, n);
           } else {
@@ -2259,12 +2278,13 @@ class SyncEngine {
           }
           if (c.data == null) {
             if (r.upsertOnly || !map.containsKey(c.id)) continue;
-            if (_hasUnsentEdit(r, map[c.id], oldS[c.id],
+            if (_hasUnsentEdit(r, c.id, map[c.id], oldS[c.id],
                 hasShadow: oldS.containsKey(c.id))) {
               _holdDelete(r, c.id, map[c.id]);
               continue;
             }
             map.remove(c.id);
+            settled.add(c.id);
             localChanged = true;
           } else {
             _releaseHeldDelete(key, c.id);
@@ -2272,7 +2292,12 @@ class SyncEngine {
                 ? _mergeEdited(r, c,
                     local: map[c.id], shadow: oldS[c.id], remote: rem)
                 : _deepCopy(rem);
-            if (!_deepEq(n, rem)) pendingLeft = true;
+            if (!_deepEq(n, rem)) {
+              pendingLeft = true;
+              unsettled.add(c.id);
+            } else {
+              settled.add(c.id);
+            }
             map[c.id] = n;
             localChanged = true;
           }
@@ -2298,7 +2323,12 @@ class SyncEngine {
           final v = hadShadow
               ? _mergeEdited(r, c, local: l, shadow: oldS, remote: rem)
               : _deepCopy(rem);
-          if (!_deepEq(v, rem)) pendingLeft = true;
+          if (!_deepEq(v, rem)) {
+            pendingLeft = true;
+            unsettled.add(_singleDocId);
+          } else {
+            settled.add(_singleDocId);
+          }
           newLocal = r.spaceSubKey
               ? {
                   if (json[key] is Map)
@@ -2321,6 +2351,10 @@ class SyncEngine {
         );
       } catch (_) {
         return false; // shadow chưa đổi
+      }
+      _recordBaseline(r, settled);
+      for (final id in unsettled) {
+        _baseline.remove('$_base/${r.collection}|$id');
       }
     }
     if (newShadow == null) {
@@ -2364,13 +2398,51 @@ class SyncEngine {
   /// nên không tính.
   bool _hasUnsentEdit(
     SyncRoute r,
+    String id,
     Object? local,
     Object? shadow, {
     bool? hasShadow,
   }) {
     if (local == null || !(hasShadow ?? shadow != null)) return false;
     if (!_writable(r.collection)) return false;
-    return !_deepEq(local, shadow);
+    return !_deepEq(local, _baseFor(r, id, shadow));
+  }
+
+  /// Mốc để biết máy đã sửa gì: bản trên máy lúc vừa nhận server nếu có,
+  /// không thì shadow.
+  Object? _baseFor(SyncRoute r, String id, Object? shadow) {
+    final k = '$_base/${r.collection}|$id';
+    return _baseline.containsKey(k) ? _baseline[k] : shadow;
+  }
+
+  /// Ghi bản trên máy (đã qua app chuẩn hoá) của các bản ghi vừa khớp server.
+  void _recordBaseline(SyncRoute r, Set<String> ids) {
+    if (ids.isEmpty) return;
+    final now = _workingJson()[r.jsonKey];
+    for (final id in ids) {
+      final k = '$_base/${r.collection}|$id';
+      Object? v;
+      switch (r.shape) {
+        case RouteShape.list:
+          if (now is List) {
+            for (final item in now) {
+              if (_idOf(r, item) == id) {
+                v = _deepCopy(item);
+                break;
+              }
+            }
+          }
+        case RouteShape.mapOfDocs:
+          v = now is Map ? _deepCopy(now[id]) : null;
+        case RouteShape.singleDoc:
+          v = _deepCopy(_singleValue(_space.scope, r, now));
+      }
+      if (v == null) {
+        _baseline.remove(k);
+      } else {
+        _baseline[k] = v;
+      }
+    }
   }
 
   /// Trộn bản server mới [remote] với phần máy này sửa mà chưa gửi. Máy khác
@@ -2385,7 +2457,7 @@ class SyncEngine {
     if (!_writable(r.collection)) return _deepCopy(remote);
     final m = syncMergeEdited(
       local: local,
-      shadow: shadow,
+      shadow: _baseFor(r, c.id, shadow),
       remote: remote,
       remoteNewer: syncRemoteIsNewer(
         c.data?['_at'],
