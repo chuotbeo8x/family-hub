@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/state/inbox_models.dart';
 import '../../../core/state/settings_models.dart';
 import '../../../core/theme/app_theme.dart';
@@ -8,12 +9,15 @@ import '../../../core/theme/app_theme.dart';
 enum NotificationSection { urgent, upcoming, social, read }
 
 extension NotificationSectionX on NotificationSection {
-  String get title => switch (this) {
-        NotificationSection.urgent => 'Cần làm ngay',
-        NotificationSection.upcoming => 'Sắp tới',
-        NotificationSection.social => 'Gắn kết',
-        NotificationSection.read => 'Đã xem',
-      };
+  String titleIn([AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    return switch (this) {
+      NotificationSection.urgent => t.notifSectionUrgent,
+      NotificationSection.upcoming => t.notifSectionUpcoming,
+      NotificationSection.social => t.notifSectionSocial,
+      NotificationSection.read => t.notifSectionRead,
+    };
+  }
 }
 
 NotificationSection sectionOf(HubNotification item) {
@@ -55,11 +59,14 @@ class NotificationGroup extends NotificationEntry {
   final List<HubNotification> items;
   const NotificationGroup(this.category, this.items);
 
-  String get title => switch (category) {
-        NotificationCategory.medicine => 'Uống thuốc · ${items.length} cữ',
-        NotificationCategory.task => 'Việc nhà · ${items.length} việc',
-        _ => '${category.label} · ${items.length}',
-      };
+  String titleIn([AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    return switch (category) {
+      NotificationCategory.medicine => t.notifGroupMedicine(items.length),
+      NotificationCategory.task => t.notifGroupTask(items.length),
+      _ => '${category.labelIn(t)} · ${items.length}',
+    };
+  }
 
   int get unreadCount => items.where((i) => !i.isRead).length;
 }
@@ -119,28 +126,35 @@ String shortNotificationTitle(HubNotification item) {
 
 /// Small grey line under a notification: space, then time — the time is
 /// left out when the title already says it (e.g. "Còn 1 ngày tới Giỗ…").
-String notificationMetaLine(HubNotification item) {
+String notificationMetaLine(HubNotification item, [AppLocalizations? l10n]) {
   final time = item.timeLabel.trim();
   final title = item.title.toLowerCase();
+  final space = item.space.labelIn(l10n);
   if (time.isEmpty || title.contains(time.toLowerCase())) {
-    return item.space.shortLabel;
+    return space;
   }
-  return '${item.space.shortLabel} · $time';
+  return '$space · $time';
 }
 
 extension NotificationActionShortLabel on NotificationActionType {
-  /// Short verb for the button on a notification line.
-  String? get shortLabel => switch (this) {
-        NotificationActionType.markMedicineTaken => 'Đã uống',
-        NotificationActionType.markBillPaid => 'Đã trả',
-        NotificationActionType.completeTask => 'Xong',
-        NotificationActionType.openRsvp => 'Đi dự',
-        NotificationActionType.approveClaim => 'Duyệt',
-        NotificationActionType.cancelBreakGlass => 'Thu hồi',
-        NotificationActionType.callPerson => 'Gọi',
-        NotificationActionType.openMessages => 'Xem',
-        NotificationActionType.none => null,
-      };
+  /// Short verb for the button on a notification line, in the default
+  /// language. Screens use [shortLabelIn] with `context.l10n`.
+  String? get shortLabel => shortLabelIn();
+
+  String? shortLabelIn([AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    return switch (this) {
+      NotificationActionType.markMedicineTaken => t.commonMarkTaken,
+      NotificationActionType.markBillPaid => t.notifActionPaid,
+      NotificationActionType.completeTask => t.notifActionDone,
+      NotificationActionType.openRsvp => t.notifActionRsvp,
+      NotificationActionType.approveClaim => t.commonApprove,
+      NotificationActionType.cancelBreakGlass => t.commonRevoke,
+      NotificationActionType.callPerson => t.commonCall,
+      NotificationActionType.openMessages => t.commonView,
+      NotificationActionType.none => null,
+    };
+  }
 }
 
 /// Icon and colour per kind of notification (the colour carries the kind;

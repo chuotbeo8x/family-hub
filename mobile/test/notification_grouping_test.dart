@@ -141,7 +141,7 @@ void main() {
         n('b', category: NotificationCategory.medicine),
         n('c', category: NotificationCategory.medicine),
       ]);
-      expect(g.title, 'Uống thuốc · 3 cữ');
+      expect(g.titleIn(), 'Uống thuốc · 3 cữ');
       expect(g.unreadCount, 3);
     });
   });

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../scholarship/presentation/scholarship_screens.dart';
 import '../../../core/cloud/cloud_scope.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
@@ -60,28 +61,28 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
       appBar: AppBar(
-        title: const Text(
-          'Hộp thư & thông báo',
-          style: TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w700),
+        title: Text(
+          context.l10n.inboxTitle,
+          style: const TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w700),
         ),
         actions: [
           if (_activeTab == 0 && unreadNotifs > 0)
             TextButton.icon(
               icon: const Icon(Icons.done_all_rounded, size: 18),
-              label: const Text('Đọc hết'),
+              label: Text(context.l10n.inboxReadAll),
               onPressed: () {
                 HubHaptics.light();
                 state.markAllNotificationsRead();
                 showHubSnackBar(
                   context,
-                  'Đã đọc hết.',
+                  context.l10n.inboxAllRead,
                   icon: Icons.done_all_rounded,
                 );
               },
             ),
           if (_activeTab == 0 && state.computeInboxNotifications().isNotEmpty)
             PopupMenuButton<String>(
-              tooltip: 'Dọn thông báo',
+              tooltip: context.l10n.inboxCleanUp,
               icon: const Icon(Icons.cleaning_services_outlined, size: 20),
               onSelected: (action) async {
                 if (action == 'clear_read') {
@@ -91,26 +92,24 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   showHubSnackBar(
                     context,
                     n > 0
-                        ? 'Đã dọn $n thông báo đã đọc.'
-                        : 'Chưa có thông báo đã đọc nào để dọn.',
+                        ? context.l10n.inboxClearedRead(n)
+                        : context.l10n.inboxNothingToClear,
                     icon: Icons.cleaning_services_outlined,
                   );
                 } else if (action == 'clear_all') {
                   final ok = await showDialog<bool>(
                     context: context,
                     builder: (ctx) => AlertDialog(
-                      title: const Text('Xóa tất cả thông báo?'),
-                      content: const Text(
-                        'Toàn bộ thông báo hiện tại trong hộp thư sẽ được dọn sạch (không ảnh hưởng lịch hay dữ liệu gốc).',
-                      ),
+                      title: Text(ctx.l10n.inboxClearAllConfirm),
+                      content: Text(ctx.l10n.inboxClearAllMessage),
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.pop(ctx, false),
-                          child: const Text('Huỷ'),
+                          child: Text(ctx.l10n.commonCancel),
                         ),
                         FilledButton(
                           onPressed: () => Navigator.pop(ctx, true),
-                          child: const Text('Xóa hết'),
+                          child: Text(ctx.l10n.inboxClearAllButton),
                         ),
                       ],
                     ),
@@ -121,19 +120,19 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   if (!context.mounted) return;
                   showHubSnackBar(
                     context,
-                    'Đã dọn sạch $n thông báo.',
+                    context.l10n.inboxClearedAll(n),
                     icon: Icons.delete_sweep_rounded,
                   );
                 }
               },
-              itemBuilder: (_) => const [
+              itemBuilder: (menuCtx) => [
                 PopupMenuItem(
                   value: 'clear_read',
                   child: Row(
                     children: [
-                      Icon(Icons.mark_email_read_outlined, size: 18),
-                      SizedBox(width: 10),
-                      Text('Xóa thông báo đã đọc'),
+                      const Icon(Icons.mark_email_read_outlined, size: 18),
+                      const SizedBox(width: 10),
+                      Text(menuCtx.l10n.inboxClearRead),
                     ],
                   ),
                 ),
@@ -141,9 +140,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   value: 'clear_all',
                   child: Row(
                     children: [
-                      Icon(Icons.delete_sweep_outlined, size: 18),
-                      SizedBox(width: 10),
-                      Text('Xóa tất cả thông báo'),
+                      const Icon(Icons.delete_sweep_outlined, size: 18),
+                      const SizedBox(width: 10),
+                      Text(menuCtx.l10n.inboxClearAll),
                     ],
                   ),
                 ),
@@ -169,21 +168,23 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 (
                   value: 0,
                   label: unreadNotifs > 0
-                      ? 'Thông báo ($unreadNotifs)'
-                      : 'Thông báo',
+                      ? context.l10n.inboxTabNotificationsCount(unreadNotifs)
+                      : context.l10n.inboxTabNotifications,
                   icon: null,
                 ),
                 (
                   value: 1,
                   label:
-                      unreadMsgs > 0 ? 'Tin nhắn ($unreadMsgs)' : 'Tin nhắn',
+                      unreadMsgs > 0
+                          ? context.l10n.inboxTabMessagesCount(unreadMsgs)
+                          : context.l10n.inboxTabMessages,
                   icon: null,
                 ),
                 (
                   value: 2,
                   label: pendingApprovals > 0
-                      ? 'Cần duyệt ($pendingApprovals)'
-                      : 'Cần duyệt',
+                      ? context.l10n.inboxTabApprovalsCount(pendingApprovals)
+                      : context.l10n.inboxTabApprovals,
                   icon: null,
                 ),
               ],
@@ -315,7 +316,10 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 HubGap.xs,
                 Expanded(
                   child: Text(
-                    'Giờ yên tĩnh ${state.appSettings.quietStart}–${state.appSettings.quietEnd}, chỉ SOS đổ chuông.',
+                    context.l10n.inboxQuietHours(
+                      state.appSettings.quietStart,
+                      state.appSettings.quietEnd,
+                    ),
                     style: TextStyle(
                       fontSize: HubFontSize.small,
                       color: AppTheme.onTintIndigo(context),
@@ -331,7 +335,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         HubSpaceFilterBar(
           state: state,
           selectedSpace: _notifSpaceFilter,
-          allTooltip: 'Tất cả không gian',
+          allTooltip: context.l10n.commonAllSpaces,
           onChanged: (sp) => setState(() {
             _notifSpaceFilter = sp;
             _visibleNotifLimit = 20;
@@ -342,13 +346,15 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         HubSegmentedBar<String>(
           value: _notifModeFilter,
           items: [
-            (value: 'all', label: 'Tất cả', icon: null),
+            (value: 'all', label: context.l10n.commonAll, icon: null),
             (
               value: 'unread',
-              label: unread > 0 ? 'Chưa đọc $unread' : 'Chưa đọc',
+              label: unread > 0
+                  ? context.l10n.inboxUnreadCount(unread)
+                  : context.l10n.inboxUnread,
               icon: null,
             ),
-            (value: 'action', label: 'Cần làm', icon: null),
+            (value: 'action', label: context.l10n.inboxToDo, icon: null),
           ],
           onChanged: (v) => setState(() {
             _notifModeFilter = v;
@@ -360,11 +366,11 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
   Widget _buildNotificationEmptyState(bool filtered) {
     return HubEmptyState(
       icon: Icons.notifications_none_rounded,
-      title: 'Không có thông báo nào',
+      title: context.l10n.inboxEmptyTitle,
       subtitle: filtered
-          ? 'Chọn "Tất cả" để xem mọi thông báo.'
-          : 'Chưa có thông báo.',
-      actionLabel: filtered ? 'Xem tất cả' : null,
+          ? context.l10n.inboxEmptyFiltered
+          : context.l10n.inboxEmpty,
+      actionLabel: filtered ? context.l10n.commonViewAll : null,
       onAction: filtered
           ? () => setState(() {
                 _notifSpaceFilter = null;
@@ -390,10 +396,10 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     return [
       HubGap.lg,
       SectionHeader(
-        title: '${section.title} (${list.length})',
+        title: '${section.titleIn(context.l10n)} (${list.length})',
         actionLabel: isRead
-            ? (collapsed ? 'Hiện' : 'Thu gọn')
-            : (list.any((n) => !n.isRead) ? 'Đọc hết' : null),
+            ? (collapsed ? context.l10n.inboxShow : context.l10n.commonCollapse)
+            : (list.any((n) => !n.isRead) ? context.l10n.inboxReadAll : null),
         onAction: isRead
             ? () => setState(() => _showReadNotifs = !_showReadNotifs)
             : () => _readBatch(context, state, list),
@@ -445,7 +451,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     // else is shown by its section.
     final emergency =
         item.priority == NotificationPriority.p0Emergency && !item.isRead;
-    final action = item.actionType.shortLabel;
+    final action = item.actionType.shortLabelIn(context.l10n);
     final role = HubColors.accent(context, color);
 
     return HubListRow(
@@ -454,7 +460,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       nested: nested,
       title: shortNotificationTitle(item),
       subtitle: item.body,
-      meta: notificationMetaLine(item),
+      meta: notificationMetaLine(item, context.l10n),
       unread: !item.isRead,
       highlight: emergency
           ? HubColors.danger(context)
@@ -476,7 +482,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               onPressed: () => _executeNotificationAction(context, state, item),
             ),
           IconButton(
-            tooltip: 'Thêm lựa chọn',
+            tooltip: context.l10n.commonMoreOptions,
             icon: Icon(Icons.more_vert_rounded, color: AppTheme.muted(context)),
             onPressed: () => _showNotificationMenu(context, state, item),
           ),
@@ -494,8 +500,8 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       context: context,
       title: shortNotificationTitle(item),
       actions: [
-        const HubSheetAction('snooze', 'Nhắc lại sau 30 phút', Icons.snooze_rounded),
-        const HubSheetAction('hide', 'Ẩn thông báo', Icons.visibility_off_outlined),
+        HubSheetAction('snooze', context.l10n.inboxSnooze30, Icons.snooze_rounded),
+        HubSheetAction('hide', context.l10n.inboxHide, Icons.visibility_off_outlined),
         if (state.muteLabelFor(item.category) != null)
           HubSheetAction('mute', state.muteLabelFor(item.category)!, Icons.notifications_off_outlined),
       ],
@@ -520,7 +526,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     state.snoozeNotification(item.id, const Duration(minutes: 30));
     showHubSnackBar(
       context,
-      'Sẽ nhắc lại sau 30 phút.',
+      context.l10n.inboxSnoozed,
       icon: Icons.snooze_rounded,
     );
   }
@@ -533,7 +539,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     deleteWithUndo(
       context,
       state: state,
-      message: 'Đã ẩn thông báo.',
+      message: context.l10n.inboxHidden,
       delete: () => state.archiveNotification(item.id),
     );
   }
@@ -546,9 +552,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     state.muteNotificationCategory(item.category);
     showHubSnackBar(
       context,
-      'Đã tắt loại nhắc này. Bật lại trong Cài đặt, mục Thông báo.',
+      context.l10n.inboxMuted,
       icon: Icons.notifications_off_outlined,
-      undoLabel: 'Bật lại',
+      undoLabel: context.l10n.inboxUnmute,
       onUndo: () => state.muteNotificationCategory(item.category, mute: false),
     );
   }
@@ -567,7 +573,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     state.markNotificationsRead(ids);
     showHubSnackBar(
       context,
-      'Đã đọc ${ids.length} nhắc.',
+      context.l10n.inboxReadCount(ids.length),
       icon: Icons.done_all_rounded,
       onUndo: () => state.markNotificationsUnread(ids),
     );
@@ -610,7 +616,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        group.title,
+                        group.titleIn(context.l10n),
                         style: TextStyle(
                           fontSize: HubFontSize.body,
                           fontWeight: group.unreadCount > 0
@@ -636,7 +642,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   Padding(
                     padding: const EdgeInsets.only(top: HubSpacing.xxs),
                     child: HubRowAction(
-                      label: 'Đọc hết',
+                      label: context.l10n.inboxReadAll,
                       outlined: true,
                       onPressed: () =>
                           _readBatch(context, state, group.items),
@@ -648,7 +654,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     expanded
                         ? Icons.expand_less_rounded
                         : Icons.expand_more_rounded,
-                    semanticLabel: expanded ? 'Thu gọn' : 'Mở ra',
+                    semanticLabel: expanded
+                        ? context.l10n.commonCollapse
+                        : context.l10n.inboxExpand,
                     color: AppTheme.muted(context),
                   ),
                 ),
@@ -686,7 +694,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     if (matched != null && matched.summary.trim().isNotEmpty) {
       return matched.summary.trim();
     }
-    return body.isNotEmpty ? body : 'Đã ghi nhận cảnh báo khẩn cấp.';
+    return body.isNotEmpty ? body : context.l10n.inboxSosRecorded;
   }
 
   String _messageKeyFor(HubNotification item) {
@@ -703,28 +711,28 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     switch (item.category) {
       case NotificationCategory.message:
         if (item.actionType == NotificationActionType.openMessages) return null;
-        return 'Mở Tin nhắn';
+        return context.l10n.inboxOpenMessages;
       case NotificationCategory.approval:
-        return 'Mở Cần duyệt';
+        return context.l10n.inboxOpenApprovals;
       case NotificationCategory.anniversary:
-        return 'Mở Lịch';
+        return context.l10n.inboxOpenCalendar;
       case NotificationCategory.medicine:
-        return 'Mở Sức khoẻ';
+        return context.l10n.inboxOpenHealth;
       case NotificationCategory.finance:
-        return 'Mở Thu chi';
+        return context.l10n.inboxOpenFinance;
       case NotificationCategory.task:
-        return 'Mở Việc nhà';
+        return context.l10n.inboxOpenTasks;
       case NotificationCategory.security:
         if (item.id == 'live_break_glass') {
           if (PlatformCapabilities.canAccessVault &&
               state.canManageVaultBreakGlass(AppSpace.family)) {
-            return 'Mở Cần duyệt';
+            return context.l10n.inboxOpenApprovals;
           }
-          if (!PlatformCapabilities.canAccessVault) return 'Mở Két giấy tờ';
+          if (!PlatformCapabilities.canAccessVault) return context.l10n.inboxOpenVault;
           return null;
         }
-        if (item.id.startsWith('live_docexp_')) return 'Mở Két giấy tờ';
-        if (item.id.startsWith('live_asset_')) return 'Mở Thiết bị';
+        if (item.id.startsWith('live_docexp_')) return context.l10n.inboxOpenVault;
+        if (item.id.startsWith('live_asset_')) return context.l10n.inboxOpenAppliances;
         return null;
       case NotificationCategory.care:
         return null;
@@ -783,14 +791,14 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     HubNotification? item,
   ) {
     if (item == null) {
-      return const SingleChildScrollView(
-        padding: EdgeInsets.all(HubSpacing.lg),
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(HubSpacing.lg),
         child: HubContentFrame(
           maxWidth: HubSpacing.maxContentWidth,
           child: HubEmptyState(
             icon: Icons.notifications_none_rounded,
-            title: 'Chưa chọn thông báo',
-            subtitle: 'Chọn một thông báo ở cột bên trái để xem chi tiết.',
+            title: context.l10n.inboxNoSelection,
+            subtitle: context.l10n.inboxNoSelectionHint,
           ),
         ),
       );
@@ -847,12 +855,12 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                       children: [
                         if (isEmergency)
                           StatusPill.role(
-                            label: 'Khẩn cấp',
+                            label: context.l10n.inboxEmergency,
                             role: HubColors.danger(context),
                           ),
                         if (!item.isRead)
                           StatusPill.role(
-                            label: 'Chưa đọc',
+                            label: context.l10n.inboxUnread,
                             role: HubColors.accent(context, color),
                           ),
                       ],
@@ -866,7 +874,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               if (item.id.startsWith('sos_') &&
                   item.timeLabel.trim().isNotEmpty) ...[
                 Text(
-                  'Thời gian: ${item.timeLabel.trim()}',
+                  context.l10n.inboxTimeLine(item.timeLabel.trim()),
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w600,
@@ -906,12 +914,12 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     ),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.snooze_rounded, size: 18),
-                    label: const Text('Nhắc lại sau 30 phút'),
+                    label: Text(context.l10n.inboxSnooze30),
                     onPressed: () => _snoozeNotification(context, state, item),
                   ),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.visibility_off_outlined, size: 18),
-                    label: const Text('Ẩn thông báo'),
+                    label: Text(context.l10n.inboxHide),
                     onPressed: () => _hideNotification(context, state, item),
                   ),
                   if (muteLabel != null)
@@ -998,7 +1006,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         title: Text(
           item.title.trim().isNotEmpty
               ? item.title
-              : (isSos ? 'Chi tiết cảnh báo SOS' : 'Chi tiết thông báo bảo mật'),
+              : (isSos
+                  ? ctx.l10n.inboxSosDetail
+                  : ctx.l10n.inboxSecurityDetail),
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         content: Column(
@@ -1007,7 +1017,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           children: [
             if (timeLine.isNotEmpty) ...[
               Text(
-                'Thời gian: $timeLine',
+                ctx.l10n.inboxTimeLine(timeLine),
                 style: TextStyle(
                   fontSize: HubFontSize.small,
                   fontWeight: FontWeight.w600,
@@ -1020,8 +1030,8 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               detail.isNotEmpty
                   ? detail
                   : (isSos
-                      ? 'Đã ghi nhận cảnh báo khẩn cấp.'
-                      : 'Đã ghi nhận thông báo.'),
+                      ? ctx.l10n.inboxSosRecorded
+                      : ctx.l10n.inboxNoticeRecorded),
               style: const TextStyle(fontSize: HubFontSize.body, height: 1.4),
             ),
           ],
@@ -1029,7 +1039,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Đóng'),
+            child: Text(ctx.l10n.commonClose),
           ),
         ],
       ),
@@ -1062,7 +1072,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           if (context.mounted) {
             showHubSnackBar(
               context,
-              'Đã uống thuốc.',
+              context.l10n.inboxMedicineTaken,
               icon: Icons.medication_rounded,
             );
           }
@@ -1072,7 +1082,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           state.toggleRecurringBillPaid(item.actionTargetId!);
           showHubSnackBar(
             context,
-            'Đã trả, đã ghi vào Thu chi.',
+            context.l10n.inboxBillPaid,
             icon: Icons.receipt_long_rounded,
           );
         }
@@ -1081,7 +1091,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           state.toggleTaskCompleted(item.actionTargetId!);
           showHubSnackBar(
             context,
-            'Đã xong việc.',
+            context.l10n.inboxTaskDone,
             icon: Icons.task_alt_rounded,
           );
         }
@@ -1121,7 +1131,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           if (context.mounted) {
             showHubSnackBar(
               context,
-              'Đã duyệt.',
+              context.l10n.inboxApproved,
               icon: Icons.verified_user_rounded,
             );
           }
@@ -1136,8 +1146,8 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         showHubSnackBar(
           context,
           ok
-              ? 'Đã thu hồi quyền mở Két.'
-              : 'Chỉ quản trị mới được thu hồi mở két khẩn cấp.',
+              ? context.l10n.inboxVaultRevoked
+              : context.l10n.inboxVaultRevokeAdminOnly,
           icon: ok ? Icons.shield_rounded : Icons.lock_rounded,
         );
       case NotificationActionType.openRsvp:
@@ -1213,7 +1223,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   const SizedBox(width: HubSpacing.xs),
                   Expanded(
                     child: Text(
-                      'Đang cho người thân mở Két',
+                      context.l10n.inboxVaultOpenWarning,
                       style: TextStyle(
                         fontSize: HubFontSize.small,
                         fontWeight: FontWeight.w700,
@@ -1225,7 +1235,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               ),
               const SizedBox(height: HubSpacing.xs),
               Text(
-                '${state.emergencyGrant.grantedToName} đang mở được. Không phải bạn cho phép? Thu hồi ngay.',
+                context.l10n.inboxVaultOpenBy(state.emergencyGrant.grantedToName),
                 style: TextStyle(
                   fontSize: HubFontSize.small,
                   color: AppTheme.inkSecondaryOf(context),
@@ -1237,7 +1247,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   backgroundColor: AppTheme.loveRose,
                 ),
                 icon: const Icon(Icons.shield_rounded, size: 18),
-                label: const Text('Thu hồi quyền mở két ngay'),
+                label: Text(context.l10n.inboxVaultRevokeNow),
                 onPressed: () {
                   final ok = state.configureEmergencyBreakGlass(
                     grantedToName: state.emergencyGrant.grantedToName,
@@ -1248,8 +1258,8 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   showHubSnackBar(
                     context,
                     ok
-                        ? 'Đã thu hồi quyền mở Két.'
-                        : 'Chỉ quản trị mới được thu hồi mở két khẩn cấp.',
+                        ? context.l10n.inboxVaultRevoked
+                        : context.l10n.inboxVaultRevokeAdminOnly,
                     icon: ok
                         ? Icons.verified_user_rounded
                         : Icons.lock_rounded,
@@ -1264,14 +1274,14 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
 
       // Section 1: Pending Profile Claim Approvals
       SectionHeader(
-        title: 'Duyệt nhận hồ sơ thành viên (${pendingClaims.length})',
+        title: context.l10n.inboxClaimsTitle(pendingClaims.length),
       ),
       const SizedBox(height: HubSpacing.xs),
       if (pendingClaims.isEmpty)
         SoftSurfaceCard(
           padding: const EdgeInsets.all(HubSpacing.md),
           child: Text(
-            'Không có ai chờ duyệt.',
+            context.l10n.inboxNoClaims,
             style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)),
           ),
         )
@@ -1283,7 +1293,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${req.requesterName} xin nhận hồ sơ "${req.targetPersonName}"',
+                  context.l10n.inboxClaimLine(req.requesterName, req.targetPersonName),
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w700,
@@ -1292,7 +1302,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 ),
                 const SizedBox(height: HubSpacing.xxs),
                 Text(
-                  '${req.matchReason}${req.requesterPhone.isNotEmpty ? ' • SĐT: ${req.requesterPhone}' : ''}',
+                  '${req.matchReason}${req.requesterPhone.isNotEmpty ? context.l10n.inboxPhoneSuffix(req.requesterPhone) : ''}',
                   style: TextStyle(
                       fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
                 ),
@@ -1302,12 +1312,12 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   children: [
                     HubRowAction(
                       outlined: true,
-                      label: 'Từ chối',
+                      label: context.l10n.commonReject,
                       onPressed: () => state.rejectClaimRequest(req.id),
                     ),
                     const SizedBox(width: HubSpacing.xs),
                     HubRowAction(
-                      label: 'Duyệt',
+                      label: context.l10n.commonApprove,
                       onPressed: () async {
                         state.approveClaimRequest(req.id);
                         HubHaptics.medium();
@@ -1345,7 +1355,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                         if (context.mounted) {
                           showHubSnackBar(
                             context,
-                            'Đã duyệt "${req.targetPersonName}".',
+                            context.l10n.inboxClaimApproved(req.targetPersonName),
                             icon: Icons.verified_user_rounded,
                           );
                         }
@@ -1362,7 +1372,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       if (state.canReviewScholarship && state.pendingScholarships.isNotEmpty) ...[
         const SizedBox(height: HubSpacing.md),
         SectionHeader(
-          title: 'Khuyến học chờ duyệt (${state.pendingScholarships.length})',
+          title: context.l10n.inboxScholarshipPending(state.pendingScholarships.length),
         ),
         const SizedBox(height: HubSpacing.xs),
         HubListGroup(children: [
@@ -1373,8 +1383,8 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       if (state.canManageFund && state.pendingFundEntries.isNotEmpty) ...[
         const SizedBox(height: HubSpacing.md),
         SectionHeader(
-          title: 'Quỹ họ chờ xác nhận (${state.pendingFundEntries.length})',
-          actionLabel: 'Mở quỹ',
+          title: context.l10n.inboxFundPending(state.pendingFundEntries.length),
+          actionLabel: context.l10n.inboxOpenFund,
           onAction: () => openClanFund(context),
         ),
         const SizedBox(height: HubSpacing.xs),
@@ -1383,15 +1393,15 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
             HubListRow(
               icon: Icons.hourglass_top_rounded,
               iconColor: HubColors.warning(context).fg,
-              title: '${e.personName} · ${state.maskMoney('${formatVndDigits(e.amount)} đ')}',
+              title: '${e.personName} · ${state.maskMoney(formatVnd(e.amount))}',
               subtitle: state.fundCampaignById(e.campaignId)?.title,
               trailing: HubRowAction(
-                label: 'Xác nhận',
+                label: context.l10n.commonConfirm,
                 onPressed: () {
                   state.confirmFundEntry(e.id);
                   showHubSnackBar(
                     context,
-                    'Đã xác nhận khoản của ${e.personName}.',
+                    context.l10n.inboxFundConfirmed(e.personName),
                     icon: Icons.check_rounded,
                   );
                 },
@@ -1402,7 +1412,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       if (state.reviewableTreeChanges.isNotEmpty) ...[
         const SizedBox(height: HubSpacing.md),
         SectionHeader(
-          title: 'Đề nghị sửa gia phả (${state.reviewableTreeChanges.length})',
+          title: context.l10n.inboxTreeChangesTitle(state.reviewableTreeChanges.length),
         ),
         const SizedBox(height: HubSpacing.xs),
         for (final r in state.reviewableTreeChanges) ...[
@@ -1412,7 +1422,11 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${r.requesterName}: ${r.kindLabel} "${r.personName}"',
+                  context.l10n.inboxTreeChangeLine(
+                    r.requesterName,
+                    r.kindLabelIn(context.l10n),
+                    r.personName,
+                  ),
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w700,
@@ -1435,20 +1449,22 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   children: [
                     HubRowAction(
                       outlined: true,
-                      label: 'Từ chối',
+                      label: context.l10n.commonReject,
                       onPressed: () =>
                           state.resolveTreeChange(r.id, approve: false),
                     ),
                     const SizedBox(width: HubSpacing.xs),
                     HubRowAction(
-                      label: r.kind == 'remove' ? 'Duyệt xoá' : 'Đã sửa',
+                      label: r.kind == 'remove'
+                          ? context.l10n.inboxApproveRemove
+                          : context.l10n.inboxMarkFixed,
                       onPressed: () {
                         state.resolveTreeChange(r.id, approve: true);
                         showHubSnackBar(
                           context,
                           r.kind == 'remove'
-                              ? 'Đã xoá "${r.personName}" khỏi gia phả.'
-                              : 'Đã đánh dấu xong. Sửa trên cây nếu cần.',
+                              ? context.l10n.inboxRemovedFromTree(r.personName)
+                              : context.l10n.inboxMarkedFixed,
                           icon: Icons.check_rounded,
                         );
                       },
@@ -1465,13 +1481,13 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
 
     final inviteWidgets = <Widget>[
       // Section 2: invitations I host or am invited to
-      SectionHeader(title: 'Lời mời (${myInvitations.length})'),
+      SectionHeader(title: context.l10n.inboxInvitationsTitle(myInvitations.length)),
       const SizedBox(height: HubSpacing.xs),
       if (myInvitations.isEmpty)
         SoftSurfaceCard(
           padding: const EdgeInsets.all(HubSpacing.md),
           child: Text(
-            'Chưa có lời mời nào. Mời mọi người từ một sự kiện trong Lịch.',
+            context.l10n.inboxNoInvitations,
             style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)),
           ),
         )
@@ -1486,7 +1502,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       if (activeInvites.isNotEmpty) ...[
         const SizedBox(height: HubSpacing.xs),
         SectionHeader(
-          title: 'Mã mời đang hoạt động (${activeInvites.length})',
+          title: context.l10n.inboxActiveCodes(activeInvites.length),
         ),
         const SizedBox(height: HubSpacing.xs),
         for (final inv in activeInvites.take(5)) ...[
@@ -1523,7 +1539,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                         ),
                       ),
                       Text(
-                        '${inv.spaceName} • ${inv.targetPersonName ?? 'Mã nhóm (${inv.usedCount}/${inv.maxUses})'}',
+                        '${inv.spaceName} • ${inv.targetPersonName ?? context.l10n.inboxGroupCode(inv.usedCount, inv.maxUses)}',
                         style: TextStyle(
                           fontSize: HubFontSize.caption,
                           color: AppTheme.muted(context),
@@ -1534,9 +1550,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 ),
                 TextButton(
                   onPressed: () => state.revokeSpaceInvite(inv.id),
-                  child: const Text(
-                    'Thu hồi',
-                    style: TextStyle(color: AppTheme.loveRose),
+                  child: Text(
+                    context.l10n.commonRevoke,
+                    style: const TextStyle(color: AppTheme.loveRose),
                   ),
                 ),
               ],

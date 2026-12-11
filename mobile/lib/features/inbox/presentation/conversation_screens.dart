@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
@@ -76,10 +77,10 @@ Future<void> showNewDirectMessagePicker(
     builder: (sheetCtx) {
       final isDialog = sheetCtx.hubUsesDialogOverlay;
       final content = people.isEmpty
-          ? const HubEmptyState(
+          ? HubEmptyState(
               icon: Icons.group_outlined,
-              title: 'Chưa có thành viên nào',
-              subtitle: 'Mời người thân trong Cài đặt.',
+              title: sheetCtx.l10n.msgNoMembers,
+              subtitle: sheetCtx.l10n.msgNoMembersHint,
             )
           : HubListGroup(
               children: [
@@ -118,7 +119,7 @@ Future<void> showNewDirectMessagePicker(
                     HubSpacing.md,
                     HubSpacing.xs,
                   ),
-                  child: Text('Nhắn riêng cho', style: HubText.heading(sheetCtx)),
+                  child: Text(sheetCtx.l10n.msgDirectTo, style: HubText.heading(sheetCtx)),
                 ),
               ] else
                 Padding(
@@ -132,7 +133,7 @@ Future<void> showNewDirectMessagePicker(
                     children: [
                       Expanded(
                         child: Text(
-                          'Nhắn riêng cho',
+                          sheetCtx.l10n.msgDirectTo,
                           style: HubText.heading(sheetCtx),
                         ),
                       ),
@@ -201,10 +202,10 @@ class _ConversationListViewState extends State<ConversationListView> {
 
   Widget _buildSplitDetail(BuildContext context, String? effectiveKey) {
     if (effectiveKey == null) {
-      return const HubEmptyState(
+      return HubEmptyState(
         icon: Icons.chat_bubble_outline_rounded,
-        title: 'Chưa có cuộc trò chuyện',
-        subtitle: 'Chọn một kênh hoặc bắt đầu tin nhắn mới.',
+        title: context.l10n.msgNoConversation,
+        subtitle: context.l10n.msgNoConversationHint,
       );
     }
 
@@ -315,10 +316,10 @@ class _ConversationListViewState extends State<ConversationListView> {
           Row(
             children: [
               Expanded(
-                child: Text('Nhắn riêng', style: HubText.heading(innerCtx)),
+                child: Text(innerCtx.l10n.msgDirect, style: HubText.heading(innerCtx)),
               ),
               HubButton(
-                label: 'Tin nhắn mới',
+                label: innerCtx.l10n.msgNew,
                 icon: Icons.edit_outlined,
                 kind: HubButtonKind.text,
                 onPressed: isSplit
@@ -338,7 +339,7 @@ class _ConversationListViewState extends State<ConversationListView> {
             SoftSurfaceCard(
               padding: const EdgeInsets.all(HubSpacing.md),
               child: Text(
-                'Chưa có tin nhắn riêng.',
+                innerCtx.l10n.msgNoDirect,
                 style: HubText.bodySmall(innerCtx)
                     .copyWith(color: AppTheme.muted(innerCtx)),
               ),
@@ -383,7 +384,7 @@ class _ConversationRow extends StatelessWidget {
     final last = c.lastMessage;
     final accent = conversationAccent(c.channel);
     final preview = last == null
-        ? 'Chưa có tin nhắn'
+        ? context.l10n.msgNoMessages
         : '${last.senderName.split(' ').last}: ${last.content}';
     return HubListRow(
       leading: c.isDirect
@@ -517,19 +518,19 @@ class ConversationScreen extends StatelessWidget {
         ),
         actions: [
           IconButton(
-            tooltip: 'Tìm trong tin nhắn',
+            tooltip: context.l10n.msgSearch,
             icon: const Icon(Icons.search_rounded),
             onPressed: () => _showSearch(context, state, conversationKey),
           ),
           if (peerMember != null && peerMember.phone.isNotEmpty)
             IconButton(
-              tooltip: 'Gọi ${peerMember.name}',
+              tooltip: context.l10n.commonCallPerson(peerMember.name),
               icon: const Icon(Icons.call_rounded),
               onPressed: () => _dialPeer(context, peerMember),
             ),
           if (peer != null)
             IconButton(
-              tooltip: 'Xem hồ sơ',
+              tooltip: context.l10n.commonViewProfile,
               icon: const Icon(Icons.person_outline_rounded),
               onPressed: () => openMemberProfile(context, peer),
             ),
@@ -610,10 +611,10 @@ class _ConversationBodyState extends State<ConversationBody> {
         final composer = canStart
             ? MessageComposer(
                 hint: switch (channel) {
-                  MessageChannelType.familyChat => 'Nhắn cả nhà',
-                  MessageChannelType.clanBroadcast => 'Đăng tin cho dòng họ',
-                  MessageChannelType.seniorMailbox => 'Nhắn ông bà',
-                  MessageChannelType.direct => 'Nhắn $title',
+                  MessageChannelType.familyChat => context.l10n.msgHintFamily,
+                  MessageChannelType.clanBroadcast => context.l10n.msgHintClan,
+                  MessageChannelType.seniorMailbox => context.l10n.msgHintSenior,
+                  MessageChannelType.direct => context.l10n.msgHintDirect(title),
                 },
                 accent: accent,
                 allowPin: channel == MessageChannelType.clanBroadcast,
@@ -699,7 +700,7 @@ class _ConversationBodyState extends State<ConversationBody> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Tìm trong tin nhắn',
+                      tooltip: context.l10n.msgSearch,
                       icon: const Icon(Icons.search_rounded),
                       onPressed: () => _showSearch(
                         context,
@@ -710,13 +711,13 @@ class _ConversationBodyState extends State<ConversationBody> {
                     ),
                     if (peerMember != null && peerMember.phone.isNotEmpty)
                       IconButton(
-                        tooltip: 'Gọi ${peerMember.name}',
+                        tooltip: context.l10n.commonCallPerson(peerMember.name),
                         icon: const Icon(Icons.call_rounded),
                         onPressed: () => _dialPeer(context, peerMember),
                       ),
                     if (peer != null)
                       IconButton(
-                        tooltip: 'Xem hồ sơ',
+                        tooltip: context.l10n.commonViewProfile,
                         icon: const Icon(Icons.person_outline_rounded),
                         onPressed: () => openMemberProfile(context, peer),
                       ),
@@ -734,10 +735,10 @@ class _ConversationBodyState extends State<ConversationBody> {
               child: roots.isEmpty
                   ? HubEmptyState(
                       icon: Icons.chat_bubble_outline_rounded,
-                      title: 'Chưa có tin nhắn',
+                      title: context.l10n.msgNoMessages,
                       subtitle: peer != null
-                          ? 'Gửi lời hỏi thăm $title.'
-                          : 'Gửi tin đầu tiên.',
+                          ? context.l10n.msgSayHello(title)
+                          : context.l10n.msgSendFirst,
                     )
                   : ListView.separated(
                       reverse: true,
@@ -761,7 +762,7 @@ class _ConversationBodyState extends State<ConversationBody> {
                                 size: 18,
                               ),
                               label: Text(
-                                'Xem tin cũ hơn (còn ${roots.length - _shown})',
+                                context.l10n.msgOlder(roots.length - _shown),
                               ),
                               onPressed: () {
                                 HubHaptics.selection();
@@ -798,7 +799,7 @@ class _ConversationBodyState extends State<ConversationBody> {
                 )
             else
               _ReadOnlyNote(
-                text: 'Chỉ trưởng họ và ban quản trị được đăng tin mới.',
+                text: context.l10n.msgClanPostAdminOnly,
                 maxContentWidth: isCapped ? _kMaxChatWidth : null,
               ),
           ],
@@ -930,7 +931,7 @@ class ThreadScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Chuỗi trả lời',
+              context.l10n.msgThread,
               style: HubText.title(context).copyWith(fontWeight: FontWeight.w700),
             ),
             Text(
@@ -991,7 +992,7 @@ class _ThreadBodyState extends State<ThreadBody> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Chuỗi trả lời',
+                  context.l10n.msgThread,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: HubText.title(context)
@@ -1009,7 +1010,7 @@ class _ThreadBodyState extends State<ThreadBody> {
           ),
           if (widget.onClose != null)
             IconButton(
-              tooltip: 'Đóng',
+              tooltip: context.l10n.commonClose,
               icon: const Icon(Icons.close_rounded),
               onPressed: widget.onClose,
             ),
@@ -1023,10 +1024,10 @@ class _ThreadBodyState extends State<ThreadBody> {
     final state = FamilyHubScope.of(context);
     final root = state.messageById(widget.rootId);
     if (root == null) {
-      const empty = HubEmptyState(
+      final empty = HubEmptyState(
         icon: Icons.chat_bubble_outline_rounded,
-        title: 'Tin nhắn đã bị xoá',
-        subtitle: 'Quay lại để xem các tin khác.',
+        title: context.l10n.msgDeleted,
+        subtitle: context.l10n.msgDeletedHint,
       );
       if (!widget.embedded) return empty;
       return Column(
@@ -1060,7 +1061,7 @@ class _ThreadBodyState extends State<ThreadBody> {
         );
 
         final composer = MessageComposer(
-          hint: 'Trả lời ${root.senderName.split(' ').last}',
+          hint: context.l10n.msgReplyTo(root.senderName.split(' ').last),
           accent: accent,
           showTopBorder: !isCapped,
           onSend: (text, _) => state.sendToConversation(
@@ -1090,8 +1091,8 @@ class _ThreadBodyState extends State<ThreadBody> {
                     children: [
                       Text(
                         replies.isEmpty
-                            ? 'Chưa có trả lời'
-                            : '${replies.length} trả lời',
+                            ? context.l10n.msgNoReplies
+                            : context.l10n.msgReplyCount(replies.length),
                         style: HubText.label(context)
                             .copyWith(color: AppTheme.muted(context)),
                       ),
@@ -1217,7 +1218,7 @@ class MessageCard extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            isMine ? 'Bạn' : msg.senderName,
+                            isMine ? context.l10n.commonYou : msg.senderName,
                             style: TextStyle(
                               fontSize: HubFontSize.small,
                               fontWeight: FontWeight.w700,
@@ -1243,7 +1244,7 @@ class MessageCard extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Thêm lựa chọn',
+                tooltip: context.l10n.commonMoreOptions,
                 icon: Icon(Icons.more_horiz_rounded,
                     size: 20, color: AppTheme.muted(context)),
                 onPressed: () => _showActions(context, state),
@@ -1303,8 +1304,9 @@ class MessageCard extends StatelessWidget {
                     ),
                     label: Text(
                       msg.convertedToExpense
-                          ? 'Đã ghi Thu Chi'
-                          : 'Ghi Thu Chi (${(msg.detectedExpenseAmount! / 1000).round()}k)',
+                          ? context.l10n.msgExpenseLogged
+                          : context.l10n.msgLogExpense(
+                              (msg.detectedExpenseAmount! / 1000).round()),
                       style: const TextStyle(
                         fontSize: HubFontSize.caption,
                         fontWeight: FontWeight.w700,
@@ -1317,7 +1319,7 @@ class MessageCard extends StatelessWidget {
                               HubHaptics.medium();
                               showHubSnackBar(
                                 context,
-                                'Đã ghi khoản "${msg.detectedExpenseTitle}" vào Thu Chi.',
+                                context.l10n.msgExpenseLoggedNamed(msg.detectedExpenseTitle ?? ''),
                                 icon: Icons.check_circle_rounded,
                               );
                             }
@@ -1339,8 +1341,9 @@ class MessageCard extends StatelessWidget {
                       ),
                       label: Text(
                         pending
-                            ? 'Trả lời lời mời'
-                            : 'Lời mời · ${invitationStatusLine(state, inv)}',
+                            ? context.l10n.msgAnswerInvitation
+                            : context.l10n.commonInvitationLine(
+                                invitationStatusLine(state, inv, context.l10n)),
                         style: const TextStyle(
                             fontSize: HubFontSize.caption,
                             fontWeight: FontWeight.w700),
@@ -1350,7 +1353,7 @@ class MessageCard extends StatelessWidget {
                   }),
                 if (msg.convertedToTask)
                   StatusPill(
-                    label: 'Đã tạo Việc nhà',
+                    label: context.l10n.msgTaskCreated,
                     backgroundColor: HubColors.success(context).tint,
                     textColor: HubColors.success(context).onTint,
                     fontSize: HubFontSize.caption,
@@ -1361,10 +1364,10 @@ class MessageCard extends StatelessWidget {
           HubGap.xs,
           Row(
             children: [
-              for (final (emoji, icon, label) in const [
-                ('❤️', Icons.favorite_rounded, 'Thương'),
-                ('👍', Icons.thumb_up_rounded, 'Thích'),
-                ('🙏', Icons.volunteer_activism_rounded, 'Cảm ơn'),
+              for (final (emoji, icon, label) in [
+                ('❤️', Icons.favorite_rounded, context.l10n.msgReactLove),
+                ('👍', Icons.thumb_up_rounded, context.l10n.msgReactLike),
+                ('🙏', Icons.volunteer_activism_rounded, context.l10n.msgReactThanks),
               ])
                 _ReactionButton(
                   icon: icon,
@@ -1383,7 +1386,7 @@ class MessageCard extends StatelessWidget {
                     size: 14, color: AppTheme.muted(context)),
                 const SizedBox(width: HubSpacing.xxs),
                 Text(
-                  '${msg.readByPersonIds.length} đã xem',
+                  context.l10n.msgSeenCount(msg.readByPersonIds.length),
                   style: TextStyle(
                       fontSize: HubFontSize.caption,
                       color: AppTheme.muted(context)),
@@ -1412,20 +1415,21 @@ class MessageCard extends StatelessWidget {
       title: msg.senderName,
       actions: [
         if (!inThread)
-          const HubSheetAction('reply', 'Trả lời', Icons.reply_rounded),
+          HubSheetAction('reply', context.l10n.msgReply, Icons.reply_rounded),
         if (!msg.isThreadReply)
-          HubSheetAction('pin', msg.isPinned ? 'Bỏ ghim tin' : 'Ghim tin',
+          HubSheetAction('pin',
+              msg.isPinned ? context.l10n.msgUnpin : context.l10n.msgPin,
               Icons.push_pin_outlined),
         if (!msg.convertedToTask)
-          const HubSheetAction(
-              'task', 'Tạo việc nhà từ tin này', Icons.task_alt_rounded),
-        const HubSheetAction(
-            'share', 'Chuyển tiếp sang Zalo / SMS', Icons.share_rounded),
+          HubSheetAction(
+              'task', context.l10n.msgMakeTask, Icons.task_alt_rounded),
+        HubSheetAction(
+            'share', context.l10n.msgShare, Icons.share_rounded),
         if (state.canDeleteMessage(msg))
           HubSheetAction('delete',
               !msg.isThreadReply && state.threadReplies(msg.id).isNotEmpty
-                  ? 'Xoá tin nhắn và ${state.threadReplies(msg.id).length} trả lời'
-                  : 'Xoá tin nhắn',
+                  ? context.l10n.msgDeleteWithReplies(state.threadReplies(msg.id).length)
+                  : context.l10n.msgDelete,
               Icons.delete_outline_rounded,
               danger: true),
       ],
@@ -1438,7 +1442,7 @@ class MessageCard extends StatelessWidget {
         state.togglePinFamilyMessage(msg.id);
       case 'task':
         if (state.convertMessageToTask(msg.id)) {
-          showHubSnackBar(context, 'Đã thêm vào Việc.',
+          showHubSnackBar(context, context.l10n.msgAddedToTasks,
               icon: Icons.task_alt_rounded);
         }
       case 'share':
@@ -1450,7 +1454,7 @@ class MessageCard extends StatelessWidget {
         deleteWithUndo(
           context,
           state: state,
-          message: 'Đã xoá tin nhắn.',
+          message: context.l10n.msgDeletedSnack,
           delete: () => state.deleteFamilyMessage(msg.id),
         );
     }
@@ -1491,7 +1495,9 @@ class _ReactionButton extends StatelessWidget {
             borderRadius: HubRadius.pillAll,
           ),
           child: Semantics(
-            label: voters.isEmpty ? label : '$label, ${voters.length} người',
+            label: voters.isEmpty
+                ? label
+                : context.l10n.msgReactionVoters(label, voters.length),
             selected: active,
             excludeSemantics: true,
             child: Row(
@@ -1550,7 +1556,7 @@ class _ThreadSummary extends StatelessWidget {
               Icon(Icons.reply_rounded, size: 16, color: color),
               HubGap.xxs,
               Text(
-                'Trả lời',
+                context.l10n.msgReply,
                 style: HubText.label(context).copyWith(color: color),
               ),
             ],
@@ -1596,13 +1602,13 @@ class _ThreadSummary extends StatelessWidget {
             ),
             HubGap.xs,
             Text(
-              '${replies.length} trả lời',
+              context.l10n.msgReplyCount(replies.length),
               style: HubText.label(context).copyWith(color: color),
             ),
             HubGap.xs,
             Expanded(
               child: Text(
-                unread > 0 ? '$unread mới' : _shortTime(replies.last),
+                unread > 0 ? context.l10n.msgNewCount(unread) : _shortTime(replies.last),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: HubText.caption(context).copyWith(
@@ -1725,7 +1731,7 @@ class _MessageComposerState extends State<MessageComposer> {
           children: [
             if (widget.onInvite != null)
               IconButton(
-                tooltip: 'Mời dự sự kiện',
+                tooltip: context.l10n.msgInviteToEvent,
                 icon: Icon(Icons.event_available_rounded, color: widget.accent),
                 onPressed: widget.onInvite,
               ),
@@ -1757,7 +1763,7 @@ class _MessageComposerState extends State<MessageComposer> {
             ),
             HubGap.xs,
             IconButton.filled(
-              tooltip: 'Gửi',
+              tooltip: context.l10n.commonSend,
               icon: const Icon(Icons.send_rounded, size: 20),
               onPressed: _send,
             ),
@@ -1805,7 +1811,7 @@ void _showSearch(
                     children: [
                       Expanded(
                         child: Text(
-                          'Tìm trong tin nhắn',
+                          ctx.l10n.msgSearch,
                           style: HubText.heading(ctx),
                         ),
                       ),
@@ -1816,9 +1822,9 @@ void _showSearch(
                 ],
                 TextField(
                   autofocus: true,
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search_rounded),
-                    labelText: 'Tìm chữ trong tin nhắn',
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    labelText: ctx.l10n.msgSearchLabel,
                   ),
                   onChanged: (v) => setSheet(() => query = v),
                 ),
@@ -1828,7 +1834,7 @@ void _showSearch(
                       ? const SizedBox.shrink()
                       : (results.isEmpty
                           ? Text(
-                              'Không thấy tin nào có chữ này.',
+                              ctx.l10n.msgSearchNone,
                               style: HubText.bodySmall(ctx),
                             )
                           : ListView(

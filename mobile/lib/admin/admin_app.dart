@@ -864,14 +864,14 @@ class OverviewPage extends StatelessWidget {
             if (n('spacesWithoutAdmin') > 0)
               (
                 context.l10n.adminSpacesWithoutAdmin(n('spacesWithoutAdmin')),
-                context.l10n.adminView,
+                context.l10n.commonView,
                 const SearchPlace('', 'noAdmin'),
                 AdminTone.danger,
               ),
             if (n('disabledUsers') > 0)
               (
                 context.l10n.adminLockedAccountsCount(n('disabledUsers')),
-                context.l10n.adminView,
+                context.l10n.commonView,
                 const SearchPlace('', 'disabled'),
                 AdminTone.neutral,
               ),
