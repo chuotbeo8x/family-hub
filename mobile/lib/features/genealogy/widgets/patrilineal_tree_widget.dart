@@ -393,8 +393,8 @@ class PatrilinealTreeWidget extends StatelessWidget {
                   borderRadius: HubRadius.xsAll,
                 ),
                 child: Text(
-                  !member.isAlive && member.deathAnniversaryLunar != null
-                      ? '${member.relation} • ${context.l10n.commonAnniversaryShort(member.deathAnniversaryLunar!)}'
+                  !member.isAlive && member.deathLunarLabel != null
+                      ? '${member.relation} • ${context.l10n.commonAnniversaryShort(member.deathLunarLabel!)}'
                       : member.relation,
                   style: TextStyle(
                     fontSize: largeText ? 12.5 : 11,

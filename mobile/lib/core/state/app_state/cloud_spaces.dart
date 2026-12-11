@@ -1035,7 +1035,7 @@ extension FamilyHubCloudSpaces on FamilyHubState {
     final eventsLeft = {for (final e in _customEvents) e.id};
     final alarms = [
       for (final id in dosesBefore)
-        if (!dosesLeft.contains(id)) id,
+        if (!dosesLeft.contains(id)) ...medicineAlarmIds(id),
       for (final id in tasksBefore)
         if (!tasksLeft.contains(id)) FamilyHubState._taskAlarmId(id),
       for (final id in eventsBefore)

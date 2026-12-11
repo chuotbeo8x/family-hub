@@ -435,7 +435,6 @@ export async function runDailyRemindersForDate(
     const name = cleanText(data.name) || cleanText(data.fullName);
     const relation = cleanText(data.relation);
     const lunarDate = `${String(lunarDay).padStart(2, '0')}/${String(lunarMonth).padStart(2, '0')}`;
-    const savedLunarLabel = cleanText(data.deathAnniversaryLunar);
 
     const whoFor = (lang: Lang): string => {
       const personName = name || t('commonFamilyMember', {}, lang);
@@ -443,9 +442,13 @@ export async function runDailyRemindersForDate(
     };
     const text = (lang: Lang): PushText => {
       const who = whoFor(lang);
-      const lunarLabel =
-        savedLunarLabel ||
-        t(isLeap ? 'reminderLunarDateLeap' : 'reminderLunarDate', { date: lunarDate }, lang);
+      // Dựng từ ngày, tháng âm theo ngôn ngữ máy nhận, không dùng chữ đã lưu
+      // (chữ lưu là tiếng Việt, vd "05/03 nhuận Âm").
+      const lunarLabel = t(
+        isLeap ? 'reminderLunarDateLeap' : 'reminderLunarDate',
+        { date: lunarDate },
+        lang,
+      );
       return {
         title: isEve
           ? t('reminderAnnivEveTitle', { who }, lang)
@@ -545,20 +548,18 @@ export async function runDailyRemindersForDate(
     const occSolar = addDaysToSolar(refSolar, daysUntil);
     const solarStr = formatSolarDdMmYyyy(occSolar);
     const savedTitle = cleanText(data.title);
-    const savedLunarLabel = cleanText(data.lunarLabel);
     const place = cleanText(data.place);
 
     const titleFor = (lang: Lang): string =>
       savedTitle || t('reminderEventDefaultTitle', {}, lang);
     const text = (lang: Lang): PushText => {
       const eventTitle = titleFor(lang);
-      const lunarLabel =
-        savedLunarLabel ||
-        t(
-          lunarLeap ? 'reminderLunarDateLeap' : 'reminderLunarDate',
-          { date: `${lunarDay}/${lunarMonth}` },
-          lang,
-        );
+      // Theo ngôn ngữ máy nhận, không dùng chữ âm lịch đã lưu (tiếng Việt).
+      const lunarLabel = t(
+        lunarLeap ? 'reminderLunarDateLeap' : 'reminderLunarDate',
+        { date: `${lunarDay}/${lunarMonth}` },
+        lang,
+      );
       return {
         title:
           daysUntil === 0
@@ -821,6 +822,7 @@ function buildReminderPush(
       alertId: '',
     },
     categoryKey: categories.size === 1 ? items[0].categoryKey : '',
+    spaces: [...new Set(items.map((c) => `${c.space}:${c.spaceId}`))],
   };
 }
 

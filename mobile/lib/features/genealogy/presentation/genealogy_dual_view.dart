@@ -736,7 +736,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                   member,
                   onSelectRelative: onSelectRelative,
                 ),
-                if (!member.isAlive && member.deathAnniversaryLunar != null) ...[
+                if (!member.isAlive && member.deathLunarLabel != null) ...[
                   SoftSurfaceCard(
                     padding: const EdgeInsets.all(HubSpacing.md),
                     color: AppTheme.tintAmber(ctx),
@@ -753,7 +753,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                context.l10n.genealogyLunarAnniversaryLine(member.deathAnniversaryLunar ?? ''),
+                                context.l10n.genealogyLunarAnniversaryLine(member.deathLunarLabel ?? ''),
                                 style: TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: HubFontSize.small,

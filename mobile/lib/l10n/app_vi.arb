@@ -18271,6 +18271,24 @@
       }
     }
   },
+  "lunarAnniversaryDate": "{date} Âm",
+  "@lunarAnniversaryDate": {
+    "description": "Ngày giỗ âm lịch ngắn, vd 05/03 Âm. {date} là ngày/tháng âm.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lunarAnniversaryDateLeap": "{date} nhuận Âm",
+  "@lunarAnniversaryDateLeap": {
+    "description": "Ngày giỗ âm lịch rơi vào tháng nhuận, vd 05/03 nhuận Âm.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "lunarFull": "{date} âm lịch, năm {canChi}",
   "@lunarFull": {
     "description": "Full lunar date",

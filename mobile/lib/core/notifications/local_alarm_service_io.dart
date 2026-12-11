@@ -200,6 +200,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
     required String title,
     required String body,
     required DateTime time,
+    bool weekly = false,
   }) async {
     _tracked[id] = ScheduledAlarm(
       id: id,
@@ -213,16 +214,29 @@ class NativeLocalAlarmService implements LocalAlarmService {
     try {
       await initialize();
       final now = tz.TZDateTime.now(tz.local);
+      // Lần kêu đầu: đúng [time] nếu còn ở phía trước (thuốc chưa tới ngày
+      // bắt đầu), không thì lần kế tiếp cùng giờ (cùng thứ khi lặp theo tuần).
       var target = tz.TZDateTime(
         tz.local,
-        now.year,
-        now.month,
-        now.day,
+        time.year,
+        time.month,
+        time.day,
         time.hour,
         time.minute,
       );
       if (target.isBefore(now)) {
-        target = target.add(const Duration(days: 1));
+        target = tz.TZDateTime(
+          tz.local,
+          now.year,
+          now.month,
+          now.day + (weekly ? (time.weekday - now.weekday) % 7 : 0),
+          time.hour,
+          time.minute,
+        );
+        if (target.isBefore(now)) {
+          target = tz.TZDateTime(tz.local, target.year, target.month,
+              target.day + (weekly ? 7 : 1), time.hour, time.minute);
+        }
       }
       await _plugin.zonedSchedule(
         id: id,
@@ -232,7 +246,9 @@ class NativeLocalAlarmService implements LocalAlarmService {
         notificationDetails:
             NotificationDetails(android: _reminderDetails),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        matchDateTimeComponents: DateTimeComponents.time,
+        matchDateTimeComponents: weekly
+            ? DateTimeComponents.dayOfWeekAndTime
+            : DateTimeComponents.time,
       );
     } catch (_) {
       // Keep in-memory record even if OS permission is denied

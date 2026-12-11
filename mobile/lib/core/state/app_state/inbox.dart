@@ -151,12 +151,13 @@ extension FamilyHubInbox on FamilyHubState {
         }
       }
 
-      // 4. P2 Upcoming Clan Death Anniversary (respects AppSettings.notifyAnniversary)
+      // 4. P2 Upcoming Clan Death Anniversaries (respects AppSettings.notifyAnniversary)
       if (_appSettings.notifyAnniversary) {
-        final nextAnniv = getNextAnniversary(now);
         final remindBefore =
             spaceSettings(AppSpace.clan).anniversaryRemindDaysBefore;
-        if (nextAnniv != null && nextAnniv.daysUntil <= (remindBefore + 14)) {
+        // Mọi giỗ sắp tới, không chỉ giỗ gần nhất: hai giỗ cùng tuần đều hiện.
+        for (final nextAnniv in upcomingAnniversaries(now,
+            withinDays: remindBefore + 14)) {
           final annivInvite = invitationForEventKey(
               'u_anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(nextAnniv.member.id, nextAnniv.occurrence)}');
           final daysText = nextAnniv.daysUntil == 0
@@ -177,7 +178,7 @@ extension FamilyHubInbox on FamilyHubState {
                         nextAnniv.member.relation, nextAnniv.member.name))
                 : appL10n.notifAnnivInDays(nextAnniv.daysUntil,
                     nextAnniv.member.relation, nextAnniv.member.name),
-            body: appL10n.notifAnnivBody(nextAnniv.member.deathAnniversaryLunar ?? '',
+            body: appL10n.notifAnnivBody(nextAnniv.member.deathLunarLabel ?? '',
                 nextAnniv.solarDate.formatted),
             createdAtIso: nowIso,
             timeLabel: daysText,

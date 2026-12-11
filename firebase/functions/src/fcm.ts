@@ -75,6 +75,22 @@ export interface DevicePush {
   data: Record<string, string>;
   /** Loại thông báo để kiểm lại bật/tắt khi gửi sau giờ yên lặng. */
   categoryKey?: string;
+  /**
+   * Nhà/họ mà tin nói tới, dạng "family:{id}" hoặc "clan:{id}". Tin hẹn gửi
+   * sau giờ yên lặng chỉ gửi khi người nhận vẫn còn ở đó. Bỏ trống thì lấy
+   * từ familyId/clanId trong data.
+   */
+  spaces?: string[];
+}
+
+/** Nhà/họ của một tin, từ familyId/clanId trong data. */
+export function spacesFromPushData(data: Record<string, string>): string[] {
+  const out: string[] = [];
+  const fid = (data.familyId ?? '').trim();
+  const cid = (data.clanId ?? '').trim();
+  if (fid.length > 0) out.push(`family:${fid}`);
+  if (cid.length > 0) out.push(`clan:${cid}`);
+  return out;
 }
 
 export interface SendPushResult {
@@ -308,6 +324,7 @@ export async function sendPushToUids(
                 channelId: params.channelId,
                 categoryKey: push.categoryKey ?? '',
                 data: stringifyData(push.data),
+                spaces: push.spaces ?? spacesFromPushData(push.data),
                 createdAt: FieldValue.serverTimestamp(),
               });
               deferredTokens += 1;

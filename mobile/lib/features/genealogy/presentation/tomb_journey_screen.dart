@@ -172,7 +172,7 @@ class _GraveRow extends StatelessWidget {
       iconColor: visited ? HubColors.success(context).fg : AppTheme.primaryAmber,
       title: '${g.relation.isEmpty ? '' : '${g.relation} · '}${g.name}',
       subtitle: [
-        if (g.deathAnniversaryLunar != null) context.l10n.commonAnniversaryShort(g.deathAnniversaryLunar!),
+        if (g.deathLunarLabel != null) context.l10n.commonAnniversaryShort(g.deathLunarLabel!),
         if (g.burialNote.isNotEmpty) g.burialNote,
       ].join(' · '),
       meta: [
