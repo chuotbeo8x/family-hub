@@ -491,7 +491,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
       if (mother != null) line(context.l10n.genealogyMother, mother),
       for (var k = 0; k < marriages.length; k++)
         line(
-          spouseOrdinal(k, marriages.length, female: marriages[k].person.isFemale),
+          spouseOrdinal(k, marriages.length, female: marriages[k].person.isFemale, l10n: context.l10n),
           marriages[k].person,
           dot: marriages.length > 1 ? spouseColors(ctx, k).onTint : null,
           note: [
@@ -1405,7 +1405,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
         final dMonth = !isAlive ? deathPick?.lunar.month : null;
         final isLeapMonth = !isAlive && (deathPick?.lunar.leap ?? false);
         final deathStr = (!isAlive && dDay != null && dMonth != null)
-            ? '${dDay.toString().padLeft(2, '0')}/${dMonth.toString().padLeft(2, '0')}${isLeapMonth ? " nhuận" : ""} Âm'
+            ? '${dDay.toString().padLeft(2, '0')}/${dMonth.toString().padLeft(2, '0')}${isLeapMonth ? " nhuận" : ""} Âm' // l10n-ignore: saved value
             : null;
 
         final parsedCoords = !isAlive
@@ -1420,7 +1420,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             id: targetMemberId,
             name: nameCtrl.text.trim(),
             relation:
-                relation.trim().isNotEmpty ? relation.trim() : 'Thành viên',
+                relation.trim().isNotEmpty ? relation.trim() : 'Thành viên', // l10n-ignore: saved value
             branch: branchValue.isNotEmpty ? branchValue : (parent?.branch ?? ''),
             generation: nextGen,
             gender: gender,

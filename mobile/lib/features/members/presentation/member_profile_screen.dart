@@ -189,7 +189,7 @@ class MemberProfileBody extends StatelessWidget {
     final name = state.personDisplayName(pid);
     final relation = state.relativeRelationFor(
       pid,
-      fallback: member?.relation ?? treeMember?.relation ?? 'Thành viên',
+      fallback: member?.relation ?? treeMember?.relation ?? context.l10n.roleMember,
     );
     final isSelf = _isSelfPerson(state, pid);
     final avatarPath = isSelf

@@ -3333,7 +3333,7 @@ void showSpaceMemberEditor(
         return false;
       }
       final resolvedRelation =
-          relation.trim().isEmpty ? 'Thành viên' : relation.trim();
+          relation.trim().isEmpty ? 'Thành viên' : relation.trim(); // l10n-ignore: saved value
       final resolvedRole = roleCtrl.text.trim().isEmpty
           ? accessLevel.shortLabelFor(space)
           : roleCtrl.text.trim();

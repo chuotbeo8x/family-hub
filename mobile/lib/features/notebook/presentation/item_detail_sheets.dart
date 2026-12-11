@@ -137,7 +137,7 @@ void showTaskDetail(
             ? null
             : () => openMemberProfile(context, firstPid),
       ),
-      if (task.recurrence == 'Một lần')
+      if (task.recurrence == 'Một lần') // l10n-ignore: saved value
         HubDetailLine(Icons.event_rounded, context.l10n.financeBillDue,
             task.hasDue
                 ? (task.dueTime != null ? context.l10n.notebookDueAt(task.dueDate, task.dueTime!) : task.dueDate)

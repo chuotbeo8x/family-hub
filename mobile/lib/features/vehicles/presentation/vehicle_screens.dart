@@ -485,10 +485,10 @@ class VehicleDetailBody extends StatelessWidget {
               for (final m in visible)
                 HubListRow(
                   icon: switch (m.kind) {
-                    'Đăng kiểm' => Icons.fact_check_outlined,
-                    'Sạc điện' => Icons.ev_station_rounded,
-                    'Thuê pin' => Icons.battery_charging_full_rounded,
-                    'Sửa chữa' => Icons.handyman_outlined,
+                    'Đăng kiểm' => Icons.fact_check_outlined, // l10n-ignore: saved value
+                    'Sạc điện' => Icons.ev_station_rounded, // l10n-ignore: saved value
+                    'Thuê pin' => Icons.battery_charging_full_rounded, // l10n-ignore: saved value
+                    'Sửa chữa' => Icons.handyman_outlined, // l10n-ignore: saved value
                     _ => Icons.build_outlined,
                   },
                   iconColor: AppTheme.muted(context),
@@ -863,8 +863,8 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
   final k = v.kindInfo;
   final kinds = [
     ...k.services.keys,
-    'Sửa chữa',
-    if (k.electric) 'Sạc điện',
+    'Sửa chữa', // l10n-ignore: saved value
+    if (k.electric) 'Sạc điện', // l10n-ignore: saved value
   ];
   var kind = kinds.first;
   final kmCtrl = TextEditingController(text: v.odometerKm > 0 ? '${v.odometerKm}' : '');
@@ -877,9 +877,9 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
     context: context,
     title: t.vehicleLogAction,
     onSave: (pageCtx, _) async {
-      final km = kind == 'Sạc điện' ? 0 : _digits(kmCtrl.text);
+      final km = kind == 'Sạc điện' ? 0 : _digits(kmCtrl.text); // l10n-ignore: saved value
       final cost = _digits(costCtrl.text);
-      if (kind == 'Sạc điện' && cost <= 0) {
+      if (kind == 'Sạc điện' && cost <= 0) { // l10n-ignore: saved value
         showHubSnackBar(pageCtx, t.vehicleNeedChargeCost);
         return false;
       }
@@ -929,7 +929,7 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
               onChanged: (x) => setForm(() => kind = x),
             ),
             HubGap.sm,
-            if (kind != 'Sạc điện') ...[
+            if (kind != 'Sạc điện') ...[ // l10n-ignore: saved value
               TextField(
                 controller: kmCtrl,
                 keyboardType: TextInputType.number,

@@ -117,8 +117,8 @@ class _FinancesScreenState extends State<FinancesScreen> {
       title: parsed.description,
       amount: parsed.amount,
       category: targetSpace == AppSpace.clan
-          ? 'Lễ giỗ & cúng tế'
-          : 'Sinh hoạt',
+          ? 'Lễ giỗ & cúng tế' // l10n-ignore: saved value
+          : 'Sinh hoạt', // l10n-ignore: saved value
       isShared: targetSpace == AppSpace.family,
       date: FamilyHubState.expenseDateStamp(
           hubNow().subtract(Duration(days: parsed.daysAgo))),
@@ -730,7 +730,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                         ),
                         title: parsed.description,
                         amount: parsed.amount,
-                        category: 'Sinh hoạt',
+                        category: 'Sinh hoạt', // l10n-ignore: saved value
                         isShared:
                             parsed.isFamily || state.activeSpace == AppSpace.family,
                         date: FamilyHubState.expenseDateStamp(),
@@ -2151,7 +2151,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   labelText: e.key,
-                  suffixText: 'đ',
+                  suffixText: vndSign,
                 ),
               ),
               HubGap.sm,
@@ -2484,49 +2484,50 @@ class _TransactionRow extends StatelessWidget {
 }
 
 /// Categories for a space, for spending or for income.
-List<HubSelectOption<String>> financeCategoryOptions(AppSpace space, {required bool income}) {
+List<HubSelectOption<String>> financeCategoryOptions(AppSpace space, {required bool income, AppLocalizations? l10n}) {
+  final t = l10n ?? appL10n;
   HubSelectOption<String> o(String v, String sub, IconData icon, Color c) =>
       HubSelectOption(value: v, label: v, subtitle: sub, icon: icon, color: c);
   if (space == AppSpace.clan) {
     return income
         ? [
-            o('Đóng góp theo đinh/hộ', 'Các hộ, các đinh đóng theo đợt', Icons.groups_outlined, AppTheme.primaryEmerald),
-            o('Công đức', 'Con cháu công đức, cúng dường', Icons.volunteer_activism_outlined, AppTheme.primaryAmber),
-            o('Tài trợ', 'Ủng hộ riêng cho một việc', Icons.handshake_outlined, AppTheme.accentSky),
-            o('Thu khác', 'Khoản thu khác của họ', Icons.add_card_outlined, AppTheme.inkMuted),
+            o('Đóng góp theo đinh/hộ', t.financeCatDescClanPerHead, Icons.groups_outlined, AppTheme.primaryEmerald), // l10n-ignore: saved value
+            o('Công đức', t.financeCatDescMerit, Icons.volunteer_activism_outlined, AppTheme.primaryAmber), // l10n-ignore: saved value
+            o('Tài trợ', t.financeCatDescSponsor, Icons.handshake_outlined, AppTheme.accentSky), // l10n-ignore: saved value
+            o('Thu khác', t.financeCatDescClanOtherIncome, Icons.add_card_outlined, AppTheme.inkMuted), // l10n-ignore: saved value
           ]
         : [
-            o('Lễ giỗ & cúng tế', 'Mâm cỗ, lễ vật, hương hoa', Icons.local_fire_department_outlined, AppTheme.primaryAmberDark),
-            o('Tu sửa từ đường', 'Nhà thờ tổ, mộ phần', Icons.construction_outlined, AppTheme.loveRose),
-            o('Khuyến học', 'Phần thưởng, giấy khen', Icons.emoji_events_outlined, AppTheme.primaryAmber),
-            o('Hiếu hỉ', 'Thăm hỏi, phúng viếng, mừng', Icons.favorite_outline_rounded, AppTheme.accentIndigo),
-            o('Họp họ', 'Nước, thuê bàn ghế, in ấn', Icons.forum_outlined, AppTheme.accentSky),
-            o('Chi khác', 'Khoản chi khác của họ', Icons.more_horiz_rounded, AppTheme.inkMuted),
+            o('Lễ giỗ & cúng tế', t.financeCatDescRites, Icons.local_fire_department_outlined, AppTheme.primaryAmberDark), // l10n-ignore: saved value
+            o('Tu sửa từ đường', t.financeCatDescShrine, Icons.construction_outlined, AppTheme.loveRose), // l10n-ignore: saved value
+            o('Khuyến học', t.financeCatDescStudyAward, Icons.emoji_events_outlined, AppTheme.primaryAmber), // l10n-ignore: saved value
+            o('Hiếu hỉ', t.financeCatDescClanCeremony, Icons.favorite_outline_rounded, AppTheme.accentIndigo), // l10n-ignore: saved value
+            o('Họp họ', t.financeCatDescClanMeeting, Icons.forum_outlined, AppTheme.accentSky), // l10n-ignore: saved value
+            o('Chi khác', t.financeCatDescClanOtherExpense, Icons.more_horiz_rounded, AppTheme.inkMuted), // l10n-ignore: saved value
           ];
   }
   if (income) {
     return [
-      o('Lương', 'Lương, thu nhập chính', Icons.work_outline_rounded, AppTheme.primaryEmeraldDark),
+      o('Lương', t.financeCatDescSalary, Icons.work_outline_rounded, AppTheme.primaryEmeraldDark), // l10n-ignore: saved value
       if (space == AppSpace.family)
-        o('Quỹ chung', 'Vợ chồng, con cái góp quỹ chung', Icons.groups_outlined, AppTheme.accentSky),
-      o('Thưởng', 'Thưởng, quà, lì xì', Icons.card_giftcard_outlined, AppTheme.primaryAmber),
-      o('Thu khác', 'Bán đồ, cho thuê, lãi…', Icons.add_card_outlined, AppTheme.inkMuted),
+        o('Quỹ chung', t.financeCatDescSharedFund, Icons.groups_outlined, AppTheme.accentSky), // l10n-ignore: saved value
+      o('Thưởng', t.financeCatDescBonus, Icons.card_giftcard_outlined, AppTheme.primaryAmber), // l10n-ignore: saved value
+      o('Thu khác', t.financeCatDescOtherIncome, Icons.add_card_outlined, AppTheme.inkMuted), // l10n-ignore: saved value
     ];
   }
   return [
-    o('Sinh hoạt', 'Chợ, ăn uống, mua sắm hằng ngày', Icons.shopping_basket_outlined, AppTheme.primaryEmerald),
-    o('Hóa đơn', 'Điện, nước, internet, phí dịch vụ', Icons.receipt_long_outlined, AppTheme.primaryAmberDark),
-    o('Y tế', 'Thuốc men, khám bệnh', Icons.medical_services_outlined, AppTheme.loveRose),
-    o('Học tập', 'Học phí, sách vở, học thêm', Icons.school_outlined, AppTheme.accentIndigo),
-    o('Mua sắm', 'Quần áo, đồ dùng', Icons.shopping_bag_outlined, AppTheme.accentSky),
-    o('Trả nợ', 'Kỳ vay, trả góp', Icons.credit_card_outlined, AppTheme.inkMuted),
-    o('Xe cộ', 'Xăng, sạc điện, thuê pin, bảo dưỡng, gửi xe', Icons.directions_car_outlined, AppTheme.accentSky),
+    o('Sinh hoạt', t.financeCatDescLiving, Icons.shopping_basket_outlined, AppTheme.primaryEmerald), // l10n-ignore: saved value
+    o('Hóa đơn', t.financeCatDescBills, Icons.receipt_long_outlined, AppTheme.primaryAmberDark), // l10n-ignore: saved value
+    o('Y tế', t.financeCatDescHealth, Icons.medical_services_outlined, AppTheme.loveRose), // l10n-ignore: saved value
+    o('Học tập', t.financeCatDescStudy, Icons.school_outlined, AppTheme.accentIndigo), // l10n-ignore: saved value
+    o('Mua sắm', t.financeCatDescShopping, Icons.shopping_bag_outlined, AppTheme.accentSky), // l10n-ignore: saved value
+    o('Trả nợ', t.financeCatDescDebt, Icons.credit_card_outlined, AppTheme.inkMuted), // l10n-ignore: saved value
+    o('Xe cộ', t.financeCatDescVehicle, Icons.directions_car_outlined, AppTheme.accentSky), // l10n-ignore: saved value
     if (space == AppSpace.family)
-      o('Hiếu hỉ', 'Đám cưới, đám giỗ, thăm hỏi', Icons.favorite_outline_rounded, AppTheme.primaryAmber),
+      o('Hiếu hỉ', t.financeCatDescCeremony, Icons.favorite_outline_rounded, AppTheme.primaryAmber), // l10n-ignore: saved value
     if (space == AppSpace.personal)
-      o('Cá nhân', 'Sở thích, chi riêng', Icons.person_outline_rounded, AppTheme.accentIndigo),
-    o('Kế hoạch', 'Du lịch, sửa nhà, việc lớn có kế hoạch', Icons.flag_outlined, AppTheme.accentViolet),
-    o('Chi khác', 'Khoản chi khác', Icons.more_horiz_rounded, AppTheme.inkMuted),
+      o('Cá nhân', t.financeCatDescPersonal, Icons.person_outline_rounded, AppTheme.accentIndigo), // l10n-ignore: saved value
+    o('Kế hoạch', t.financeCatDescPlan, Icons.flag_outlined, AppTheme.accentViolet), // l10n-ignore: saved value
+    o('Chi khác', t.financeCatDescOtherExpense, Icons.more_horiz_rounded, AppTheme.inkMuted), // l10n-ignore: saved value
   ];
 }
 
@@ -2639,14 +2640,14 @@ class _DesktopTransactionRow extends StatelessWidget {
 /// Đọc số tiền gõ tay: "250000", "250.000", "250k", "1,5tr".
 int parseMoneyInput(String raw) {
   final t = raw.trim().toLowerCase().replaceAll(' ', '');
-  final m = RegExp(r'^(\d+(?:[.,]\d+)*)(k|nghìn|nghin|tr|triệu|trieu|đ|d)?$')
+  final m = RegExp(r'^(\d+(?:[.,]\d+)*)(k|nghìn|nghin|tr|triệu|trieu|đ|d)?$') // l10n-ignore: typed input
       .firstMatch(t);
   if (m == null) return 0;
   final unit = m.group(2) ?? '';
   final digits = m.group(1)!;
   final multiplier = switch (unit) {
-    'k' || 'nghìn' || 'nghin' => 1000,
-    'tr' || 'triệu' || 'trieu' => 1000000,
+    'k' || 'nghìn' || 'nghin' => 1000, // l10n-ignore: typed input
+    'tr' || 'triệu' || 'trieu' => 1000000, // l10n-ignore: typed input
     _ => 0,
   };
   if (multiplier == 0) {
@@ -2669,19 +2670,19 @@ String? suggestFinanceCategory(String title, AppSpace space, {required bool inco
   // Chỉ dùng cụm từ rõ nghĩa; tránh từ một âm tiết dễ nhầm (vở/vợ, chợ/cho,
   // quần/quán, áo, cá/cà, mạng, điện...).
   const expenseRules = <String, List<String>>{
-    'Xe cộ': ['do xang', 'tien xang', 'sac xe', 'sac dien', 'gui xe', 'rua xe', 'bao duong', 'sua xe', 'thay dau', 'thue pin', 've xe'],
-    'Hóa đơn': ['tien dien', 'hoa don dien', 'tien nuoc', 'internet', 'wifi', 'tien mang', 'cuoc mang', 'tien gas', 'truyen hinh', 'hoa don', 'phi dich vu', 'phi quan ly', 'cuoc dien thoai'],
-    'Y tế': ['tien thuoc', 'mua thuoc', 'thuoc men', 'kham benh', 'di kham', 'benh vien', 'vien phi', 'nha khoa', 'bac si'],
-    'Học tập': ['hoc phi', 'hoc them', 'tien hoc', 'sach vo', 'vo viet', 'sach giao khoa', 'dung cu hoc tap'],
-    'Trả nợ': ['tra no', 'tra gop'],
-    'Hiếu hỉ': ['dam cuoi', 'an cuoi', 'mung cuoi', 'dam gio', 'dam hieu', 'phung vieng', 'tham om'],
-    'Mua sắm': ['quan ao', 'mua ao', 'giay dep', 'mua giay', 'my pham', 'tui xach'],
-    'Sinh hoạt': ['di cho', 'sieu thi', 'an uong', 'do an', 'an sang', 'an trua', 'an toi', 'an quan', 'ca phe', 'tra sua', 'bim sua', 'sua bot', 'rau cu', 'thit', 'gao'],
+    'Xe cộ': ['do xang', 'tien xang', 'sac xe', 'sac dien', 'gui xe', 'rua xe', 'bao duong', 'sua xe', 'thay dau', 'thue pin', 've xe'], // l10n-ignore: saved value
+    'Hóa đơn': ['tien dien', 'hoa don dien', 'tien nuoc', 'internet', 'wifi', 'tien mang', 'cuoc mang', 'tien gas', 'truyen hinh', 'hoa don', 'phi dich vu', 'phi quan ly', 'cuoc dien thoai'], // l10n-ignore: saved value
+    'Y tế': ['tien thuoc', 'mua thuoc', 'thuoc men', 'kham benh', 'di kham', 'benh vien', 'vien phi', 'nha khoa', 'bac si'], // l10n-ignore: saved value
+    'Học tập': ['hoc phi', 'hoc them', 'tien hoc', 'sach vo', 'vo viet', 'sach giao khoa', 'dung cu hoc tap'], // l10n-ignore: saved value
+    'Trả nợ': ['tra no', 'tra gop'], // l10n-ignore: saved value
+    'Hiếu hỉ': ['dam cuoi', 'an cuoi', 'mung cuoi', 'dam gio', 'dam hieu', 'phung vieng', 'tham om'], // l10n-ignore: saved value
+    'Mua sắm': ['quan ao', 'mua ao', 'giay dep', 'mua giay', 'my pham', 'tui xach'], // l10n-ignore: saved value
+    'Sinh hoạt': ['di cho', 'sieu thi', 'an uong', 'do an', 'an sang', 'an trua', 'an toi', 'an quan', 'ca phe', 'tra sua', 'bim sua', 'sua bot', 'rau cu', 'thit', 'gao'], // l10n-ignore: saved value
   };
   const incomeRules = <String, List<String>>{
-    'Lương': ['luong', 'tien luong'],
-    'Thưởng': ['tien thuong', 'thuong tet', 'li xi'],
-    'Quỹ chung': ['gop quy', 'quy chung'],
+    'Lương': ['luong', 'tien luong'], // l10n-ignore: saved value
+    'Thưởng': ['tien thuong', 'thuong tet', 'li xi'], // l10n-ignore: saved value
+    'Quỹ chung': ['gop quy', 'quy chung'], // l10n-ignore: saved value
   };
   final allowed = {
     for (final o in financeCategoryOptions(space, income: income)) o.value,

@@ -449,8 +449,8 @@ class _CountBadge extends StatelessWidget {
 /// "03/12" this year, "03/12/2025" before.
 String _shortTime(FamilyMessage m) {
   final label = FamilyHubState.messageTimeLabel(m);
-  if (label.startsWith('Hôm nay, ')) return label.substring(9);
-  if (label.startsWith('Hôm qua')) return 'Hôm qua';
+  if (label.startsWith('Hôm nay, ')) return label.substring(9); // l10n-ignore: reads app_state label, changes with app_state
+  if (label.startsWith('Hôm qua')) return 'Hôm qua'; // l10n-ignore: reads app_state label, changes with app_state
   final comma = label.indexOf(',');
   return comma == -1 ? label : label.substring(0, comma);
 }
@@ -508,7 +508,7 @@ class ConversationScreen extends StatelessWidget {
                   Text(
                     state.relativeRelationFor(
                       peer,
-                      fallback: peerMember?.relation ?? 'Thành viên',
+                      fallback: peerMember?.relation ?? context.l10n.roleMember,
                     ),
                     style: HubText.caption(context),
                   ),
@@ -688,7 +688,7 @@ class _ConversationBodyState extends State<ConversationBody> {
                                   state.relativeRelationFor(
                                     peer,
                                     fallback:
-                                        peerMember?.relation ?? 'Thành viên',
+                                        peerMember?.relation ?? context.l10n.roleMember,
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,

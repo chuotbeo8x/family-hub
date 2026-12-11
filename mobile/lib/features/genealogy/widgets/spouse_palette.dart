@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// One colour per spouse of the same person, so a man with two wives shows
@@ -15,9 +16,10 @@ import '../../../core/theme/app_theme.dart';
 
 /// "Vợ cả", "Vợ hai"… for the [index]-th spouse when there are [count];
 /// plain "Vợ" / "Chồng" when there is only one.
-String spouseOrdinal(int index, int count, {required bool female}) {
-  if (!female) return count < 2 ? 'Chồng' : 'Chồng thứ ${index + 1}';
-  if (count < 2) return 'Vợ';
-  const names = ['Vợ cả', 'Vợ hai', 'Vợ ba', 'Vợ tư'];
-  return index < names.length ? names[index] : 'Vợ thứ ${index + 1}';
+String spouseOrdinal(int index, int count, {required bool female, AppLocalizations? l10n}) {
+  final t = l10n ?? appL10n;
+  if (!female) return count < 2 ? t.spouseHusband : t.spouseHusbandNth(index + 1);
+  if (count < 2) return t.spouseWife;
+  final names = [t.spouseWifeFirst, t.spouseWifeSecond, t.spouseWifeThird, t.spouseWifeFourth];
+  return index < names.length ? names[index] : t.spouseWifeNth(index + 1);
 }

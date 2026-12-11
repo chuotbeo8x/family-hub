@@ -45,7 +45,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
             ? state
                 .heritageArticlesForSpace(AppSpace.clan)
                 .where((a) =>
-                    a.category == 'Gia phong' || a.category == 'Ký ức')
+                    a.category == 'Gia phong' || a.category == 'Ký ức') // l10n-ignore: saved value
                 .map((a) => (
                       title: a.title,
                       author: a.author,

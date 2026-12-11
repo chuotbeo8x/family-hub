@@ -53,11 +53,11 @@ void openTaskForm(
   final noteCtrl = TextEditingController(text: existing?.note ?? '');
   String dueDate = existing?.dueDate ?? '';
   String dueTime = existing?.dueTime ?? '';
-  String recurrence = existing?.recurrence ?? 'Một lần';
-  if (recurrence == 'Hằng tuần') recurrence = 'Theo thứ';
+  String recurrence = existing?.recurrence ?? 'Một lần'; // l10n-ignore: saved value
+  if (recurrence == 'Hằng tuần') recurrence = 'Theo thứ'; // l10n-ignore: saved value
   Set<int> lunarDays = {...?existing?.lunarDays};
   Set<int> weekdays = {...?existing?.repeatWeekdays};
-  if (recurrence == 'Theo thứ' && weekdays.isEmpty) {
+  if (recurrence == 'Theo thứ' && weekdays.isEmpty) { // l10n-ignore: saved value
     final d = FamilyHubState.parseDdMmYyyy(dueDate);
     if (d != null) weekdays = {d.weekday};
   }
@@ -86,25 +86,25 @@ void openTaskForm(
         showHubSnackBar(pageCtx, pageCtx.l10n.notebookEnterTaskName);
         return false;
       }
-      if (recurrence == 'Hằng tháng' && dueDate.isEmpty) {
+      if (recurrence == 'Hằng tháng' && dueDate.isEmpty) { // l10n-ignore: saved value
         showHubSnackBar(pageCtx, pageCtx.l10n.notebookPickMonthlyStart);
         return false;
       }
-      if (recurrence == 'Theo thứ' && weekdays.isEmpty) {
+      if (recurrence == 'Theo thứ' && weekdays.isEmpty) { // l10n-ignore: saved value
         showHubSnackBar(pageCtx, pageCtx.l10n.notebookPickWeekday);
         return false;
       }
-      if (recurrence == 'Theo ngày âm' && lunarDays.isEmpty) {
+      if (recurrence == 'Theo ngày âm' && lunarDays.isEmpty) { // l10n-ignore: saved value
         showHubSnackBar(pageCtx, pageCtx.l10n.notebookPickLunarDay);
         return false;
       }
-      final time = (recurrence == 'Theo giờ' || dueTime.isEmpty) ? null : dueTime;
+      final time = (recurrence == 'Theo giờ' || dueTime.isEmpty) ? null : dueTime; // l10n-ignore: saved value
       final remindBefore = time == null || remind < 0 ? null : remind;
       final assignee = assigneeIds.isNotEmpty
           ? state.resolveMemberNames(assigneeIds, assigneeText)
-          : 'Chưa giao';
-      final wd = recurrence == 'Theo thứ' ? (weekdays.toList()..sort()) : const <int>[];
-      final ld = recurrence == 'Theo ngày âm' ? (lunarDays.toList()..sort()) : const <int>[];
+          : 'Chưa giao'; // l10n-ignore: saved value
+      final wd = recurrence == 'Theo thứ' ? (weekdays.toList()..sort()) : const <int>[]; // l10n-ignore: saved value
+      final ld = recurrence == 'Theo ngày âm' ? (lunarDays.toList()..sort()) : const <int>[]; // l10n-ignore: saved value
       if (existing == null) {
         state.addTask(HouseholdTask(
           id: state.newUniqueId('task', state.tasks.map((t) => t.id)),
@@ -116,7 +116,7 @@ void openTaskForm(
           recurrence: recurrence,
           repeatWeekdays: wd,
           lunarDays: ld,
-          repeatIntervalHours: recurrence == 'Theo giờ' ? repeatIntervalHours : null,
+          repeatIntervalHours: recurrence == 'Theo giờ' ? repeatIntervalHours : null, // l10n-ignore: saved value
           activeStartHour: activeStartHour,
           activeEndHour: activeEndHour,
           category: category,
@@ -135,8 +135,8 @@ void openTaskForm(
           recurrence: recurrence,
           repeatWeekdays: wd,
           lunarDays: ld,
-          repeatIntervalHours: recurrence == 'Theo giờ' ? repeatIntervalHours : null,
-          clearRepeatInterval: recurrence != 'Theo giờ',
+          repeatIntervalHours: recurrence == 'Theo giờ' ? repeatIntervalHours : null, // l10n-ignore: saved value
+          clearRepeatInterval: recurrence != 'Theo giờ', // l10n-ignore: saved value
           activeStartHour: activeStartHour,
           activeEndHour: activeEndHour,
           category: category,
@@ -199,7 +199,7 @@ void openTaskForm(
               onChanged: (v) => setFormState(() => recurrence = v),
             ),
             const SizedBox(height: HubSpacing.sm),
-            if (recurrence == 'Một lần')
+            if (recurrence == 'Một lần') // l10n-ignore: saved value
               HubDatePickerField(
                 label: pageCtx.l10n.financeBillDue,
                 placeholder: pageCtx.l10n.commonNoDue,
@@ -207,20 +207,20 @@ void openTaskForm(
                 allowClear: true,
                 onChanged: (v) => setFormState(() => dueDate = v),
               ),
-            if (recurrence == 'Hằng tháng')
+            if (recurrence == 'Hằng tháng') // l10n-ignore: saved value
               HubDatePickerField(
                 label: pageCtx.l10n.notebookStartFrom,
                 value: dueDate,
                 onChanged: (v) => setFormState(() => dueDate = v),
               ),
-            if (recurrence == 'Hằng tháng' && (FamilyHubState.parseDdMmYyyy(dueDate)?.day ?? 0) > 28) ...[
+            if (recurrence == 'Hằng tháng' && (FamilyHubState.parseDdMmYyyy(dueDate)?.day ?? 0) > 28) ...[ // l10n-ignore: saved value
               const SizedBox(height: HubSpacing.xxs),
               Text(
                 pageCtx.l10n.notebookMonthEndHint,
                 style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(pageCtx)),
               ),
             ],
-            if (recurrence == 'Theo thứ')
+            if (recurrence == 'Theo thứ') // l10n-ignore: saved value
               HubMultiChips<int>(
                 label: pageCtx.l10n.notebookOnWeekdays,
                 values: weekdays,
@@ -228,14 +228,14 @@ void openTaskForm(
                 oneRow: true,
                 onChanged: (v) => setFormState(() => weekdays = v),
               ),
-            if (recurrence == 'Theo ngày âm')
+            if (recurrence == 'Theo ngày âm') // l10n-ignore: saved value
               HubMultiChips<int>(
                 label: pageCtx.l10n.notebookLunarDaysField,
                 values: lunarDays,
                 options: _lunarOptions(pageCtx.l10n),
                 onChanged: (v) => setFormState(() => lunarDays = v),
               ),
-            if (recurrence == 'Theo giờ') ...[
+            if (recurrence == 'Theo giờ') ...[ // l10n-ignore: saved value
               HubChoiceChips<int>(
                 label: pageCtx.l10n.notebookEvery,
                 value: repeatIntervalHours,
@@ -284,7 +284,7 @@ void openTaskForm(
                 ],
               ),
             ],
-            if (recurrence != 'Theo giờ') ...[
+            if (recurrence != 'Theo giờ') ...[ // l10n-ignore: saved value
               const SizedBox(height: HubSpacing.sm),
               HubTimePickerField(
                 label: pageCtx.l10n.notebookTimeOptional,
@@ -402,7 +402,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
         assignees.isEmpty ? context.l10n.commonUnassigned : assignees,
         onTap: firstPid == null ? null : () => openMemberProfile(context, firstPid),
       ),
-      if (task.recurrence == 'Một lần')
+      if (task.recurrence == 'Một lần') // l10n-ignore: saved value
         HubDetailLine(
           Icons.event_rounded,
           context.l10n.financeBillDue,
