@@ -1398,7 +1398,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final placeCtrl = TextEditingController(text: existing?.place ?? '');
     String endDate = existing?.endDate == null
         ? ''
-        : formatDdMmYyyy(existing!.endDate!);
+        : formatDdMmYyyy(existing!.endDate!.toDateTime());
     int remind = existing?.remindBefore ?? -1;
     List<String> attendeeIds = [...?existing?.attendeeIds];
     String attendeeText = existing?.attendeeNames.join(', ') ?? '';

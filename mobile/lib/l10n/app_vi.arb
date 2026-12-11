@@ -12016,11 +12016,11 @@
   "@toolsPerPerson": {
     "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
     "placeholders": {
-      "amount": {
-        "type": "String"
-      },
       "count": {
         "type": "int"
+      },
+      "amount": {
+        "type": "String"
       }
     }
   },
@@ -12028,11 +12028,11 @@
   "@toolsPeopleList": {
     "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
     "placeholders": {
-      "names": {
-        "type": "String"
-      },
       "count": {
         "type": "int"
+      },
+      "names": {
+        "type": "String"
       }
     }
   },

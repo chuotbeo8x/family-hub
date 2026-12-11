@@ -2517,11 +2517,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// Đang ở một nhà trên server: không cho dùng dữ liệu mẫu (dữ liệu mẫu
   /// không được lên server). Trả true khi đã chặn.
   bool _blockSampleWhileCloud(BuildContext context, FamilyHubState state,
-      {String message = context.l10n.settingsSignOutBeforeSample}) {
+      {String? message}) {
     if (!state.isAnyCloudBound) return false;
     showHubSnackBar(
       context,
-      message,
+      message ?? context.l10n.settingsSignOutBeforeSample,
       icon: Icons.info_outline_rounded,
       accentColor: AppTheme.primaryAmber,
     );

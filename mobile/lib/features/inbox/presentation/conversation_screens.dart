@@ -1033,7 +1033,7 @@ class _ThreadBodyState extends State<ThreadBody> {
       return Column(
         children: [
           _buildEmbeddedHeader(context, null),
-          const Expanded(child: empty),
+          Expanded(child: empty),
         ],
       );
     }
