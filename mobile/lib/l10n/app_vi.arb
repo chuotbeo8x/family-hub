@@ -17378,5 +17378,320 @@
         "type": "int"
       }
     }
+  },
+  "cloudErrNotConnected": "Chưa kết nối được. Kiểm tra mạng rồi thử lại.",
+  "@cloudErrNotConnected": {
+    "description": "Cloud or sign-in error"
+  },
+  "cloudErrNoNetwork": "Chưa có mạng. Kết nối rồi thử lại.",
+  "@cloudErrNoNetwork": {
+    "description": "Cloud or sign-in error"
+  },
+  "cloudErrTryLater": "Có lỗi xảy ra. Bạn thử lại sau ít phút nhé.",
+  "@cloudErrTryLater": {
+    "description": "Cloud or sign-in error"
+  },
+  "cloudErrSignInAgain": "Bạn cần đăng nhập lại rồi thử lại.",
+  "@cloudErrSignInAgain": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipNotReady": "Tính năng rời hoặc xoá nhóm chưa sẵn sàng. Bạn thử lại sau nhé.",
+  "@membershipNotReady": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipPickSuccessor": "Hãy chọn người quản trị thay bạn trước khi rời.",
+  "@membershipPickSuccessor": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipFamilyInvalidId": "Mã mời không hợp lệ.",
+  "@membershipFamilyInvalidId": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipFamilySoleMember": "Chỉ còn mình bạn trong nhà. Hãy dùng chức năng Xoá nhà.",
+  "@membershipFamilySoleMember": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipFamilyOnlyAdminDelete": "Chỉ quản trị mới được xoá nhà.",
+  "@membershipFamilyOnlyAdminDelete": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipFamilyOthersRemain": "Nhà vẫn còn thành viên khác. Hãy trao quyền quản trị rồi rời nhà.",
+  "@membershipFamilyOthersRemain": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipFamilyNameMismatch": "Tên nhà xác nhận chưa khớp.",
+  "@membershipFamilyNameMismatch": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipFamilyNotMember": "Người được chọn không phải là thành viên trong nhà.",
+  "@membershipFamilyNotMember": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipFamilyNoOther": "Nhà không còn thành viên nào khác để trao quyền.",
+  "@membershipFamilyNoOther": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipClanInvalidId": "Mã dòng họ không hợp lệ.",
+  "@membershipClanInvalidId": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipClanSoleMember": "Chỉ còn mình bạn trong họ. Hãy dùng chức năng Xoá họ.",
+  "@membershipClanSoleMember": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipClanOnlyAdminDelete": "Chỉ quản trị mới được xoá họ.",
+  "@membershipClanOnlyAdminDelete": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipClanOthersRemain": "Họ vẫn còn thành viên khác. Hãy trao quyền quản trị rồi rời họ.",
+  "@membershipClanOthersRemain": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipClanNameMismatch": "Tên dòng họ xác nhận chưa khớp.",
+  "@membershipClanNameMismatch": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipClanNotMember": "Người được chọn không phải là thành viên trong họ.",
+  "@membershipClanNotMember": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipClanNoOther": "Họ không còn thành viên nào khác để trao quyền.",
+  "@membershipClanNoOther": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipOnlyAdminTransfer": "Chỉ quản trị mới được trao quyền quản trị.",
+  "@membershipOnlyAdminTransfer": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipSuccessorInvalid": "Người được chọn không hợp lệ.",
+  "@membershipSuccessorInvalid": {
+    "description": "Cloud or sign-in error"
+  },
+  "membershipSuccessorMissing": "Người được chọn quản trị thay không tồn tại trong nhóm.",
+  "@membershipSuccessorMissing": {
+    "description": "Cloud or sign-in error"
+  },
+  "accountDeleteNeedsOnline": "Xoá tài khoản cần đăng nhập và có mạng.",
+  "@accountDeleteNeedsOnline": {
+    "description": "Cloud or sign-in error"
+  },
+  "inviteCheckFailed": "Chưa kiểm tra được mã mời. Bạn thử lại sau ít phút nhé.",
+  "@inviteCheckFailed": {
+    "description": "Cloud or sign-in error"
+  },
+  "inviteNotReady": "Tính năng mã mời chưa sẵn sàng. Bạn thử lại sau nhé.",
+  "@inviteNotReady": {
+    "description": "Cloud or sign-in error"
+  },
+  "inviteBadFormat": "Mã mời chưa đúng định dạng. Kiểm tra lại.",
+  "@inviteBadFormat": {
+    "description": "Cloud or sign-in error"
+  },
+  "inviteInOtherSpace": "Tài khoản đang ở một gia đình hoặc dòng họ khác. Hãy rời nơi đó trước.",
+  "@inviteInOtherSpace": {
+    "description": "Cloud or sign-in error"
+  },
+  "inviteInOtherFamily": "Tài khoản đang ở một gia đình khác. Hãy rời nhà đó trước.",
+  "@inviteInOtherFamily": {
+    "description": "Cloud or sign-in error"
+  },
+  "inviteInOtherClan": "Tài khoản đang ở một dòng họ khác. Hãy rời họ đó trước.",
+  "@inviteInOtherClan": {
+    "description": "Cloud or sign-in error"
+  },
+  "inviteClanInvalid": "Mã mời dòng họ không hợp lệ.",
+  "@inviteClanInvalid": {
+    "description": "Cloud or sign-in error"
+  },
+  "authNoEmailForPassword": "Tài khoản này không có email nên không đặt mật khẩu được.",
+  "@authNoEmailForPassword": {
+    "description": "Cloud or sign-in error"
+  },
+  "authHasPassword": "Tài khoản đã có mật khẩu rồi.",
+  "@authHasPassword": {
+    "description": "Cloud or sign-in error"
+  },
+  "authWrongPassword": "Mật khẩu chưa đúng.",
+  "@authWrongPassword": {
+    "description": "Cloud or sign-in error"
+  },
+  "authEmailInUse": "Email này đã có tài khoản. Hãy đăng nhập.",
+  "@authEmailInUse": {
+    "description": "Cloud or sign-in error"
+  },
+  "authGoogleInUse": "Tài khoản Google này đã dùng cho người khác.",
+  "@authGoogleInUse": {
+    "description": "Cloud or sign-in error"
+  },
+  "authNoAccount": "Chưa có tài khoản với email này.",
+  "@authNoAccount": {
+    "description": "Cloud or sign-in error"
+  },
+  "authBadEmail": "Email chưa đúng.",
+  "@authBadEmail": {
+    "description": "Cloud or sign-in error"
+  },
+  "authTooManyTries": "Thử sai nhiều lần. Đợi một lúc rồi thử lại.",
+  "@authTooManyTries": {
+    "description": "Cloud or sign-in error"
+  },
+  "authAlreadyLinked": "Tài khoản đã liên kết Google rồi.",
+  "@authAlreadyLinked": {
+    "description": "Cloud or sign-in error"
+  },
+  "authBadPairCode": "Mã ghép máy không hợp lệ hoặc đã hết hạn.",
+  "@authBadPairCode": {
+    "description": "Cloud or sign-in error"
+  },
+  "authPopupBlocked": "Trình duyệt đang chặn cửa sổ đăng nhập. Hãy cho phép bật cửa sổ rồi thử lại.",
+  "@authPopupBlocked": {
+    "description": "Cloud or sign-in error"
+  },
+  "authDomainNotAllowed": "Tên miền trang web chưa được cấp phép đăng nhập.",
+  "@authDomainNotAllowed": {
+    "description": "Cloud or sign-in error"
+  },
+  "authBrowserUnsupported": "Trình duyệt này chưa hỗ trợ đăng nhập theo cách này.",
+  "@authBrowserUnsupported": {
+    "description": "Cloud or sign-in error"
+  },
+  "webLoginSignInAgain": "Bạn cần đăng nhập lại trên app.",
+  "@webLoginSignInAgain": {
+    "description": "Cloud or sign-in error"
+  },
+  "webLoginNotReady": "Đăng nhập bằng QR chưa sẵn sàng. Thử lại sau.",
+  "@webLoginNotReady": {
+    "description": "Cloud or sign-in error"
+  },
+  "webLoginSlow": "Mạng chậm quá. Thử lại.",
+  "@webLoginSlow": {
+    "description": "Cloud or sign-in error"
+  },
+  "limitContactHint": "Liên hệ người quản lý app để mở thêm.",
+  "@limitContactHint": {
+    "description": "Cloud or sign-in error"
+  },
+  "limitFamiliesBody": "Mỗi tài khoản tạo được tối đa {limit} gia đình.",
+  "@limitFamiliesBody": {
+    "description": "Cloud or sign-in error",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "limitClansBody": "Mỗi tài khoản tạo được tối đa {limit} dòng họ.",
+  "@limitClansBody": {
+    "description": "Cloud or sign-in error",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "limitFamiliesTitle": "Bạn đã tạo đủ {limit} gia đình",
+  "@limitFamiliesTitle": {
+    "description": "Cloud or sign-in error",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "limitClansTitle": "Bạn đã tạo đủ {limit} dòng họ",
+  "@limitClansTitle": {
+    "description": "Cloud or sign-in error",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "limitFamilyMembersTitle": "Nhà đã đủ {limit} người",
+  "@limitFamilyMembersTitle": {
+    "description": "Cloud or sign-in error",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "limitFamilyMembersBody": "Máy ông bà dùng chế độ người cao tuổi không tính vào số này.",
+  "@limitFamilyMembersBody": {
+    "description": "Cloud or sign-in error"
+  },
+  "limitClanMembersTitle": "Dòng họ đã đủ {limit} người dùng",
+  "@limitClanMembersTitle": {
+    "description": "Cloud or sign-in error",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "limitClanMembersBody": "Người chỉ có tên trên gia phả không tính vào số này.",
+  "@limitClanMembersBody": {
+    "description": "Cloud or sign-in error"
+  },
+  "limitTreeTitle": "Gia phả đã đủ {limit} người",
+  "@limitTreeTitle": {
+    "description": "Cloud or sign-in error",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "limitTreeBody": "Bạn vẫn xem và sửa được người đã có.",
+  "@limitTreeBody": {
+    "description": "Cloud or sign-in error"
+  },
+  "limitVaultSizeTitle": "Két đã dùng hết {size}",
+  "@limitVaultSizeTitle": {
+    "description": "Cloud or sign-in error",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "limitVaultSizeBody": "Xoá bớt ảnh giấy tờ cũ để thêm mới.",
+  "@limitVaultSizeBody": {
+    "description": "Cloud or sign-in error"
+  },
+  "limitVaultDocsTitle": "Két đã đủ {limit} giấy tờ",
+  "@limitVaultDocsTitle": {
+    "description": "Cloud or sign-in error",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "limitVaultDocsBody": "Bạn vẫn xem và sửa được giấy tờ đã có.",
+  "@limitVaultDocsBody": {
+    "description": "Cloud or sign-in error"
+  },
+  "limitFamilyPhotosTitle": "Đã dùng hết {size} ảnh của nhà",
+  "@limitFamilyPhotosTitle": {
+    "description": "Cloud or sign-in error",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "limitClanPhotosTitle": "Đã dùng hết {size} ảnh của họ",
+  "@limitClanPhotosTitle": {
+    "description": "Cloud or sign-in error",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "limitPhotosBody": "Xoá bớt ảnh cũ để thêm ảnh mới.",
+  "@limitPhotosBody": {
+    "description": "Cloud or sign-in error"
   }
 }

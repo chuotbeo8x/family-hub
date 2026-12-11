@@ -13,6 +13,8 @@ import 'package:flutter/foundation.dart';
 
 import 'invite_redeem_client.dart' show CallableInvoker;
 
+import '../l10n/app_locale.dart';
+
 enum WebLoginStatus { pending, approved, expired, notFound }
 
 WebLoginStatus _status(Object? raw) => switch (raw) {
@@ -109,18 +111,18 @@ class CloudFunctionsWebLoginClient implements WebLoginClient {
       return const {};
     } on FirebaseFunctionsException catch (e) {
       throw WebLoginFailure(switch (e.code) {
-        'unauthenticated' => 'Bạn cần đăng nhập lại trên app.',
+        'unauthenticated' => appL10n.webLoginSignInAgain,
         'not-found' ||
         'unimplemented' =>
-          'Đăng nhập bằng QR chưa sẵn sàng. Thử lại sau.',
-        _ => 'Chưa kết nối được. Kiểm tra mạng rồi thử lại.',
+          appL10n.webLoginNotReady,
+        _ => appL10n.cloudErrNotConnected,
       });
     } on TimeoutException {
-      throw const WebLoginFailure('Mạng chậm quá. Thử lại.');
+      throw WebLoginFailure(appL10n.webLoginSlow);
     } on WebLoginFailure {
       rethrow;
     } catch (_) {
-      throw const WebLoginFailure('Chưa có mạng. Kết nối rồi thử lại.');
+      throw WebLoginFailure(appL10n.cloudErrNoNetwork);
     }
   }
 
@@ -144,7 +146,7 @@ class CloudFunctionsWebLoginClient implements WebLoginClient {
     final secret = r['secret'];
     final exp = r['expiresAtMs'];
     if (id is! String || secret is! String || exp is! num) {
-      throw const WebLoginFailure('Có lỗi xảy ra. Bạn thử lại sau ít phút nhé.');
+      throw WebLoginFailure(appL10n.cloudErrTryLater);
     }
     return WebLoginSession(
       id: id,
@@ -227,7 +229,7 @@ class MemoryWebLoginClient implements WebLoginClient {
   @override
   Future<WebLoginPeek> peek(String id) async => _pending.contains(id)
       ? const WebLoginPeek(WebLoginStatus.pending,
-          device: 'Chrome trên Windows')
+          device: 'Chrome trên Windows') // l10n-ignore: sample device name in test fake
       : const WebLoginPeek(WebLoginStatus.notFound);
 
   /// uid đồng ý khi gọi [approve] (app đang đăng nhập).

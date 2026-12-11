@@ -107,8 +107,8 @@ class CloudFunctionsMembershipClient implements SpaceMembershipClient {
     } on MembershipCallFailureException {
       rethrow;
     } on TimeoutException {
-      throw const MembershipCallFailureException(
-        'Chưa kết nối được. Kiểm tra mạng rồi thử lại.',
+      throw MembershipCallFailureException(
+        appL10n.cloudErrNotConnected,
         code: 'deadline-exceeded',
       );
     } on FirebaseFunctionsException catch (e) {
@@ -120,13 +120,13 @@ class CloudFunctionsMembershipClient implements SpaceMembershipClient {
           raw.contains('failed to fetch') ||
           raw.contains('network') ||
           raw.contains('connection')) {
-        throw const MembershipCallFailureException(
-          'Chưa có mạng. Kết nối rồi thử lại.',
+        throw MembershipCallFailureException(
+          appL10n.cloudErrNoNetwork,
           code: 'unavailable',
         );
       }
-      throw const MembershipCallFailureException(
-        'Có lỗi xảy ra. Bạn thử lại sau ít phút nhé.',
+      throw MembershipCallFailureException(
+        appL10n.cloudErrTryLater,
         code: 'unknown',
       );
     }
@@ -139,8 +139,8 @@ class CloudFunctionsMembershipClient implements SpaceMembershipClient {
         for (final entry in raw.entries) entry.key.toString(): entry.value,
       };
     }
-    throw const MembershipCallFailureException(
-      'Có lỗi xảy ra. Bạn thử lại sau ít phút nhé.',
+    throw MembershipCallFailureException(
+      appL10n.cloudErrTryLater,
       code: 'internal',
     );
   }
@@ -152,23 +152,23 @@ class CloudFunctionsMembershipClient implements SpaceMembershipClient {
       case 'unimplemented':
       case 'not-found':
         return MembershipCallFailureException(
-          'Tính năng rời hoặc xoá nhóm chưa sẵn sàng. Bạn thử lại sau nhé.',
+          appL10n.membershipNotReady,
           code: e.code,
         );
       case 'unavailable':
       case 'deadline-exceeded':
         return MembershipCallFailureException(
-          'Chưa kết nối được. Kiểm tra mạng rồi thử lại.',
+          appL10n.cloudErrNotConnected,
           code: e.code,
         );
       case 'unauthenticated':
         return MembershipCallFailureException(
-          'Bạn cần đăng nhập lại rồi thử lại.',
+          appL10n.cloudErrSignInAgain,
           code: e.code,
         );
       case 'permission-denied':
         return MembershipCallFailureException(
-          'Bạn chưa có quyền thực hiện thao tác này.',
+          appL10n.commonNoPermission,
           code: e.code,
         );
       case 'invalid-argument':
@@ -179,7 +179,7 @@ class CloudFunctionsMembershipClient implements SpaceMembershipClient {
             msg.toLowerCase() != 'invalid argument' &&
             msg.contains(' ');
         return MembershipCallFailureException(
-          usable ? msg : 'Thông tin chưa hợp lệ. Kiểm tra lại.',
+          usable ? msg : appL10n.clanLinkBadInput,
           code: e.code,
         );
       case 'failed-precondition':
@@ -190,12 +190,12 @@ class CloudFunctionsMembershipClient implements SpaceMembershipClient {
             msg.toLowerCase() != 'failed precondition' &&
             msg.contains(' ');
         return MembershipCallFailureException(
-          usable ? msg : 'Hãy chọn người quản trị thay bạn trước khi rời.',
+          usable ? msg : appL10n.membershipPickSuccessor,
           code: e.code,
         );
       default:
         return MembershipCallFailureException(
-          'Có lỗi xảy ra. Bạn thử lại sau ít phút nhé.',
+          appL10n.cloudErrTryLater,
           code: e.code,
         );
     }
@@ -301,42 +301,42 @@ class _SpaceMeta {
   final String noOtherMemberForSuccessorMessage;
 }
 
-const _familyMeta = _SpaceMeta(
+_SpaceMeta get _familyMeta => _SpaceMeta(
   rootCollection: 'families',
   invitesCollection: 'invites',
   pointerField: 'familyId',
   otherPointerField: 'clanId',
-  defaultName: 'Gia đình',
-  invalidIdMessage: 'Mã mời không hợp lệ.',
+  defaultName: 'Gia đình', // l10n-ignore: saved default name
+  invalidIdMessage: appL10n.membershipFamilyInvalidId,
   soleMemberLeaveMessage:
-      'Chỉ còn mình bạn trong nhà. Hãy dùng chức năng Xoá nhà.',
-  onlyAdminDeleteMessage: 'Chỉ quản trị mới được xoá nhà.',
+      appL10n.membershipFamilySoleMember,
+  onlyAdminDeleteMessage: appL10n.membershipFamilyOnlyAdminDelete,
   otherMembersDeleteMessage:
-      'Nhà vẫn còn thành viên khác. Hãy trao quyền quản trị rồi rời nhà.',
-  confirmNameMismatchMessage: 'Tên nhà xác nhận chưa khớp.',
+      appL10n.membershipFamilyOthersRemain,
+  confirmNameMismatchMessage: appL10n.membershipFamilyNameMismatch,
   invalidSuccessorMemberMessage:
-      'Người được chọn không phải là thành viên trong nhà.',
+      appL10n.membershipFamilyNotMember,
   noOtherMemberForSuccessorMessage:
-      'Nhà không còn thành viên nào khác để trao quyền.',
+      appL10n.membershipFamilyNoOther,
 );
 
-const _clanMeta = _SpaceMeta(
+_SpaceMeta get _clanMeta => _SpaceMeta(
   rootCollection: 'clans',
   invitesCollection: 'clanInvites',
   pointerField: 'clanId',
   otherPointerField: 'familyId',
-  defaultName: 'Dòng họ',
-  invalidIdMessage: 'Mã dòng họ không hợp lệ.',
+  defaultName: 'Dòng họ', // l10n-ignore: saved default name
+  invalidIdMessage: appL10n.membershipClanInvalidId,
   soleMemberLeaveMessage:
-      'Chỉ còn mình bạn trong họ. Hãy dùng chức năng Xoá họ.',
-  onlyAdminDeleteMessage: 'Chỉ quản trị mới được xoá họ.',
+      appL10n.membershipClanSoleMember,
+  onlyAdminDeleteMessage: appL10n.membershipClanOnlyAdminDelete,
   otherMembersDeleteMessage:
-      'Họ vẫn còn thành viên khác. Hãy trao quyền quản trị rồi rời họ.',
-  confirmNameMismatchMessage: 'Tên dòng họ xác nhận chưa khớp.',
+      appL10n.membershipClanOthersRemain,
+  confirmNameMismatchMessage: appL10n.membershipClanNameMismatch,
   invalidSuccessorMemberMessage:
-      'Người được chọn không phải là thành viên trong họ.',
+      appL10n.membershipClanNotMember,
   noOtherMemberForSuccessorMessage:
-      'Họ không còn thành viên nào khác để trao quyền.',
+      appL10n.membershipClanNoOther,
 );
 
 /// Giả lập toàn bộ luật rời / trao quyền / xoá không gian của `membership.ts`
@@ -403,8 +403,8 @@ class MemorySpaceMembershipClient implements SpaceMembershipClient {
   }) async {
     final uid = user.uid.trim();
     if (uid.isEmpty) {
-      throw const MembershipCallFailureException(
-        'Cần đăng nhập trước khi thực hiện thao tác này.',
+      throw MembershipCallFailureException(
+        appL10n.clanLinkSignInFirst,
         code: 'unauthenticated',
       );
     }
@@ -464,8 +464,8 @@ class MemorySpaceMembershipClient implements SpaceMembershipClient {
     ];
 
     if (callerLevel != 'admin' && hasSuccessor) {
-      throw const MembershipCallFailureException(
-        'Chỉ quản trị mới được trao quyền quản trị.',
+      throw MembershipCallFailureException(
+        appL10n.membershipOnlyAdminTransfer,
         code: 'permission-denied',
       );
     }
@@ -487,14 +487,14 @@ class MemorySpaceMembershipClient implements SpaceMembershipClient {
 
     if (callerLevel == 'admin' && otherAdmins.isEmpty) {
       if (!hasSuccessor) {
-        throw const MembershipCallFailureException(
-          'Hãy chọn người quản trị thay bạn trước khi rời.',
+        throw MembershipCallFailureException(
+          appL10n.membershipPickSuccessor,
           code: 'failed-precondition',
         );
       }
       if (!_isValidDocId(cleanSuccessor) || cleanSuccessor == uid) {
-        throw const MembershipCallFailureException(
-          'Người được chọn không hợp lệ.',
+        throw MembershipCallFailureException(
+          appL10n.membershipSuccessorInvalid,
           code: 'invalid-argument',
         );
       }
@@ -518,8 +518,8 @@ class MemorySpaceMembershipClient implements SpaceMembershipClient {
       if (!_isValidDocId(cleanSuccessor) ||
           cleanSuccessor == uid ||
           !members.containsKey(cleanSuccessor)) {
-        throw const MembershipCallFailureException(
-          'Người được chọn quản trị thay không tồn tại trong nhóm.',
+        throw MembershipCallFailureException(
+          appL10n.membershipSuccessorMissing,
           code: 'invalid-argument',
         );
       }
@@ -552,8 +552,8 @@ class MemorySpaceMembershipClient implements SpaceMembershipClient {
   }) async {
     final uid = user.uid.trim();
     if (uid.isEmpty) {
-      throw const MembershipCallFailureException(
-        'Cần đăng nhập trước khi thực hiện thao tác này.',
+      throw MembershipCallFailureException(
+        appL10n.clanLinkSignInFirst,
         code: 'unauthenticated',
       );
     }
@@ -812,8 +812,8 @@ class MemorySpaceMembershipClient implements SpaceMembershipClient {
 
   @override
   Future<void> deleteMyAccount({required AuthUser user}) async {
-    throw const MembershipCallFailureException(
-      'Xoá tài khoản cần đăng nhập và có mạng.',
+    throw MembershipCallFailureException(
+      appL10n.accountDeleteNeedsOnline,
       code: 'failed-precondition',
     );
   }

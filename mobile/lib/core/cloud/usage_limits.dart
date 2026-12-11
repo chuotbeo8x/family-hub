@@ -10,6 +10,7 @@
 /// ở `spaceUsage/{kind}_{id}`, `userUsage/{uid}`. Gói ở `spacePlans/{kind}_{id}`.
 library;
 
+import '../l10n/app_locale.dart';
 import '../sync/remote_store.dart';
 
 /// Nhà (`families`) hoặc họ (`clans`), đúng tên collection trên máy chủ.
@@ -84,7 +85,7 @@ class LimitHit {
 }
 
 /// Câu chung cuối mỗi lời báo: chưa bán gói nên mời liên hệ (đặc tả mục 14).
-const limitContactHint = 'Liên hệ người quản lý app để mở thêm.';
+String get limitContactHint => appL10n.limitContactHint;
 
 /// Không đọc được số trên máy chủ: bỏ qua lời báo, để máy chủ quyết.
 class _Unknown implements Exception {
@@ -167,10 +168,11 @@ class UsageLimitsService {
         final limit = (await _limits()).of('account', key);
         final used = _intOf((await _doc('userUsage', uid))?[key]);
         if (limit < 0 || used < limit) return null;
-        final what = space == LimitSpace.family ? 'gia đình' : 'dòng họ';
+        final t = appL10n;
+        final family = space == LimitSpace.family;
         return LimitHit(
-          title: 'Bạn đã tạo đủ $limit $what',
-          message: 'Mỗi tài khoản tạo được tối đa $limit $what. '
+          title: family ? t.limitFamiliesTitle(limit) : t.limitClansTitle(limit),
+          message: '${family ? t.limitFamiliesBody(limit) : t.limitClansBody(limit)} '
               '$limitContactHint',
         );
       });
@@ -194,14 +196,12 @@ class UsageLimitsService {
         if (used < limit) return null;
         return space == LimitSpace.family
             ? LimitHit(
-                title: 'Nhà đã đủ $limit người',
-                message: 'Máy ông bà dùng chế độ người cao tuổi không tính '
-                    'vào số này. $limitContactHint',
+                title: appL10n.limitFamilyMembersTitle(limit),
+                message: '${appL10n.limitFamilyMembersBody} $limitContactHint',
               )
             : LimitHit(
-                title: 'Dòng họ đã đủ $limit người dùng',
-                message: 'Người chỉ có tên trên gia phả không tính vào số '
-                    'này. $limitContactHint',
+                title: appL10n.limitClanMembersTitle(limit),
+                message: '${appL10n.limitClanMembersBody} $limitContactHint',
               );
       });
 
@@ -214,8 +214,8 @@ class UsageLimitsService {
             _intOf((await _doc('spaceUsage', 'clans_$cid'))?['persons']);
         if (used < limit) return null;
         return LimitHit(
-          title: 'Gia phả đã đủ $limit người',
-          message: 'Bạn vẫn xem và sửa được người đã có. $limitContactHint',
+          title: appL10n.limitTreeTitle(limit),
+          message: '${appL10n.limitTreeBody} $limitContactHint',
         );
       });
 
@@ -230,8 +230,8 @@ class UsageLimitsService {
         if (bytesLimit > 0 && bytesUsed >= bytesLimit) {
           final mb = (await _limits()).of('account', 'vaultStorageMb');
           return LimitHit(
-            title: 'Két đã dùng hết ${_sizeLabel(mb)}',
-            message: 'Xoá bớt ảnh giấy tờ cũ để thêm mới. $limitContactHint',
+            title: appL10n.limitVaultSizeTitle(_sizeLabel(mb)),
+            message: '${appL10n.limitVaultSizeBody} $limitContactHint',
           );
         }
         if (await _isSysAdmin(uid)) return null;
@@ -243,8 +243,8 @@ class UsageLimitsService {
         final used = _intOf(usage?['vaultDocs']);
         if (limit < 0 || used < limit) return null;
         return LimitHit(
-          title: 'Két đã đủ $limit giấy tờ',
-          message: 'Bạn vẫn xem và sửa được giấy tờ đã có. $limitContactHint',
+          title: appL10n.limitVaultDocsTitle(limit),
+          message: '${appL10n.limitVaultDocsBody} $limitContactHint',
         );
       });
 
@@ -257,10 +257,12 @@ class UsageLimitsService {
         final used = _intOf(usage?['storageBytes']);
         if (limit <= 0 || used < limit) return null;
         final mb = (limit / (1024 * 1024)).round();
-        final whose = space == LimitSpace.family ? 'của nhà' : 'của họ';
+        final size = _sizeLabel(mb);
         return LimitHit(
-          title: 'Đã dùng hết ${_sizeLabel(mb)} ảnh $whose',
-          message: 'Xoá bớt ảnh cũ để thêm ảnh mới. $limitContactHint',
+          title: space == LimitSpace.family
+              ? appL10n.limitFamilyPhotosTitle(size)
+              : appL10n.limitClanPhotosTitle(size),
+          message: '${appL10n.limitPhotosBody} $limitContactHint',
         );
       });
 }

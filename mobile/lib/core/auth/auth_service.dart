@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../l10n/app_locale.dart';
+
 /// Signed-in user as the app sees it (independent of Firebase types).
 class AuthUser {
   const AuthUser({
@@ -58,45 +60,44 @@ abstract class AuthService {
   Future<void> signOut();
 }
 
-const String authNetworkMessage = 'Chưa có mạng. Kết nối rồi thử lại.';
-const String setPasswordNoEmailMessage =
-    'Tài khoản này không có email nên không đặt mật khẩu được.';
-const String setPasswordAlreadyMessage = 'Tài khoản đã có mật khẩu rồi.';
-const String authNotReadyMessage = 'Chưa kết nối được. Kiểm tra mạng rồi thử lại.';
+String get authNetworkMessage => appL10n.cloudErrNoNetwork;
+String get setPasswordNoEmailMessage => appL10n.authNoEmailForPassword;
+String get setPasswordAlreadyMessage => appL10n.authHasPassword;
+String get authNotReadyMessage => appL10n.cloudErrNotConnected;
 
 /// Maps a Firebase Auth error code to a plain Vietnamese message.
 String mapFirebaseAuthCode(String code) {
   switch (code) {
     case 'wrong-password':
     case 'invalid-credential':
-      return 'Mật khẩu chưa đúng.';
+      return appL10n.authWrongPassword;
     case 'email-already-in-use':
-      return 'Email này đã có tài khoản. Hãy đăng nhập.';
+      return appL10n.authEmailInUse;
     case 'weak-password':
-      return 'Mật khẩu cần ít nhất 6 ký tự.';
+      return appL10n.accountPasswordTooShort;
     case 'network-request-failed':
       return authNetworkMessage;
     case 'credential-already-in-use':
-      return 'Tài khoản Google này đã dùng cho người khác.';
+      return appL10n.authGoogleInUse;
     case 'user-not-found':
-      return 'Chưa có tài khoản với email này.';
+      return appL10n.authNoAccount;
     case 'invalid-email':
-      return 'Email chưa đúng.';
+      return appL10n.authBadEmail;
     case 'too-many-requests':
-      return 'Thử sai nhiều lần. Đợi một lúc rồi thử lại.';
+      return appL10n.authTooManyTries;
     case 'provider-already-linked':
-      return 'Tài khoản đã liên kết Google rồi.';
+      return appL10n.authAlreadyLinked;
     case 'invalid-custom-token':
     case 'custom-token-mismatch':
-      return 'Mã ghép máy không hợp lệ hoặc đã hết hạn.';
+      return appL10n.authBadPairCode;
     case 'popup-blocked':
-      return 'Trình duyệt đang chặn cửa sổ đăng nhập. Hãy cho phép bật cửa sổ rồi thử lại.';
+      return appL10n.authPopupBlocked;
     case 'unauthorized-domain':
-      return 'Tên miền trang web chưa được cấp phép đăng nhập.';
+      return appL10n.authDomainNotAllowed;
     case 'operation-not-supported-in-this-environment':
-      return 'Trình duyệt này chưa hỗ trợ đăng nhập theo cách này.';
+      return appL10n.authBrowserUnsupported;
     default:
-      return 'Có lỗi khi đăng nhập. Thử lại sau.';
+      return appL10n.signInError;
   }
 }
 
@@ -154,7 +155,7 @@ class FakeAuthService implements AuthService {
   String _key(String email) => email.trim().toLowerCase();
 
   void _checkOnline() {
-    if (offline) throw const AuthFailure(authNetworkMessage);
+    if (offline) throw AuthFailure(authNetworkMessage);
   }
 
   void _checkGoogle() {
@@ -269,10 +270,10 @@ class FakeAuthService implements AuthService {
     final cur = _current;
     if (cur == null) throw AuthFailure(mapFirebaseAuthCode('unknown'));
     if ((cur.email ?? '').isEmpty) {
-      throw const AuthFailure(setPasswordNoEmailMessage);
+      throw AuthFailure(setPasswordNoEmailMessage);
     }
     if (cur.providers.contains('password')) {
-      throw const AuthFailure(setPasswordAlreadyMessage);
+      throw AuthFailure(setPasswordAlreadyMessage);
     }
     if (password.length < 6) {
       throw AuthFailure(mapFirebaseAuthCode('weak-password'));
