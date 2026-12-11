@@ -8,6 +8,7 @@ import {
   type MessagingLike,
 } from '../src/fcm';
 import {
+  handleSosAckCreated,
   handleSosAlertCreated,
   SOS_CLAIM_STALE_MS,
   SOS_MAX_EVENT_AGE_MS,
@@ -602,6 +603,161 @@ describe('Cloud Functions sos.ts & fcm.ts', () => {
       });
       expect(res.attemptedTokens).toBe(0);
       expect(messaging.sent).toHaveLength(0);
+    });
+  });
+
+  describe('báo "đang xử lý" khi có người nhận SOS', () => {
+    async function seed(alertExtra: Record<string, unknown> = {}): Promise<void> {
+      await db.doc('families/F1/members/u_senior').set({ name: 'Bà Hoa' });
+      await db.doc('families/F1/members/u_lan').set({ name: 'Lan' });
+      await db.doc('families/F1/members/u_minh').set({ name: 'Minh' });
+      for (const uid of ['u_senior', 'u_lan', 'u_minh']) {
+        await db.doc(`users/${uid}/devices/d_${uid}`).set({
+          fcmToken: `tok_${uid}`,
+          platform: 'android',
+          // Giờ yên lặng cả ngày: báo "đang xử lý" vẫn phải tới.
+          quietHoursEnabled: true,
+          quietStart: '00:00',
+          quietEnd: '23:59',
+        });
+      }
+      await db.doc('families/F1/sosAlerts/a1').set({
+        senderUid: 'u_senior',
+        senderName: 'Bà Hoa',
+        familyId: 'F1',
+        ...alertExtra,
+      });
+    }
+
+    const ackArgs = (messaging: FakeMessaging, uid = 'u_lan') => ({
+      db,
+      messaging,
+      familyId: 'F1',
+      alertId: 'a1',
+      ackUid: uid,
+      ack: { uid, name: 'Tên máy ghi' },
+    });
+
+    test('người gửi nhận "Lan đang xử lý", người khác nhận "Lan đang xử lý SOS của Bà Hoa"', async () => {
+      await seed();
+      const messaging = new FakeMessaging();
+      const res = await handleSosAckCreated(ackArgs(messaging));
+      expect(res.successCount).toBe(2);
+      expect(messaging.sent).toHaveLength(2);
+
+      const toSender = messaging.sent.find((m) =>
+        m.tokens.includes('tok_u_senior'),
+      );
+      expect(toSender?.tokens).toEqual(['tok_u_senior']);
+      expect(toSender?.notification?.title).toBe('Lan đang xử lý');
+      expect(toSender?.notification?.body).toBe(
+        'Lan đã nhận báo SOS của bạn.',
+      );
+      expect(toSender?.android?.notification?.channelId).toBe(
+        'family_hub_emergency',
+      );
+
+      const toOthers = messaging.sent.find((m) =>
+        m.tokens.includes('tok_u_minh'),
+      );
+      expect(toOthers?.tokens).toEqual(['tok_u_minh']);
+      expect(toOthers?.notification?.title).toBe(
+        'Lan đang xử lý SOS của Bà Hoa',
+      );
+      expect(toOthers?.notification?.body).toBe(
+        'Mở để xem vị trí và gọi nếu cần.',
+      );
+      expect(toOthers?.data).toMatchObject({
+        type: 'sos',
+        alertId: 'a1',
+        familyId: 'F1',
+        ackUid: 'u_lan',
+      });
+
+      const all = messaging.sent.flatMap((m) => m.tokens);
+      expect(all).not.toContain('tok_u_lan');
+    });
+
+    test('máy bên tiếng Anh nhận câu tiếng Anh', async () => {
+      await seed();
+      await db.doc('users/u_senior/devices/d_u_senior').update({ language: 'en' });
+      const messaging = new FakeMessaging();
+      await handleSosAckCreated(ackArgs(messaging));
+      const toSender = messaging.sent.find((m) =>
+        m.tokens.includes('tok_u_senior'),
+      );
+      expect(toSender?.notification?.title).toBe('Lan is handling it');
+    });
+
+    test('cùng một người nhận chạy hai lần chỉ gửi một lần', async () => {
+      await seed();
+      const messaging = new FakeMessaging();
+      await handleSosAckCreated(ackArgs(messaging));
+      const second = await handleSosAckCreated(ackArgs(messaging));
+      expect(second.attemptedTokens).toBe(0);
+      expect(messaging.sent).toHaveLength(2);
+    });
+
+    test('người thứ hai nhận thì vẫn báo, không báo lại cho người thứ nhất là người gửi', async () => {
+      await seed();
+      const messaging = new FakeMessaging();
+      await handleSosAckCreated(ackArgs(messaging, 'u_lan'));
+      await handleSosAckCreated(ackArgs(messaging, 'u_minh'));
+      expect(messaging.sent).toHaveLength(4);
+      const minhAck = messaging.sent.slice(2);
+      expect(minhAck.flatMap((m) => m.tokens)).not.toContain('tok_u_minh');
+      expect(minhAck.flatMap((m) => m.tokens)).toContain('tok_u_lan');
+    });
+
+    test('SOS thử: không gửi gì', async () => {
+      await seed({ isTest: true });
+      const messaging = new FakeMessaging();
+      const res = await handleSosAckCreated(ackArgs(messaging));
+      expect(res.attemptedTokens).toBe(0);
+      expect(messaging.sent).toHaveLength(0);
+    });
+
+    test('SOS đã quá 30 phút: không gửi gì', async () => {
+      await seed();
+      const messaging = new FakeMessaging();
+      const res = await handleSosAckCreated({
+        ...ackArgs(messaging),
+        nowDate: new Date(Date.now() + SOS_MAX_EVENT_AGE_MS + 60_000),
+      });
+      expect(res.attemptedTokens).toBe(0);
+      expect(messaging.sent).toHaveLength(0);
+    });
+
+    test('người gửi tự nhận hoặc người ngoài nhà nhận: không gửi gì', async () => {
+      await seed();
+      const messaging = new FakeMessaging();
+      await handleSosAckCreated(ackArgs(messaging, 'u_senior'));
+      await handleSosAckCreated(ackArgs(messaging, 'u_stranger'));
+      expect(messaging.sent).toHaveLength(0);
+    });
+
+    test('gửi hỏng hết vì lỗi tạm thời: ném lỗi để chạy lại, lần sau gửi được', async () => {
+      await seed();
+      const broken = new FakeMessaging();
+      broken.nextResponseFactory = (msg) => ({
+        successCount: 0,
+        failureCount: msg.tokens.length,
+        responses: msg.tokens.map(() => ({
+          success: false,
+          error: { code: 'messaging/internal-error', message: 'x' } as never,
+        })),
+      });
+      await expect(handleSosAckCreated(ackArgs(broken))).rejects.toBeInstanceOf(
+        SosRetryableError,
+      );
+      const marker = await db
+        .doc('families/F1/sentReminders/sosack_a1_u_lan')
+        .get();
+      expect(marker.exists).toBe(false);
+
+      const ok = new FakeMessaging();
+      const res = await handleSosAckCreated(ackArgs(ok));
+      expect(res.successCount).toBe(2);
     });
   });
 });

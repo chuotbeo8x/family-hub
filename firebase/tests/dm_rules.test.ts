@@ -14,6 +14,7 @@ import {
   getDoc,
   getDocs,
   query,
+  serverTimestamp,
   setDoc,
   updateDoc,
   where,
@@ -403,6 +404,74 @@ describe('Luật directMessages, familyMessages, sosAlerts, sentReminders & devi
       updateDoc(doc(db('admin'), 'families/F1/sosAlerts/s1'), { senderName: 'X' }),
     );
     await assertFails(deleteDoc(doc(db('admin'), 'families/F1/sosAlerts/s1')));
+  });
+
+  it('sosAlerts/acks: người trong nhà nhận "đang xử lý" cho chính mình, một lần; chặn giả mạo, người gửi, người ngoài', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore() as unknown as Firestore;
+      await setDoc(doc(f, 'families/F1/sosAlerts/s_ack'), {
+        id: 's_ack',
+        senderUid: 'senior',
+        senderName: 'Ông Nội',
+        familyId: 'F1',
+        isTest: false,
+      });
+    });
+    const ack = (uid: string, name = 'Lan') => ({
+      uid,
+      name,
+      at: serverTimestamp(),
+    });
+    const ackPath = (uid: string) => `families/F1/sosAlerts/s_ack/acks/${uid}`;
+
+    // Thành viên nhận cho chính mình; cả nhà đọc được.
+    await assertSucceeds(setDoc(doc(db('member'), ackPath('member')), ack('member')));
+    await assertSucceeds(getDoc(doc(db('senior'), ackPath('member'))));
+    await assertSucceeds(
+      getDocs(collection(db('admin'), 'families/F1/sosAlerts/s_ack/acks')),
+    );
+
+    // Bấm lại (ghi đè), sửa, xoá đều bị chặn.
+    await assertFails(setDoc(doc(db('member'), ackPath('member')), ack('member')));
+    await assertFails(updateDoc(doc(db('member'), ackPath('member')), { name: 'X' }));
+    await assertFails(deleteDoc(doc(db('member'), ackPath('member'))));
+
+    // Nhận thay người khác (đường dẫn hoặc uid bên trong) bị chặn.
+    await assertFails(setDoc(doc(db('member'), ackPath('other')), ack('other')));
+    await assertFails(setDoc(doc(db('other'), ackPath('other')), ack('member')));
+
+    // Người gửi không tự nhận SOS của mình.
+    await assertFails(setDoc(doc(db('senior'), ackPath('senior')), ack('senior')));
+
+    // Thêm trường lạ, giờ tự đặt, tên quá dài bị chặn.
+    await assertFails(
+      setDoc(doc(db('other'), ackPath('other')), { ...ack('other'), extra: 1 }),
+    );
+    await assertFails(
+      setDoc(doc(db('other'), ackPath('other')), {
+        uid: 'other',
+        name: 'Lan',
+        at: new Date('2026-12-01T00:00:00.000Z'),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('other'), ackPath('other')), ack('other', 'x'.repeat(81))),
+    );
+
+    // SOS không có thật: không nhận được.
+    await assertFails(
+      setDoc(
+        doc(db('other'), 'families/F1/sosAlerts/missing/acks/other'),
+        ack('other'),
+      ),
+    );
+
+    // Người ngoài nhà không đọc, không ghi được.
+    await assertFails(getDoc(doc(db('stranger'), ackPath('member'))));
+    await assertFails(setDoc(doc(db('stranger'), ackPath('stranger')), ack('stranger')));
+
+    // Admin nhận cho chính mình được.
+    await assertSucceeds(setDoc(doc(db('admin'), ackPath('admin')), ack('admin')));
   });
 
   it('sentReminders: chặn toàn bộ đọc/ghi từ client ở cả nhà và họ', async () => {

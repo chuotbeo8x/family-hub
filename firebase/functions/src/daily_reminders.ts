@@ -1,4 +1,5 @@
 import { ensureDefaultApp } from './firebase_app';
+import { isAlreadyExistsError } from './firestore_errors';
 import {
   FieldValue,
   getFirestore,
@@ -58,16 +59,6 @@ function isValidIntInRange(raw: unknown, min: number, max: number): raw is numbe
     raw >= min &&
     raw <= max
   );
-}
-
-function isAlreadyExistsError(err: unknown): boolean {
-  if (!err || typeof err !== 'object') return false;
-  const code = (err as { code?: unknown }).code;
-  if (code === 6 || code === '6' || code === 'already-exists') {
-    return true;
-  }
-  const msg = (err as { message?: unknown }).message;
-  return typeof msg === 'string' && msg.includes('ALREADY_EXISTS');
 }
 
 function solarDiffDays(target: SolarDateParts, ref: SolarDateParts): number {
