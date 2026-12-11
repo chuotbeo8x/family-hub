@@ -14,11 +14,12 @@ class _RecAlarms extends MockLocalAlarmService {
     required String title,
     required String body,
     required DateTime time,
+    bool weekly = false,
   }) {
     scheduled.add(id);
     if (failAsync) return Future<void>.error(StateError('alarm error'));
     return super.scheduleMedicineReminder(
-        id: id, title: title, body: body, time: time);
+        id: id, title: title, body: body, time: time, weekly: weekly);
   }
 
   @override

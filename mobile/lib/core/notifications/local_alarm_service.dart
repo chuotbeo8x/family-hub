@@ -31,11 +31,14 @@ abstract class LocalAlarmService {
 
   Future<bool> requestNotificationPermission() async => true;
 
+  /// Nhắc lặp lại: kêu lần đầu ở [time] (đã qua thì lần kế tiếp cùng giờ),
+  /// rồi mỗi ngày, hoặc mỗi tuần vào thứ của [time] khi [weekly].
   Future<void> scheduleMedicineReminder({
     required int id,
     required String title,
     required String body,
     required DateTime time,
+    bool weekly = false,
   });
 
   Future<void> scheduleOneShotReminder({
@@ -114,6 +117,7 @@ class MockLocalAlarmService implements LocalAlarmService {
     required String title,
     required String body,
     required DateTime time,
+    bool weekly = false,
   }) async {
     _alarms[id] = ScheduledAlarm(
       id: id,

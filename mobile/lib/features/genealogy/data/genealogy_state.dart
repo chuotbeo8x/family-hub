@@ -184,6 +184,19 @@ class ClanMember {
   }
 
   /// Stored gender, else guessed.
+  /// Ngày giỗ âm lịch để hiện, theo ngôn ngữ app (vd "05/03 Âm",
+  /// "05/03 (lunar)"). Dựng từ ngày, tháng đã lưu; bản ghi cũ chỉ có chữ
+  /// đã lưu thì dùng chữ đó.
+  String? get deathLunarLabel {
+    final d = deathLunarDay, m = deathLunarMonth;
+    if (d == null || m == null) return deathAnniversaryLunar;
+    final date =
+        '${d.toString().padLeft(2, '0')}/${m.toString().padLeft(2, '0')}';
+    return deathLunarLeap
+        ? appL10n.lunarAnniversaryDateLeap(date)
+        : appL10n.lunarAnniversaryDate(date);
+  }
+
   String get effectiveGender => gender.isNotEmpty ? gender : guessGender(name, relation);
   bool get isMale => effectiveGender == 'male';
   bool get isFemale => effectiveGender == 'female';

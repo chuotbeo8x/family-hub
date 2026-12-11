@@ -24,6 +24,7 @@ class _RecordingAlarmService extends MockLocalAlarmService {
     required String title,
     required String body,
     required DateTime time,
+    bool weekly = false,
   }) {
     scheduledIds.add(id);
     return super.scheduleMedicineReminder(
@@ -31,6 +32,7 @@ class _RecordingAlarmService extends MockLocalAlarmService {
       title: title,
       body: body,
       time: time,
+      weekly: weekly,
     );
   }
 
@@ -73,6 +75,7 @@ class _DelayedAsyncAlarmService extends _RecordingAlarmService {
     required String title,
     required String body,
     required DateTime time,
+    bool weekly = false,
   }) async {
     ops.add('med_start:$id');
     await Future<void>.delayed(const Duration(milliseconds: 5));
@@ -81,6 +84,7 @@ class _DelayedAsyncAlarmService extends _RecordingAlarmService {
       title: title,
       body: body,
       time: time,
+      weekly: weekly,
     );
     ops.add('med_end:$id');
   }

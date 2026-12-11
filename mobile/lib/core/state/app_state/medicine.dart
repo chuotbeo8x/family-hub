@@ -8,15 +8,6 @@ extension FamilyHubMedicine on FamilyHubState {
     return _medicineDoses.where((d) => d.spaceOwner == target).toList();
   }
 
-  DateTime _timeFromLabel(String label) {
-    final now = hubNow();
-    final parts = label.split(':');
-    final h = int.tryParse(parts[0]) ?? 8;
-    final m = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
-    return DateTime(
-        now.year, now.month, now.day, h.clamp(0, 23), m.clamp(0, 59));
-  }
-
   Future<void> _scheduleInitialAlarms() async {
     if (isExploreMode || !_appSettings.notifyMedicine) return;
     for (final dose in List<MedicineDose>.from(_medicineDoses)) {
@@ -182,26 +173,43 @@ extension FamilyHubMedicine on FamilyHubState {
         d.memberName.toLowerCase() == me.name.toLowerCase();
   }
 
-  bool _courseOver(MedicineDose d, DateTime now) {
-    final end = parseDdMmYyyy(d.endDate);
-    return end != null && dateOnly(now).isAfter(end);
+  /// Huỷ mọi nhắc của một liều: nhắc hằng ngày và các nhắc theo thứ / theo
+  /// từng ngày của đợt (xem [medicineAlarmIds]).
+  Future<void> _cancelDoseAlarms(int alarmId) async {
+    await alarmService.cancelReminder(alarmId);
+    await Future.wait([
+      for (final id in medicineAlarmIds(alarmId).skip(1))
+        alarmService.cancelReminder(id),
+    ]);
   }
 
-  /// Daily alarm for a dose, or none when off or the course is over.
+  /// Đặt lại nhắc của một liều theo đúng lịch: ngày bắt đầu, thứ trong tuần,
+  /// ngày kết thúc (xem [planMedicineAlarms]). Tắt nhắc hay hết đợt thì không
+  /// đặt gì.
   Future<void> _rescheduleDose(MedicineDose d) async {
-    await alarmService.cancelReminder(d.alarmId);
-    if (isExploreMode ||
-        !d.alarmEnabled ||
-        !_appSettings.notifyMedicine ||
-        _courseOver(d, hubNow())) {
+    await _cancelDoseAlarms(d.alarmId);
+    if (isExploreMode || !d.alarmEnabled || !_appSettings.notifyMedicine) {
       return;
     }
-    await alarmService.scheduleMedicineReminder(
-      id: d.alarmId,
-      title: '${d.title} (${d.memberName})',
-      body: '${d.mealTiming} • ${d.dosage}',
-      time: _timeFromLabel(d.timeLabel),
-    );
+    final title = '${d.title} (${d.memberName})';
+    final body = '${d.mealTiming} • ${d.dosage}';
+    for (final slot in planMedicineAlarms(d, hubNow())) {
+      switch (slot.repeat) {
+        case MedicineAlarmRepeat.once:
+          await alarmService.scheduleOneShotReminder(
+              id: slot.id, title: title, body: body, time: slot.first);
+        case MedicineAlarmRepeat.daily:
+          await alarmService.scheduleMedicineReminder(
+              id: slot.id, title: title, body: body, time: slot.first);
+        case MedicineAlarmRepeat.weekly:
+          await alarmService.scheduleMedicineReminder(
+              id: slot.id,
+              title: title,
+              body: body,
+              time: slot.first,
+              weekly: true);
+      }
+    }
   }
 
   int _nextAlarmId() {
@@ -301,7 +309,7 @@ extension FamilyHubMedicine on FamilyHubState {
     for (final d in old) {
       if (!kept.any((k) => k.alarmId == d.alarmId)) {
         _medicineDoses.removeWhere((x) => x.alarmId == d.alarmId);
-        await alarmService.cancelReminder(d.alarmId);
+        await _cancelDoseAlarms(d.alarmId);
       }
     }
     if (!isExploreMode &&
@@ -345,7 +353,7 @@ extension FamilyHubMedicine on FamilyHubState {
     _medicineStocks.removeWhere((x) => ids.contains(x.alarmId));
     _commit();
     for (final id in ids) {
-      await alarmService.cancelReminder(id);
+      await _cancelDoseAlarms(id);
     }
   }
 
@@ -381,7 +389,7 @@ extension FamilyHubMedicine on FamilyHubState {
   Future<void> removeMedicineDose(int alarmId) async {
     _medicineDoses.removeWhere((d) => d.alarmId == alarmId);
     _medicineStocks.removeWhere((x) => x.alarmId == alarmId);
-    await alarmService.cancelReminder(alarmId);
+    await _cancelDoseAlarms(alarmId);
     _commit();
   }
 
@@ -422,4 +430,100 @@ extension FamilyHubMedicine on FamilyHubState {
     }
     _commit();
   }
+}
+
+/// Cách lặp của một nhắc uống thuốc.
+enum MedicineAlarmRepeat { once, daily, weekly }
+
+/// Một nhắc cần đặt cho một liều: kêu lần đầu ở [first], rồi lặp theo [repeat]
+/// (mỗi tuần thì vào thứ của [first]).
+class MedicineAlarmSlot {
+  const MedicineAlarmSlot({
+    required this.id,
+    required this.first,
+    required this.repeat,
+  });
+
+  final int id;
+  final DateTime first;
+  final MedicineAlarmRepeat repeat;
+}
+
+/// Số nhắc theo từng ngày tối đa đặt trước cho thuốc có ngày kết thúc. App
+/// đặt lại mỗi lần mở, nên đợt dài hơn vẫn được nhắc đủ.
+const int medicineCourseAlarmDays = 32;
+
+/// Mã nhắc phụ của liều [alarmId]: ô 1–7 cho nhắc theo thứ (1 = thứ 2), ô
+/// 8 trở đi cho nhắc từng ngày của đợt. Nằm trong khoảng 1.500.000.000 tới
+/// 2.140.000.000, không đụng mã nhắc của việc, sự kiện và Két.
+int medicineSlotAlarmId(int alarmId, int slot) =>
+    1500000000 + ((alarmId * 40 + slot) % 640000000);
+
+/// Mọi mã nhắc một liều có thể dùng: mã chính rồi các mã phụ.
+List<int> medicineAlarmIds(int alarmId) => [
+      alarmId,
+      for (var slot = 1; slot < 8 + medicineCourseAlarmDays; slot++)
+        medicineSlotAlarmId(alarmId, slot),
+    ];
+
+/// Các nhắc cần đặt cho liều [d] tính từ [now], theo đúng lịch đã chọn:
+/// - chưa tới ngày bắt đầu thì lần kêu đầu là ngày bắt đầu;
+/// - có ngày kết thúc: nhắc từng ngày uống cho tới hết đợt (tối đa
+///   [medicineCourseAlarmDays] ngày, đặt lại khi mở app), hết đợt thì không;
+/// - không có ngày kết thúc: mỗi ngày, hoặc mỗi tuần vào từng thứ đã chọn.
+List<MedicineAlarmSlot> planMedicineAlarms(MedicineDose d, DateTime now) {
+  final minute = d.minuteOfDay;
+  DateTime at(DateTime day) =>
+      DateTime(day.year, day.month, day.day, minute ~/ 60, minute % 60);
+  DateTime nextDay(DateTime day) => DateTime(day.year, day.month, day.day + 1);
+
+  final today = dateOnly(now);
+  final start = parseDdMmYyyy(d.startDate);
+  final end = parseDdMmYyyy(d.endDate);
+  if (end != null && today.isAfter(end)) return const [];
+
+  // Ngày đầu còn kêu được: không trước hôm nay, không trước ngày bắt đầu;
+  // giờ hôm nay đã qua thì từ ngày mai.
+  var from = start != null && start.isAfter(today) ? start : today;
+  if (!at(from).isAfter(now)) from = nextDay(from);
+
+  if (end != null) {
+    final out = <MedicineAlarmSlot>[];
+    var day = from;
+    for (var i = 0;
+        i < 400 && !day.isAfter(end) && out.length < medicineCourseAlarmDays;
+        i++, day = nextDay(day)) {
+      if (!d.activeOn(day)) continue;
+      out.add(MedicineAlarmSlot(
+        id: medicineSlotAlarmId(d.alarmId, 8 + out.length),
+        first: at(day),
+        repeat: MedicineAlarmRepeat.once,
+      ));
+    }
+    return out;
+  }
+
+  final weekdays = {
+    for (final w in d.repeatDays)
+      if (w >= 1 && w <= 7) w,
+  }.toList()
+    ..sort();
+  if (weekdays.isEmpty) {
+    return [
+      MedicineAlarmSlot(
+        id: d.alarmId,
+        first: at(from),
+        repeat: MedicineAlarmRepeat.daily,
+      ),
+    ];
+  }
+  return [
+    for (final w in weekdays)
+      MedicineAlarmSlot(
+        id: medicineSlotAlarmId(d.alarmId, w),
+        first: at(DateTime(
+            from.year, from.month, from.day + (w - from.weekday) % 7)),
+        repeat: MedicineAlarmRepeat.weekly,
+      ),
+  ];
 }

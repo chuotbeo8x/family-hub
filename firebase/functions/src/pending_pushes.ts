@@ -16,6 +16,7 @@ import {
   deviceMinutesOfDay,
   quietHoursEndAt,
   shouldSuppressByQuietHours,
+  spacesFromPushData,
   type DeviceDoc,
   type MessagingLike,
 } from './fcm';
@@ -33,6 +34,41 @@ export interface PendingPushesResult {
 
 function asString(raw: unknown): string {
   return typeof raw === 'string' ? raw : '';
+}
+
+/**
+ * Nhà/họ mà tin nói tới. Tin cũ chưa có `spaces` thì lấy từ data.
+ */
+function pushSpaces(
+  raw: unknown,
+  data: Record<string, string>,
+): string[] {
+  if (Array.isArray(raw)) {
+    return raw.filter((v): v is string => typeof v === 'string');
+  }
+  return spacesFromPushData(data);
+}
+
+/**
+ * Người nhận còn ở mọi nhà/họ mà tin nói tới không. Đã rời (hoặc bị mời ra)
+ * một nơi thì không gửi, để không lộ việc của nơi đó.
+ */
+async function stillMemberOfAll(
+  db: Firestore,
+  uid: string,
+  spaces: string[],
+): Promise<boolean> {
+  for (const key of spaces) {
+    const sep = key.indexOf(':');
+    const kind = key.slice(0, sep);
+    const id = key.slice(sep + 1);
+    if (sep <= 0 || id.length === 0 || id.includes('/')) return false;
+    const col = kind === 'family' ? 'families' : kind === 'clan' ? 'clans' : '';
+    if (col.length === 0) return false;
+    const member = await db.doc(`${col}/${id}/members/${uid}`).get();
+    if (!member.exists) return false;
+  }
+  return true;
 }
 
 function asStringMap(raw: unknown): Record<string, string> {
@@ -86,6 +122,13 @@ export async function runDuePendingPushes(
       continue;
     }
 
+    const payload = asStringMap(data.data);
+    if (!(await stillMemberOfAll(db, uid, pushSpaces(data.spaces, payload)))) {
+      await doc.ref.delete();
+      result.dropped += 1;
+      continue;
+    }
+
     // Người dùng vừa đổi giờ yên lặng: hẹn lại tới lúc hết giờ mới.
     if (shouldSuppressByQuietHours(device, deviceMinutesOfDay(device, now))) {
       await doc.ref.update({
@@ -100,7 +143,7 @@ export async function runDuePendingPushes(
         tokens: [token],
         title: asString(data.title),
         body: asString(data.body),
-        data: asStringMap(data.data),
+        data: payload,
         channelId: asString(data.channelId),
         isEmergency: false,
       }),

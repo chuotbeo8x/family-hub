@@ -248,12 +248,15 @@ extension FamilyHubSync on FamilyHubState {
         swallow(_cancelVaultDocReminders(id));
         continue;
       }
-      final alarmId = switch (key[0]) {
-        'd' => int.tryParse(id),
-        't' => FamilyHubState._taskAlarmId(id),
-        _ => FamilyHubState._eventAlarmId(id),
-      };
-      if (alarmId != null) swallow(alarmService.cancelReminder(alarmId));
+      if (key[0] == 'd') {
+        final doseId = int.tryParse(id);
+        if (doseId != null) swallow(_cancelDoseAlarms(doseId));
+        continue;
+      }
+      final alarmId = key[0] == 't'
+          ? FamilyHubState._taskAlarmId(id)
+          : FamilyHubState._eventAlarmId(id);
+      swallow(alarmService.cancelReminder(alarmId));
     }
     for (final entry in after.entries) {
       if (before[entry.key] == entry.value) continue;

@@ -1151,4 +1151,64 @@ describe('Cloud Functions daily_reminders.ts', () => {
     expect(pending.size).toBe(1);
     expect(pending.docs[0].get('title')).toBe('Vehicle Insurance expiring soon: Honda Lead');
   });
+
+  test('nhắc giỗ tới máy tiếng Anh dựng ngày âm theo tiếng Anh, không dùng chữ tiếng Việt đã lưu', async () => {
+    await db.doc('clans/CE/members/u_en').set({ personId: 'm_en', name: 'Anna', level: 'member' });
+    await db.doc('users/u_en/devices/d1').set({
+      fcmToken: 'tok_en', platform: 'android', language: 'en', notifyAnniversary: true,
+    });
+    await db.doc('clans/CE/clanPersons/p_en').set({
+      id: 'p_en',
+      name: 'Nguyen Van Cu',
+      isAlive: false,
+      deathLunarDay: 25,
+      deathLunarMonth: 10,
+      deathLunarLeap: false,
+      deathAnniversaryLunar: '25/10 Âm',
+    });
+
+    const messaging = new FakeMessaging();
+    const res = await runDailyRemindersForDate(
+      db, messaging, new Date('2026-12-03T00:30:00.000Z'),
+    );
+    expect(res.sent).toBe(1);
+    expect(messaging.sent[0].tokens).toEqual(['tok_en']);
+    expect(messaging.sent[0].notification?.body).toBe(
+      '25/10 lunar calendar · Solar date 03/12/2026',
+    );
+  });
+
+  test('tin hẹn sau giờ yên lặng không gửi khi người nhận đã rời họ', async () => {
+    await db.doc('clans/C7/spaceSettings/value').set({
+      value: { anniversaryRemindDaysBefore: 0, anniversaryScope: 3 },
+    });
+    await db.doc('clans/C7/clanPersons/p1').set({
+      name: 'Cụ Tư', isAlive: false, deathLunarDay: 25, deathLunarMonth: 10,
+    });
+    for (const uid of ['u_stay', 'u_left']) {
+      await db.doc(`clans/C7/members/${uid}`).set({ level: 'member' });
+      await db.doc(`users/${uid}/devices/d1`).set({
+        fcmToken: `tok_${uid}`, platform: 'android', notifyAnniversary: true,
+        quietHoursEnabled: true, quietStart: '22:00', quietEnd: '06:30',
+        timezoneOffsetMinutes: 60,
+      });
+    }
+
+    const first = new FakeMessaging();
+    await runDailyRemindersForDate(db, first, new Date('2026-12-03T00:30:00.000Z'));
+    expect(first.sent).toHaveLength(0);
+    const held = await db.collection('users/u_left/pendingPushes').get();
+    expect(held.size).toBe(1);
+    expect(held.docs[0].get('spaces')).toEqual(['clan:C7']);
+
+    // Rời họ trong lúc tin còn chờ.
+    await db.doc('clans/C7/members/u_left').delete();
+
+    const later = new FakeMessaging();
+    const res = await runDuePendingPushes(db, later, new Date('2026-12-03T05:31:00.000Z'));
+    expect(res.sent).toBe(1);
+    expect(res.dropped).toBe(1);
+    expect(later.sent.flatMap((m) => m.tokens)).toEqual(['tok_u_stay']);
+    expect((await db.collection('users/u_left/pendingPushes').get()).size).toBe(0);
+  });
 });

@@ -1343,8 +1343,11 @@ void main() {
       expect(added.scheduleSummary, contains('07:30'));
       expect(added.scheduleSummary, contains('Trước ăn'));
 
+      // Thuốc uống T2, T4, T6: ba nhắc lặp theo tuần, không nhắc mỗi ngày.
+      final doseIds = medicineAlarmIds(added.alarmId).toSet();
       final activeBefore = await mockAlarm.getActiveAlarms();
-      expect(activeBefore.any((a) => a.id == added.alarmId), isTrue);
+      expect(activeBefore.where((a) => doseIds.contains(a.id)), hasLength(3));
+      expect(activeBefore.any((a) => a.id == added.alarmId), isFalse);
 
       // Toggle alarm off cancels native reminder
       await state.toggleMedicineAlarmEnabled(added.alarmId);
@@ -1352,7 +1355,7 @@ void main() {
           state.medicineDoses.firstWhere((m) => m.alarmId == added.alarmId);
       expect(muted.alarmEnabled, isFalse);
       final activeAfter = await mockAlarm.getActiveAlarms();
-      expect(activeAfter.any((a) => a.id == added.alarmId), isFalse);
+      expect(activeAfter.any((a) => doseIds.contains(a.id)), isFalse);
 
       // Reload from storage verifies full v13 JSON round-trip
       final reloaded = FamilyHubState(storage: storage, alarmService: mockAlarm);

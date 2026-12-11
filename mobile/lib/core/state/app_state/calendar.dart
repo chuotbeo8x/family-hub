@@ -812,6 +812,45 @@ extension FamilyHubCalendar on FamilyHubState {
     return best;
   }
 
+  /// Mọi giỗ trong phạm vi nhắc có ngày cúng từ hôm nay tới [withinDays]
+  /// ngày sau, mỗi người một lần (ngày cúng sớm nhất), gần trước. Hai giỗ
+  /// rơi cùng ngày thì giữ thứ tự trong gia phả.
+  List<NextAnniversary> upcomingAnniversaries(
+    DateTime referenceDate, {
+    required int withinDays,
+  }) {
+    final today = dateOnly(referenceDate);
+    final custom = anniversaryCustom;
+    final found = <({int order, NextAnniversary item})>[];
+    var order = 0;
+    for (final m in genealogy.members) {
+      order++;
+      if (!isAnniversaryInScope(m)) continue;
+      if (m.isAlive || m.deathLunarDay == null || m.deathLunarMonth == null) {
+        continue;
+      }
+      final occ = nextAnniversaryOccurrences(
+        m.deathLunarDay!,
+        m.deathLunarMonth!,
+        m.deathLunarLeap,
+        today,
+        custom,
+      ).firstWhere((o) => !o.solar.toDateTime().isBefore(today));
+      final diff =
+          FamilyHubState._calendarDayDiff(today, occ.solar.toDateTime());
+      if (diff > withinDays) continue;
+      found.add((
+        order: order,
+        item: (member: m, solarDate: occ.solar, daysUntil: diff, occurrence: occ),
+      ));
+    }
+    found.sort((a, b) {
+      final byDay = a.item.daysUntil.compareTo(b.item.daysUntil);
+      return byDay != 0 ? byDay : a.order.compareTo(b.order);
+    });
+    return [for (final f in found) f.item];
+  }
+
   /// Nếp giỗ của họ (DEC-036). Giỗ chỉ có trong gia phả của họ.
   AnniversaryCustom get anniversaryCustom =>
       spaceSettings(AppSpace.clan).anniversaryCustom;

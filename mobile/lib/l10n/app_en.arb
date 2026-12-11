@@ -3551,6 +3551,8 @@
   "markerSeasonShiftSub": "The season is changing, take care of grandparents and parents",
   "markerSolarTermSub": "First day of the {term} solar term, one of the 24",
   "lunarShortLeap": "{date} (leap)",
+  "lunarAnniversaryDate": "{date} (lunar)",
+  "lunarAnniversaryDateLeap": "{date} (lunar, leap month)",
   "lunarFull": "{date} lunar, year of {canChi}",
   "lunarFullLeap": "{date} leap month, lunar, year of {canChi}",
   "tuviLevelGood": "Good",
