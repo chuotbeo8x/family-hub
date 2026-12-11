@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/cloud/cloud_scope.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
@@ -56,6 +57,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
         ? state.authAccount.email
         : profile.email;
     final cloud = CloudScope.maybeOf(context);
+    final l10n = context.l10n;
 
     return SoftSurfaceCard(
       padding: const EdgeInsets.all(HubSpacing.lg),
@@ -95,8 +97,9 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
           // "managed" status (the Đăng nhập button already says it).
           Text(
             [
-              if (profile.birthDate.isNotEmpty) 'Sinh ${profile.birthDate}',
-              if (profile.bloodType.isNotEmpty) 'Nhóm máu ${profile.bloodType}',
+              if (profile.birthDate.isNotEmpty) l10n.commonBornOn(profile.birthDate),
+              if (profile.bloodType.isNotEmpty)
+                '${l10n.commonBloodType} ${profile.bloodType}',
             ].join(' · '),
             textAlign: TextAlign.center,
             style: TextStyle(
@@ -110,7 +113,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
               Expanded(
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.edit_rounded, size: 17),
-                  label: hubButtonLabel('Sửa hồ sơ'),
+                  label: hubButtonLabel(l10n.commonEditProfile),
                   onPressed: () => _openSettings(context, 1),
                 ),
               ),
@@ -126,8 +129,8 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                     ),
                     label: hubButtonLabel(
                       (cloud.auth.currentUser != null || state.isAnyCloudBound)
-                          ? 'Tài khoản'
-                          : 'Đăng nhập',
+                          ? l10n.accountTitle
+                          : l10n.accountSignIn,
                     ),
                     onPressed: () => _openSettings(context, 1),
                   ),
@@ -148,6 +151,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
         state.expensesForSpace(AppSpace.personal).length;
     final personalVaultCount =
         state.vaultDocsForSpace(AppSpace.personal).length;
+    final l10n = context.l10n;
 
     return SoftSurfaceCard(
       padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
@@ -158,8 +162,8 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
               icon: Icons.lock_person_rounded,
               color: AppTheme.primaryEmerald,
             ),
-            title: const Text(
-              'Sổ tay cá nhân riêng tư',
+            title: Text(
+              l10n.hubPersonalNotebook,
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: HubFontSize.small,
@@ -167,8 +171,11 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
             ),
             subtitle: Text(
               PlatformCapabilities.canAccessVault
-                  ? '$personalExpenseCount giao dịch riêng • $personalVaultCount giấy tờ cá nhân'
-                  : '$personalExpenseCount giao dịch riêng',
+                  ? l10n.hubPersonalNotebookCountsVault(
+                      personalExpenseCount,
+                      personalVaultCount,
+                    )
+                  : l10n.hubPersonalNotebookCounts(personalExpenseCount),
               style: const TextStyle(fontSize: HubFontSize.caption),
             ),
             trailing: Icon(
@@ -188,15 +195,15 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
               icon: Icons.workspaces_rounded,
               color: AppTheme.accentSky,
             ),
-            title: const Text(
-              'Cài đặt không gian Cá nhân',
+            title: Text(
+              l10n.hubPersonalSpaceSettings,
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: HubFontSize.small,
               ),
             ),
-            subtitle: const Text(
-              'Tên, màu, các mục',
+            subtitle: Text(
+              l10n.hubPersonalSpaceSettingsHint,
               style: TextStyle(fontSize: HubFontSize.caption),
             ),
             trailing: Icon(
@@ -216,15 +223,15 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
               icon: Icons.tune_rounded,
               color: AppTheme.accentIndigo,
             ),
-            title: const Text(
-              'Cài đặt Ứng dụng & Sao lưu',
+            title: Text(
+              l10n.hubAppSettings,
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: HubFontSize.small,
               ),
             ),
-            subtitle: const Text(
-              'Giao diện, cỡ chữ, mã PIN, sao lưu',
+            subtitle: Text(
+              l10n.hubAppSettingsHint,
               style: TextStyle(fontSize: HubFontSize.caption),
             ),
             trailing: Icon(
@@ -244,8 +251,8 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
               icon: Icons.elderly_rounded,
               color: AppTheme.primaryAmber,
             ),
-            title: const Text(
-              'Chế độ người cao tuổi',
+            title: Text(
+              l10n.hubSeniorMode,
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: HubFontSize.small,
@@ -253,8 +260,8 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
             ),
             subtitle: Text(
               PlatformCapabilities.canCallPhoneDirect
-                  ? 'Chữ lớn, nút gọi nhanh và SOS'
-                  : 'Chữ lớn, Thẻ khẩn cấp và liên hệ',
+                  ? l10n.hubSeniorModeHintCall
+                  : l10n.hubSeniorModeHint,
               style: const TextStyle(fontSize: HubFontSize.caption),
             ),
             trailing: Switch(
@@ -352,7 +359,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
               borderRadius: HubRadius.pillAll,
               onTap: () => _openSettings(innerCtx, 2, space: AppSpace.family),
               child: StatusPill(
-                label: '${famCfg.members.length} thành viên',
+                label: context.l10n.commonMemberCount(famCfg.members.length),
                 backgroundColor: famCfg.accentColor.withValues(alpha: 0.14),
                 textColor: famCfg.accentColor,
               ),
@@ -411,7 +418,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                       actions: [
                         canInvite
                             ? IconButton(
-                                tooltip: 'Mời $memberName',
+                                tooltip: context.l10n.hubInviteMember(memberName),
                                 icon: const Icon(Icons.qr_code_2_rounded,
                                     size: 20, color: AppTheme.accentIndigo),
                                 onPressed: () => showCreateInviteSheet(
@@ -424,7 +431,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                             : null,
                         memberPhone.isNotEmpty
                             ? IconButton(
-                                tooltip: 'Gọi $memberName',
+                                tooltip: context.l10n.commonCallPerson(memberName),
                                 icon: const Icon(Icons.call_rounded,
                                     size: 20, color: AppTheme.primaryEmerald),
                                 onPressed: () {
@@ -456,7 +463,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                 Divider(height: 1, color: AppTheme.divider(innerCtx)),
                 TextButton.icon(
                   icon: const Icon(Icons.settings_rounded, size: 17),
-                  label: const Text('Thành viên và cài đặt'),
+                  label: Text(context.l10n.hubMembersAndSettings),
                   onPressed: () =>
                       _openSettings(innerCtx, 2, space: AppSpace.family),
                 ),
@@ -491,8 +498,8 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const StatusPill(
-                            label: 'GIA PHẢ DÒNG HỌ',
+                          StatusPill(
+                            label: context.l10n.hubClanGenealogyLabel,
                             backgroundColor: Color(0x33FFFFFF),
                             textColor: Colors.white,
                             fontSize: HubFontSize.caption,
@@ -509,7 +516,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                           ),
                           const SizedBox(height: HubSpacing.xs),
                           Text(
-                            '${state.genealogy.members.length} người, nhiều thế hệ',
+                            context.l10n.hubGenealogySummary(state.genealogy.members.length),
                             style: TextStyle(
                               fontSize: HubFontSize.small,
                               color: Colors.white.withValues(alpha: 0.88),
@@ -525,7 +532,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                                 foregroundColor: AppTheme.primaryAmberDark,
                               ),
                               icon: const Icon(Icons.account_tree_rounded),
-                              label: const Text('Mở cây gia phả'),
+                              label: Text(context.l10n.hubOpenFamilyTree),
                               onPressed: () {
                                 HubHaptics.selection();
                                 state.setSpace(AppSpace.clan);
@@ -542,10 +549,10 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
         ],
       ),
       detailPane: effectivePersonId == null
-          ? const HubEmptyState(
+          ? HubEmptyState(
               icon: Icons.people_outline_rounded,
-              title: 'Chưa có thành viên',
-              subtitle: 'Thêm thành viên trong Cài đặt.',
+              title: context.l10n.hubNoMembers,
+              subtitle: context.l10n.hubNoMembersHint,
             )
           : MemberProfileBody(
               key: ValueKey<String>(effectivePersonId),
@@ -587,8 +594,8 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                       Text(
                         [
                           if (state.clanHeadDisplayName.isNotEmpty)
-                            'Trưởng họ: ${state.clanHeadDisplayName}',
-                          '${state.genealogy.members.length} hồ sơ',
+                            context.l10n.commonClanHeadLine(state.clanHeadDisplayName),
+                          context.l10n.hubProfileCount(state.genealogy.members.length),
                         ].join(' • '),
                         style: TextStyle(
                           fontSize: HubFontSize.caption,
@@ -600,7 +607,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                 ),
                 IconButton.filledTonal(
                   icon: const Icon(Icons.settings_rounded, size: 19),
-                  tooltip: 'Cài đặt Dòng họ',
+                  tooltip: context.l10n.hubClanSettings,
                   onPressed: () =>
                       _openSettings(context, 2, space: AppSpace.clan),
                 ),
@@ -609,7 +616,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                   const SizedBox(width: HubSpacing.xxs),
                   IconButton.filledTonal(
                     icon: const Icon(Icons.picture_as_pdf_rounded),
-                    tooltip: 'Xuất PDF gia phả & lịch giỗ',
+                    tooltip: context.l10n.hubExportPdf,
                     onPressed: () => openClanPdfExportPage(context, state),
                   ),
                 ],

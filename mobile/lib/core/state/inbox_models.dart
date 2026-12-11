@@ -1,3 +1,4 @@
+import '../l10n/app_locale.dart';
 import 'settings_models.dart';
 
 /// Priority tiers for Family Hub Notifications & Action Inbox.
@@ -422,15 +423,17 @@ enum RsvpStatus {
 }
 
 extension RsvpStatusX on RsvpStatus {
-  String get label {
-    switch (this) {
-      case RsvpStatus.going:
-        return 'Tham dự';
-      case RsvpStatus.maybe:
-        return 'Chưa chắc';
-      case RsvpStatus.declined:
-        return 'Bận / Gửi lễ';
-    }
+  /// Answer in the default language, for stored data and code with no
+  /// `context`. Screens use [labelIn] with `context.l10n`.
+  String get label => labelIn();
+
+  String labelIn([AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    return switch (this) {
+      RsvpStatus.going => t.rsvpGoing,
+      RsvpStatus.maybe => t.invitationMaybe,
+      RsvpStatus.declined => t.rsvpDeclined,
+    };
   }
 }
 
@@ -563,11 +566,16 @@ class RsvpSummary {
 enum InvitationKind { meal, meeting, other }
 
 extension InvitationKindX on InvitationKind {
-  String get label => switch (this) {
-        InvitationKind.meal => 'Ăn uống',
-        InvitationKind.meeting => 'Họp mặt',
-        InvitationKind.other => 'Đi chơi, việc khác',
-      };
+  String get label => labelIn();
+
+  String labelIn([AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    return switch (this) {
+      InvitationKind.meal => t.invitationKindMeal,
+      InvitationKind.meeting => t.invitationKindMeeting,
+      InvitationKind.other => t.invitationKindOther,
+    };
+  }
 }
 
 /// Best guess from the event name; the host can change it.

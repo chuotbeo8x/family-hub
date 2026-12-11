@@ -267,7 +267,7 @@ class IncomingSosAlertScreen extends StatelessWidget {
                         const Icon(Icons.call_rounded, size: 24),
                         const SizedBox(width: HubSpacing.xs),
                         Flexible(
-                          child: _singleLineLabel(l10n.sosCallTarget(calledPhone)),
+                          child: _singleLineLabel(l10n.commonCallPerson(calledPhone)),
                         ),
                       ],
                     ),

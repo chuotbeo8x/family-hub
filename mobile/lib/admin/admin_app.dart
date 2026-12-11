@@ -1134,7 +1134,7 @@ void Function(Map<String, dynamic>) _openUser(AdminOpen open) =>
 
 List<AdminColumn> _spaceColumns(AppLocalizations t) => [
       AdminColumn(t.adminName, flex: 4),
-      AdminColumn(t.adminKind, flex: 2, minWidth: 520),
+      AdminColumn(t.commonKind, flex: 2, minWidth: 520),
       AdminColumn(t.adminMemberCount, flex: 2),
       AdminColumn(t.adminPlan, flex: 3, minWidth: 640),
     ];

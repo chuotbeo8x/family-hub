@@ -863,8 +863,8 @@
   "@calendarReadPrayer": {
     "description": "Nút đọc văn khấn."
   },
-  "calendarInvitationLine": "Lời mời · {status}",
-  "@calendarInvitationLine": {
+  "commonInvitationLine": "Lời mời · {status}",
+  "@commonInvitationLine": {
     "description": "Nút mở lời mời kèm trạng thái.",
     "placeholders": {
       "status": {
@@ -1047,8 +1047,8 @@
   "@calendarEventInfo": {
     "description": "Tiêu đề nhóm thông tin sự kiện."
   },
-  "calendarEventName": "Tên sự kiện",
-  "@calendarEventName": {
+  "commonEventName": "Tên sự kiện",
+  "@commonEventName": {
     "description": "Nhãn ô tên sự kiện."
   },
   "calendarBelongsToSpace": "Thuộc không gian",
@@ -1294,8 +1294,8 @@
   "@sosIncomingCalledFirst": {
     "description": "Số người báo SOS đã gọi trước."
   },
-  "sosCallTarget": "Gọi {name}",
-  "@sosCallTarget": {
+  "commonCallPerson": "Gọi {name}",
+  "@commonCallPerson": {
     "description": "Nút gọi một người hoặc một số.",
     "placeholders": {
       "name": {
@@ -1643,8 +1643,8 @@
   "@seniorGenealogyTile": {
     "description": "Ô mở cây gia phả."
   },
-  "seniorMemberCount": "{count, plural, other{{count} thành viên}}",
-  "@seniorMemberCount": {
+  "commonMemberCount": "{count, plural, other{{count} thành viên}}",
+  "@commonMemberCount": {
     "description": "Số thành viên gia phả.",
     "placeholders": {
       "count": {
@@ -1936,8 +1936,8 @@
   "@financeBillDeleted": {
     "description": "Báo đã xoá hoá đơn."
   },
-  "financeYearN": "Năm {year}",
-  "@financeYearN": {
+  "commonYearN": "Năm {year}",
+  "@commonYearN": {
     "description": "Tiêu đề báo cáo năm.",
     "placeholders": {
       "year": {
@@ -3395,8 +3395,8 @@
   "@genealogyAddPerson": {
     "description": "Button that adds a relative"
   },
-  "genealogyEditProfile": "Sửa hồ sơ",
-  "@genealogyEditProfile": {
+  "commonEditProfile": "Sửa hồ sơ",
+  "@commonEditProfile": {
     "description": "Button that edits a person's profile"
   },
   "genealogyAddChildOf": "Thêm con của {name}",
@@ -4732,8 +4732,8 @@
   "@spaceFamilyName": {
     "description": "Field label"
   },
-  "spaceClanName": "Tên dòng họ",
-  "@spaceClanName": {
+  "commonClanName": "Tên dòng họ",
+  "@commonClanName": {
     "description": "Field label"
   },
   "spaceTypeNameToDelete": "Nhập chính xác tên \"{name}\" để xác nhận xoá vĩnh viễn.",
@@ -5748,8 +5748,8 @@
   "@settingsSignOutBeforeSample": {
     "description": "Message"
   },
-  "settingsGooglePhotoFailed": "Chưa tải được ảnh Google. Thử lại sau.",
-  "@settingsGooglePhotoFailed": {
+  "commonGooglePhotoFailed": "Chưa tải được ảnh Google. Thử lại sau.",
+  "@commonGooglePhotoFailed": {
     "description": "Snack bar"
   },
   "settingsPhotoSaveFailed": "Chưa lưu được ảnh. Thử lại sau.",
@@ -6150,8 +6150,8 @@
       }
     }
   },
-  "settingsBornOn": "Sinh {date}",
-  "@settingsBornOn": {
+  "commonBornOn": "Sinh {date}",
+  "@commonBornOn": {
     "description": "Profile summary part",
     "placeholders": {
       "date": {
@@ -6551,8 +6551,8 @@
   "@adminNotJoined": {
     "description": "Admin page: user has not joined a family or clan"
   },
-  "adminKind": "Loại",
-  "@adminKind": {
+  "commonKind": "Loại",
+  "@commonKind": {
     "description": "Admin page: table column, family or clan"
   },
   "adminMemberCount": "Số người",
@@ -7243,5 +7243,701 @@
   "adminFirebaseNotConnected": "Chưa kết nối được Firebase. Tải lại trang.",
   "@adminFirebaseNotConnected": {
     "description": "Admin site error when Firebase does not start"
+  },
+  "hubPersonalNotebook": "Sổ tay cá nhân riêng tư",
+  "@hubPersonalNotebook": {
+    "description": "Personal hub row title"
+  },
+  "hubPersonalNotebookCountsVault": "{expenses} giao dịch riêng • {docs} giấy tờ cá nhân",
+  "@hubPersonalNotebookCountsVault": {
+    "description": "Personal hub row subtitle",
+    "placeholders": {
+      "expenses": {
+        "type": "int"
+      },
+      "docs": {
+        "type": "int"
+      }
+    }
+  },
+  "hubPersonalNotebookCounts": "{expenses} giao dịch riêng",
+  "@hubPersonalNotebookCounts": {
+    "description": "Personal hub row subtitle",
+    "placeholders": {
+      "expenses": {
+        "type": "int"
+      }
+    }
+  },
+  "hubPersonalSpaceSettings": "Cài đặt không gian Cá nhân",
+  "@hubPersonalSpaceSettings": {
+    "description": "Personal hub row title"
+  },
+  "hubPersonalSpaceSettingsHint": "Tên, màu, các mục",
+  "@hubPersonalSpaceSettingsHint": {
+    "description": "Personal hub row subtitle"
+  },
+  "hubAppSettings": "Cài đặt Ứng dụng & Sao lưu",
+  "@hubAppSettings": {
+    "description": "Personal hub row title"
+  },
+  "hubAppSettingsHint": "Giao diện, cỡ chữ, mã PIN, sao lưu",
+  "@hubAppSettingsHint": {
+    "description": "Personal hub row subtitle"
+  },
+  "hubSeniorMode": "Chế độ người cao tuổi",
+  "@hubSeniorMode": {
+    "description": "Personal hub row title"
+  },
+  "hubSeniorModeHintCall": "Chữ lớn, nút gọi nhanh và SOS",
+  "@hubSeniorModeHintCall": {
+    "description": "Senior mode subtitle on phones that can call"
+  },
+  "hubSeniorModeHint": "Chữ lớn, Thẻ khẩn cấp và liên hệ",
+  "@hubSeniorModeHint": {
+    "description": "Senior mode subtitle"
+  },
+  "hubInviteMember": "Mời {name}",
+  "@hubInviteMember": {
+    "description": "Tooltip",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hubMembersAndSettings": "Thành viên và cài đặt",
+  "@hubMembersAndSettings": {
+    "description": "Button on the family hub"
+  },
+  "hubClanGenealogyLabel": "GIA PHẢ DÒNG HỌ",
+  "@hubClanGenealogyLabel": {
+    "description": "Section label, upper case"
+  },
+  "hubGenealogySummary": "{count, plural, other{{count} người, nhiều thế hệ}}",
+  "@hubGenealogySummary": {
+    "description": "Family tree card subtitle",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hubOpenFamilyTree": "Mở cây gia phả",
+  "@hubOpenFamilyTree": {
+    "description": "Button"
+  },
+  "hubNoMembers": "Chưa có thành viên",
+  "@hubNoMembers": {
+    "description": "Empty state title"
+  },
+  "hubNoMembersHint": "Thêm thành viên trong Cài đặt.",
+  "@hubNoMembersHint": {
+    "description": "Empty state subtitle"
+  },
+  "commonClanHeadLine": "Trưởng họ: {name}",
+  "@commonClanHeadLine": {
+    "description": "Clan hub summary",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hubProfileCount": "{count, plural, other{{count} hồ sơ}}",
+  "@hubProfileCount": {
+    "description": "Clan hub summary",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hubClanSettings": "Cài đặt Dòng họ",
+  "@hubClanSettings": {
+    "description": "Tooltip"
+  },
+  "hubExportPdf": "Xuất PDF gia phả & lịch giỗ",
+  "@hubExportPdf": {
+    "description": "Tooltip"
+  },
+  "clanStartNotInClan": "Bạn chưa vào dòng họ nào.",
+  "@clanStartNotInClan": {
+    "description": "Clan start panel"
+  },
+  "clanStartJoin": "Vào dòng họ đã có",
+  "@clanStartJoin": {
+    "description": "Clan start option"
+  },
+  "clanStartJoinHint": "Nhập mã mời hoặc quét QR người trong họ gửi.",
+  "@clanStartJoinHint": {
+    "description": "Clan start option subtitle"
+  },
+  "clanStartCreateNew": "Tạo dòng họ mới",
+  "@clanStartCreateNew": {
+    "description": "Clan start option"
+  },
+  "clanStartCreateNewHint": "Cho người đầu tiên dựng gia phả họ mình.",
+  "@clanStartCreateNewHint": {
+    "description": "Clan start option subtitle"
+  },
+  "clanCreateTitle": "Tạo dòng họ",
+  "@clanCreateTitle": {
+    "description": "Create clan form title"
+  },
+  "clanCreateSave": "Tạo",
+  "@clanCreateSave": {
+    "description": "Create clan form save button"
+  },
+  "clanCreateNameMissing": "Nhập tên dòng họ.",
+  "@clanCreateNameMissing": {
+    "description": "Create clan form error"
+  },
+  "clanCreateTemple": "Nhà thờ họ / nơi thờ",
+  "@clanCreateTemple": {
+    "description": "Create clan form field"
+  },
+  "clanCreateSideLabel": "Với bạn, đây là",
+  "@clanCreateSideLabel": {
+    "description": "Create clan form: paternal or maternal side"
+  },
+  "clanCreateAdminNote": "Bạn là người quản trị dòng họ trên app. Chức danh Trưởng họ, Trưởng chi gắn cho đúng người trong họ sau.",
+  "@clanCreateAdminNote": {
+    "description": "Create clan form note"
+  },
+  "memberProfileSelfTitle": "Hồ sơ của bạn",
+  "@memberProfileSelfTitle": {
+    "description": "Member profile app bar title for the user"
+  },
+  "memberProfileAge": "{age, plural, other{{age} tuổi}}",
+  "@memberProfileAge": {
+    "description": "Age on member profile",
+    "placeholders": {
+      "age": {
+        "type": "int"
+      }
+    }
+  },
+  "memberProfileMessage": "Nhắn",
+  "@memberProfileMessage": {
+    "description": "Member profile action"
+  },
+  "memberProfileInfo": "Thông tin",
+  "@memberProfileInfo": {
+    "description": "Member profile section"
+  },
+  "memberProfilePhone": "Điện thoại",
+  "@memberProfilePhone": {
+    "description": "Member profile row label"
+  },
+  "memberProfileBirthdayToday": "Sinh nhật hôm nay",
+  "@memberProfileBirthdayToday": {
+    "description": "Member profile row label"
+  },
+  "memberProfileBirthdayIn": "{days, plural, other{Sinh nhật sau {days} ngày nữa}}",
+  "@memberProfileBirthdayIn": {
+    "description": "Member profile row label",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "memberProfileLivesIn": "Nơi ở",
+  "@memberProfileLivesIn": {
+    "description": "Member profile row label"
+  },
+  "memberProfileGenerationNumber": "Đời thứ {generation}",
+  "@memberProfileGenerationNumber": {
+    "description": "Member profile row: generation on the family tree",
+    "placeholders": {
+      "generation": {
+        "type": "int"
+      }
+    }
+  },
+  "memberProfileHealth": "Sức khoẻ",
+  "@memberProfileHealth": {
+    "description": "Member profile section"
+  },
+  "memberProfileVaccineDone": "Đã tiêm · {date}",
+  "@memberProfileVaccineDone": {
+    "description": "Vaccine row subtitle",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "memberProfileVaccinePlanned": "Dự kiến {date}",
+  "@memberProfileVaccinePlanned": {
+    "description": "Vaccine row subtitle",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "memberProfileTasks": "Việc đang làm",
+  "@memberProfileTasks": {
+    "description": "Member profile section"
+  },
+  "memberProfileStudy": "Học tập",
+  "@memberProfileStudy": {
+    "description": "Member profile section"
+  },
+  "clanPdfSaved": "Đã lưu file PDF.",
+  "@clanPdfSaved": {
+    "description": "Clan PDF export snackbar"
+  },
+  "clanPdfFailed": "Chưa xuất được file PDF. Bạn thử lại nhé.",
+  "@clanPdfFailed": {
+    "description": "Clan PDF export error"
+  },
+  "clanPdfTitle": "Xuất PDF dòng họ",
+  "@clanPdfTitle": {
+    "description": "Clan PDF export page title"
+  },
+  "clanPdfChooseKind": "Chọn loại tài liệu cần xuất",
+  "@clanPdfChooseKind": {
+    "description": "Clan PDF export section"
+  },
+  "clanPdfBook": "Sách gia phả",
+  "@clanPdfBook": {
+    "description": "Clan PDF export option"
+  },
+  "clanPdfBookHint": "{count, plural, other{{count} hồ sơ các đời & lời tựa}}",
+  "@clanPdfBookHint": {
+    "description": "Clan PDF export option subtitle",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clanPdfCalendar": "Lịch giỗ chạp",
+  "@clanPdfCalendar": {
+    "description": "Clan PDF export option"
+  },
+  "clanPdfCalendarHint": "{count, plural, other{{count} ngày giỗ}}",
+  "@clanPdfCalendarHint": {
+    "description": "Clan PDF export option subtitle",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clanPdfBookContents": "Nội dung Sách Gia Phả",
+  "@clanPdfBookContents": {
+    "description": "Clan PDF export section"
+  },
+  "clanPdfHometown": "Quê quán: {place}",
+  "@clanPdfHometown": {
+    "description": "Clan PDF export line",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "clanPdfIncludeHeritage": "Kèm bài viết Nếp nhà",
+  "@clanPdfIncludeHeritage": {
+    "description": "Clan PDF export switch"
+  },
+  "clanPdfPreviewPeople": "{count, plural, other{Xem trước ({count} người)}}",
+  "@clanPdfPreviewPeople": {
+    "description": "Clan PDF export section",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clanPdfChooseYear": "Chọn năm quy đổi Dương lịch",
+  "@clanPdfChooseYear": {
+    "description": "Clan PDF export section"
+  },
+  "clanPdfSortedBySolar": "Xếp theo ngày dương lịch năm {year}.",
+  "@clanPdfSortedBySolar": {
+    "description": "Clan PDF export note",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "clanPdfPreviewDays": "{count, plural, other{Xem trước ({count} ngày)}}",
+  "@clanPdfPreviewDays": {
+    "description": "Clan PDF export section",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clanPdfNoAnniversaries": "Chưa có ngày giỗ nào trong gia phả.",
+  "@clanPdfNoAnniversaries": {
+    "description": "Clan PDF export empty state"
+  },
+  "clanPdfAnniversaryTitle": "Giỗ {relation} — {name}",
+  "@clanPdfAnniversaryTitle": {
+    "description": "Clan PDF export preview row",
+    "placeholders": {
+      "relation": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clanPdfLunarSolarLine": "Âm lịch: {lunar}  •  Dương lịch: {weekday}, {solar}",
+  "@clanPdfLunarSolarLine": {
+    "description": "Clan PDF export preview row",
+    "placeholders": {
+      "lunar": {
+        "type": "String"
+      },
+      "weekday": {
+        "type": "String"
+      },
+      "solar": {
+        "type": "String"
+      }
+    }
+  },
+  "clanPdfShareBook": "In / gửi sách gia phả",
+  "@clanPdfShareBook": {
+    "description": "Clan PDF export button"
+  },
+  "clanPdfShareCalendar": "In / gửi lịch giỗ {year}",
+  "@clanPdfShareCalendar": {
+    "description": "Clan PDF export button",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "invitationLocked": "Đã chốt số",
+  "@invitationLocked": {
+    "description": "Event invitation screen"
+  },
+  "invitationAnsweredCount": "{answered}/{total} đã trả lời",
+  "@invitationAnsweredCount": {
+    "description": "Event invitation screen",
+    "placeholders": {
+      "answered": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "invitationYourStatus": "Bạn: {status}",
+  "@invitationYourStatus": {
+    "description": "Event invitation screen",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationExpired": "Đã hết hạn trả lời",
+  "@invitationExpired": {
+    "description": "Event invitation screen"
+  },
+  "invitationNotAnswered": "Chưa trả lời",
+  "@invitationNotAnswered": {
+    "description": "Event invitation screen"
+  },
+  "invitationAnswerBy": "Trả lời trước {date}",
+  "@invitationAnswerBy": {
+    "description": "Event invitation screen",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationTitle": "Lời mời",
+  "@invitationTitle": {
+    "description": "Event invitation screen"
+  },
+  "invitationCancelledTitle": "Lời mời đã huỷ",
+  "@invitationCancelledTitle": {
+    "description": "Event invitation screen"
+  },
+  "invitationCancelledHint": "Người mời đã huỷ lời mời này.",
+  "@invitationCancelledHint": {
+    "description": "Event invitation screen"
+  },
+  "invitationYouAreHost": "Bạn là người mời",
+  "@invitationYouAreHost": {
+    "description": "Event invitation screen"
+  },
+  "invitationHostLine": "Người mời: {name}",
+  "@invitationHostLine": {
+    "description": "Event invitation screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationSeatsPerTable": "{count, plural, other{{count} người/mâm}}",
+  "@invitationSeatsPerTable": {
+    "description": "Event invitation screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "invitationPeopleGoing": "Người đi",
+  "@invitationPeopleGoing": {
+    "description": "Event invitation screen"
+  },
+  "invitationAdultsChildren": "Lớn / Nhỏ",
+  "@invitationAdultsChildren": {
+    "description": "Event invitation screen"
+  },
+  "invitationTables": "Mâm",
+  "@invitationTables": {
+    "description": "Event invitation screen"
+  },
+  "invitationGoing": "Đi",
+  "@invitationGoing": {
+    "description": "Event invitation screen"
+  },
+  "invitationMaybe": "Chưa chắc",
+  "@invitationMaybe": {
+    "description": "Event invitation screen"
+  },
+  "invitationDeclined": "Không đi",
+  "@invitationDeclined": {
+    "description": "Event invitation screen"
+  },
+  "invitationHeadcount": "{adults} lớn, {children} nhỏ",
+  "@invitationHeadcount": {
+    "description": "Event invitation screen",
+    "placeholders": {
+      "adults": {
+        "type": "int"
+      },
+      "children": {
+        "type": "int"
+      }
+    }
+  },
+  "invitationNotAnsweredCount": "Chưa trả lời ({count})",
+  "@invitationNotAnsweredCount": {
+    "description": "Event invitation screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "invitationThread": "Hỏi đáp trong chuỗi tin",
+  "@invitationThread": {
+    "description": "Event invitation screen"
+  },
+  "invitationReopen": "Mở lại để sửa số",
+  "@invitationReopen": {
+    "description": "Event invitation screen"
+  },
+  "invitationLock": "Chốt số",
+  "@invitationLock": {
+    "description": "Event invitation screen"
+  },
+  "invitationShareKitchen": "Gửi số cho bếp / nhà hàng",
+  "@invitationShareKitchen": {
+    "description": "Event invitation screen"
+  },
+  "invitationShareList": "Gửi danh sách số người",
+  "@invitationShareList": {
+    "description": "Event invitation screen"
+  },
+  "invitationEdit": "Sửa lời mời",
+  "@invitationEdit": {
+    "description": "Event invitation screen"
+  },
+  "invitationCancel": "Huỷ lời mời",
+  "@invitationCancel": {
+    "description": "Event invitation screen"
+  },
+  "invitationCancelConfirm": "Huỷ lời mời?",
+  "@invitationCancelConfirm": {
+    "description": "Event invitation screen"
+  },
+  "invitationCancelMessage": "Một tin báo huỷ sẽ gửi vào cuộc trò chuyện. Mọi người không trả lời được nữa.",
+  "@invitationCancelMessage": {
+    "description": "Event invitation screen"
+  },
+  "invitationHouseholdStatus": "Nhà bạn: {status}",
+  "@invitationHouseholdStatus": {
+    "description": "Event invitation screen",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationLockedByHost": "Người mời đã chốt số.",
+  "@invitationLockedByHost": {
+    "description": "Event invitation screen"
+  },
+  "invitationExpiredContact": "Đã hết hạn trả lời. Liên hệ người mời nếu cần.",
+  "@invitationExpiredContact": {
+    "description": "Event invitation screen"
+  },
+  "invitationRemind": "Nhắc {name}",
+  "@invitationRemind": {
+    "description": "Event invitation screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationReminded": "Đã nhắn nhắc {name}.",
+  "@invitationReminded": {
+    "description": "Event invitation screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationHousehold": "Nhà bạn",
+  "@invitationHousehold": {
+    "description": "Event invitation screen"
+  },
+  "invitationAdults": "Người lớn",
+  "@invitationAdults": {
+    "description": "Event invitation screen"
+  },
+  "invitationChildren": "Trẻ em",
+  "@invitationChildren": {
+    "description": "Event invitation screen"
+  },
+  "invitationNote": "Lời nhắn",
+  "@invitationNote": {
+    "description": "Event invitation screen"
+  },
+  "invitationSendAnswer": "Gửi trả lời",
+  "@invitationSendAnswer": {
+    "description": "Event invitation screen"
+  },
+  "invitationAnswerSent": "Đã gửi trả lời.",
+  "@invitationAnswerSent": {
+    "description": "Event invitation screen"
+  },
+  "invitationDecrease": "Bớt {label}",
+  "@invitationDecrease": {
+    "description": "Event invitation screen",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationIncrease": "Thêm {label}",
+  "@invitationIncrease": {
+    "description": "Event invitation screen",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationInvitePeople": "Mời mọi người",
+  "@invitationInvitePeople": {
+    "description": "Event invitation screen"
+  },
+  "invitationSend": "Gửi lời mời",
+  "@invitationSend": {
+    "description": "Event invitation screen"
+  },
+  "invitationPickSomeone": "Chọn ít nhất một người.",
+  "@invitationPickSomeone": {
+    "description": "Event invitation screen"
+  },
+  "invitationDeadline": "Hạn trả lời",
+  "@invitationDeadline": {
+    "description": "Event invitation screen"
+  },
+  "invitationSeatsLabel": "Số người một mâm",
+  "@invitationSeatsLabel": {
+    "description": "Event invitation screen"
+  },
+  "invitationWhoCount": "Mời ai ({selected}/{total})",
+  "@invitationWhoCount": {
+    "description": "Event invitation screen",
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "invitationStart": "Mời dự",
+  "@invitationStart": {
+    "description": "Event invitation screen"
+  },
+  "invitationNextPickPeople": "Tiếp: chọn người mời",
+  "@invitationNextPickPeople": {
+    "description": "Event invitation screen"
+  },
+  "invitationEnterEventName": "Nhập tên sự kiện.",
+  "@invitationEnterEventName": {
+    "description": "Event invitation screen"
+  },
+  "invitationEventSection": "Sự kiện",
+  "@invitationEventSection": {
+    "description": "Event invitation screen"
+  },
+  "invitationDateLine": "Ngày: {date}",
+  "@invitationDateLine": {
+    "description": "Event invitation screen",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationAddedToCalendar": "Sự kiện được thêm vào Lịch ({space}).",
+  "@invitationAddedToCalendar": {
+    "description": "Event invitation screen",
+    "placeholders": {
+      "space": {
+        "type": "String"
+      }
+    }
+  },
+  "rsvpGoing": "Tham dự",
+  "@rsvpGoing": {
+    "description": "Invitation answer label"
+  },
+  "rsvpDeclined": "Bận / Gửi lễ",
+  "@rsvpDeclined": {
+    "description": "Invitation answer label"
+  },
+  "invitationKindMeal": "Ăn uống",
+  "@invitationKindMeal": {
+    "description": "Invitation kind"
+  },
+  "invitationKindMeeting": "Họp mặt",
+  "@invitationKindMeeting": {
+    "description": "Invitation kind"
+  },
+  "invitationKindOther": "Đi chơi, việc khác",
+  "@invitationKindOther": {
+    "description": "Invitation kind"
   }
 }

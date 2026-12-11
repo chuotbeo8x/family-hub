@@ -6,6 +6,7 @@ import '../../../core/widgets/usage_limit_sheet.dart';
 import '../../../core/cloud/usage_limits.dart';
 import '../../../core/auth/auth_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -27,6 +28,7 @@ class ClanStartPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final accent = AppSpace.clan.defaultColor;
+    final l10n = context.l10n;
     return SoftSurfaceCard(
       padding: const EdgeInsets.all(HubSpacing.md),
       child: Column(
@@ -41,9 +43,9 @@ class ClanStartPanel extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Dòng họ', style: HubText.heading(context)),
+                    Text(l10n.commonClan, style: HubText.heading(context)),
                     Text(
-                      'Bạn chưa vào dòng họ nào.',
+                      l10n.clanStartNotInClan,
                       style: HubText.bodySmall(context)
                           .copyWith(color: AppTheme.muted(context)),
                     ),
@@ -55,8 +57,8 @@ class ClanStartPanel extends StatelessWidget {
           HubGap.md,
           _Option(
             icon: Icons.qr_code_scanner_rounded,
-            title: 'Vào dòng họ đã có',
-            subtitle: 'Nhập mã mời hoặc quét QR người trong họ gửi.',
+            title: l10n.clanStartJoin,
+            subtitle: l10n.clanStartJoinHint,
             onTap: () {
               if (state.isExploreMode) {
                 exitExploreFromUi(context, state);
@@ -68,8 +70,8 @@ class ClanStartPanel extends StatelessWidget {
           HubGap.xs,
           _Option(
             icon: Icons.add_circle_outline_rounded,
-            title: 'Tạo dòng họ mới',
-            subtitle: 'Cho người đầu tiên dựng gia phả họ mình.',
+            title: l10n.clanStartCreateNew,
+            subtitle: l10n.clanStartCreateNewHint,
             onTap: () {
               if (state.isExploreMode) {
                 exitExploreFromUi(context, state);
@@ -176,12 +178,12 @@ Future<void> showCreateClanForm(
   String side = '';
   await openFullScreenForm(
     context: context,
-    title: 'Tạo dòng họ',
-    saveLabel: 'Tạo',
+    title: context.l10n.clanCreateTitle,
+    saveLabel: context.l10n.clanCreateSave,
     accentColor: AppSpace.clan.defaultColor,
     onSave: (pageCtx, setFormState) async {
       if (nameCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Nhập tên dòng họ.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.clanCreateNameMissing);
         return false;
       }
       // Sắp lập họ trên máy chủ: tài khoản đã tạo đủ số họ thì báo trước.
@@ -231,27 +233,30 @@ Future<void> showCreateClanForm(
     },
     builder: (pageCtx, setFormState) => [
       HubFormSection(
-        title: 'Dòng họ',
+        title: pageCtx.l10n.commonClan,
         children: [
           TextField(
             controller: nameCtrl,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Tên dòng họ'),
+            decoration: InputDecoration(labelText: pageCtx.l10n.commonClanName),
           ),
           HubGap.sm,
           TextField(
             controller: placeCtrl,
             textCapitalization: TextCapitalization.sentences,
             decoration:
-                const InputDecoration(labelText: 'Nhà thờ họ / nơi thờ'),
+                InputDecoration(labelText: pageCtx.l10n.clanCreateTemple),
           ),
           HubGap.sm,
           HubChoiceChips<String>(
-            label: 'Với bạn, đây là',
+            label: pageCtx.l10n.clanCreateSideLabel,
             value: side,
             options: [
               for (final s in clanSideKeys)
-                HubSelectOption(value: s, label: clanSideLabel(s)),
+                HubSelectOption(
+                  value: s,
+                  label: clanSideLabel(s, pageCtx.l10n),
+                ),
             ],
             onChanged: (v) => setFormState(() => side = v),
           ),
@@ -259,8 +264,7 @@ Future<void> showCreateClanForm(
       ),
       HubGap.sm,
       Text(
-        'Bạn là người quản trị dòng họ trên app. Chức danh Trưởng họ, '
-        'Trưởng chi gắn cho đúng người trong họ sau.',
+        pageCtx.l10n.clanCreateAdminNote,
         style: HubText.caption(pageCtx),
       ),
     ],

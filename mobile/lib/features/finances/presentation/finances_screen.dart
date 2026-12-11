@@ -577,7 +577,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       context,
       icon: Icons.bar_chart_rounded,
       accent: AppTheme.primaryEmerald,
-      title: context.l10n.financeYearN(year),
+      title: context.l10n.commonYearN(year),
       subtitle: context.l10n.financeYearSummary(money(r.income), money(r.spent), money(r.income - r.spent)),
       lines: [
         for (var m = 0; m < 12; m++)

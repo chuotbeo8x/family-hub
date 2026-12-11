@@ -1267,7 +1267,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         if (profile.phone.trim().isNotEmpty) profile.phone.trim(),
                       ].join(' • ');
                       final line2 = [
-                        if (profile.birthDate.trim().isNotEmpty) context.l10n.settingsBornOn(profile.birthDate.trim()),
+                        if (profile.birthDate.trim().isNotEmpty) context.l10n.commonBornOn(profile.birthDate.trim()),
                         if (profile.bloodType.trim().isNotEmpty) context.l10n.settingsBloodTypeLine(profile.bloodType.trim()),
                       ].join(' • ');
                       return Column(
@@ -1289,7 +1289,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               IconButton.filledTonal(
                 icon: const Icon(Icons.edit_rounded, size: 18),
-                tooltip: context.l10n.genealogyEditProfile,
+                tooltip: context.l10n.commonEditProfile,
                 onPressed: () => _showEditProfileDialog(context, state),
               ),
             ],
@@ -2551,7 +2551,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       bytes = url == null ? null : await RemoteImageFetcher.fetch(url);
       if (bytes == null) {
         if (pageCtx.mounted) {
-          showHubSnackBar(pageCtx, context.l10n.settingsGooglePhotoFailed);
+          showHubSnackBar(pageCtx, context.l10n.commonGooglePhotoFailed);
         }
         return;
       }

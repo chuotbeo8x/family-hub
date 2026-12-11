@@ -283,7 +283,7 @@ class _SosScreenState extends State<SosScreen> {
           for (final c in contacts)
             _bigButton(
               icon: Icons.call_rounded,
-              label: context.l10n.sosCallTarget(c.name.split(' (').first),
+              label: context.l10n.commonCallPerson(c.name.split(' (').first),
               onTap: () => _call(c.name, c.phone),
             ),
           _bigButton(
