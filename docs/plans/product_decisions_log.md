@@ -460,7 +460,8 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - Mặc định người mất tháng nhuận giỗ ở tháng chính.
   - Mỗi nhà, mỗi họ chọn: tháng chính hay tháng nhuận khi năm đó có; cúng đúng ngày, trước một ngày hay cả hai.
   - Ngày 30 tháng thiếu giữ cách lùi về 29, ghi rõ trên thẻ giỗ.
+  - Người dùng nhắc (11/12/2026): giỗ làm đúng ngày hoặc trước, không ai làm sau ngày giỗ. Mọi cách tính và lựa chọn phải theo quy tắc này.
 - **Phương án đã loại:**
   - Chỉ sửa tháng nhuận, không thêm cài đặt: không giúp các nhà cúng tiên thường.
-  - Ngày 30 tháng thiếu thành mùng 1 tháng sau: không tìm thấy nguồn nào nói có nhà làm vậy.
+  - Ngày 30 tháng thiếu thành mùng 1 tháng sau: giỗ không làm sau ngày mất.
 - **Đặc tả:** `docs/features/lich-gio-theo-nep-nha.md`.

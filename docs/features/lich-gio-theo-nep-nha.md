@@ -26,7 +26,7 @@ Người lo việc giỗ trong nhà hoặc trong họ muốn cài một lần c�
 - Đổi riêng cho từng người khác lệ chung.
 - Dời lần giỗ của một năm sang ngày khác (ví dụ cuối tuần) và báo người được mời.
 - Tính giỗ đầu, giỗ hết.
-- Lựa chọn ngày 30 tháng thiếu thành mùng 1 tháng sau (chưa thấy nguồn nào nói có nhà làm vậy).
+- Lựa chọn ngày 30 tháng thiếu thành mùng 1 tháng sau: sẽ không làm, vì giỗ không làm sau ngày mất.
 - Gợi ý nếp theo vùng miền.
 
 ## 3. Cách dùng từng bước
@@ -59,6 +59,12 @@ Người lo việc giỗ trong nhà hoặc trong họ muốn cài một lần c�
 
 ## 5. Quy tắc
 
+- **Giỗ làm đúng ngày hoặc sớm hơn, không bao giờ sau ngày mất.** Mọi cách tính và mọi lựa chọn đều theo quy tắc này:
+  - Ngày 30 mà tháng thiếu thì lùi về 29, không trôi sang mùng 1 tháng sau.
+  - Người mất tháng thường không bao giờ bị đẩy sang tháng nhuận cùng số (tháng nhuận đến sau tháng thường).
+  - Người mất tháng nhuận: tháng chính đến trước tháng nhuận, nên chọn tháng chính là sớm hơn; chọn tháng nhuận là đúng tháng mất.
+  - "Trước một ngày" và "Cả hai ngày" chỉ thêm ngày sớm hơn; không có lựa chọn dời sau.
+  - Có kiểm tự động quét mọi tháng âm từ 1950 đến 2100 ở cả app và máy chủ để giữ quy tắc này.
 - Chỉ quản trị viên của nhà hoặc họ đổi được nếp giỗ; ở họ thì thêm Ban lễ nghi.
 - Mỗi người trong gia phả theo nếp của nhà hoặc họ chứa người đó.
 - Nếp chỉ đổi ngày nhắc và ngày hiện trên lịch; ngày mất ghi trong gia phả giữ nguyên.
@@ -99,6 +105,7 @@ Mọi chữ để trong tệp ngôn ngữ (tiếng Việt và tiếng Anh).
 - [ ] Người không phải quản trị không đổi được nếp.
 - [ ] Bản in gia phả ghi ngày giỗ theo nếp đã chọn.
 - [ ] Kiểm tự động: các trường hợp trên chạy giống nhau ở app và máy chủ (thêm vào bộ ca kiểm chung).
+- [ ] Kiểm tự động quét 1950–2100 vẫn qua với mọi lựa chọn nếp nhà: không ngày giỗ nào rơi sau ngày mất.
 
 ## 9. Công sức ước tính
 
