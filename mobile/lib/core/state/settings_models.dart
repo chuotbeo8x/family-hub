@@ -9,15 +9,17 @@ enum AppSpace {
 }
 
 extension AppSpaceX on AppSpace {
-  String get shortLabel {
-    switch (this) {
-      case AppSpace.personal:
-        return 'Cá nhân';
-      case AppSpace.family:
-        return 'Gia đình';
-      case AppSpace.clan:
-        return 'Dòng họ';
-    }
+  /// Space name in the default language, for stored data and code with no
+  /// `context`. Screens use [labelIn] with `context.l10n`.
+  String get shortLabel => labelIn();
+
+  String labelIn([AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    return switch (this) {
+      AppSpace.personal => t.commonPersonal,
+      AppSpace.family => t.commonFamily,
+      AppSpace.clan => t.commonClan,
+    };
   }
 
   IconData get icon {
@@ -1544,17 +1546,30 @@ class UnifiedCalendarItem {
   });
 }
 
-/// Labels for [SpaceSettings.clanSide] (DEC-005).
-const clanSideLabels = <String, String>{
-  'noi': 'Bên Nội',
-  'ngoai': 'Bên Ngoại',
-  'thongGia': 'Nhà thông gia',
-  'khac': 'Khác',
-};
+/// Values of [SpaceSettings.clanSide] (DEC-005), in display order.
+const clanSideKeys = <String>['noi', 'ngoai', 'thongGia', 'khac'];
 
-/// Labels for [SpaceSettings.anniversaryScope] (DEC-005).
-const anniversaryScopeLabels = <int, String>{
-  1: 'Nhánh trực hệ và Giỗ Tổ',
-  2: 'Cả chi của mình',
-  3: 'Cả dòng họ',
-};
+/// Name of a [SpaceSettings.clanSide] value; empty for an unknown value.
+String clanSideLabel(String? side, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (side) {
+    'noi' => t.commonPaternalSide,
+    'ngoai' => t.commonMaternalSide,
+    'thongGia' => t.commonInLawFamily,
+    'khac' => t.commonOther,
+    _ => '',
+  };
+}
+
+/// Values of [SpaceSettings.anniversaryScope] (DEC-005), in display order.
+const anniversaryScopes = <int>[1, 2, 3];
+
+/// Name of a [SpaceSettings.anniversaryScope] value.
+String anniversaryScopeLabel(int scope, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (scope) {
+    1 => t.settingsScopeDirectLine,
+    2 => t.settingsScopeMyBranch,
+    _ => t.settingsScopeWholeClan,
+  };
+}

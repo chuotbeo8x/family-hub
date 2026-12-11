@@ -12,6 +12,7 @@ import '../../../core/media/media_pick_helper.dart';
 import '../../../core/media/remote_image_fetcher.dart';
 import '../../../core/widgets/app_pin_lock_message.dart';
 import '../../../core/widgets/avatar_source_sheet.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../dev/presentation/design_gallery_screen.dart';
 import '../../../core/services/native_actions_service.dart';
@@ -117,10 +118,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (!granted && context.mounted && isMobileNative) {
         showHubSnackBar(
           context,
-          'Hệ điều hành đang tắt thông báo của Gia Ký. Mở Cài đặt để bật lại.',
+          context.l10n.settingsNotifBlockedByOs,
           icon: Icons.notifications_off_rounded,
           actionLabel: isAndroidNative || SosService.debugTrackOpenSettings
-              ? 'Mở cài đặt'
+              ? context.l10n.commonOpenSettings
               : null,
           onAction: isAndroidNative || SosService.debugTrackOpenSettings
               ? () => SosService.openAppSettings()
@@ -165,9 +166,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         child: Row(
           children: [
-            _tierTab(0, 'Ứng dụng', Icons.tune_rounded),
-            _tierTab(1, 'Cá nhân', Icons.person_outline_rounded),
-            _tierTab(2, 'Không gian', Icons.workspaces_rounded),
+            _tierTab(0, context.l10n.settingsTabApp, Icons.tune_rounded),
+            _tierTab(1, context.l10n.commonPersonal, Icons.person_outline_rounded),
+            _tierTab(2, context.l10n.settingsTabSpaces, Icons.workspaces_rounded),
           ],
         ),
       );
@@ -194,7 +195,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       onEscape: () => Navigator.of(context).maybePop(),
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Cài đặt'),
+          title: Text(context.l10n.settingsTitle),
           bottom: appBarBottom,
         ),
         body: usesSplit
@@ -263,11 +264,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(HubSpacing.sm),
           children: [
-            _wideNavItem(0, 'Ứng dụng', Icons.tune_rounded, dark),
+            _wideNavItem(0, context.l10n.settingsTabApp, Icons.tune_rounded, dark),
             const SizedBox(height: HubSpacing.xxs),
-            _wideNavItem(1, 'Cá nhân', Icons.person_outline_rounded, dark),
+            _wideNavItem(1, context.l10n.commonPersonal, Icons.person_outline_rounded, dark),
             const SizedBox(height: HubSpacing.xxs),
-            _wideNavItem(2, 'Không gian', Icons.workspaces_rounded, dark),
+            _wideNavItem(2, context.l10n.settingsTabSpaces, Icons.workspaces_rounded, dark),
             for (final sp in AppSpace.values)
               _wideSpaceSubItem(context, state, sp, dark),
           ],
@@ -375,7 +376,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      'Không gian ${sp.shortLabel}',
+                      context.l10n.settingsSpaceNamed(sp.labelIn(context.l10n)),
                       maxLines: 1,
                       softWrap: false,
                       style: TextStyle(
@@ -468,7 +469,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ListView(
       padding: hubPagePadding(context, top: 8, bottom: 32),
       children: [
-        const SectionHeader(title: 'Hiển thị & Trợ năng'),
+        SectionHeader(title: context.l10n.settingsDisplaySection),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
           padding: const EdgeInsets.all(HubSpacing.md),
@@ -476,7 +477,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Giao diện màn hình',
+                context.l10n.settingsAppearance,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: HubFontSize.small,
@@ -485,10 +486,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: HubSpacing.xs),
               HubSegmentedBar<AppThemePreference>(
-                items: const [
-                  (value: AppThemePreference.light, label: 'Sáng', icon: Icons.light_mode_rounded),
-                  (value: AppThemePreference.dark, label: 'Tối', icon: Icons.dark_mode_rounded),
-                  (value: AppThemePreference.system, label: 'Tự động', icon: Icons.brightness_auto_rounded),
+                items: [
+                  (value: AppThemePreference.light, label: context.l10n.settingsThemeLight, icon: Icons.light_mode_rounded),
+                  (value: AppThemePreference.dark, label: context.l10n.settingsThemeDark, icon: Icons.dark_mode_rounded),
+                  (value: AppThemePreference.system, label: context.l10n.settingsThemeSystem, icon: Icons.brightness_auto_rounded),
                 ],
                 value: cfg.themePreference,
                 onChanged: (v) => state.updateAppSettings(
@@ -497,7 +498,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: HubSpacing.md),
               Text(
-                'Cỡ chữ hiển thị',
+                context.l10n.settingsTextSize,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: HubFontSize.small,
@@ -506,10 +507,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: HubSpacing.xs),
               HubSegmentedBar<double>(
-                items: const [
-                  (value: 0.92, label: 'Gọn', icon: null),
-                  (value: 1.0, label: 'Vừa', icon: null),
-                  (value: 1.12, label: 'Lớn', icon: null),
+                items: [
+                  (value: 0.92, label: context.l10n.settingsTextSmall, icon: null),
+                  (value: 1.0, label: context.l10n.settingsTextMedium, icon: null),
+                  (value: 1.12, label: context.l10n.settingsTextLarge, icon: null),
                 ],
                 value: cfg.textScale,
                 onChanged: (v) =>
@@ -518,8 +519,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const Divider(height: 24),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  'Giao diện tự động theo mùa lễ',
+                title: Text(
+                  context.l10n.settingsAutoSeasonal,
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 value: cfg.autoSeasonalTheme,
@@ -534,13 +535,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: HubSpacing.xs),
               HubSelectField<String>(
-                label: 'Chủ đề lễ hội',
-                sheetTitle: 'Chọn giao diện mùa lễ hội',
+                label: context.l10n.settingsSeasonalTheme,
+                sheetTitle: context.l10n.settingsChooseSeasonalTheme,
                 value: cfg.seasonalThemeOverride,
                 options: [
-                  const HubSelectOption<String>(
+                  HubSelectOption<String>(
                     value: 'auto',
-                    label: 'Tự động theo lịch hôm nay',
+                    label: context.l10n.settingsSeasonalAuto,
                     icon: Icons.auto_awesome_rounded,
                     color: AppTheme.primaryEmerald,
                   ),
@@ -564,14 +565,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const Divider(height: 24),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  'Chế độ Người cao tuổi',
+                title: Text(
+                  context.l10n.settingsSeniorMode,
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: Text(
                   PlatformCapabilities.canCallPhoneDirect
-                      ? 'Chữ lớn, nút gọi nhanh và SOS'
-                      : 'Chữ lớn, Thẻ khẩn cấp và liên hệ',
+                      ? context.l10n.settingsSeniorModeCallHint
+                      : context.l10n.settingsSeniorModeCardHint,
                   style: const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: state.isSeniorMode,
@@ -583,8 +584,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  'Luôn mở chế độ Người cao tuổi',
+                title: Text(
+                  context.l10n.settingsAlwaysSeniorMode,
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 value: cfg.launchInSeniorMode,
@@ -595,28 +596,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const Divider(height: 20),
               HubSelectField<AppSpace>(
-                label: 'Không gian khi mở ứng dụng',
-                sheetTitle: 'Mở ứng dụng ở',
-                placeholder: 'Nhớ lần cuối',
+                label: context.l10n.settingsStartupSpace,
+                sheetTitle: context.l10n.settingsOpenAppIn,
+                placeholder: context.l10n.settingsRememberLast,
                 value: cfg.defaultStartupSpace,
                 allowClear: true,
-                clearLabel: 'Nhớ lần cuối',
-                options: const [
+                clearLabel: context.l10n.settingsRememberLast,
+                options: [
                   HubSelectOption(
                     value: AppSpace.personal,
-                    label: 'Cá nhân',
+                    label: context.l10n.commonPersonal,
                     icon: Icons.person_rounded,
                     color: AppTheme.accentIndigo,
                   ),
                   HubSelectOption(
                     value: AppSpace.family,
-                    label: 'Gia đình',
+                    label: context.l10n.commonFamily,
                     icon: Icons.home_rounded,
                     color: AppTheme.primaryEmerald,
                   ),
                   HubSelectOption(
                     value: AppSpace.clan,
-                    label: 'Dòng họ',
+                    label: context.l10n.commonClan,
                     icon: Icons.account_tree_rounded,
                     color: AppTheme.primaryAmber,
                   ),
@@ -634,7 +635,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: HubSpacing.md),
-        const SectionHeader(title: 'Thông báo & nhắc'),
+        SectionHeader(title: context.l10n.settingsNotifSection),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
           padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md, vertical: HubSpacing.xs),
@@ -643,12 +644,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: _singleLineNotifText(
-                  'Cảnh báo khẩn cấp (SOS)',
+                  context.l10n.settingsNotifSos,
                   const TextStyle(
                       fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: _singleLineNotifText(
-                  'Luôn bật, không thể tắt',
+                  context.l10n.settingsAlwaysOn,
                   const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: true,
@@ -660,7 +661,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   title: _singleLineNotifText(
-                    'Nhắc uống thuốc đúng giờ',
+                    context.l10n.settingsNotifMedicine,
                     const TextStyle(
                         fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                   ),
@@ -676,7 +677,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: _singleLineNotifText(
-                  'Nhắc ngày giỗ & ngày lễ Âm lịch',
+                  context.l10n.settingsNotifAnniversary,
                   const TextStyle(
                       fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
@@ -692,7 +693,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: _singleLineNotifText(
-                  'Nhắc hạn hóa đơn, trả góp & đăng kiểm xe',
+                  context.l10n.settingsNotifBills,
                   const TextStyle(
                       fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
@@ -708,7 +709,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: _singleLineNotifText(
-                  'Nhắc hỏi thăm người thân',
+                  context.l10n.settingsNotifCare,
                   const TextStyle(
                       fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
@@ -724,7 +725,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: _singleLineNotifText(
-                  'Tin nhắn gia đình và dòng họ',
+                  context.l10n.settingsNotifMessages,
                   const TextStyle(
                       fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
@@ -740,7 +741,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: _singleLineNotifText(
-                  'Nhắc việc nhà và giao việc',
+                  context.l10n.settingsNotifTasks,
                   const TextStyle(
                       fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
@@ -756,7 +757,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: _singleLineNotifText(
-                  'Lời mời và sự kiện',
+                  context.l10n.settingsNotifEvents,
                   const TextStyle(
                       fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
@@ -772,7 +773,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: _singleLineNotifText(
-                  'Thành viên mới vào nhà hoặc họ',
+                  context.l10n.settingsNotifNewMembers,
                   const TextStyle(
                       fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
@@ -788,12 +789,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: _singleLineNotifText(
-                  'Hiện nội dung tin nhắn riêng ở màn hình khoá',
+                  context.l10n.settingsNotifPreview,
                   const TextStyle(
                       fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: _singleLineNotifText(
-                  'Tắt để chỉ hiện tên người gửi khi máy khoá',
+                  context.l10n.settingsNotifPreviewHint,
                   const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: cfg.showDmPreviewOnLockScreen,
@@ -808,12 +809,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: _singleLineNotifText(
-                  'Giờ yên lặng ban đêm',
+                  context.l10n.settingsQuietHours,
                   const TextStyle(
                       fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: _singleLineNotifText(
-                  '${cfg.quietStart} – ${cfg.quietEnd} · SOS vẫn báo',
+                  context.l10n.settingsQuietHoursLine(cfg.quietStart, cfg.quietEnd),
                   const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: cfg.quietHoursEnabled,
@@ -829,12 +830,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   title: _singleLineNotifText(
-                    'Gom các nhắc thành một bản tin',
+                    context.l10n.settingsDailyDigest,
                     const TextStyle(
                         fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                   ),
                   subtitle: _singleLineNotifText(
-                    'Gửi một lần lúc ${cfg.dailyDigestTime}',
+                    context.l10n.settingsDigestAt(cfg.dailyDigestTime),
                     const TextStyle(fontSize: HubFontSize.caption),
                   ),
                   value: cfg.dailyDigestEnabled,
@@ -849,7 +850,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 if (cfg.dailyDigestEnabled) ...[
                   const SizedBox(height: HubSpacing.xs),
                   HubChoiceChips<String>(
-                    label: 'Khung giờ nhận bản tin sáng',
+                    label: context.l10n.settingsDigestTime,
                     value: cfg.dailyDigestTime,
                     options: const [
                       HubSelectOption(value: '06:30', label: '06:30'),
@@ -868,15 +869,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.notifications_active_rounded, size: 18),
-                    label: hubButtonLabel('Gửi thử thông báo'),
+                    label: hubButtonLabel(context.l10n.settingsSendTestNotif),
                     onPressed: () async {
                       final delivered = await state.sendTestNotification();
                       if (!context.mounted) return;
                       showHubSnackBar(
                         context,
                         delivered
-                            ? 'Đã gửi thông báo thử.'
-                            : 'Đang trong giờ yên tĩnh, sẽ gửi vào sáng mai.',
+                            ? context.l10n.settingsTestNotifSent
+                            : context.l10n.settingsTestNotifQuiet,
                         icon: Icons.notifications_active_rounded,
                       );
                     },
@@ -900,7 +901,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: HubSpacing.md),
-        const SectionHeader(title: 'Bảo mật và riêng tư'),
+        SectionHeader(title: context.l10n.settingsSecuritySection),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
           padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md, vertical: HubSpacing.sm),
@@ -911,10 +912,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               // distances to relatives; asked once on the Today screen.
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Dùng vị trí',
+                title: Text(context.l10n.settingsUseLocation,
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
-                subtitle: const Text(
-                  'Thời tiết nơi đang ở, khoảng cách tới người thân',
+                subtitle: Text(
+                  context.l10n.settingsUseLocationHint,
                   style: TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: state.locationEnabled,
@@ -925,11 +926,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   if (outcome == LocationPermissionOutcome.deniedForever) {
                     showHubSnackBar(
                       context,
-                      'Quyền vị trí đang bị chặn. Mở Cài đặt để bật.',
+                      context.l10n.todayLocationBlocked,
                       icon: Icons.location_off_rounded,
                       actionLabel:
                           isAndroidNative || SosService.debugTrackOpenSettings
-                              ? 'Mở cài đặt'
+                              ? context.l10n.commonOpenSettings
                               : null,
                       onAction:
                           isAndroidNative || SosService.debugTrackOpenSettings
@@ -940,7 +941,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       LocationPermissionOutcome.serviceDisabled) {
                     showHubSnackBar(
                       context,
-                      'Hãy bật dịch vụ vị trí (GPS) trên máy để dùng vị trí.',
+                      context.l10n.settingsTurnOnGps,
                       icon: Icons.location_off_rounded,
                     );
                   }
@@ -948,10 +949,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Hiện nút ẩn số tiền',
+                title: Text(context.l10n.settingsShowPrivacyButton,
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
-                subtitle: const Text(
-                  'Nút con mắt trên cùng, che số tiền và số điện thoại',
+                subtitle: Text(
+                  context.l10n.settingsShowPrivacyButtonHint,
                   style: TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: cfg.showPrivacyButtonOnAppBar,
@@ -963,7 +964,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (PlatformCapabilities.canUseBiometrics)
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Mở khoá bằng vân tay, khuôn mặt',
+                  title: Text(context.l10n.settingsBiometricUnlock,
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
                   value: cfg.biometricVaultEnabled,
                   activeTrackColor: AppTheme.primaryEmerald,
@@ -990,19 +991,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 title: Text(
                   cfg.vaultPinInitialized
-                      ? 'Đổi mã PIN'
-                      : 'Đặt mã PIN',
+                      ? context.l10n.settingsChangePin
+                      : context.l10n.settingsSetPin,
                   style: const TextStyle(
                       fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: Text(
                   PlatformCapabilities.canAccessVault
                       ? (cfg.vaultPinInitialized
-                          ? 'Để mở Két giấy tờ và ghi chú riêng tư'
-                          : 'Chưa đặt mã PIN riêng cho Két giấy tờ')
+                          ? context.l10n.settingsPinForVaultNotes
+                          : context.l10n.settingsNoPinVault)
                       : (cfg.vaultPinInitialized
-                          ? 'Để mở ghi chú riêng tư'
-                          : 'Chưa đặt mã PIN riêng cho ghi chú riêng tư'),
+                          ? context.l10n.settingsPinForNotes
+                          : context.l10n.settingsNoPinNotes),
                   style: const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -1010,12 +1011,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: HubSpacing.xs),
               HubChoiceChips<int>(
-                label: 'Tự khoá sau',
+                label: context.l10n.settingsAutoLockAfter,
                 value: cfg.autoLockMinutes,
-                options: const [
-                  HubSelectOption(value: 0, label: 'Ngay lập tức'),
-                  HubSelectOption(value: 1, label: '1 phút'),
-                  HubSelectOption(value: 5, label: '5 phút'),
+                options: [
+                  HubSelectOption(value: 0, label: context.l10n.settingsImmediately),
+                  HubSelectOption(value: 1, label: context.l10n.commonMinutesCount(1)),
+                  HubSelectOption(value: 5, label: context.l10n.commonMinutesCount(5)),
                 ],
                 onChanged: (v) =>
                     state.updateAppSettings(cfg.copyWith(autoLockMinutes: v)),
@@ -1025,7 +1026,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: HubSpacing.md),
-        const SectionHeader(title: 'Dữ liệu & Sao lưu'),
+        SectionHeader(title: context.l10n.settingsDataSection),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
           padding: const EdgeInsets.all(HubSpacing.md),
@@ -1044,16 +1045,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Dữ liệu lưu trên máy này',
+                        Text(
+                          context.l10n.settingsDataOnDevice,
                           style: TextStyle(
                               fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                         ),
                         const SizedBox(height: HubSpacing.xxs),
                         Text(
                           PlatformCapabilities.canAccessVault
-                              ? '${state.expenses.length} giao dịch • ${state.vaultDocs.length} giấy tờ • ${state.genealogy.members.length} hồ sơ gia phả • ${state.sharedNotes.length} ghi chú'
-                              : '${state.expenses.length} giao dịch • ${state.genealogy.members.length} hồ sơ gia phả • ${state.sharedNotes.length} ghi chú',
+                              ? [
+                                  context.l10n.settingsTransactionsCount(state.expenses.length),
+                                  context.l10n.settingsDocumentsCount(state.vaultDocs.length),
+                                  context.l10n.settingsTreeProfilesCount(state.genealogy.members.length),
+                                  context.l10n.settingsNotesCount(state.sharedNotes.length),
+                                ].join(' • ')
+                              : [
+                                  context.l10n.settingsTransactionsCount(state.expenses.length),
+                                  context.l10n.settingsTreeProfilesCount(state.genealogy.members.length),
+                                  context.l10n.settingsNotesCount(state.sharedNotes.length),
+                                ].join(' • '),
                           style: TextStyle(
                             fontSize: HubFontSize.caption,
                             color: AppTheme.muted(context),
@@ -1070,7 +1080,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Expanded(
                     child: FilledButton.tonalIcon(
                       icon: const Icon(Icons.upload_file_rounded, size: 18),
-                      label: hubButtonLabel('Xuất sao lưu'),
+                      label: hubButtonLabel(context.l10n.settingsExportBackup),
                       onPressed: () => _exportBackup(context, state),
                     ),
                   ),
@@ -1078,7 +1088,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.restore_rounded, size: 18),
-                      label: hubButtonLabel('Khôi phục'),
+                      label: hubButtonLabel(context.l10n.settingsRestore),
                       onPressed: () => _showImportBackupDialog(context, state),
                     ),
                   ),
@@ -1093,8 +1103,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: ExpansionTile(
             tilePadding: const EdgeInsets.symmetric(horizontal: HubSpacing.xxs),
             shape: const Border(),
-            title: const Text(
-              'Thông tin ứng dụng',
+            title: Text(
+              context.l10n.settingsAppInfo,
               style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
             ),
             children: [
@@ -1107,8 +1117,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     if (kDebugMode) ...[
                     TextField(
                       controller: urlCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Địa chỉ lưu trữ chung (tuỳ chọn)',
+                      decoration: InputDecoration(
+                        labelText: context.l10n.settingsBackendUrl,
                       ),
                       onSubmitted: (v) => state.setBackendUrl(v),
                     ),
@@ -1124,7 +1134,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     CircularProgressIndicator(strokeWidth: 2),
                               )
                             : const Icon(Icons.cloud_sync_rounded, size: 18),
-                        label: const Text('Kiểm tra kết nối'),
+                        label: Text(context.l10n.settingsCheckConnection),
                         onPressed: _checkingServer
                             ? null
                             : () async {
@@ -1140,13 +1150,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   if (!mounted) return;
                                   setState(() {
                                     _serverStatus =
-                                        'Kết nối được (${res['status'] ?? 'OK'})';
+                                        context.l10n.settingsConnected('${res['status'] ?? 'OK'}');
                                   });
                                 } catch (_) {
                                   if (!mounted) return;
                                   setState(() {
                                     _serverStatus =
-                                        'Chưa kết nối được.';
+                                        context.l10n.settingsCannotConnect;
                                   });
                                 } finally {
                                   client.close();
@@ -1174,7 +1184,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.palette_outlined),
-                        title: const Text('Bộ sưu tập giao diện'),
+                        title: Text(context.l10n.settingsDesignGallery),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => Navigator.of(context).push(
                           HubPageRoute<void>(
@@ -1184,7 +1194,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     const Divider(height: 22),
                     Text(
-                      'Gia Ký 1.0 · Âm lịch theo cách tính của Hồ Ngọc Đức',
+                      context.l10n.settingsAboutLine,
                       style: TextStyle(
                         fontSize: HubFontSize.caption,
                         color: AppTheme.muted(context),
@@ -1257,8 +1267,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         if (profile.phone.trim().isNotEmpty) profile.phone.trim(),
                       ].join(' • ');
                       final line2 = [
-                        if (profile.birthDate.trim().isNotEmpty) 'Sinh ${profile.birthDate.trim()}',
-                        if (profile.bloodType.trim().isNotEmpty) 'Nhóm máu ${profile.bloodType.trim()}',
+                        if (profile.birthDate.trim().isNotEmpty) context.l10n.settingsBornOn(profile.birthDate.trim()),
+                        if (profile.bloodType.trim().isNotEmpty) context.l10n.settingsBloodTypeLine(profile.bloodType.trim()),
                       ].join(' • ');
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1268,7 +1278,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context))),
                           const SizedBox(height: HubSpacing.xxs),
                           Text(
-                            line2.isNotEmpty ? line2 : 'Bấm bút để thêm ngày sinh, số điện thoại',
+                            line2.isNotEmpty ? line2 : context.l10n.settingsProfileAddHint,
                             style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
                           ),
                         ],
@@ -1279,7 +1289,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               IconButton.filledTonal(
                 icon: const Icon(Icons.edit_rounded, size: 18),
-                tooltip: 'Sửa hồ sơ',
+                tooltip: context.l10n.genealogyEditProfile,
                 onPressed: () => _showEditProfileDialog(context, state),
               ),
             ],
@@ -1304,7 +1314,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Tài khoản',
+                        context.l10n.accountTitle,
                         style: TextStyle(
                           fontSize: HubFontSize.body,
                           fontWeight: FontWeight.w700,
@@ -1313,7 +1323,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       const SizedBox(height: HubSpacing.xxs),
                       Text(
-                        'Chỉ trên máy này',
+                        context.l10n.settingsOnlyThisDevice,
                         style: TextStyle(
                           fontSize: HubFontSize.caption,
                           color: AppTheme.muted(context),
@@ -1326,7 +1336,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         const SizedBox(height: HubSpacing.md),
-        const SectionHeader(title: 'Gia phả'),
+        SectionHeader(title: context.l10n.commonGenealogy),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
           padding: const EdgeInsets.all(HubSpacing.md),
@@ -1335,7 +1345,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               if (members.isEmpty)
                 Text(
-                  'Chưa có thành viên trên cây gia phả.',
+                  context.l10n.settingsNoTreeMembers,
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     color: AppTheme.muted(context),
@@ -1343,18 +1353,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 )
               else
                 HubSelectField<String>(
-                  label: 'Tôi trên cây gia phả',
-                  sheetTitle: 'Chọn bạn trên gia phả',
+                  label: context.l10n.settingsMeOnTree,
+                  sheetTitle: context.l10n.settingsPickMeOnTree,
                   value: linkedExists ? myTreeId : null,
                   enableSearch: true,
-                  searchHint: 'Tìm tên hoặc đời...',
+                  searchHint: context.l10n.genealogySearchNameOrGeneration,
                   options: members
                       .map((m) => HubSelectOption<String>(
                             value: m.id,
                             label: m.name,
                             subtitle:
-                                '${m.relation} • Đời ${m.generation} • ${m.branch}',
-                            group: 'Đời ${m.generation}',
+                                '${m.relation} • ${context.l10n.commonGeneration(m.generation)} • ${m.branch}',
+                            group: context.l10n.commonGeneration(m.generation),
                             icon: Icons.account_tree_rounded,
                           ))
                       .toList(),
@@ -1373,7 +1383,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (pendingSelfClaim != null) ...[
                 const SizedBox(height: HubSpacing.xs),
                 Text(
-                  'Đang chờ quản trị duyệt: ${pendingSelfClaim.targetPersonName}',
+                  context.l10n.settingsWaitingApproval(pendingSelfClaim.targetPersonName),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -1386,7 +1396,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: HubSpacing.md),
-        const SectionHeader(title: 'Quyền riêng tư'),
+        SectionHeader(title: context.l10n.settingsPrivacySection),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
           padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md, vertical: HubSpacing.xs),
@@ -1394,12 +1404,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  'Ghi nhanh chi tiêu vào Quỹ Gia Đình',
+                title: Text(
+                  context.l10n.settingsQuickExpenseToFamily,
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
-                subtitle: const Text(
-                  'Tắt thì lưu vào sổ cá nhân',
+                subtitle: Text(
+                  context.l10n.financeSaveToFamilyHint,
                   style: TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: profile.defaultExpenseShared,
@@ -1410,8 +1420,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  'Cho phép thành viên Dòng họ xem SĐT',
+                title: Text(
+                  context.l10n.settingsClanSeePhone,
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 value: profile.sharePhoneWithClan,
@@ -1422,8 +1432,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  'Hiển thị năm sinh trong Sách Gia Phả',
+                title: Text(
+                  context.l10n.settingsShowBirthYearInBook,
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 value: profile.shareBirthYearWithClan,
@@ -1436,7 +1446,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: HubSpacing.md),
-        const SectionHeader(title: 'Liên hệ khẩn cấp & Uỷ quyền'),
+        SectionHeader(title: context.l10n.settingsEmergencySection),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
           padding: const EdgeInsets.all(HubSpacing.md),
@@ -1455,8 +1465,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 subtitle: Text(
                   state.sosContacts.isEmpty
-                      ? 'Chưa có người nhận · sẽ gọi 115'
-                      : '${state.sosContacts.map((c) => c.name.split(' (').first).join(', ')} · gọi ${state.sosFirstCall.name.split(' (').first} trước',
+                      ? context.l10n.settingsSosNoRecipients
+                      : context.l10n.settingsSosSummary(
+                          state.sosContacts.map((c) => c.name.split(' (').first).join(', '),
+                          state.sosFirstCall.name.split(' (').first,
+                        ),
                   style: const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 trailing: const Icon(Icons.edit_rounded, size: 18),
@@ -1472,14 +1485,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     color: AppTheme.accentSky,
                     size: 42,
                   ),
-                  title: const Text(
-                    'Người thân được uỷ quyền mở Két giấy tờ',
+                  title: Text(
+                    context.l10n.settingsVaultDelegate,
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                   ),
                   subtitle: Text(
                     profile.breakGlassDelegateName.trim().isEmpty
-                        ? 'Chưa chọn · chờ ${profile.breakGlassWaitHours} giờ'
-                        : '${profile.breakGlassDelegateName} · chờ ${profile.breakGlassWaitHours} giờ',
+                        ? context.l10n.settingsDelegateNoneWait(profile.breakGlassWaitHours)
+                        : context.l10n.settingsDelegateWait(profile.breakGlassDelegateName, profile.breakGlassWaitHours),
                     style: const TextStyle(fontSize: HubFontSize.caption),
                   ),
                   trailing: const Icon(Icons.edit_rounded, size: 18),
@@ -1492,7 +1505,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         // Role switcher is a testing tool: debug builds only.
         if (kDebugMode) ...[
         const SizedBox(height: 20),
-        const SectionHeader(title: 'Xem như thành viên'),
+        SectionHeader(title: context.l10n.settingsViewAsMember),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
           padding: const EdgeInsets.all(HubSpacing.md),
@@ -1525,8 +1538,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const SizedBox(height: HubSpacing.xxs),
                         Text(
                           state.isPreviewingOtherMember
-                              ? 'Gia đình: ${state.currentAccessLevel(AppSpace.family).shortLabelFor(AppSpace.family)} • Dòng họ: ${state.currentAccessLevel(AppSpace.clan).shortLabelFor(AppSpace.clan)}'
-                              : 'Tài khoản chính',
+                              ? context.l10n.settingsPreviewRoles(
+                                  state.currentAccessLevel(AppSpace.family).shortLabelFor(AppSpace.family, context.l10n),
+                                  state.currentAccessLevel(AppSpace.clan).shortLabelFor(AppSpace.clan, context.l10n),
+                                )
+                              : context.l10n.settingsMainAccount,
                           style: TextStyle(
                             fontSize: HubFontSize.caption,
                             color: AppTheme.muted(context),
@@ -1538,7 +1554,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   if (state.isPreviewingOtherMember)
                     TextButton(
                       onPressed: () => state.setActingMember(null),
-                      child: const Text('Mặc định'),
+                      child: Text(context.l10n.settingsDefault),
                     ),
                 ],
               ),
@@ -1548,7 +1564,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 runSpacing: 8,
                 children: [
                   ChoiceChip(
-                    label: Text('${profile.fullName} (Chính)'),
+                    label: Text(context.l10n.settingsMainProfileChip(profile.fullName)),
                     selected: !state.isPreviewingOtherMember,
                     onSelected: (_) => state.setActingMember(null),
                   ),
@@ -1646,7 +1662,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(width: HubSpacing.xs),
                 Expanded(
                   child: Text(
-                    'Chỉ quản trị được đổi cài đặt ${_editingSpace.shortLabel}.',
+                    context.l10n.settingsOnlyAdminChangesSpace(_editingSpace.labelIn(context.l10n)),
                     style: const TextStyle(
                       fontSize: HubFontSize.small,
                       fontWeight: FontWeight.w600,
@@ -1665,7 +1681,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const ClanStartPanel(),
         ] else ...[
         // 1. Space identity card
-        const SectionHeader(title: 'Thông tin không gian'),
+        SectionHeader(title: context.l10n.settingsSpaceInfo),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
           padding: const EdgeInsets.all(HubSpacing.md),
@@ -1704,7 +1720,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   if (canManageSpace)
-                    IconButton.filledTonal(tooltip: 'Sửa', 
+                    IconButton.filledTonal(tooltip: context.l10n.commonEdit, 
                       icon: const Icon(Icons.edit_rounded, size: 18),
                       onPressed: () =>
                           _showEditSpaceInfoDialog(context, state, cfg),
@@ -1713,7 +1729,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: HubSpacing.sm),
               Text(
-                'Màu nhận diện không gian',
+                context.l10n.settingsSpaceColor,
                 style: TextStyle(
                   fontSize: HubFontSize.caption,
                   fontWeight: FontWeight.w700,
@@ -1765,9 +1781,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (_editingSpace != AppSpace.personal) ...[
           SectionHeader(
             title: _editingSpace == AppSpace.family
-                ? 'Thành viên trong Gia đình (${cfg.members.length})'
-                : 'Phân cấp Quản trị Dòng họ (${cfg.members.length})',
-            actionLabel: canManageMembers ? '+ Thêm' : null,
+                ? context.l10n.settingsFamilyMembersCount(cfg.members.length)
+                : context.l10n.settingsClanAccessCount(cfg.members.length),
+            actionLabel: canManageMembers ? context.l10n.settingsAddWithPlus : null,
             onAction: canManageMembers
                 ? () => showSpaceMemberEditor(context, state, _editingSpace)
                 : null,
@@ -1780,7 +1796,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 FilledButton.tonalIcon(
                   icon: const Icon(Icons.qr_code_2_rounded, size: 17),
-                  label: hubButtonLabel('Mời / QR'),
+                  label: hubButtonLabel(context.l10n.settingsInviteQr),
                   onPressed: () => showCreateInviteSheet(
                     context,
                     state,
@@ -1790,7 +1806,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 if (_editingSpace == AppSpace.family)
                   OutlinedButton.icon(
                     icon: const Icon(Icons.elderly_rounded, size: 17),
-                    label: hubButtonLabel('Ghép máy Ông/Bà'),
+                    label: hubButtonLabel(context.l10n.settingsPairSeniorDevice),
                     onPressed: () => showCreateInviteSheet(
                       context,
                       state,
@@ -1802,8 +1818,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   icon: const Icon(Icons.how_to_reg_rounded, size: 17),
                   label: hubButtonLabel(
                     state.reviewableClaimRequests.isEmpty
-                        ? 'Duyệt & Gộp hồ sơ'
-                        : 'Duyệt & Gộp (${state.reviewableClaimRequests.length})',
+                        ? context.l10n.settingsReviewMerge
+                        : context.l10n.settingsReviewMergeCount(state.reviewableClaimRequests.length),
                   ),
                   onPressed: () => showClaimAndMergeSheet(
                     context,
@@ -1821,7 +1837,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ? Padding(
                     padding: const EdgeInsets.all(HubSpacing.md),
                     child: Text(
-                      'Chưa có ai. Bấm "Thêm" để mời người thân.',
+                      context.l10n.settingsNoMembersYet,
                       style: TextStyle(color: AppTheme.muted(context)),
                     ),
                   )
@@ -1890,7 +1906,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               canManageMembers &&
                                       (person?.canBeInvited ?? true)
                                   ? IconButton(
-                                      tooltip: 'Mời $memberName nhận hồ sơ',
+                                      tooltip: context.l10n.settingsInviteToClaim(memberName),
                                       icon: const Icon(Icons.qr_code_2_rounded,
                                           size: 20,
                                           color: AppTheme.accentIndigo),
@@ -1927,13 +1943,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
         // 2. Per-Space Module toggles (no technical CORE/OPTIONAL tags!)
         SectionHeader(
-          title: 'Tính năng trên Sổ tay (${_editingSpace.shortLabel})',
+          title: context.l10n.settingsNotebookFeatures(_editingSpace.labelIn(context.l10n)),
         ),
         const SizedBox(height: HubSpacing.xxs),
         Text(
           PlatformCapabilities.canAccessVault
-              ? 'Thu chi và Két giấy tờ luôn bật.'
-              : 'Thu chi luôn bật. ${PlatformCapabilities.vaultWebOnlyMessage}.',
+              ? context.l10n.settingsFinanceVaultAlwaysOn
+              : context.l10n.settingsFinanceAlwaysOnWith(PlatformCapabilities.vaultWebOnlyMessage),
           style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
         ),
         const SizedBox(height: HubSpacing.sm),
@@ -2011,8 +2027,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         // 4. Space-specific operational preferences
         SectionHeader(
           title: _editingSpace == AppSpace.clan
-              ? 'Thiết lập Dòng họ & Sách Gia Phả'
-              : 'Thiết lập Tài chính & nhắc',
+              ? context.l10n.settingsClanSetup
+              : context.l10n.settingsFamilySetup,
         ),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
@@ -2021,31 +2037,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _kvRow('Chi / Cành', cfg.clanBranch),
-                    _kvRow('Trưởng họ', state.clanHeadDisplayName),
-                    _kvRow('Quê quán / Nhà thờ', cfg.clanHometown),
-                    _kvRow('Nhắc trước ngày giỗ',
-                        '${cfg.anniversaryRemindDaysBefore} ngày'),
+                    _kvRow(context.l10n.settingsBranch, cfg.clanBranch),
+                    _kvRow(context.l10n.settingsClanHead, state.clanHeadDisplayName),
+                    _kvRow(context.l10n.settingsHometownShrine, cfg.clanHometown),
+                    _kvRow(context.l10n.settingsRemindBeforeAnniversary,
+                        context.l10n.commonDaysCount(cfg.anniversaryRemindDaysBefore)),
                     const SizedBox(height: HubSpacing.sm),
                     // DEC-005: which side this clan is, and which giỗ to remind.
                     HubChoiceChips<String>(
-                      label: 'Với bạn, dòng họ này là',
+                      label: context.l10n.settingsClanIsYour,
                       value: cfg.clanSide,
                       options: [
-                        for (final e in clanSideLabels.entries)
-                          HubSelectOption(value: e.key, label: e.value),
+                        for (final side in clanSideKeys)
+                          HubSelectOption(value: side, label: clanSideLabel(side, context.l10n)),
                       ],
                       onChanged: (v) =>
                           state.updateSpaceSettings(cfg.copyWith(clanSide: v)),
                     ),
                     const SizedBox(height: HubSpacing.sm),
                     HubSelectField<int>(
-                      label: 'Nhắc giỗ của',
-                      sheetTitle: 'Nhắc giỗ của ai',
+                      label: context.l10n.settingsRemindAnniversariesOf,
+                      sheetTitle: context.l10n.settingsRemindAnniversariesWho,
                       value: cfg.anniversaryScope,
                       options: [
-                        for (final e in anniversaryScopeLabels.entries)
-                          HubSelectOption(value: e.key, label: e.value),
+                        for (final scope in anniversaryScopes)
+                          HubSelectOption(value: scope, label: anniversaryScopeLabel(scope, context.l10n)),
                       ],
                       onChanged: (v) {
                         if (v == null) return;
@@ -2055,8 +2071,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        'Ẩn vợ/chồng đã ly hôn trên cây',
+                      title: Text(
+                        context.l10n.settingsHideDivorced,
                         style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: HubFontSize.small),
@@ -2069,7 +2085,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const RecentMergesSection(),
                     const SizedBox(height: HubSpacing.xs),
                     Text(
-                      'Lời tựa Sách gia phả:',
+                      context.l10n.settingsBookPrefaceLabel,
                       style: TextStyle(
                         fontSize: HubFontSize.caption,
                         fontWeight: FontWeight.w700,
@@ -2088,8 +2104,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: HubSpacing.sm),
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        'Yêu cầu quản trị duyệt khi thêm thành viên',
+                      title: Text(
+                        context.l10n.settingsRequireApproval,
                         style: TextStyle(
                             fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                       ),
@@ -2104,7 +2120,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       width: double.infinity,
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.edit_note_rounded, size: 18),
-                        label: const Text('Sửa thông tin dòng họ'),
+                        label: Text(context.l10n.settingsEditClanInfo),
                         onPressed: () =>
                             _showEditSpaceInfoDialog(context, state, cfg),
                       ),
@@ -2114,21 +2130,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               : Column(
                   children: [
                     _kvRow(
-                      'Hạn mức ngân sách tháng',
+                      context.l10n.settingsMonthlyBudget,
                       cfg.monthlyBudget <= 0
-                          ? 'Chưa đặt'
-                          : '${(cfg.monthlyBudget / 1000000).toStringAsFixed(1)} triệu đ',
+                          ? context.l10n.settingsNotSet
+                          : context.l10n.settingsMillionVnd((cfg.monthlyBudget / 1000000).toStringAsFixed(1)),
                       singleLineValue: true,
                     ),
                     _kvRow(
-                      'Ngày chốt sổ hàng tháng',
-                      'Ngày ${cfg.billingCutoffDay}',
+                      context.l10n.settingsCutoffDay,
+                      context.l10n.settingsDayOfMonth('${cfg.billingCutoffDay}'),
                       singleLineValue: true,
                     ),
                     if (_editingSpace == AppSpace.family)
                       _kvRow(
-                        'Chu kỳ nhắc hỏi thăm người thân',
-                        'Mỗi ${cfg.careCycleDays} ngày',
+                        context.l10n.settingsCareCycle,
+                        context.l10n.settingsEveryNDays(cfg.careCycleDays),
                         singleLineValue: true,
                       ),
                     const SizedBox(height: HubSpacing.xs),
@@ -2136,7 +2152,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       width: double.infinity,
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.tune_rounded, size: 18),
-                        label: hubButtonLabel('Sửa ngân sách và lịch nhắc'),
+                        label: hubButtonLabel(context.l10n.settingsEditBudget),
                         onPressed: () =>
                             _showEditSpaceFinanceDialog(context, state, cfg),
                       ),
@@ -2278,8 +2294,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     openFullScreenForm(
       context: context,
-      title: needsInitial ? 'Đặt mã PIN' : 'Đổi mã PIN',
-      saveLabel: 'Lưu PIN',
+      title: needsInitial ? context.l10n.settingsSetPin : context.l10n.settingsChangePin,
+      saveLabel: context.l10n.settingsSavePin,
       accentColor: AppTheme.accentIndigo,
       onSave: (pageCtx, setFormState) {
         if (!needsInitial && !bypassOldViaBio) {
@@ -2292,30 +2308,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (!needsInitial &&
             !bypassOldViaBio &&
             !state.verifyAppPin(oldCtrl.text.trim())) {
-          setFormState(() => err = 'Mã PIN hiện tại không đúng.');
+          setFormState(() => err = context.l10n.settingsPinWrong);
           final nowLocked = appPinLockMessage(pageCtx, state);
           if (nowLocked != null) setFormState(() => err = nowLocked);
           return false;
         }
         final np = newCtrl.text.trim();
         if (np.length < 4 || np.length > 6 || !RegExp(r'^\d+$').hasMatch(np)) {
-          setFormState(() => err = 'Mã PIN mới cần gồm 4 đến 6 chữ số.');
+          setFormState(() => err = context.l10n.settingsPinLength);
           return false;
         }
         if (np != confirmCtrl.text.trim()) {
-          setFormState(() => err = 'Nhập lại mã PIN mới chưa khớp.');
+          setFormState(() => err = context.l10n.settingsPinMismatch);
           return false;
         }
         state.updateAppPin(np);
-        showHubSnackBar(context, 'Đã lưu mã PIN.');
+        showHubSnackBar(context, context.l10n.settingsPinSaved);
         return true;
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Đặt mã PIN riêng',
+          title: context.l10n.settingsSeparatePin,
           children: [
             Text(
-              'Khác mã mở khoá điện thoại.',
+              context.l10n.settingsSeparatePinHint,
               style: TextStyle(
                 fontSize: HubFontSize.caption,
                 color: AppTheme.muted(pageCtx),
@@ -2328,8 +2344,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 controller: oldCtrl,
                 obscureText: true,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Mã PIN hiện tại',
+                decoration: InputDecoration(
+                  labelText: context.l10n.settingsCurrentPin,
                   prefixIcon: Icon(Icons.lock_outline_rounded),
                 ),
               ),
@@ -2339,13 +2355,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
                     icon: const Icon(Icons.fingerprint_rounded, size: 17),
-                    label: const Text('Quên PIN? Dùng vân tay hoặc khuôn mặt'),
+                    label: Text(context.l10n.settingsForgotPin),
                     onPressed: () async {
                       final hasBio =
                           await state.cryptoService.hasEnrolledBiometrics();
                       if (!hasBio) {
                         setFormState(() => err =
-                            'Máy chưa cài vân tay hoặc khuôn mặt.');
+                            context.l10n.settingsNoBiometrics);
                         return;
                       }
                       final res =
@@ -2357,7 +2373,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         });
                       } else {
                         setFormState(
-                            () => err = 'Vân tay hoặc khuôn mặt chưa khớp.');
+                            () => err = context.l10n.settingsBiometricFailed);
                       }
                     },
                   ),
@@ -2365,7 +2381,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ] else if (!needsInitial) ...[
               StatusPill(
-                label: 'Đã nhận vân tay hoặc khuôn mặt. Nhập mã PIN mới bên dưới.',
+                label: context.l10n.settingsBiometricOk,
                 backgroundColor: HubColors.success(context).tint,
                 textColor: HubColors.success(context).onTint,
                 fontSize: HubFontSize.caption,
@@ -2377,8 +2393,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               controller: newCtrl,
               obscureText: true,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Mã PIN mới (4–6 chữ số)',
+              decoration: InputDecoration(
+                labelText: context.l10n.settingsNewPin,
                 prefixIcon: Icon(Icons.pin_outlined),
               ),
             ),
@@ -2387,8 +2403,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               controller: confirmCtrl,
               obscureText: true,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Nhập lại PIN mới',
+              decoration: InputDecoration(
+                labelText: context.l10n.settingsRepeatPin,
                 prefixIcon: Icon(Icons.verified_user_outlined),
               ),
             ),
@@ -2418,19 +2434,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       // Fallback already copied to clipboard
     }
     if (!context.mounted) return;
-    showHubSnackBar(context, 'Đã tạo bản sao lưu và sao chép.');
+    showHubSnackBar(context, context.l10n.settingsBackupCopied);
   }
 
   void _showImportBackupDialog(BuildContext context, FamilyHubState state) {
     if (_blockSampleWhileCloud(context, state,
-        message: 'Đăng xuất trước khi khôi phục bản sao lưu.')) {
+        message: context.l10n.settingsSignOutBeforeRestore)) {
       return;
     }
     final ctrl = TextEditingController();
     openFullScreenForm(
       context: context,
-      title: 'Khôi phục dữ liệu',
-      saveLabel: 'Khôi phục',
+      title: context.l10n.settingsRestoreData,
+      saveLabel: context.l10n.settingsRestore,
       accentColor: AppTheme.primaryEmerald,
       extraBottomActions: (pageCtx, setFormState) => [
         OutlinedButton.icon(
@@ -2438,7 +2454,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             minimumSize: const Size(double.infinity, 48),
           ),
           icon: const Icon(Icons.content_paste_rounded, size: 18),
-          label: const Text('Dán từ bộ nhớ tạm'),
+          label: Text(context.l10n.settingsPasteFromClipboard),
           onPressed: () async {
             final data = await Clipboard.getData(Clipboard.kTextPlain);
             if (data?.text != null && data!.text!.isNotEmpty) {
@@ -2449,14 +2465,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ],
       onSave: (pageCtx, setFormState) async {
         if (ctrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Dán nội dung bản sao lưu vào ô bên dưới.');
+          showHubSnackBar(pageCtx, context.l10n.settingsPasteBackupBelow);
           return false;
         }
         final go = await showHubDialog(
           context: pageCtx,
-          title: 'Thay toàn bộ dữ liệu?',
-          message: 'Dữ liệu đang có trên máy sẽ được thay bằng bản sao lưu này.',
-          confirmLabel: 'Khôi phục',
+          title: context.l10n.settingsReplaceAllData,
+          message: context.l10n.settingsReplaceAllDataMessage,
+          confirmLabel: context.l10n.settingsRestore,
         );
         if (!go) return false;
         final snap = state.takeUndoSnapshot();
@@ -2464,23 +2480,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (!ok) {
           if (pageCtx.mounted) {
             showHubSnackBar(pageCtx,
-                'Không đọc được bản sao lưu này. Dữ liệu trên máy vẫn giữ nguyên.');
+                context.l10n.settingsBackupUnreadable);
           }
           return false;
         }
         final after = state.takeUndoSnapshot();
         if (context.mounted) {
-          showHubSnackBar(context, 'Đã khôi phục dữ liệu.',
+          showHubSnackBar(context, context.l10n.settingsDataRestored,
               onUndo: () => state.restoreUndoSnapshot(snap, after: after));
         }
         return true;
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Nội dung bản sao lưu',
+          title: context.l10n.settingsBackupContent,
           children: [
             Text(
-              'Dán bản sao lưu đã tạo trước đó.',
+              context.l10n.settingsPasteEarlierBackup,
               style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(pageCtx)),
             ),
             const SizedBox(height: HubSpacing.sm),
@@ -2501,7 +2517,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// Đang ở một nhà trên server: không cho dùng dữ liệu mẫu (dữ liệu mẫu
   /// không được lên server). Trả true khi đã chặn.
   bool _blockSampleWhileCloud(BuildContext context, FamilyHubState state,
-      {String message = 'Đăng xuất trước khi dùng dữ liệu mẫu.'}) {
+      {String message = context.l10n.settingsSignOutBeforeSample}) {
     if (!state.isAnyCloudBound) return false;
     showHubSnackBar(
       context,
@@ -2535,7 +2551,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       bytes = url == null ? null : await RemoteImageFetcher.fetch(url);
       if (bytes == null) {
         if (pageCtx.mounted) {
-          showHubSnackBar(pageCtx, 'Chưa tải được ảnh Google. Thử lại sau.');
+          showHubSnackBar(pageCtx, context.l10n.settingsGooglePhotoFailed);
         }
         return;
       }
@@ -2571,7 +2587,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (ref != null) {
       onChanged(ref);
     } else if (pageCtx.mounted) {
-      showHubSnackBar(pageCtx, 'Chưa lưu được ảnh. Thử lại sau.');
+      showHubSnackBar(pageCtx, context.l10n.settingsPhotoSaveFailed);
     }
   }
 
@@ -2596,12 +2612,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     openFullScreenForm(
       context: context,
-      title: 'Hồ sơ cá nhân',
-      saveLabel: 'Lưu hồ sơ',
+      title: context.l10n.settingsPersonalProfile,
+      saveLabel: context.l10n.genealogySaveProfile,
       accentColor: AppTheme.primaryEmerald,
       onSave: (pageCtx, setFormState) {
         if (nameCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập họ và tên.');
+          showHubSnackBar(pageCtx, context.l10n.genealogyEnterFullName);
           return false;
         }
         state.updateUserProfile(p.copyWith(
@@ -2622,7 +2638,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Ảnh đại diện',
+          title: context.l10n.settingsProfilePhoto,
           children: [
             Row(
               children: [
@@ -2648,8 +2664,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Expanded(
                   child: Text(
                     canEditAvatar
-                        ? 'Bấm vào ảnh để chụp, chọn ảnh khác hoặc xoá.'
-                        : 'Chỉ xem ảnh đại diện trên tài khoản này.',
+                        ? context.l10n.settingsPhotoHint
+                        : context.l10n.settingsPhotoReadOnly,
                     style: HubText.caption(pageCtx),
                   ),
                 ),
@@ -2659,31 +2675,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Thông tin cơ bản',
+          title: context.l10n.settingsBasicInfo,
           children: [
             TextField(
               controller: nameCtrl,
               onChanged: (_) => setFormState(() {}),
-              decoration: const InputDecoration(labelText: 'Họ và tên'),
+              decoration: InputDecoration(labelText: context.l10n.genealogyFullName),
             ),
             const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: nickCtrl,
-              decoration: const InputDecoration(labelText: 'Tên gọi trong nhà'),
+              decoration: InputDecoration(labelText: context.l10n.settingsHomeName),
             ),
             const SizedBox(height: HubSpacing.sm),
             HubChoiceChips<PersonGender>(
-              label: 'Giới tính',
+              label: context.l10n.commonGender,
               value: gender,
-              options: const [
-                HubSelectOption(value: PersonGender.male, label: 'Nam'),
-                HubSelectOption(value: PersonGender.female, label: 'Nữ'),
+              options: [
+                HubSelectOption(value: PersonGender.male, label: context.l10n.commonMale),
+                HubSelectOption(value: PersonGender.female, label: context.l10n.commonFemale),
               ],
               onChanged: (v) => setFormState(() => gender = v),
             ),
             const SizedBox(height: HubSpacing.sm),
             HubDatePickerField(
-              label: 'Ngày sinh',
+              label: context.l10n.commonBirthDate,
               value: birthCtrl.text,
               firstDate: DateTime(1920),
               lastDate: hubNow(),
@@ -2695,12 +2711,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Liên hệ',
+          title: context.l10n.settingsContact,
           children: [
             TextField(
               controller: phoneCtrl,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Số điện thoại'),
+              decoration: InputDecoration(labelText: context.l10n.commonPhoneNumber),
             ),
             const SizedBox(height: HubSpacing.sm),
             TextField(
@@ -2712,7 +2728,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: HubSpacing.sm),
             HubProvincePicker(
-              label: 'Tỉnh, thành phố',
+              label: context.l10n.settingsProvince,
               value: province,
               onChanged: (v) => setFormState(() => province = v),
             ),
@@ -2720,19 +2736,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Thông tin y tế cá nhân',
+          title: context.l10n.settingsMedicalInfo,
           children: [
             TextField(
               controller: bloodCtrl,
-              decoration: const InputDecoration(labelText: 'Nhóm máu'),
+              decoration: InputDecoration(labelText: context.l10n.commonBloodType),
             ),
             const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: medCtrl,
               minLines: 3,
               maxLines: 6,
-              decoration: const InputDecoration(
-                labelText: 'Lưu ý y tế / tiền sử dị ứng',
+              decoration: InputDecoration(
+                labelText: context.l10n.settingsMedicalNotes,
                 alignLabelWithHint: true,
               ),
             ),
@@ -2769,9 +2785,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     openFullScreenForm(
       context: context,
       title: canManageBreakGlass
-          ? 'Khẩn cấp & Uỷ quyền Két'
-          : 'Thông tin khẩn cấp',
-      saveLabel: 'Lưu',
+          ? context.l10n.settingsEmergencyAndVault
+          : context.l10n.settingsEmergencyInfo,
+      saveLabel: context.l10n.commonSave,
       accentColor: AppTheme.loveRose,
       onSave: (pageCtx, setFormState) {
         for (final c in sosList) {
@@ -2843,7 +2859,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Lên trước',
+                    tooltip: context.l10n.settingsMoveUp,
                     onPressed: i == 0
                         ? null
                         : () => setFormState(() {
@@ -2853,7 +2869,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: const Icon(Icons.arrow_upward_rounded),
                   ),
                   IconButton(
-                    tooltip: 'Bỏ',
+                    tooltip: context.l10n.commonRemove,
                     onPressed: () =>
                         setFormState(() => sosList.removeAt(i)),
                     icon: const Icon(Icons.close_rounded),
@@ -2866,7 +2882,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               HubMemberPicker(
                 state: state,
                 space: AppSpace.family,
-                label: sosList.isEmpty ? 'Người nhận SOS' : 'Thêm người',
+                label: sosList.isEmpty ? context.l10n.settingsSosRecipients : context.l10n.genealogyAddPerson,
                 selectedIds: const [],
                 onSelected: (picked) {
                   if (picked.isEmpty) return;
@@ -2883,27 +2899,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
             TextField(
               controller: homeCtrl,
               maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Địa chỉ nhà (đọc cho 115)',
-                hintText: 'Số nhà, đường hoặc thôn, xã/phường, tỉnh/thành phố',
+              decoration: InputDecoration(
+                labelText: context.l10n.settingsHomeAddressFor115,
+                hintText: context.l10n.settingsAddressHint,
               ),
             ),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Hiện nút SOS trên thanh trên cùng'),
-              subtitle: const Text('Giữ nút khoảng 1 giây để mở màn Khẩn cấp. Chế độ Người cao tuổi luôn có nút SOS.'),
+              title: Text(context.l10n.settingsShowSosButton),
+              subtitle: Text(context.l10n.settingsShowSosButtonHint),
               value: cfg.showSosButton,
               onChanged: (v) => setFormState(() => cfg = cfg.copyWith(showSosButton: v)),
             ),
             const SizedBox(height: HubSpacing.sm),
             OutlinedButton.icon(
               icon: const Icon(Icons.play_circle_outline_rounded),
-              label: const Text('Thử màn Khẩn cấp (không gửi hay gọi ai)'),
+              label: Text(context.l10n.settingsTrySosScreen),
               onPressed: () => SosScreen.open(pageCtx, isTest: true),
             ),
             const SizedBox(height: HubSpacing.xs),
             Text(
-              'Nên bật thêm SOS của điện thoại: bấm nút nguồn 5 lần (Cài đặt điện thoại > An toàn và khẩn cấp).',
+              context.l10n.settingsPhoneSosTip,
               style: TextStyle(
                 fontSize: HubFontSize.caption,
                 color: AppTheme.muted(pageCtx),
@@ -2913,45 +2929,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Thẻ khẩn cấp',
+          title: context.l10n.emergencyCardTitle,
           children: [
             Text(
-              'Hiện trên màn SOS để người giúp và 115 biết cần lưu ý gì, báo cho ai.',
+              context.l10n.settingsEmergencyCardHint,
               style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(pageCtx)),
             ),
             const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: bloodCtrl,
-              decoration: const InputDecoration(labelText: 'Nhóm máu'),
+              decoration: InputDecoration(labelText: context.l10n.commonBloodType),
             ),
             const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: medicalCtrl,
               maxLines: 2,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Bệnh nền, dị ứng thuốc'),
+              decoration: InputDecoration(labelText: context.l10n.settingsConditionsAllergies),
             ),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Hiện nhóm máu, bệnh, dị ứng'),
+              title: Text(context.l10n.settingsShowMedical),
               value: cfg.cardShowMedical,
               onChanged: (v) => setFormState(() => cfg = cfg.copyWith(cardShowMedical: v)),
             ),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Hiện thuốc đang dùng'),
+              title: Text(context.l10n.settingsShowMedicines),
               value: cfg.cardShowMedicines,
               onChanged: (v) => setFormState(() => cfg = cfg.copyWith(cardShowMedicines: v)),
             ),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Hiện địa chỉ nhà'),
+              title: Text(context.l10n.settingsShowAddress),
               value: cfg.cardShowAddress,
               onChanged: (v) => setFormState(() => cfg = cfg.copyWith(cardShowAddress: v)),
             ),
             OutlinedButton.icon(
               icon: const Icon(Icons.medical_information_outlined),
-              label: const Text('Xem thẻ khẩn cấp'),
+              label: Text(context.l10n.settingsViewEmergencyCard),
               onPressed: () => openEmergencyCard(pageCtx),
             ),
           ],
@@ -2959,12 +2975,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (canManageBreakGlass) ...[
           const SizedBox(height: HubSpacing.md),
           HubFormSection(
-            title: 'Uỷ quyền mở Két giấy tờ khi khẩn cấp',
+            title: context.l10n.settingsVaultDelegateTitle,
             children: [
               HubMemberPicker(
                 state: state,
                 space: AppSpace.family,
-                label: 'Người thân được uỷ quyền',
+                label: context.l10n.settingsDelegateRelative,
                 selectedIds: delegateIds,
                 fallbackSelectedText: delegateName,
                 onSelected: (picked) {
@@ -2981,12 +2997,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: HubSpacing.sm),
               HubChoiceChips<int>(
-                label: 'Chờ trước khi mở',
+                label: context.l10n.settingsWaitBeforeOpen,
                 value: waitHours,
-                options: const [
-                  HubSelectOption(value: 24, label: '24 giờ'),
-                  HubSelectOption(value: 48, label: '48 giờ'),
-                  HubSelectOption(value: 72, label: '72 giờ'),
+                options: [
+                  HubSelectOption(value: 24, label: context.l10n.commonHoursCount(24)),
+                  HubSelectOption(value: 48, label: context.l10n.commonHoursCount(48)),
+                  HubSelectOption(value: 72, label: context.l10n.commonHoursCount(72)),
                 ],
                 onChanged: (v) => setFormState(() => waitHours = v),
               ),
@@ -3012,12 +3028,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     openFullScreenForm(
       context: context,
-      title: 'Thông tin ${cfg.space.shortLabel}',
-      saveLabel: 'Lưu',
+      title: context.l10n.settingsSpaceInfoTitle(cfg.space.labelIn(context.l10n)),
+      saveLabel: context.l10n.commonSave,
       accentColor: cfg.accentColor,
       onSave: (pageCtx, setFormState) {
         if (nameCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập tên không gian.');
+          showHubSnackBar(pageCtx, context.l10n.settingsEnterSpaceName);
           return false;
         }
         final newName = nameCtrl.text.trim();
@@ -3042,19 +3058,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Tên & Giới thiệu không gian',
+          title: context.l10n.settingsSpaceNameIntro,
           children: [
             TextField(
               controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Tên không gian'),
+              decoration: InputDecoration(labelText: context.l10n.settingsSpaceName),
             ),
             const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: subCtrl,
               minLines: 2,
               maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'Mô tả ngắn',
+              decoration: InputDecoration(
+                labelText: context.l10n.settingsShortDescription,
                 alignLabelWithHint: true,
               ),
             ),
@@ -3063,35 +3079,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (cfg.space == AppSpace.clan) ...[
           const SizedBox(height: HubSpacing.md),
           HubFormSection(
-            title: 'Thông tin Dòng họ & Nhà thờ tổ',
+            title: context.l10n.settingsClanAndHall,
             children: [
               TextField(
                 controller: branchCtrl,
-                decoration: const InputDecoration(labelText: 'Chi / cành'),
+                decoration: InputDecoration(labelText: context.l10n.settingsBranchField),
               ),
               const SizedBox(height: HubSpacing.sm),
               TextField(
                 controller: headCtrl,
-                decoration: const InputDecoration(labelText: 'Trưởng họ'),
+                decoration: InputDecoration(labelText: context.l10n.settingsClanHead),
               ),
               const SizedBox(height: HubSpacing.sm),
               TextField(
                 controller: homeCtrl,
                 minLines: 2,
                 maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Quê quán / Địa chỉ Nhà thờ tổ',
-                  hintText: 'Thôn/xóm, xã/phường, tỉnh/thành phố',
+                decoration: InputDecoration(
+                  labelText: context.l10n.settingsHometownField,
+                  hintText: context.l10n.settingsVillageHint,
                 ),
               ),
               const SizedBox(height: HubSpacing.sm),
               HubChoiceChips<int>(
-                label: 'Nhắc trước ngày giỗ',
+                label: context.l10n.settingsRemindBeforeAnniversary,
                 value: remindDays,
-                options: const [
-                  HubSelectOption(value: 1, label: 'Trước 1 ngày'),
-                  HubSelectOption(value: 3, label: 'Trước 3 ngày'),
-                  HubSelectOption(value: 7, label: 'Trước 7 ngày'),
+                options: [
+                  HubSelectOption(value: 1, label: context.l10n.settingsDaysBeforeCount(1)),
+                  HubSelectOption(value: 3, label: context.l10n.settingsDaysBeforeCount(3)),
+                  HubSelectOption(value: 7, label: context.l10n.settingsDaysBeforeCount(7)),
                 ],
                 onChanged: (v) => setFormState(() => remindDays = v),
               ),
@@ -3099,7 +3115,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: HubSpacing.md),
           HubFormSection(
-            title: 'Lời tựa Sách Gia Phả',
+            title: context.l10n.settingsBookPreface,
             children: [
               TextField(
                 controller: prefaceCtrl,
@@ -3131,8 +3147,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     openFullScreenForm(
       context: context,
-      title: 'Ngân sách & Chu kỳ nhắc',
-      saveLabel: 'Lưu',
+      title: context.l10n.settingsBudgetAndCycle,
+      saveLabel: context.l10n.commonSave,
       accentColor: cfg.accentColor,
       onSave: (pageCtx, setFormState) {
         final raw = budgetCtrl.text.trim().replaceAll(',', '.');
@@ -3149,24 +3165,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Hạn mức & Chốt sổ chi tiêu',
+          title: context.l10n.settingsLimitAndCutoff,
           children: [
             TextField(
               controller: budgetCtrl,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Hạn mức chi tiêu tháng (triệu đ)',
+              decoration: InputDecoration(
+                labelText: context.l10n.settingsMonthlyLimitField,
               ),
             ),
             const SizedBox(height: HubSpacing.sm),
             HubChoiceChips<int>(
-              label: 'Ngày chốt sổ hàng tháng',
+              label: context.l10n.settingsCutoffDay,
               value: cutoff,
-              options: const [
-                HubSelectOption(value: 1, label: 'Ngày 01'),
-                HubSelectOption(value: 15, label: 'Ngày 15'),
-                HubSelectOption(value: 25, label: 'Ngày 25'),
+              options: [
+                HubSelectOption(value: 1, label: context.l10n.settingsDayOfMonth('01')),
+                HubSelectOption(value: 15, label: context.l10n.settingsDayOfMonth('15')),
+                HubSelectOption(value: 25, label: context.l10n.settingsDayOfMonth('25')),
               ],
               onChanged: (v) => setFormState(() => cutoff = v),
             ),
@@ -3175,15 +3191,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (cfg.space == AppSpace.family) ...[
           const SizedBox(height: HubSpacing.md),
           HubFormSection(
-            title: 'Nhịp cầu yêu thương',
+            title: context.l10n.todayCareTitle,
             children: [
               HubChoiceChips<int>(
-                label: 'Nhắc hỏi thăm người thân sau',
+                label: context.l10n.settingsCareAfter,
                 value: careDays,
-                options: const [
-                  HubSelectOption(value: 3, label: '3 ngày'),
-                  HubSelectOption(value: 5, label: '5 ngày'),
-                  HubSelectOption(value: 7, label: '7 ngày'),
+                options: [
+                  HubSelectOption(value: 3, label: context.l10n.commonDaysCount(3)),
+                  HubSelectOption(value: 5, label: context.l10n.commonDaysCount(5)),
+                  HubSelectOption(value: 7, label: context.l10n.commonDaysCount(7)),
                 ],
                 onChanged: (v) => setFormState(() => careDays = v),
               ),
@@ -3298,22 +3314,22 @@ void showSpaceMemberEditor(
 
   openFullScreenForm(
     context: context,
-    title: existing == null ? 'Thêm thành viên' : 'Sửa thành viên',
-    saveLabel: 'Lưu',
+    title: existing == null ? context.l10n.settingsAddMember : context.l10n.settingsEditMember,
+    saveLabel: context.l10n.commonSave,
     accentColor: state.spaceSettings(space).accentColor,
-    deleteLabel: 'Xoá thành viên này',
+    deleteLabel: context.l10n.settingsDeleteMember,
     onDelete: !canRemove
         ? null
         : () => state.removeSpaceMember(space, existing.id),
     onSave: (pageCtx, setFormState) async {
       if (nameCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Nhập họ và tên thành viên.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.genealogyEnterMemberName);
         return false;
       }
       if (existing != null &&
           !state.canChangeMemberAccessLevel(
               space, existing.id, accessLevel)) {
-        showHubSnackBar(pageCtx, 'Cần thêm một người quản trị trước khi hạ quyền người này.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.settingsNeedAnotherAdmin);
         return false;
       }
       final resolvedRelation =
@@ -3461,21 +3477,21 @@ void showSpaceMemberEditor(
       return [
         if (existing == null && linkablePersons.isNotEmpty) ...[
           HubFormSection(
-            title: 'Người đã có trong gia phả',
+            title: pageCtx.l10n.settingsAlreadyOnTree,
             children: [
               HubSelectField<String>(
-                label: 'Chọn người thân đã có',
-                placeholder: 'Tạo người mới',
+                label: pageCtx.l10n.settingsPickExistingRelative,
+                placeholder: pageCtx.l10n.settingsCreateNewPerson,
                 value: linkedPersonId,
                 allowClear: true,
-                clearLabel: 'Người mới',
+                clearLabel: pageCtx.l10n.settingsNewPerson,
                 leadingIcon: Icons.link_rounded,
                 options: linkablePersons
                     .map((p) => HubSelectOption<String>(
                           value: p.id,
                           label: p.fullName,
                           subtitle: [
-                            state.relativeRelationFor(p.id, fallback: 'Người thân'),
+                            state.relativeRelationFor(p.id, fallback: pageCtx.l10n.commonRelative),
                             if (p.phone.isNotEmpty) p.phone,
                             p.lifecycleStatus.label,
                           ].join(' • '),
@@ -3502,7 +3518,7 @@ void showSpaceMemberEditor(
           const SizedBox(height: HubSpacing.md),
         ],
         HubFormSection(
-          title: 'Thông tin thành viên (${space.shortLabel})',
+          title: pageCtx.l10n.settingsMemberInfoTitle(space.labelIn(pageCtx.l10n)),
           children: [
             if (canEditAvatar) ...[
               Row(
@@ -3548,7 +3564,7 @@ void showSpaceMemberEditor(
                   const SizedBox(width: HubSpacing.sm),
                   Expanded(
                     child: Text(
-                      'Bấm vào ảnh để chụp, chọn ảnh khác hoặc xoá.',
+                      pageCtx.l10n.settingsPhotoHint,
                       style: HubText.caption(pageCtx),
                     ),
                   ),
@@ -3559,7 +3575,7 @@ void showSpaceMemberEditor(
             TextField(
               controller: nameCtrl,
               onChanged: (_) => setFormState(() {}),
-              decoration: const InputDecoration(labelText: 'Họ và tên'),
+              decoration: InputDecoration(labelText: pageCtx.l10n.genealogyFullName),
             ),
             if (possibleDups.isNotEmpty) ...[
               const SizedBox(height: HubSpacing.xs),
@@ -3582,7 +3598,7 @@ void showSpaceMemberEditor(
                     const SizedBox(width: HubSpacing.xs),
                     Expanded(
                       child: Text(
-                        'Đã có "${possibleDups.first.fullName}". Có phải cùng một người?',
+                        pageCtx.l10n.settingsPossibleDuplicate(possibleDups.first.fullName),
                         style: TextStyle(
                           fontSize: HubFontSize.caption,
                           fontWeight: FontWeight.w600,
@@ -3599,7 +3615,7 @@ void showSpaceMemberEditor(
                           if (dup.phone.isNotEmpty) phoneCtrl.text = dup.phone;
                         });
                       },
-                      child: const Text('Liên kết'),
+                      child: Text(pageCtx.l10n.settingsLink),
                     ),
                   ],
                 ),
@@ -3614,8 +3630,8 @@ void showSpaceMemberEditor(
             const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: noteCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Tên gọi ở nhà (tuỳ chọn)',
+              decoration: InputDecoration(
+                labelText: pageCtx.l10n.settingsHomeNameOptional,
               ),
             ),
             const SizedBox(height: HubSpacing.sm),
@@ -3626,14 +3642,14 @@ void showSpaceMemberEditor(
                     controller: phoneCtrl,
                     keyboardType: TextInputType.phone,
                     onChanged: (_) => setFormState(() {}),
-                    decoration: const InputDecoration(
-                        labelText: 'Số điện thoại (tuỳ chọn)'),
+                    decoration: InputDecoration(
+                        labelText: pageCtx.l10n.settingsPhoneOptional),
                   ),
                 ),
                 const SizedBox(width: HubSpacing.sm),
                 Expanded(
                   child: HubDatePickerField(
-                    label: 'Sinh nhật',
+                    label: pageCtx.l10n.genealogyBirthday,
                     value: birthDateCtrl.text,
                     dayMonthOnly: true,
                     allowClear: true,
@@ -3646,18 +3662,18 @@ void showSpaceMemberEditor(
             const SizedBox(height: HubSpacing.sm),
             HubProvincePicker(
               value: province,
-              label: 'Tỉnh / Thành phố đang sống',
+              label: pageCtx.l10n.settingsProvinceLiving,
               onChanged: (v) => setFormState(() => province = v),
             ),
           ],
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Phân cấp quản trị & Vai trò',
+          title: pageCtx.l10n.settingsAccessAndRole,
           children: [
             HubSelectField<SpaceAccessLevel>(
-              label: 'Cấp quyền trong không gian',
-              sheetTitle: 'Chọn cấp quyền (${space.shortLabel})',
+              label: pageCtx.l10n.settingsAccessInSpace,
+              sheetTitle: pageCtx.l10n.settingsPickAccessLevel(space.labelIn(pageCtx.l10n)),
               value: accessLevel,
               enabled: canAssign,
               options: options
@@ -3685,7 +3701,7 @@ void showSpaceMemberEditor(
             TextField(
               controller: roleCtrl,
               decoration: InputDecoration(
-                labelText: space == AppSpace.clan ? 'Tên gọi vai trò' : 'Việc phụ trách',
+                labelText: space == AppSpace.clan ? pageCtx.l10n.settingsRoleName : pageCtx.l10n.settingsResponsibility,
               ),
             ),
             if (isCloudClanMember) ...[
@@ -3693,25 +3709,25 @@ void showSpaceMemberEditor(
               TextField(
                 controller: branchCtrl,
                 enabled: canAssign,
-                decoration: const InputDecoration(
-                  labelText: 'Chi phụ trách',
+                decoration: InputDecoration(
+                  labelText: pageCtx.l10n.settingsBranchInCharge,
                 ),
               ),
               if (state.genealogy.members.isNotEmpty) ...[
                 const SizedBox(height: HubSpacing.sm),
                 HubSelectField<String>(
-                  label: 'Người trên cây',
-                  sheetTitle: 'Tài khoản này là ai trên cây',
-                  placeholder: 'Chưa gắn',
+                  label: pageCtx.l10n.settingsPersonOnTree,
+                  sheetTitle: pageCtx.l10n.settingsWhoOnTree,
+                  placeholder: pageCtx.l10n.settingsNotLinked,
                   helperText: canAssign
-                      ? 'Hồ sơ cũ nếu đứng lẻ sẽ được xoá khỏi cây.'
+                      ? pageCtx.l10n.settingsOldProfileRemoved
                       : null,
                   value: state.genealogy.findMember(treePersonId) == null
                       ? null
                       : treePersonId,
                   enabled: canAssign,
                   enableSearch: true,
-                  searchHint: 'Tìm tên hoặc đời...',
+                  searchHint: pageCtx.l10n.genealogySearchNameOrGeneration,
                   options: [
                     for (final m in state.genealogy.members)
                       if (m.isAlive &&
@@ -3720,9 +3736,9 @@ void showSpaceMemberEditor(
                         HubSelectOption<String>(
                           value: m.id,
                           label: m.name,
-                          subtitle: 'Đời ${m.generation}'
+                          subtitle: '${pageCtx.l10n.commonGeneration(m.generation)}'
                               '${m.branch.isNotEmpty ? ' • ${m.branch}' : ''}',
-                          group: 'Đời ${m.generation}',
+                          group: pageCtx.l10n.commonGeneration(m.generation),
                           icon: Icons.account_tree_rounded,
                         ),
                   ],
@@ -3736,7 +3752,7 @@ void showSpaceMemberEditor(
             if (space == AppSpace.clan) ...[
               const SizedBox(height: HubSpacing.md),
               HubMultiChips<ClanDuty>(
-                label: 'Nhiệm vụ',
+                label: pageCtx.l10n.settingsDuties,
                 values: duties,
                 options: [
                   for (final d in ClanDuty.values)
@@ -3755,15 +3771,15 @@ void showSpaceMemberEditor(
                 ),
               if (duties.isEmpty)
                 Text(
-                  'Chưa giao nhiệm vụ nào.',
+                  pageCtx.l10n.settingsNoDuties,
                   style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
                 ),
               const SizedBox(height: HubSpacing.sm),
               HubChoiceChips<String>(
-                label: 'Chức danh trong họ',
+                label: pageCtx.l10n.genealogyTraditionalTitle,
                 value: clanTitle,
                 options: [
-                  const HubSelectOption(value: '', label: 'Không có'),
+                  HubSelectOption(value: '', label: pageCtx.l10n.commonNone),
                   for (final t in clanTraditionalTitles)
                     HubSelectOption(value: t, label: t),
                 ],
@@ -3774,7 +3790,7 @@ void showSpaceMemberEditor(
             if (!canAssign) ...[
               const SizedBox(height: HubSpacing.sm),
               Text(
-                'Chỉ quản trị được đổi cấp quyền và giao nhiệm vụ.',
+                pageCtx.l10n.settingsOnlyAdminChangesAccess,
                 style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
               ),
             ],
@@ -3784,7 +3800,7 @@ void showSpaceMemberEditor(
                 !state.canRemoveSpaceMember(space, existing.id)) ...[
               const SizedBox(height: HubSpacing.sm),
               Text(
-                'Đây là người quản trị duy nhất. Thêm người quản trị khác trước khi xoá hoặc hạ quyền.',
+                pageCtx.l10n.settingsSoleAdmin,
                 style: TextStyle(
                   fontSize: HubFontSize.caption,
                   color: AppTheme.primaryAmberDark,

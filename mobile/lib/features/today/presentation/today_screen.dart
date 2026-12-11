@@ -946,7 +946,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           child: Text(
                             item.familySide == null
                                 ? item.sourceType.label
-                                : '${item.sourceType.label} · ${clanSideLabels[item.familySide] ?? ''}',
+                                : '${item.sourceType.label} · ${clanSideLabel(item.familySide, context.l10n)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(

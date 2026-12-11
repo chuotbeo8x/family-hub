@@ -952,12 +952,12 @@
   "@calendarMonth": {
     "description": "Chế độ xem tháng."
   },
-  "calendarPaternalSide": "Bên Nội",
-  "@calendarPaternalSide": {
+  "commonPaternalSide": "Bên Nội",
+  "@commonPaternalSide": {
     "description": "Lọc giỗ bên nội."
   },
-  "calendarMaternalSide": "Bên Ngoại",
-  "@calendarMaternalSide": {
+  "commonMaternalSide": "Bên Ngoại",
+  "@commonMaternalSide": {
     "description": "Lọc giỗ bên ngoại."
   },
   "calendarOverdueTitle": "Quá hạn ({count})",
@@ -1174,12 +1174,12 @@
   "@commonSave": {
     "description": "Nút lưu."
   },
-  "emergencyCardBirthDate": "Ngày sinh",
-  "@emergencyCardBirthDate": {
+  "commonBirthDate": "Ngày sinh",
+  "@commonBirthDate": {
     "description": "Dòng ngày sinh trên Thẻ khẩn cấp."
   },
-  "emergencyCardBloodType": "Nhóm máu",
-  "@emergencyCardBloodType": {
+  "commonBloodType": "Nhóm máu",
+  "@commonBloodType": {
     "description": "Dòng nhóm máu trên Thẻ khẩn cấp."
   },
   "emergencyCardMedical": "Bệnh, dị ứng",
@@ -5199,5 +5199,1239 @@
   "clanCreateInvite": "Tạo mã mời họ",
   "@clanCreateInvite": {
     "description": "Button"
+  },
+  "settingsNotifBlockedByOs": "Hệ điều hành đang tắt thông báo của Gia Ký. Mở Cài đặt để bật lại.",
+  "@settingsNotifBlockedByOs": {
+    "description": "Snack bar when the OS blocks notifications"
+  },
+  "settingsTabApp": "Ứng dụng",
+  "@settingsTabApp": {
+    "description": "Settings tab for app-wide settings"
+  },
+  "commonPersonal": "Cá nhân",
+  "@commonPersonal": {
+    "description": "The personal space"
+  },
+  "settingsTabSpaces": "Không gian",
+  "@settingsTabSpaces": {
+    "description": "Settings tab for family and clan spaces"
+  },
+  "settingsTitle": "Cài đặt",
+  "@settingsTitle": {
+    "description": "Title of the settings screen"
+  },
+  "settingsDisplaySection": "Hiển thị & Trợ năng",
+  "@settingsDisplaySection": {
+    "description": "Section header"
+  },
+  "settingsAppearance": "Giao diện màn hình",
+  "@settingsAppearance": {
+    "description": "Label above light/dark choice"
+  },
+  "settingsThemeLight": "Sáng",
+  "@settingsThemeLight": {
+    "description": "Light theme"
+  },
+  "settingsThemeDark": "Tối",
+  "@settingsThemeDark": {
+    "description": "Dark theme"
+  },
+  "settingsThemeSystem": "Tự động",
+  "@settingsThemeSystem": {
+    "description": "Theme follows the phone"
+  },
+  "settingsTextSize": "Cỡ chữ hiển thị",
+  "@settingsTextSize": {
+    "description": "Label above text size choice"
+  },
+  "settingsTextSmall": "Gọn",
+  "@settingsTextSmall": {
+    "description": "Smaller text size"
+  },
+  "settingsTextMedium": "Vừa",
+  "@settingsTextMedium": {
+    "description": "Normal text size"
+  },
+  "settingsTextLarge": "Lớn",
+  "@settingsTextLarge": {
+    "description": "Larger text size"
+  },
+  "settingsAutoSeasonal": "Giao diện tự động theo mùa lễ",
+  "@settingsAutoSeasonal": {
+    "description": "Switch for seasonal themes"
+  },
+  "settingsSeasonalTheme": "Chủ đề lễ hội",
+  "@settingsSeasonalTheme": {
+    "description": "Select field label"
+  },
+  "settingsChooseSeasonalTheme": "Chọn giao diện mùa lễ hội",
+  "@settingsChooseSeasonalTheme": {
+    "description": "Sheet title"
+  },
+  "settingsSeasonalAuto": "Tự động theo lịch hôm nay",
+  "@settingsSeasonalAuto": {
+    "description": "Option that picks the theme from the calendar"
+  },
+  "settingsSeniorMode": "Chế độ Người cao tuổi",
+  "@settingsSeniorMode": {
+    "description": "Switch for senior mode"
+  },
+  "settingsSeniorModeCallHint": "Chữ lớn, nút gọi nhanh và SOS",
+  "@settingsSeniorModeCallHint": {
+    "description": "Senior mode subtitle on phones that can call"
+  },
+  "settingsSeniorModeCardHint": "Chữ lớn, Thẻ khẩn cấp và liên hệ",
+  "@settingsSeniorModeCardHint": {
+    "description": "Senior mode subtitle where calling is not possible"
+  },
+  "settingsAlwaysSeniorMode": "Luôn mở chế độ Người cao tuổi",
+  "@settingsAlwaysSeniorMode": {
+    "description": "Switch"
+  },
+  "settingsStartupSpace": "Không gian khi mở ứng dụng",
+  "@settingsStartupSpace": {
+    "description": "Select field label"
+  },
+  "settingsOpenAppIn": "Mở ứng dụng ở",
+  "@settingsOpenAppIn": {
+    "description": "Sheet title"
+  },
+  "settingsRememberLast": "Nhớ lần cuối",
+  "@settingsRememberLast": {
+    "description": "Option: open the space used last time"
+  },
+  "commonFamily": "Gia đình",
+  "@commonFamily": {
+    "description": "The family space"
+  },
+  "settingsNotifSection": "Thông báo & nhắc",
+  "@settingsNotifSection": {
+    "description": "Section header"
+  },
+  "settingsNotifSos": "Cảnh báo khẩn cấp (SOS)",
+  "@settingsNotifSos": {
+    "description": "Notification switch"
+  },
+  "settingsAlwaysOn": "Luôn bật, không thể tắt",
+  "@settingsAlwaysOn": {
+    "description": "Subtitle of the SOS switch"
+  },
+  "settingsNotifMedicine": "Nhắc uống thuốc đúng giờ",
+  "@settingsNotifMedicine": {
+    "description": "Notification switch"
+  },
+  "settingsNotifAnniversary": "Nhắc ngày giỗ & ngày lễ Âm lịch",
+  "@settingsNotifAnniversary": {
+    "description": "Notification switch"
+  },
+  "settingsNotifBills": "Nhắc hạn hóa đơn, trả góp & đăng kiểm xe",
+  "@settingsNotifBills": {
+    "description": "Notification switch"
+  },
+  "settingsNotifCare": "Nhắc hỏi thăm người thân",
+  "@settingsNotifCare": {
+    "description": "Notification switch"
+  },
+  "settingsNotifMessages": "Tin nhắn gia đình và dòng họ",
+  "@settingsNotifMessages": {
+    "description": "Notification switch"
+  },
+  "settingsNotifTasks": "Nhắc việc nhà và giao việc",
+  "@settingsNotifTasks": {
+    "description": "Notification switch"
+  },
+  "settingsNotifEvents": "Lời mời và sự kiện",
+  "@settingsNotifEvents": {
+    "description": "Notification switch"
+  },
+  "settingsNotifNewMembers": "Thành viên mới vào nhà hoặc họ",
+  "@settingsNotifNewMembers": {
+    "description": "Notification switch"
+  },
+  "settingsNotifPreview": "Hiện nội dung tin nhắn riêng ở màn hình khoá",
+  "@settingsNotifPreview": {
+    "description": "Notification switch"
+  },
+  "settingsNotifPreviewHint": "Tắt để chỉ hiện tên người gửi khi máy khoá",
+  "@settingsNotifPreviewHint": {
+    "description": "Subtitle"
+  },
+  "settingsQuietHours": "Giờ yên lặng ban đêm",
+  "@settingsQuietHours": {
+    "description": "Notification switch"
+  },
+  "settingsDailyDigest": "Gom các nhắc thành một bản tin",
+  "@settingsDailyDigest": {
+    "description": "Notification switch"
+  },
+  "settingsDigestTime": "Khung giờ nhận bản tin sáng",
+  "@settingsDigestTime": {
+    "description": "Select field label"
+  },
+  "settingsSendTestNotif": "Gửi thử thông báo",
+  "@settingsSendTestNotif": {
+    "description": "Button"
+  },
+  "settingsTestNotifSent": "Đã gửi thông báo thử.",
+  "@settingsTestNotifSent": {
+    "description": "Snack bar"
+  },
+  "settingsTestNotifQuiet": "Đang trong giờ yên tĩnh, sẽ gửi vào sáng mai.",
+  "@settingsTestNotifQuiet": {
+    "description": "Snack bar"
+  },
+  "settingsSecuritySection": "Bảo mật và riêng tư",
+  "@settingsSecuritySection": {
+    "description": "Section header"
+  },
+  "settingsUseLocation": "Dùng vị trí",
+  "@settingsUseLocation": {
+    "description": "Switch"
+  },
+  "settingsUseLocationHint": "Thời tiết nơi đang ở, khoảng cách tới người thân",
+  "@settingsUseLocationHint": {
+    "description": "Subtitle"
+  },
+  "settingsTurnOnGps": "Hãy bật dịch vụ vị trí (GPS) trên máy để dùng vị trí.",
+  "@settingsTurnOnGps": {
+    "description": "Message"
+  },
+  "settingsShowPrivacyButton": "Hiện nút ẩn số tiền",
+  "@settingsShowPrivacyButton": {
+    "description": "Switch"
+  },
+  "settingsShowPrivacyButtonHint": "Nút con mắt trên cùng, che số tiền và số điện thoại",
+  "@settingsShowPrivacyButtonHint": {
+    "description": "Subtitle"
+  },
+  "settingsBiometricUnlock": "Mở khoá bằng vân tay, khuôn mặt",
+  "@settingsBiometricUnlock": {
+    "description": "Switch"
+  },
+  "settingsChangePin": "Đổi mã PIN",
+  "@settingsChangePin": {
+    "description": "Button and sheet title"
+  },
+  "settingsSetPin": "Đặt mã PIN",
+  "@settingsSetPin": {
+    "description": "Button and sheet title"
+  },
+  "settingsPinForVaultNotes": "Để mở Két giấy tờ và ghi chú riêng tư",
+  "@settingsPinForVaultNotes": {
+    "description": "Subtitle"
+  },
+  "settingsNoPinVault": "Chưa đặt mã PIN riêng cho Két giấy tờ",
+  "@settingsNoPinVault": {
+    "description": "Subtitle"
+  },
+  "settingsPinForNotes": "Để mở ghi chú riêng tư",
+  "@settingsPinForNotes": {
+    "description": "Subtitle"
+  },
+  "settingsNoPinNotes": "Chưa đặt mã PIN riêng cho ghi chú riêng tư",
+  "@settingsNoPinNotes": {
+    "description": "Subtitle"
+  },
+  "settingsAutoLockAfter": "Tự khoá sau",
+  "@settingsAutoLockAfter": {
+    "description": "Select field label"
+  },
+  "settingsImmediately": "Ngay lập tức",
+  "@settingsImmediately": {
+    "description": "Lock option"
+  },
+  "settingsDataSection": "Dữ liệu & Sao lưu",
+  "@settingsDataSection": {
+    "description": "Section header"
+  },
+  "settingsDataOnDevice": "Dữ liệu lưu trên máy này",
+  "@settingsDataOnDevice": {
+    "description": "Title"
+  },
+  "settingsExportBackup": "Xuất sao lưu",
+  "@settingsExportBackup": {
+    "description": "Button"
+  },
+  "settingsRestore": "Khôi phục",
+  "@settingsRestore": {
+    "description": "Button and confirm label"
+  },
+  "settingsAppInfo": "Thông tin ứng dụng",
+  "@settingsAppInfo": {
+    "description": "Title"
+  },
+  "settingsBackendUrl": "Địa chỉ lưu trữ chung (tuỳ chọn)",
+  "@settingsBackendUrl": {
+    "description": "Text field label for a server address"
+  },
+  "settingsCheckConnection": "Kiểm tra kết nối",
+  "@settingsCheckConnection": {
+    "description": "Button"
+  },
+  "settingsCannotConnect": "Chưa kết nối được.",
+  "@settingsCannotConnect": {
+    "description": "Result text"
+  },
+  "settingsDesignGallery": "Bộ sưu tập giao diện",
+  "@settingsDesignGallery": {
+    "description": "Developer screen title"
+  },
+  "settingsAboutLine": "Gia Ký 1.0 · Âm lịch theo cách tính của Hồ Ngọc Đức",
+  "@settingsAboutLine": {
+    "description": "About line; keep the person's name"
+  },
+  "settingsProfileAddHint": "Bấm bút để thêm ngày sinh, số điện thoại",
+  "@settingsProfileAddHint": {
+    "description": "Hint under the profile name"
+  },
+  "settingsOnlyThisDevice": "Chỉ trên máy này",
+  "@settingsOnlyThisDevice": {
+    "description": "Subtitle when not signed in"
+  },
+  "settingsNoTreeMembers": "Chưa có thành viên trên cây gia phả.",
+  "@settingsNoTreeMembers": {
+    "description": "Empty state"
+  },
+  "settingsMeOnTree": "Tôi trên cây gia phả",
+  "@settingsMeOnTree": {
+    "description": "Select field label"
+  },
+  "settingsPickMeOnTree": "Chọn bạn trên gia phả",
+  "@settingsPickMeOnTree": {
+    "description": "Sheet title"
+  },
+  "settingsPrivacySection": "Quyền riêng tư",
+  "@settingsPrivacySection": {
+    "description": "Section header"
+  },
+  "settingsQuickExpenseToFamily": "Ghi nhanh chi tiêu vào Quỹ Gia Đình",
+  "@settingsQuickExpenseToFamily": {
+    "description": "Switch"
+  },
+  "settingsClanSeePhone": "Cho phép thành viên Dòng họ xem SĐT",
+  "@settingsClanSeePhone": {
+    "description": "Switch"
+  },
+  "settingsShowBirthYearInBook": "Hiển thị năm sinh trong Sách Gia Phả",
+  "@settingsShowBirthYearInBook": {
+    "description": "Switch"
+  },
+  "settingsEmergencySection": "Liên hệ khẩn cấp & Uỷ quyền",
+  "@settingsEmergencySection": {
+    "description": "Section header"
+  },
+  "settingsSosNoRecipients": "Chưa có người nhận · sẽ gọi 115",
+  "@settingsSosNoRecipients": {
+    "description": "SOS subtitle; 115 is the Vietnamese ambulance number"
+  },
+  "settingsVaultDelegate": "Người thân được uỷ quyền mở Két giấy tờ",
+  "@settingsVaultDelegate": {
+    "description": "Title"
+  },
+  "settingsViewAsMember": "Xem như thành viên",
+  "@settingsViewAsMember": {
+    "description": "Section header for previewing another role"
+  },
+  "settingsMainAccount": "Tài khoản chính",
+  "@settingsMainAccount": {
+    "description": "Subtitle"
+  },
+  "settingsDefault": "Mặc định",
+  "@settingsDefault": {
+    "description": "Chip label"
+  },
+  "settingsSpaceInfo": "Thông tin không gian",
+  "@settingsSpaceInfo": {
+    "description": "Section header"
+  },
+  "settingsSpaceColor": "Màu nhận diện không gian",
+  "@settingsSpaceColor": {
+    "description": "Title"
+  },
+  "settingsAddWithPlus": "+ Thêm",
+  "@settingsAddWithPlus": {
+    "description": "Action label"
+  },
+  "settingsInviteQr": "Mời / QR",
+  "@settingsInviteQr": {
+    "description": "Button"
+  },
+  "settingsPairSeniorDevice": "Ghép máy Ông/Bà",
+  "@settingsPairSeniorDevice": {
+    "description": "Button"
+  },
+  "settingsReviewMerge": "Duyệt & Gộp hồ sơ",
+  "@settingsReviewMerge": {
+    "description": "Button"
+  },
+  "settingsNoMembersYet": "Chưa có ai. Bấm \"Thêm\" để mời người thân.",
+  "@settingsNoMembersYet": {
+    "description": "Empty state"
+  },
+  "settingsFinanceVaultAlwaysOn": "Thu chi và Két giấy tờ luôn bật.",
+  "@settingsFinanceVaultAlwaysOn": {
+    "description": "Note"
+  },
+  "settingsClanSetup": "Thiết lập Dòng họ & Sách Gia Phả",
+  "@settingsClanSetup": {
+    "description": "Section header"
+  },
+  "settingsFamilySetup": "Thiết lập Tài chính & nhắc",
+  "@settingsFamilySetup": {
+    "description": "Section header"
+  },
+  "settingsBranch": "Chi / Cành",
+  "@settingsBranch": {
+    "description": "Row label"
+  },
+  "settingsClanHead": "Trưởng họ",
+  "@settingsClanHead": {
+    "description": "Row and field label"
+  },
+  "settingsHometownShrine": "Quê quán / Nhà thờ",
+  "@settingsHometownShrine": {
+    "description": "Row label"
+  },
+  "settingsRemindBeforeAnniversary": "Nhắc trước ngày giỗ",
+  "@settingsRemindBeforeAnniversary": {
+    "description": "Row and select label"
+  },
+  "settingsClanIsYour": "Với bạn, dòng họ này là",
+  "@settingsClanIsYour": {
+    "description": "Select field label"
+  },
+  "settingsRemindAnniversariesOf": "Nhắc giỗ của",
+  "@settingsRemindAnniversariesOf": {
+    "description": "Select field label"
+  },
+  "settingsRemindAnniversariesWho": "Nhắc giỗ của ai",
+  "@settingsRemindAnniversariesWho": {
+    "description": "Sheet title"
+  },
+  "settingsHideDivorced": "Ẩn vợ/chồng đã ly hôn trên cây",
+  "@settingsHideDivorced": {
+    "description": "Switch"
+  },
+  "settingsBookPrefaceLabel": "Lời tựa Sách gia phả:",
+  "@settingsBookPrefaceLabel": {
+    "description": "Label before the preface text"
+  },
+  "settingsRequireApproval": "Yêu cầu quản trị duyệt khi thêm thành viên",
+  "@settingsRequireApproval": {
+    "description": "Switch"
+  },
+  "settingsEditClanInfo": "Sửa thông tin dòng họ",
+  "@settingsEditClanInfo": {
+    "description": "Button"
+  },
+  "settingsMonthlyBudget": "Hạn mức ngân sách tháng",
+  "@settingsMonthlyBudget": {
+    "description": "Row label"
+  },
+  "settingsNotSet": "Chưa đặt",
+  "@settingsNotSet": {
+    "description": "Value when empty"
+  },
+  "settingsCutoffDay": "Ngày chốt sổ hàng tháng",
+  "@settingsCutoffDay": {
+    "description": "Row and select label"
+  },
+  "settingsCareCycle": "Chu kỳ nhắc hỏi thăm người thân",
+  "@settingsCareCycle": {
+    "description": "Row label"
+  },
+  "settingsEditBudget": "Sửa ngân sách và lịch nhắc",
+  "@settingsEditBudget": {
+    "description": "Button"
+  },
+  "settingsSavePin": "Lưu PIN",
+  "@settingsSavePin": {
+    "description": "Save button"
+  },
+  "settingsPinWrong": "Mã PIN hiện tại không đúng.",
+  "@settingsPinWrong": {
+    "description": "Error"
+  },
+  "settingsPinLength": "Mã PIN mới cần gồm 4 đến 6 chữ số.",
+  "@settingsPinLength": {
+    "description": "Error"
+  },
+  "settingsPinMismatch": "Nhập lại mã PIN mới chưa khớp.",
+  "@settingsPinMismatch": {
+    "description": "Error"
+  },
+  "settingsPinSaved": "Đã lưu mã PIN.",
+  "@settingsPinSaved": {
+    "description": "Snack bar"
+  },
+  "settingsSeparatePin": "Đặt mã PIN riêng",
+  "@settingsSeparatePin": {
+    "description": "Form section title"
+  },
+  "settingsSeparatePinHint": "Khác mã mở khoá điện thoại.",
+  "@settingsSeparatePinHint": {
+    "description": "Form section subtitle"
+  },
+  "settingsCurrentPin": "Mã PIN hiện tại",
+  "@settingsCurrentPin": {
+    "description": "Field label"
+  },
+  "settingsForgotPin": "Quên PIN? Dùng vân tay hoặc khuôn mặt",
+  "@settingsForgotPin": {
+    "description": "Button"
+  },
+  "settingsNoBiometrics": "Máy chưa cài vân tay hoặc khuôn mặt.",
+  "@settingsNoBiometrics": {
+    "description": "Error"
+  },
+  "settingsBiometricFailed": "Vân tay hoặc khuôn mặt chưa khớp.",
+  "@settingsBiometricFailed": {
+    "description": "Error"
+  },
+  "settingsBiometricOk": "Đã nhận vân tay hoặc khuôn mặt. Nhập mã PIN mới bên dưới.",
+  "@settingsBiometricOk": {
+    "description": "Note"
+  },
+  "settingsNewPin": "Mã PIN mới (4–6 chữ số)",
+  "@settingsNewPin": {
+    "description": "Field label"
+  },
+  "settingsRepeatPin": "Nhập lại PIN mới",
+  "@settingsRepeatPin": {
+    "description": "Field label"
+  },
+  "settingsBackupCopied": "Đã tạo bản sao lưu và sao chép.",
+  "@settingsBackupCopied": {
+    "description": "Snack bar"
+  },
+  "settingsSignOutBeforeRestore": "Đăng xuất trước khi khôi phục bản sao lưu.",
+  "@settingsSignOutBeforeRestore": {
+    "description": "Message"
+  },
+  "settingsRestoreData": "Khôi phục dữ liệu",
+  "@settingsRestoreData": {
+    "description": "Sheet title"
+  },
+  "settingsPasteFromClipboard": "Dán từ bộ nhớ tạm",
+  "@settingsPasteFromClipboard": {
+    "description": "Button"
+  },
+  "settingsPasteBackupBelow": "Dán nội dung bản sao lưu vào ô bên dưới.",
+  "@settingsPasteBackupBelow": {
+    "description": "Snack bar"
+  },
+  "settingsReplaceAllData": "Thay toàn bộ dữ liệu?",
+  "@settingsReplaceAllData": {
+    "description": "Confirm title"
+  },
+  "settingsReplaceAllDataMessage": "Dữ liệu đang có trên máy sẽ được thay bằng bản sao lưu này.",
+  "@settingsReplaceAllDataMessage": {
+    "description": "Confirm message"
+  },
+  "settingsBackupUnreadable": "Không đọc được bản sao lưu này. Dữ liệu trên máy vẫn giữ nguyên.",
+  "@settingsBackupUnreadable": {
+    "description": "Error"
+  },
+  "settingsDataRestored": "Đã khôi phục dữ liệu.",
+  "@settingsDataRestored": {
+    "description": "Snack bar"
+  },
+  "settingsBackupContent": "Nội dung bản sao lưu",
+  "@settingsBackupContent": {
+    "description": "Form section title"
+  },
+  "settingsPasteEarlierBackup": "Dán bản sao lưu đã tạo trước đó.",
+  "@settingsPasteEarlierBackup": {
+    "description": "Form section subtitle"
+  },
+  "settingsSignOutBeforeSample": "Đăng xuất trước khi dùng dữ liệu mẫu.",
+  "@settingsSignOutBeforeSample": {
+    "description": "Message"
+  },
+  "settingsGooglePhotoFailed": "Chưa tải được ảnh Google. Thử lại sau.",
+  "@settingsGooglePhotoFailed": {
+    "description": "Snack bar"
+  },
+  "settingsPhotoSaveFailed": "Chưa lưu được ảnh. Thử lại sau.",
+  "@settingsPhotoSaveFailed": {
+    "description": "Snack bar"
+  },
+  "settingsPersonalProfile": "Hồ sơ cá nhân",
+  "@settingsPersonalProfile": {
+    "description": "Sheet title"
+  },
+  "settingsProfilePhoto": "Ảnh đại diện",
+  "@settingsProfilePhoto": {
+    "description": "Form section title"
+  },
+  "settingsPhotoHint": "Bấm vào ảnh để chụp, chọn ảnh khác hoặc xoá.",
+  "@settingsPhotoHint": {
+    "description": "Form hint"
+  },
+  "settingsPhotoReadOnly": "Chỉ xem ảnh đại diện trên tài khoản này.",
+  "@settingsPhotoReadOnly": {
+    "description": "Form hint"
+  },
+  "settingsBasicInfo": "Thông tin cơ bản",
+  "@settingsBasicInfo": {
+    "description": "Form section title"
+  },
+  "settingsHomeName": "Tên gọi trong nhà",
+  "@settingsHomeName": {
+    "description": "Field label"
+  },
+  "settingsContact": "Liên hệ",
+  "@settingsContact": {
+    "description": "Form section title"
+  },
+  "settingsProvince": "Tỉnh, thành phố",
+  "@settingsProvince": {
+    "description": "Field label"
+  },
+  "settingsMedicalInfo": "Thông tin y tế cá nhân",
+  "@settingsMedicalInfo": {
+    "description": "Form section title"
+  },
+  "settingsMedicalNotes": "Lưu ý y tế / tiền sử dị ứng",
+  "@settingsMedicalNotes": {
+    "description": "Field label"
+  },
+  "settingsEmergencyAndVault": "Khẩn cấp & Uỷ quyền Két",
+  "@settingsEmergencyAndVault": {
+    "description": "Sheet title"
+  },
+  "settingsEmergencyInfo": "Thông tin khẩn cấp",
+  "@settingsEmergencyInfo": {
+    "description": "Sheet title"
+  },
+  "settingsMoveUp": "Lên trước",
+  "@settingsMoveUp": {
+    "description": "Tooltip"
+  },
+  "settingsSosRecipients": "Người nhận SOS",
+  "@settingsSosRecipients": {
+    "description": "Button when there is no recipient yet"
+  },
+  "settingsHomeAddressFor115": "Địa chỉ nhà (đọc cho 115)",
+  "@settingsHomeAddressFor115": {
+    "description": "Field label"
+  },
+  "settingsAddressHint": "Số nhà, đường hoặc thôn, xã/phường, tỉnh/thành phố",
+  "@settingsAddressHint": {
+    "description": "Field hint"
+  },
+  "settingsShowSosButton": "Hiện nút SOS trên thanh trên cùng",
+  "@settingsShowSosButton": {
+    "description": "Switch"
+  },
+  "settingsShowSosButtonHint": "Giữ nút khoảng 1 giây để mở màn Khẩn cấp. Chế độ Người cao tuổi luôn có nút SOS.",
+  "@settingsShowSosButtonHint": {
+    "description": "Subtitle"
+  },
+  "settingsTrySosScreen": "Thử màn Khẩn cấp (không gửi hay gọi ai)",
+  "@settingsTrySosScreen": {
+    "description": "Button"
+  },
+  "settingsPhoneSosTip": "Nên bật thêm SOS của điện thoại: bấm nút nguồn 5 lần (Cài đặt điện thoại > An toàn và khẩn cấp).",
+  "@settingsPhoneSosTip": {
+    "description": "Tip"
+  },
+  "settingsEmergencyCardHint": "Hiện trên màn SOS để người giúp và 115 biết cần lưu ý gì, báo cho ai.",
+  "@settingsEmergencyCardHint": {
+    "description": "Form section subtitle"
+  },
+  "settingsConditionsAllergies": "Bệnh nền, dị ứng thuốc",
+  "@settingsConditionsAllergies": {
+    "description": "Field label"
+  },
+  "settingsShowMedical": "Hiện nhóm máu, bệnh, dị ứng",
+  "@settingsShowMedical": {
+    "description": "Switch"
+  },
+  "settingsShowMedicines": "Hiện thuốc đang dùng",
+  "@settingsShowMedicines": {
+    "description": "Switch"
+  },
+  "settingsShowAddress": "Hiện địa chỉ nhà",
+  "@settingsShowAddress": {
+    "description": "Switch"
+  },
+  "settingsViewEmergencyCard": "Xem thẻ khẩn cấp",
+  "@settingsViewEmergencyCard": {
+    "description": "Button"
+  },
+  "settingsVaultDelegateTitle": "Uỷ quyền mở Két giấy tờ khi khẩn cấp",
+  "@settingsVaultDelegateTitle": {
+    "description": "Form section title"
+  },
+  "settingsDelegateRelative": "Người thân được uỷ quyền",
+  "@settingsDelegateRelative": {
+    "description": "Select field label"
+  },
+  "settingsWaitBeforeOpen": "Chờ trước khi mở",
+  "@settingsWaitBeforeOpen": {
+    "description": "Select field label"
+  },
+  "settingsEnterSpaceName": "Nhập tên không gian.",
+  "@settingsEnterSpaceName": {
+    "description": "Snack bar"
+  },
+  "settingsSpaceNameIntro": "Tên & Giới thiệu không gian",
+  "@settingsSpaceNameIntro": {
+    "description": "Form section title"
+  },
+  "settingsSpaceName": "Tên không gian",
+  "@settingsSpaceName": {
+    "description": "Field label"
+  },
+  "settingsShortDescription": "Mô tả ngắn",
+  "@settingsShortDescription": {
+    "description": "Field label"
+  },
+  "settingsClanAndHall": "Thông tin Dòng họ & Nhà thờ tổ",
+  "@settingsClanAndHall": {
+    "description": "Form section title"
+  },
+  "settingsBranchField": "Chi / cành",
+  "@settingsBranchField": {
+    "description": "Field label"
+  },
+  "settingsHometownField": "Quê quán / Địa chỉ Nhà thờ tổ",
+  "@settingsHometownField": {
+    "description": "Field label"
+  },
+  "settingsVillageHint": "Thôn/xóm, xã/phường, tỉnh/thành phố",
+  "@settingsVillageHint": {
+    "description": "Field hint"
+  },
+  "settingsBookPreface": "Lời tựa Sách Gia Phả",
+  "@settingsBookPreface": {
+    "description": "Form section title"
+  },
+  "settingsBudgetAndCycle": "Ngân sách & Chu kỳ nhắc",
+  "@settingsBudgetAndCycle": {
+    "description": "Sheet title"
+  },
+  "settingsLimitAndCutoff": "Hạn mức & Chốt sổ chi tiêu",
+  "@settingsLimitAndCutoff": {
+    "description": "Form section title"
+  },
+  "settingsMonthlyLimitField": "Hạn mức chi tiêu tháng (triệu đ)",
+  "@settingsMonthlyLimitField": {
+    "description": "Field label"
+  },
+  "settingsCareAfter": "Nhắc hỏi thăm người thân sau",
+  "@settingsCareAfter": {
+    "description": "Select field label"
+  },
+  "settingsAddMember": "Thêm thành viên",
+  "@settingsAddMember": {
+    "description": "Sheet title"
+  },
+  "settingsEditMember": "Sửa thành viên",
+  "@settingsEditMember": {
+    "description": "Sheet title"
+  },
+  "settingsDeleteMember": "Xoá thành viên này",
+  "@settingsDeleteMember": {
+    "description": "Delete button"
+  },
+  "settingsNeedAnotherAdmin": "Cần thêm một người quản trị trước khi hạ quyền người này.",
+  "@settingsNeedAnotherAdmin": {
+    "description": "Snack bar"
+  },
+  "settingsAlreadyOnTree": "Người đã có trong gia phả",
+  "@settingsAlreadyOnTree": {
+    "description": "Form section title"
+  },
+  "settingsPickExistingRelative": "Chọn người thân đã có",
+  "@settingsPickExistingRelative": {
+    "description": "Select field label"
+  },
+  "settingsCreateNewPerson": "Tạo người mới",
+  "@settingsCreateNewPerson": {
+    "description": "Placeholder"
+  },
+  "settingsNewPerson": "Người mới",
+  "@settingsNewPerson": {
+    "description": "Clear option"
+  },
+  "commonRelative": "Người thân",
+  "@commonRelative": {
+    "description": "Fallback relation shown under a name"
+  },
+  "settingsLink": "Liên kết",
+  "@settingsLink": {
+    "description": "Button to link to an existing person"
+  },
+  "settingsHomeNameOptional": "Tên gọi ở nhà (tuỳ chọn)",
+  "@settingsHomeNameOptional": {
+    "description": "Field label"
+  },
+  "settingsPhoneOptional": "Số điện thoại (tuỳ chọn)",
+  "@settingsPhoneOptional": {
+    "description": "Field label"
+  },
+  "settingsProvinceLiving": "Tỉnh / Thành phố đang sống",
+  "@settingsProvinceLiving": {
+    "description": "Select field label"
+  },
+  "settingsAccessAndRole": "Phân cấp quản trị & Vai trò",
+  "@settingsAccessAndRole": {
+    "description": "Form section title"
+  },
+  "settingsAccessInSpace": "Cấp quyền trong không gian",
+  "@settingsAccessInSpace": {
+    "description": "Select field label"
+  },
+  "settingsRoleName": "Tên gọi vai trò",
+  "@settingsRoleName": {
+    "description": "Field label in a clan"
+  },
+  "settingsResponsibility": "Việc phụ trách",
+  "@settingsResponsibility": {
+    "description": "Field label in a family"
+  },
+  "settingsBranchInCharge": "Chi phụ trách",
+  "@settingsBranchInCharge": {
+    "description": "Field label"
+  },
+  "settingsPersonOnTree": "Người trên cây",
+  "@settingsPersonOnTree": {
+    "description": "Select field label"
+  },
+  "settingsWhoOnTree": "Tài khoản này là ai trên cây",
+  "@settingsWhoOnTree": {
+    "description": "Sheet title"
+  },
+  "settingsNotLinked": "Chưa gắn",
+  "@settingsNotLinked": {
+    "description": "Placeholder"
+  },
+  "settingsOldProfileRemoved": "Hồ sơ cũ nếu đứng lẻ sẽ được xoá khỏi cây.",
+  "@settingsOldProfileRemoved": {
+    "description": "Hint"
+  },
+  "settingsNoDuties": "Chưa giao nhiệm vụ nào.",
+  "@settingsNoDuties": {
+    "description": "Empty state"
+  },
+  "settingsOnlyAdminChangesAccess": "Chỉ quản trị được đổi cấp quyền và giao nhiệm vụ.",
+  "@settingsOnlyAdminChangesAccess": {
+    "description": "Note"
+  },
+  "settingsSoleAdmin": "Đây là người quản trị duy nhất. Thêm người quản trị khác trước khi xoá hoặc hạ quyền.",
+  "@settingsSoleAdmin": {
+    "description": "Note"
+  },
+  "settingsSpaceNamed": "Không gian {space}",
+  "@settingsSpaceNamed": {
+    "description": "Sidebar item for one space",
+    "placeholders": {
+      "space": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsQuietHoursLine": "{start} – {end} · SOS vẫn báo",
+  "@settingsQuietHoursLine": {
+    "description": "Quiet hours subtitle",
+    "placeholders": {
+      "start": {
+        "type": {
+          "type": "String"
+        }
+      },
+      "end": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsDigestAt": "Gửi một lần lúc {time}",
+  "@settingsDigestAt": {
+    "description": "Digest subtitle",
+    "placeholders": {
+      "time": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "commonMinutesCount": "{count, plural, other{{count} phút}}",
+  "@commonMinutesCount": {
+    "description": "A number of minutes",
+    "placeholders": {
+      "count": {
+        "type": {
+          "type": "int"
+        }
+      }
+    }
+  },
+  "commonHoursCount": "{count, plural, other{{count} giờ}}",
+  "@commonHoursCount": {
+    "description": "A number of hours",
+    "placeholders": {
+      "count": {
+        "type": {
+          "type": "int"
+        }
+      }
+    }
+  },
+  "commonDaysCount": "{count, plural, other{{count} ngày}}",
+  "@commonDaysCount": {
+    "description": "A number of days",
+    "placeholders": {
+      "count": {
+        "type": {
+          "type": "int"
+        }
+      }
+    }
+  },
+  "settingsTransactionsCount": "{count, plural, other{{count} giao dịch}}",
+  "@settingsTransactionsCount": {
+    "description": "Data summary part",
+    "placeholders": {
+      "count": {
+        "type": {
+          "type": "int"
+        }
+      }
+    }
+  },
+  "settingsDocumentsCount": "{count, plural, other{{count} giấy tờ}}",
+  "@settingsDocumentsCount": {
+    "description": "Data summary part",
+    "placeholders": {
+      "count": {
+        "type": {
+          "type": "int"
+        }
+      }
+    }
+  },
+  "settingsTreeProfilesCount": "{count, plural, other{{count} hồ sơ gia phả}}",
+  "@settingsTreeProfilesCount": {
+    "description": "Data summary part",
+    "placeholders": {
+      "count": {
+        "type": {
+          "type": "int"
+        }
+      }
+    }
+  },
+  "settingsNotesCount": "{count, plural, other{{count} ghi chú}}",
+  "@settingsNotesCount": {
+    "description": "Data summary part",
+    "placeholders": {
+      "count": {
+        "type": {
+          "type": "int"
+        }
+      }
+    }
+  },
+  "settingsConnected": "Kết nối được ({status})",
+  "@settingsConnected": {
+    "description": "Server check result",
+    "placeholders": {
+      "status": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsBornOn": "Sinh {date}",
+  "@settingsBornOn": {
+    "description": "Profile summary part",
+    "placeholders": {
+      "date": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsBloodTypeLine": "Nhóm máu {type}",
+  "@settingsBloodTypeLine": {
+    "description": "Profile summary part",
+    "placeholders": {
+      "type": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsWaitingApproval": "Đang chờ quản trị duyệt: {name}",
+  "@settingsWaitingApproval": {
+    "description": "Pending claim of a tree profile",
+    "placeholders": {
+      "name": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsSosSummary": "{names} · gọi {first} trước",
+  "@settingsSosSummary": {
+    "description": "SOS recipients summary",
+    "placeholders": {
+      "names": {
+        "type": {
+          "type": "String"
+        }
+      },
+      "first": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsDelegateNoneWait": "Chưa chọn · chờ {hours} giờ",
+  "@settingsDelegateNoneWait": {
+    "description": "Vault delegate summary",
+    "placeholders": {
+      "hours": {
+        "type": {
+          "type": "int"
+        }
+      }
+    }
+  },
+  "settingsDelegateWait": "{name} · chờ {hours} giờ",
+  "@settingsDelegateWait": {
+    "description": "Vault delegate summary",
+    "placeholders": {
+      "name": {
+        "type": {
+          "type": "String"
+        }
+      },
+      "hours": {
+        "type": {
+          "type": "int"
+        }
+      }
+    }
+  },
+  "settingsPreviewRoles": "Gia đình: {family} • Dòng họ: {clan}",
+  "@settingsPreviewRoles": {
+    "description": "Roles while previewing another member",
+    "placeholders": {
+      "family": {
+        "type": {
+          "type": "String"
+        }
+      },
+      "clan": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsMainProfileChip": "{name} (Chính)",
+  "@settingsMainProfileChip": {
+    "description": "Chip for the main account",
+    "placeholders": {
+      "name": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsOnlyAdminChangesSpace": "Chỉ quản trị được đổi cài đặt {space}.",
+  "@settingsOnlyAdminChangesSpace": {
+    "description": "Note; space is the space name",
+    "placeholders": {
+      "space": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsFamilyMembersCount": "Thành viên trong Gia đình ({count})",
+  "@settingsFamilyMembersCount": {
+    "description": "Section header",
+    "placeholders": {
+      "count": {
+        "type": {
+          "type": "int"
+        }
+      }
+    }
+  },
+  "settingsClanAccessCount": "Phân cấp Quản trị Dòng họ ({count})",
+  "@settingsClanAccessCount": {
+    "description": "Section header",
+    "placeholders": {
+      "count": {
+        "type": {
+          "type": "int"
+        }
+      }
+    }
+  },
+  "settingsReviewMergeCount": "Duyệt & Gộp ({count})",
+  "@settingsReviewMergeCount": {
+    "description": "Button with pending count",
+    "placeholders": {
+      "count": {
+        "type": {
+          "type": "int"
+        }
+      }
+    }
+  },
+  "settingsInviteToClaim": "Mời {name} nhận hồ sơ",
+  "@settingsInviteToClaim": {
+    "description": "Tooltip",
+    "placeholders": {
+      "name": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsNotebookFeatures": "Tính năng trên Sổ tay ({space})",
+  "@settingsNotebookFeatures": {
+    "description": "Section header",
+    "placeholders": {
+      "space": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsFinanceAlwaysOnWith": "Thu chi luôn bật. {message}.",
+  "@settingsFinanceAlwaysOnWith": {
+    "description": "Note; message explains the vault is web-only",
+    "placeholders": {
+      "message": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsMillionVnd": "{amount} triệu đ",
+  "@settingsMillionVnd": {
+    "description": "Money in millions of dong",
+    "placeholders": {
+      "amount": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsDayOfMonth": "Ngày {day}",
+  "@settingsDayOfMonth": {
+    "description": "Day of the month, day is two digits",
+    "placeholders": {
+      "day": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsEveryNDays": "{count, plural, other{Mỗi {count} ngày}}",
+  "@settingsEveryNDays": {
+    "description": "Reminder cycle",
+    "placeholders": {
+      "count": {
+        "type": {
+          "type": "int"
+        }
+      }
+    }
+  },
+  "settingsSpaceInfoTitle": "Thông tin {space}",
+  "@settingsSpaceInfoTitle": {
+    "description": "Sheet title",
+    "placeholders": {
+      "space": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsDaysBeforeCount": "{count, plural, other{Trước {count} ngày}}",
+  "@settingsDaysBeforeCount": {
+    "description": "Reminder option",
+    "placeholders": {
+      "count": {
+        "type": {
+          "type": "int"
+        }
+      }
+    }
+  },
+  "settingsMemberInfoTitle": "Thông tin thành viên ({space})",
+  "@settingsMemberInfoTitle": {
+    "description": "Form section title",
+    "placeholders": {
+      "space": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsPossibleDuplicate": "Đã có \"{name}\". Có phải cùng một người?",
+  "@settingsPossibleDuplicate": {
+    "description": "Duplicate warning",
+    "placeholders": {
+      "name": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "settingsPickAccessLevel": "Chọn cấp quyền ({space})",
+  "@settingsPickAccessLevel": {
+    "description": "Sheet title",
+    "placeholders": {
+      "space": {
+        "type": {
+          "type": "String"
+        }
+      }
+    }
+  },
+  "commonInLawFamily": "Nhà thông gia",
+  "@commonInLawFamily": {
+    "description": "Family of a child's spouse"
+  },
+  "settingsScopeDirectLine": "Nhánh trực hệ và Giỗ Tổ",
+  "@settingsScopeDirectLine": {
+    "description": "Which death anniversaries to remind"
+  },
+  "settingsScopeMyBranch": "Cả chi của mình",
+  "@settingsScopeMyBranch": {
+    "description": "Which death anniversaries to remind"
+  },
+  "settingsScopeWholeClan": "Cả dòng họ",
+  "@settingsScopeWholeClan": {
+    "description": "Which death anniversaries to remind"
   }
 }
