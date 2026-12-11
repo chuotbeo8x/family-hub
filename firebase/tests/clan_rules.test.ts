@@ -1903,6 +1903,16 @@ describe('Tạo họ, mã mời clanInvites và vào họ', () => {
     );
   });
 
+  it('clanInvites có giới hạn: tối đa 200 lượt và hạn tối đa 30 ngày', async () => {
+    const mk = (opts: { expiresAtMs?: number; maxUses?: number }) => ({
+      ...clanInviteDoc('C1', { createdBy: 'admin', presetLevel: 'member', ...opts }),
+      ...stamp(),
+    });
+    await assertSucceeds(setDoc(doc(db('admin'), 'clanInvites/CCAP200'), mk({ maxUses: 200, expiresAtMs: Date.now() + 29 * DAY })));
+    await assertFails(setDoc(doc(db('admin'), 'clanInvites/CCAP201'), mk({ maxUses: 201 })));
+    await assertFails(setDoc(doc(db('admin'), 'clanInvites/CCAP31D'), mk({ expiresAtMs: Date.now() + 31 * DAY })));
+  });
+
   it('clanInvites: list và get bị chặn từ client; admin/manager tạo được không cần get; chặn update/ghi đè; người tạo hoặc admin xoá được', async () => {
     await assertFails(getDocs(collection(db('admin'), 'clanInvites')));
     await assertFails(getDoc(doc(db('stranger'), 'clanInvites/CGOOD')));

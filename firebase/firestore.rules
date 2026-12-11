@@ -342,7 +342,13 @@ service cloud.firestore {
           && resource.data.get('participantIds', []) is list
           && myFamilyPerson(fid) in resource.data.get('participantIds', [])
           && request.resource.data.get('participantIds', []) == resource.data.get('participantIds', [])
-          && request.resource.data.get('senderPersonId', '') == resource.data.get('senderPersonId', '');
+          && request.resource.data.get('senderPersonId', '') == resource.data.get('senderPersonId', '')
+          // Người nhận chỉ đánh dấu đã đọc, thả cảm xúc, ghim...; nội dung
+          // tin chỉ người gửi sửa được.
+          && (resource.data.get('senderPersonId', '') == myFamilyPerson(fid)
+              || !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+                   'content', 'senderName', 'recipientName', 'createdAtIso',
+                   'replyToMessageId', 'replyPreviewText', 'threadRootId']));
         allow delete: if isMember(fid)
           && (levelOf(fid) == 'admin'
               || (myFamilyPerson(fid) != ''
@@ -1009,6 +1015,10 @@ service cloud.firestore {
         && request.resource.data.get('maxUses', 0) is int
         && request.resource.data.maxUses > 0
         && request.resource.data.get('expiresAtMs', null) is int
+        // Mã mời sống tối đa 30 ngày, dùng tối đa 50 lần.
+        && request.resource.data.maxUses <= 50
+        && request.resource.data.expiresAtMs
+             <= request.time.toMillis() + 30 * 24 * 60 * 60 * 1000
         && request.resource.data.get('presetLevel', 'member') in ['member', 'senior']
         // Mã ghép máy ông bà (B-002): dùng một lần, sống tối đa 24 giờ.
         && (request.resource.data.get('presetLevel', 'member') != 'senior'
@@ -1042,6 +1052,10 @@ service cloud.firestore {
         && request.resource.data.get('maxUses', 0) is int
         && request.resource.data.maxUses > 0
         && request.resource.data.get('expiresAtMs', null) is int
+        // Mã mời vào họ sống tối đa 30 ngày, dùng tối đa 200 lần.
+        && request.resource.data.maxUses <= 200
+        && request.resource.data.expiresAtMs
+             <= request.time.toMillis() + 30 * 24 * 60 * 60 * 1000
         && request.resource.data.get('presetLevel', '') in ['member', 'viewer']
         && (!('targetPersonId' in request.resource.data)
             || request.resource.data.targetPersonId == null

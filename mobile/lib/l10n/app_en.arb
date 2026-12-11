@@ -3396,6 +3396,7 @@
   "authBrowserUnsupported": "This browser doesn't support signing in this way.",
   "webLoginSignInAgain": "Please sign in again in the app.",
   "webLoginNotReady": "QR sign-in isn't available yet. Try again later.",
+  "webLoginTooMany": "You've made too many QR codes. Wait a few minutes and try again.",
   "webLoginSlow": "The network is too slow. Try again.",
   "limitContactHint": "Contact the app manager to raise this limit.",
   "limitFamiliesBody": "Each account can create up to {limit} homes.",

@@ -278,6 +278,21 @@ describe('Luật directMessages, familyMessages, sosAlerts, sentReminders & devi
       }),
     );
 
+    // Người nhận không sửa được nội dung tin của người gửi.
+    await assertFails(
+      updateDoc(doc(sDb, 'families/F1/directMessages/dm1'), {
+        content: 'Ông bà không nhận trà',
+        ...stamp(),
+      }),
+    );
+    // Người gửi vẫn sửa được tin của mình.
+    await assertSucceeds(
+      updateDoc(doc(mDb, 'families/F1/directMessages/dm1'), {
+        content: 'Con biếu ông bà hộp trà sen',
+        ...stamp(),
+      }),
+    );
+
     // Chặn đổi participantIds, senderPersonId hoặc người ngoài sửa.
     await assertFails(
       updateDoc(doc(sDb, 'families/F1/directMessages/dm1'), {

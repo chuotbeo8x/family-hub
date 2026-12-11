@@ -17,6 +17,8 @@
 
 ## Đã xong
 
+- 11/12/2026 — Gói luật và chi phí (sau đợt rà 9 mục): tạo mã QR đăng nhập web (`startWebLogin`, gọi được khi chưa đăng nhập) giới hạn 20 lần mỗi 10 phút theo địa chỉ mạng, vượt thì app web báo đợi vài phút; cách đếm dùng chung với giới hạn nhập sai mã ông bà, gom vào `functions/src/rate_limit.ts`. Luật Firestore: mã mời nhà tối đa 50 lượt, mã mời họ tối đa 200 lượt, hạn cả hai tối đa 30 ngày; trong tin nhắn riêng chỉ người gửi sửa được chữ, tên và phần trả lời của tin, người nhận chỉ đổi được phần đã đọc. Cần deploy `functions` và `firestore:rules`. Test: `firebase/functions/tests/web_login.test.ts`, `firebase/tests/rules.test.ts`, `clan_rules.test.ts`, `dm_rules.test.ts`.
+
 - 11/12/2026 — Gói tiền (sau đợt rà 9 mục): một cách đọc tiền chung `parseMoney` cho mọi ô tiền ("1.200k" = 1.200.000, "1,5tr", "1tr5"); sửa khoản vay đã trả hết bị quay về số gốc khi sửa; tiền mặt thủ quỹ ghi theo tên được tính là đã nộp; huỷ một phía của lần chuyển số dư quỹ thì huỷ luôn phía kia; 999.600 hiện "1.0tr" thay vì "1000k"; câu báo quỹ dùng cùng cách viết tiền.
 
 - 11/12/2026 — Giấu phần giới thiệu ở trang đầu repo trên GitHub theo lời người dùng: `README.md` chuyển thành `docs/gioi-thieu.md` (sửa các liên kết bên trong cho đúng chỗ mới). Nội dung cũ vẫn còn trong lịch sử repo.
