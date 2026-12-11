@@ -2,6 +2,8 @@
 /// Vietnamese ("21.030.000 đ"). Use these instead of per-screen helpers.
 library;
 
+import '../l10n/app_locale.dart';
+
 /// Digits only with dot separators: 21030000 → "21.030.000", -500 → "-500".
 /// Decimals are rounded to the nearest đồng.
 String formatVndDigits(num amount) {
@@ -22,3 +24,17 @@ const vndSign = 'đ'; // l10n-ignore
 
 /// Full amount with the currency sign: 21030000 → "21.030.000 đ".
 String formatVnd(num amount) => '${formatVndDigits(amount)} $vndSign';
+
+/// Short amount for tight spots such as cards: 1500000 becomes 1.5tr,
+/// 25000 becomes 25k, 500 becomes 500đ. The units come from the language file.
+String formatVndShort(num amount, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  final rounded = amount.round();
+  final abs = rounded.abs();
+  final sign = rounded < 0 ? '-' : '';
+  if (abs >= 1000000) {
+    return '$sign${t.commonMoneyMillions((abs / 1000000).toStringAsFixed(1))}';
+  }
+  if (abs >= 1000) return '$sign${t.commonMoneyThousands((abs / 1000).round())}';
+  return '$sign$abs$vndSign';
+}
