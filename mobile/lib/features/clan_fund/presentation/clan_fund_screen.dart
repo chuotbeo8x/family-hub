@@ -774,7 +774,7 @@ Future<void> showContributeForm(BuildContext context, FundCampaign c, {bool cash
   final noteCtrl = TextEditingController();
   var units = 1;
   final perUnit = c.mode == 'free' ? 0 : c.perUnit;
-  int amount() => perUnit > 0 ? units * perUnit : parseDigits(amountCtrl.text);
+  int amount() => perUnit > 0 ? units * perUnit : parseMoney(amountCtrl.text);
 
   return openFullScreenForm(
     context: context,
@@ -1018,27 +1018,27 @@ Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}
         showHubSnackBar(pageCtx, l10n.clanFundNeedTitle);
         return false;
       }
-      if (mode != 'free' && parseDigits(perCtrl.text) <= 0) {
+      if (mode != 'free' && parseMoney(perCtrl.text) <= 0) {
         showHubSnackBar(pageCtx, l10n.clanFundNeedPerUnit(_unitName(l10n, mode)));
         return false;
       }
       if (existing != null) {
         state.updateFundCampaign(existing.copyWith(
           title: titleCtrl.text.trim(),
-          goal: parseDigits(goalCtrl.text),
+          goal: parseMoney(goalCtrl.text),
           deadline: deadline == null ? '' : formatDdMmYyyy(deadline!),
           mode: mode,
-          perUnit: mode == 'free' ? 0 : parseDigits(perCtrl.text),
+          perUnit: mode == 'free' ? 0 : parseMoney(perCtrl.text),
           hideAmounts: hide,
         ));
         return true;
       }
       final c = state.createFundCampaign(
         title: titleCtrl.text,
-        goal: parseDigits(goalCtrl.text),
+        goal: parseMoney(goalCtrl.text),
         deadline: deadline == null ? '' : formatDdMmYyyy(deadline!),
         mode: mode,
-        perUnit: parseDigits(perCtrl.text),
+        perUnit: parseMoney(perCtrl.text),
         hideAmounts: hide,
       );
       Navigator.pop(pageCtx);
@@ -1122,7 +1122,7 @@ Future<void> showFundExpenseForm(BuildContext context, FundCampaign c) async {
     title: l10n.clanFundRecordExpense,
     saveLabel: l10n.clanFundRecordToLedger,
     onSave: (pageCtx, _) async {
-      final amount = parseDigits(amountCtrl.text);
+      final amount = parseMoney(amountCtrl.text);
       if (titleCtrl.text.trim().isEmpty || amount <= 0) {
         showHubSnackBar(pageCtx, l10n.clanFundNeedNoteAmount);
         return false;

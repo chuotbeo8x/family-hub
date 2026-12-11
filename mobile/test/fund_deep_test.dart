@@ -93,4 +93,32 @@ void main() {
     expect(s.fundUnitsPaid(c.id), 3);
     expect(s.fundExpected(s.createFundCampaign(title: 'Tuỳ tâm')), isNull);
   });
+
+  test('cash written down by name counts for that person', () {
+    final s = FamilyHubState.sample();
+    final now = DateTime.now();
+    final d = now.add(const Duration(days: 3));
+    final dl = '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+    final c = s.createFundCampaign(title: 'Tảo mộ', deadline: dl);
+    // Thủ quỹ ghi tiền mặt chỉ có tên, không gắn người.
+    s.recordFundContribution(
+        campaignId: c.id, personName: s.actingDisplayName.toUpperCase(), amount: 200000);
+    expect(s.hasGivenToFund(c.id, s.currentActorPersonId), isFalse);
+    expect(s.hasGivenToFund(c.id, s.currentActorPersonId, name: s.actingDisplayName), isTrue);
+    expect(s.fundNotifications(now).any((n) => n.id == 'live_fund_due_${c.id}'), isFalse);
+  });
+
+  test('voiding one side of a carried balance voids the other', () {
+    final s = FamilyHubState.sample();
+    final a = s.createFundCampaign(title: 'Giỗ Tổ 2026');
+    final b = s.createFundCampaign(title: 'Giỗ Tổ 2027');
+    s.recordFundContribution(campaignId: a.id, personName: 'An', amount: 1000000);
+    expect(s.carryFundBalance(a.id, b.id), isTrue);
+    expect(s.fundTotals(a.id).balance, 0);
+    expect(s.fundTotals(b.id).collected, 1000000);
+    final carryIn = s.fundEntriesFor(b.id).firstWhere((e) => e.isIn);
+    expect(s.voidFundEntry(carryIn.id, reason: 'Chuyển nhầm'), isNotNull);
+    expect(s.fundTotals(b.id).collected, 0);
+    expect(s.fundTotals(a.id).balance, 1000000);
+  });
 }

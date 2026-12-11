@@ -645,7 +645,7 @@ Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}
         note: noteCtrl.text.trim(),
         prescriptionPhoto: photo,
         nextVisit: next,
-        cost: parseDigits(costCtrl.text),
+        cost: parseMoney(costCtrl.text),
       ), toFinance: toFinance);
       return true;
     },
@@ -706,7 +706,7 @@ Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}
             onChanged: (_) => setForm(() {}),
             decoration: InputDecoration(labelText: ctx.l10n.careCostLabel, suffixText: vndSign),
           ),
-          if (parseDigits(costCtrl.text) > 0 && (existing == null || existing.cost != parseDigits(costCtrl.text)))
+          if (parseMoney(costCtrl.text) > 0 && (existing == null || existing.cost != parseMoney(costCtrl.text)))
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               title: Text(ctx.l10n.careLogToMoney),

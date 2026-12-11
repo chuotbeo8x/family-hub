@@ -1733,10 +1733,17 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
       deleteLabel: context.l10n.notebookLoanDeleteThis,
       onDelete: existing == null ? null : () => state.removeLoan(existing.id),
       onSave: (pageCtx, setFormState) {
-        final orig = parseDigits(origCtrl.text);
-        var rem = parseDigits(remCtrl.text);
-        if (rem <= 0) rem = orig;
-        if (titleCtrl.text.trim().isEmpty || rem <= 0) {
+        final orig = parseMoney(origCtrl.text);
+        // Ô "còn lại" để trống: khoản mới lấy bằng số gốc, khoản cũ giữ nguyên.
+        // Gõ 0 là đã trả xong, không được đặt lại về số gốc.
+        final remText = remCtrl.text.trim();
+        final rem = remText.isEmpty
+            ? (existing?.remainingAmount ?? orig)
+            : parseMoney(remText);
+        final hasAmount = existing == null
+            ? rem > 0
+            : rem > 0 || orig > 0 || existing.originalAmount > 0;
+        if (titleCtrl.text.trim().isEmpty || !hasAmount) {
           showHubSnackBar(pageCtx, pageCtx.l10n.notebookLoanEnterTitleAmount);
           return false;
         }
@@ -1752,7 +1759,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
             lender: lenderCtrl.text.trim(),
             originalAmount: orig > 0 ? orig : rem,
             remainingAmount: rem,
-            monthlyPayment: parseDigits(payCtrl.text),
+            monthlyPayment: parseMoney(payCtrl.text),
             dueDate: '',
             note: noteCtrl.text.trim(),
             direction: direction,
@@ -1766,7 +1773,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
             lender: lenderCtrl.text.trim(),
             originalAmount: orig > 0 ? orig : existing.originalAmount,
             remainingAmount: rem,
-            monthlyPayment: parseDigits(payCtrl.text),
+            monthlyPayment: parseMoney(payCtrl.text),
             note: noteCtrl.text.trim(),
             direction: direction,
             interestRate: rate,

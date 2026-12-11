@@ -1197,7 +1197,7 @@ Future<void> showClassForm(BuildContext context, {ClassSchedule? existing, Strin
         place: place.text.trim(),
         driver: driverIds.isEmpty ? '' : state.resolveMemberName(driverIds.first, driver),
         driverId: driverIds.isEmpty ? '' : driverIds.first,
-        monthlyFee: parseDigits(fee.text),
+        monthlyFee: parseMoney(fee.text),
       ));
       return true;
     },
@@ -1271,7 +1271,7 @@ Future<void> showFeeForm(BuildContext context, {SchoolFee? existing, String pers
     context: context,
     title: existing == null ? context.l10n.eduAddFee : context.l10n.eduEditFee,
     onSave: (pageCtx, _) {
-      if (ids.isEmpty || title.text.trim().isEmpty || parseDigits(amount.text) <= 0 || due.isEmpty) {
+      if (ids.isEmpty || title.text.trim().isEmpty || parseMoney(amount.text) <= 0 || due.isEmpty) {
         showHubSnackBar(pageCtx, pageCtx.l10n.eduFeeNeeds);
         return false;
       }
@@ -1279,7 +1279,7 @@ Future<void> showFeeForm(BuildContext context, {SchoolFee? existing, String pers
         id: existing?.id ?? 'sf_${hubNow().microsecondsSinceEpoch}',
         personId: ids.first,
         title: title.text.trim(),
-        amount: parseDigits(amount.text),
+        amount: parseMoney(amount.text),
         dueDate: due,
         repeat: repeat,
         paid: existing?.paid ?? false,

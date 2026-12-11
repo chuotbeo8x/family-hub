@@ -565,7 +565,7 @@ Future<void> showRepairForm(BuildContext context, HomeAppliance a, {bool care = 
         applianceId: a.id,
         issue: issueCtrl.text.trim(),
         repairer: whoCtrl.text.trim(),
-        cost: parseDigits(costCtrl.text),
+        cost: parseMoney(costCtrl.text),
         note: noteCtrl.text.trim(),
         at: parseDdMmYyyy(date),
         isCare: care,
