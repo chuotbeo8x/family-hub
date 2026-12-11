@@ -12793,7 +12793,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   int addShoppingFromMenu(List<String> ingredients) {
     var added = 0;
     for (final i in ingredients) {
-      if (_addShopping(i, note: 'Theo thực đơn')) added++;
+      if (_addShopping(i, note: appL10n.kitchenShoppingFromMenu)) added++;
     }
     _commit();
     return added;
@@ -12811,8 +12811,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (bought.isEmpty || total <= 0) return null;
     final names = bought.map((b) => b.name).toList();
     final title = names.length <= 3
-        ? 'Đi chợ: ${names.join(', ')}'
-        : 'Đi chợ: ${names.take(3).join(', ')} và ${names.length - 3} món khác';
+        ? appL10n.kitchenShopExpenseTitle(names.join(', '))
+        : appL10n.kitchenShopExpenseTitleMore(
+            names.take(3).join(', '), names.length - 3);
     final buyers =
         bought.map((b) => b.boughtBy).whereType<String>().toSet().join(', ');
     final now = hubNow();
@@ -12826,7 +12827,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}',
       note: [
         names.join(', '),
-        if (buyers.isNotEmpty) 'Người mua: $buyers',
+        if (buyers.isNotEmpty) appL10n.kitchenShopExpenseBuyers(buyers),
         if (note != null && note.trim().isNotEmpty) note.trim(),
       ].join('\n'),
       familyId: 'fam-100',
@@ -12945,15 +12946,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           : t;
     }
 
+    final t = appL10n;
     final rows = <List<Object?>>[
       [
-        'Ngày',
-        'Loại',
-        'Nội dung',
-        'Danh mục',
-        'Số tiền',
-        'Người chi',
-        'Ghi chú'
+        t.commonDate,
+        t.commonKind,
+        t.financeDescription,
+        t.financeCategory,
+        t.commonAmount,
+        t.financeCsvPaidBy,
+        t.commonNote,
       ],
     ];
     final list = expensesForSpace(space)
@@ -12965,7 +12967,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final d = parseExpenseDate(e.date);
       rows.add([
         expenseDateStamp(d),
-        e.isIncome ? 'Thu' : 'Chi',
+        e.isIncome ? t.financeCsvIncome : t.financeCsvSpend,
         e.title,
         e.category,
         e.amount,
@@ -13106,7 +13108,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           category: 'Hóa đơn',
           isShared: bill.spaceOwner == AppSpace.family,
           date: expenseDateStamp(at),
-          note: 'Hoá đơn tháng ${at.month}/${at.year}',
+          note: appL10n.financeBillMonthNote(at.month, at.year),
           familyId: bill.spaceOwner == AppSpace.family ? 'fam-100' : null,
           spaceOwner: bill.spaceOwner,
         ),
@@ -13184,7 +13186,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
     if (description.isEmpty) {
-      description = 'Chi tiêu nhanh';
+      description = appL10n.financeQuickExpenseDefault;
     }
 
     return ParsedQuickExpense(
@@ -13249,16 +13251,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         ExpenseRecord(
           id: expenseId,
           title: current.isLend
-              ? 'Thu nợ: ${current.title}'
-              : 'Trả kỳ: ${current.title}',
+              ? appL10n.loanCollectTitle(current.title)
+              : appL10n.loanPayTitle(current.title),
           amount: pay,
           category: current.isLend ? 'Thu khác' : 'Trả nợ',
           isShared: current.spaceOwner == AppSpace.family,
           isIncome: current.isLend,
           date: expenseDateStamp(at),
           note: current.isLend
-              ? '${current.lender} trả tháng ${at.month}/${at.year}'
-              : 'Đóng kỳ tháng ${at.month}/${at.year} cho ${current.lender}',
+              ? appL10n.loanCollectNote(current.lender, at.month, at.year)
+              : appL10n.loanPayNote(at.month, at.year, current.lender),
           spaceOwner: current.spaceOwner,
         ),
       );
@@ -13331,8 +13333,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       String date
     })>[];
     String when(int left) => left < 0
-        ? 'đã quá ${-left} ngày'
-        : (left == 0 ? 'hôm nay' : 'còn $left ngày');
+        ? appL10n.healthDueOverdue(-left)
+        : (left == 0
+            ? appL10n.healthDueToday
+            : appL10n.healthDueInDays(left));
     for (final v in _vaccines) {
       final d = parseDdMmYyyy(v.scheduledDate);
       if (v.completed || d == null) continue;
@@ -13341,7 +13345,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       out.add((
         id: 'vac_${v.id}',
         space: v.spaceOwner,
-        title: 'Tiêm ${v.name} cho ${v.memberName} (${when(left)})',
+        title: appL10n.healthVaccineReminder(v.name, v.memberName, when(left)),
         body: [v.scheduledDate, if (v.clinicNote.isNotEmpty) v.clinicNote]
             .join(' · '),
         date: v.scheduledDate,
@@ -13355,7 +13359,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       out.add((
         id: 'revisit_${v.id}',
         space: AppSpace.family,
-        title: 'Tái khám cho ${v.personName} (${when(left)})',
+        title: appL10n.healthRevisitReminder(v.personName, when(left)),
         body: [
           v.nextVisit,
           if (v.place.isNotEmpty) v.place,
@@ -13390,8 +13394,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (toFinance && costAdded) {
       addExpense(ExpenseRecord(
         id: _newUniqueId('exp_visit_${v.id}', _expenses.map((e) => e.id)),
-        title:
-            'Khám bệnh: ${v.personName}${v.diagnosis.isNotEmpty ? ' (${v.diagnosis})' : ''}',
+        title: v.diagnosis.isNotEmpty
+            ? appL10n.healthVisitExpenseWith(v.personName, v.diagnosis)
+            : appL10n.healthVisitExpense(v.personName),
         amount: v.cost,
         category: 'Y tế',
         isShared: true,
@@ -13408,15 +13413,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (parseDdMmYyyy(v.nextVisit) == null) return null;
     final t = HouseholdTask(
       id: _newUniqueId('task_revisit_${v.id}', _tasks.map((t) => t.id)),
-      title:
-          'Đưa ${v.personName} đi tái khám${v.place.isNotEmpty ? ' ở ${v.place}' : ''}',
+      title: v.place.isNotEmpty
+          ? appL10n.healthRevisitTaskAt(v.personName, v.place)
+          : appL10n.healthRevisitTask(v.personName),
       assignee: assignee.isEmpty ? 'Chưa giao' : assignee,
       assigneeIds: assigneeIds,
       dueDate: v.nextVisit,
       category: 'Việc nhà',
       note: v.diagnosis.isEmpty
-          ? 'Mang sổ khám và đơn thuốc cũ.'
-          : 'Khám lại: ${v.diagnosis}. Mang sổ khám và đơn thuốc cũ.',
+          ? appL10n.healthRevisitTaskNote
+          : appL10n.healthRevisitTaskNoteWith(v.diagnosis),
       spaceOwner: AppSpace.family,
     );
     addTask(t);
@@ -13628,10 +13634,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           id: 'fmsg_vital_${r.id}',
           senderPersonId: actorPersonIdFor(AppSpace.family),
           senderName: actingDisplayName,
-          content:
-              '$w: $personName đo ${vitalKindLabel(kind).toLowerCase()} ${r.display}. Mọi người gọi hỏi thăm nhé.', // l10n-ignore: notification text, moves with app_state (Q3)
+          content: appL10n.vitalFamilyAlert(
+              w, personName, vitalKindLabel(kind).toLowerCase(), r.display),
           createdAtIso: r.atIso,
-          timeLabel: 'Vừa xong',
+          timeLabel: appL10n.sosIncomingJustNow,
           channel: MessageChannelType.familyChat,
         ),
       );
@@ -13668,22 +13674,22 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final byKm = log.nextKm > 0;
     if ((byKm && kmLeft <= 0) || (daysLeft != null && daysLeft < 0)) {
       return byKm && kmLeft <= 0
-          ? 'Đã quá mốc ${formatKm(log.nextKm)} km'
-          : 'Đã quá hạn ${log.nextDate}';
+          ? appL10n.serviceOverKm(formatKm(log.nextKm))
+          : appL10n.serviceOverDate(log.nextDate);
     }
-    final parts = [
-      if (byKm) 'còn ${formatKm(kmLeft)} km',
-      if (daysLeft != null) 'hoặc tới ${log.nextDate}',
-    ];
-    final t = parts.join(' ').replaceFirst(RegExp(r'^hoặc '), '');
-    return t.isEmpty ? '' : '${t[0].toUpperCase()}${t.substring(1)}';
+    if (byKm && daysLeft != null) {
+      return appL10n.serviceDueKmOrDate(formatKm(kmLeft), log.nextDate);
+    }
+    if (byKm) return appL10n.vehicleKmLeft(formatKm(kmLeft));
+    if (daysLeft != null) return appL10n.serviceDueDate(log.nextDate);
+    return '';
   }
 
   static String deadlineText(AssetDeadline d) {
-    if (d.daysLeft < 0)
-      return 'Đã quá hạn ${-d.daysLeft} ngày (${formatDdMmYyyy(d.date)})';
-    if (d.daysLeft == 0) return 'Hôm nay (${formatDdMmYyyy(d.date)})';
-    return 'Còn ${d.daysLeft} ngày (${formatDdMmYyyy(d.date)})';
+    final date = formatDdMmYyyy(d.date);
+    if (d.daysLeft < 0) return appL10n.deadlineOverdue(-d.daysLeft, date);
+    if (d.daysLeft == 0) return appL10n.deadlineToday(date);
+    return appL10n.deadlineInDays(d.daysLeft, date);
   }
 
   static String formatKm(int km) {
@@ -13888,6 +13894,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final today = DateTime(t.year, t.month, t.day);
     final out = <({String id, String title, String body, String when})>[];
     String name(String id) => spaceMemberNameById(id);
+    String soon(int left) => left == 0
+        ? appL10n.commonToday
+        : left == 1
+            ? appL10n.studyWhenTomorrow
+            : appL10n.notifDaysLeft(left);
     for (final e in _examSchedules
         .where((e) => e.spaceOwner == AppSpace.family && e.result.isEmpty)) {
       final d = parseDdMmYyyy(e.examDate);
@@ -13896,11 +13907,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (left < 0 || left > 3) continue;
       out.add((
         id: 'exam_${e.id}',
-        title:
-            '${left == 0 ? 'Hôm nay' : left == 1 ? 'Mai' : 'Còn $left ngày'} ${e.studentName} thi: ${e.title}',
+        title: appL10n.studyExamSoon(soon(left), e.studentName, e.title),
         body: [
           if (e.subject.isNotEmpty) e.subject,
-          if (e.time.isNotEmpty) 'lúc ${e.time}',
+          if (e.time.isNotEmpty) appL10n.studyAtTime(e.time),
           e.examDate
         ].join(' · '),
         when: e.examDate,
@@ -13915,9 +13925,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (ago < 1 || ago > 7) continue;
       out.add((
         id: 'exam_result_${e.id}',
-        title: 'Ghi điểm thi của ${e.studentName}: ${e.title}',
-        body:
-            'Thi ngày ${e.examDate}. Có điểm thì ghi lại để theo dõi tiến bộ.',
+        title: appL10n.studyRecordMark(e.studentName, e.title),
+        body: appL10n.studyRecordMarkBody(e.examDate),
         when: e.examDate,
       ));
     }
@@ -13926,8 +13935,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (left > 2) continue;
       out.add((
         id: 'school_${ev.id}',
-        title:
-            '${left == 0 ? 'Hôm nay' : left == 1 ? 'Mai' : 'Còn $left ngày'}: ${ev.title}',
+        title: appL10n.studySchoolEventSoon(soon(left), ev.title),
         body: ev.note.isEmpty ? ev.solarDate.formatted : ev.note,
         when: ev.solarDate.formatted,
       ));
@@ -13940,10 +13948,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       out.add((
         id: 'fee_${f.id}',
         title: left < 0
-            ? 'Quá hạn đóng: ${f.title}'
-            : 'Sắp đến hạn đóng: ${f.title}',
-        body:
-            '${name(f.personId)} · ${formatKm(f.amount)} đ · hạn ${f.dueDate}',
+            ? appL10n.studyFeeOverdue(f.title)
+            : appL10n.studyFeeSoon(f.title),
+        body: appL10n.studyFeeBody(
+            name(f.personId), formatVnd(f.amount), f.dueDate),
         when: f.dueDate,
       ));
     }
@@ -13952,10 +13960,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (c.driverId.isEmpty || c.driverId != me) continue;
       out.add((
         id: 'pickup_${c.id}_${today.month}_${today.day}',
-        title: 'Hôm nay bạn đưa đón ${c.personName}',
+        title: appL10n.studyPickupToday(c.personName),
         body:
-            '${c.subject}${c.time.isEmpty ? '' : ' lúc ${c.time}'}${c.place.isEmpty ? '' : ' · ${c.place}'}',
-        when: 'Hôm nay',
+            '${c.subject}${c.time.isEmpty ? '' : ' ${appL10n.studyAtTime(c.time)}'}${c.place.isEmpty ? '' : ' · ${c.place}'}',
+        when: appL10n.commonToday,
       ));
     }
     return out;
@@ -13976,8 +13984,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       out.add((
         kind: 'dose',
         id: '${d.alarmId}',
-        title: '${d.memberName} chưa uống ${d.title}',
-        detail: 'Quá giờ ${d.timeLabel}'
+        title: appL10n.urgentDoseTitle(d.memberName, d.title),
+        detail: appL10n.urgentDoseDetail(d.timeLabel)
       ));
     }
     for (final task in overdueTasks(now: t)) {
@@ -13986,8 +13994,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         kind: 'task',
         id: task.id,
         title: task.title,
-        detail:
-            'Quá hạn ${task.dueDate.length >= 5 ? task.dueDate.substring(0, 5) : task.dueDate} · ${resolveMemberNames(task.assigneeIds, task.assignee)}'
+        detail: appL10n.urgentOverdueOn(
+            task.dueDate.length >= 5
+                ? task.dueDate.substring(0, 5)
+                : task.dueDate,
+            resolveMemberNames(task.assigneeIds, task.assignee))
       ));
     }
     final today = DateTime(t.year, t.month, t.day);
@@ -13999,7 +14010,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         kind: 'pstep',
         id: plan.id,
         title: step.title,
-        detail: 'Quá hạn ${step.dueDate.substring(0, 5)} · ${plan.title}'
+        detail: appL10n.urgentOverdueOn(step.dueDate.substring(0, 5), plan.title)
       ));
     }
     for (final b in billsDue(now: t, days: -1)) {
@@ -14007,8 +14018,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       out.add((
         kind: 'bill',
         id: b.bill.id,
-        title: 'Chưa đóng ${b.bill.title}',
-        detail: 'Quá hạn ${-b.daysLeft} ngày'
+        title: appL10n.urgentNotPaid(b.bill.title),
+        detail: appL10n.notifOverdueDays(-b.daysLeft)
       ));
     }
     if (inSpace(AppSpace.family)) {
@@ -14018,9 +14029,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         out.add((
           kind: 'fee',
           id: f.id,
-          title: 'Chưa đóng ${f.title}',
-          detail:
-              'Quá hạn ${today.difference(d).inDays} ngày · ${spaceMemberNameById(f.personId)}',
+          title: appL10n.urgentNotPaid(f.title),
+          detail: appL10n.urgentOverdueDaysWho(
+              today.difference(d).inDays, spaceMemberNameById(f.personId)),
         ));
       }
     }
@@ -14030,9 +14041,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         kind: 'loan',
         id: l.loan.id,
         title: l.loan.isLend
-            ? '${l.loan.lender} chưa trả kỳ này'
-            : 'Chưa đóng kỳ ${l.loan.title}',
-        detail: 'Quá hạn ${-l.daysLeft} ngày'
+            ? appL10n.urgentLendNotPaid(l.loan.lender)
+            : appL10n.urgentLoanNotPaid(l.loan.title),
+        detail: appL10n.notifOverdueDays(-l.daysLeft)
       ));
     }
     // Driving with an expired inspection or insurance gets fined.
@@ -14042,7 +14053,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         kind: 'asset',
         id: d.assetId,
         title: '${d.what}: ${d.assetName}',
-        detail: 'Quá hạn ${-d.daysLeft} ngày (${formatDdMmYyyy(d.date)})'
+        detail: deadlineText(d)
       ));
     }
     if (PlatformCapabilities.canAccessVault) {
@@ -14051,8 +14062,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         out.add((
           kind: 'doc',
           id: e.doc.id,
-          title: '${e.doc.title} đã hết hạn',
-          detail: 'Hết hạn ${e.doc.expiryDate}'
+          title: appL10n.urgentDocExpired(e.doc.title),
+          detail: appL10n.urgentDocExpiredOn(e.doc.expiryDate)
         ));
       }
     }

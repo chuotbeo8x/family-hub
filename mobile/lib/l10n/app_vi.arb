@@ -20498,5 +20498,502 @@
         "type": "String"
       }
     }
+  },
+  "kitchenShoppingFromMenu": "Theo thực đơn",
+  "@kitchenShoppingFromMenu": {
+    "description": "Shopping item note."
+  },
+  "kitchenShopExpenseTitle": "Đi chợ: {items}",
+  "@kitchenShopExpenseTitle": {
+    "description": "Expense title.",
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenShopExpenseTitleMore": "Đi chợ: {items} và {more} món khác",
+  "@kitchenShopExpenseTitleMore": {
+    "description": "Expense title.",
+    "placeholders": {
+      "items": {
+        "type": "String"
+      },
+      "more": {
+        "type": "int"
+      }
+    }
+  },
+  "kitchenShopExpenseBuyers": "Người mua: {names}",
+  "@kitchenShopExpenseBuyers": {
+    "description": "Expense note line.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "financeCsvPaidBy": "Người chi",
+  "@financeCsvPaidBy": {
+    "description": "CSV column."
+  },
+  "financeCsvIncome": "Thu",
+  "@financeCsvIncome": {
+    "description": "CSV type value."
+  },
+  "financeCsvSpend": "Chi",
+  "@financeCsvSpend": {
+    "description": "CSV type value."
+  },
+  "financeBillMonthNote": "Hoá đơn tháng {month}/{year}",
+  "@financeBillMonthNote": {
+    "description": "Expense note.",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      },
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "financeQuickExpenseDefault": "Chi tiêu nhanh",
+  "@financeQuickExpenseDefault": {
+    "description": "Default expense title."
+  },
+  "loanCollectTitle": "Thu nợ: {title}",
+  "@loanCollectTitle": {
+    "description": "Expense title.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "loanPayTitle": "Trả kỳ: {title}",
+  "@loanPayTitle": {
+    "description": "Expense title.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "loanCollectNote": "{lender} trả tháng {month}/{year}",
+  "@loanCollectNote": {
+    "description": "Expense note.",
+    "placeholders": {
+      "lender": {
+        "type": "String"
+      },
+      "month": {
+        "type": "int"
+      },
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "loanPayNote": "Đóng kỳ tháng {month}/{year} cho {lender}",
+  "@loanPayNote": {
+    "description": "Expense note.",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      },
+      "year": {
+        "type": "int"
+      },
+      "lender": {
+        "type": "String"
+      }
+    }
+  },
+  "healthDueOverdue": "đã quá {days} ngày",
+  "@healthDueOverdue": {
+    "description": "Health reminder timing.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "healthDueToday": "hôm nay",
+  "@healthDueToday": {
+    "description": "Health reminder timing."
+  },
+  "healthDueInDays": "còn {days} ngày",
+  "@healthDueInDays": {
+    "description": "Health reminder timing.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "healthVaccineReminder": "Tiêm {vaccine} cho {name} ({when})",
+  "@healthVaccineReminder": {
+    "description": "Health reminder.",
+    "placeholders": {
+      "vaccine": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "healthRevisitReminder": "Tái khám cho {name} ({when})",
+  "@healthRevisitReminder": {
+    "description": "Health reminder.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "healthVisitExpense": "Khám bệnh: {name}",
+  "@healthVisitExpense": {
+    "description": "Expense title.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "healthVisitExpenseWith": "Khám bệnh: {name} ({diagnosis})",
+  "@healthVisitExpenseWith": {
+    "description": "Expense title.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "diagnosis": {
+        "type": "String"
+      }
+    }
+  },
+  "healthRevisitTask": "Đưa {name} đi tái khám",
+  "@healthRevisitTask": {
+    "description": "Task title.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "healthRevisitTaskAt": "Đưa {name} đi tái khám ở {place}",
+  "@healthRevisitTaskAt": {
+    "description": "Task title.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "healthRevisitTaskNote": "Mang sổ khám và đơn thuốc cũ.",
+  "@healthRevisitTaskNote": {
+    "description": "Task note."
+  },
+  "healthRevisitTaskNoteWith": "Khám lại: {diagnosis}. Mang sổ khám và đơn thuốc cũ.",
+  "@healthRevisitTaskNoteWith": {
+    "description": "Task note.",
+    "placeholders": {
+      "diagnosis": {
+        "type": "String"
+      }
+    }
+  },
+  "vitalFamilyAlert": "{warning}: {name} đo {kind} {value}. Mọi người gọi hỏi thăm nhé.",
+  "@vitalFamilyAlert": {
+    "description": "Family chat message.",
+    "placeholders": {
+      "warning": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "kind": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceOverKm": "Đã quá mốc {km} km",
+  "@serviceOverKm": {
+    "description": "Service due text.",
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceOverDate": "Đã quá hạn {date}",
+  "@serviceOverDate": {
+    "description": "Service due text.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceDueDate": "Tới {date}",
+  "@serviceDueDate": {
+    "description": "Service due text.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceDueKmOrDate": "Còn {km} km hoặc tới {date}",
+  "@serviceDueKmOrDate": {
+    "description": "Service due text.",
+    "placeholders": {
+      "km": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deadlineOverdue": "Đã quá hạn {days} ngày ({date})",
+  "@deadlineOverdue": {
+    "description": "Deadline text.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deadlineToday": "Hôm nay ({date})",
+  "@deadlineToday": {
+    "description": "Deadline text.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deadlineInDays": "Còn {days} ngày ({date})",
+  "@deadlineInDays": {
+    "description": "Deadline text.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "studyWhenTomorrow": "Mai",
+  "@studyWhenTomorrow": {
+    "description": "Study reminder timing."
+  },
+  "studyExamSoon": "{when} {name} thi: {exam}",
+  "@studyExamSoon": {
+    "description": "Study reminder.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "exam": {
+        "type": "String"
+      }
+    }
+  },
+  "studyAtTime": "lúc {time}",
+  "@studyAtTime": {
+    "description": "Study reminder detail.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "studyRecordMark": "Ghi điểm thi của {name}: {exam}",
+  "@studyRecordMark": {
+    "description": "Study reminder.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "exam": {
+        "type": "String"
+      }
+    }
+  },
+  "studyRecordMarkBody": "Thi ngày {date}. Có điểm thì ghi lại để theo dõi tiến bộ.",
+  "@studyRecordMarkBody": {
+    "description": "Study reminder.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "studySchoolEventSoon": "{when}: {title}",
+  "@studySchoolEventSoon": {
+    "description": "Study reminder.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "studyFeeOverdue": "Quá hạn đóng: {title}",
+  "@studyFeeOverdue": {
+    "description": "Study reminder.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "studyFeeSoon": "Sắp đến hạn đóng: {title}",
+  "@studyFeeSoon": {
+    "description": "Study reminder.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "studyFeeBody": "{name} · {amount} · hạn {date}",
+  "@studyFeeBody": {
+    "description": "Study reminder.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "studyPickupToday": "Hôm nay bạn đưa đón {name}",
+  "@studyPickupToday": {
+    "description": "Study reminder.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "urgentDoseTitle": "{name} chưa uống {med}",
+  "@urgentDoseTitle": {
+    "description": "Urgent item.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "med": {
+        "type": "String"
+      }
+    }
+  },
+  "urgentDoseDetail": "Quá giờ {time}",
+  "@urgentDoseDetail": {
+    "description": "Urgent item.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "urgentOverdueOn": "Quá hạn {date} · {who}",
+  "@urgentOverdueOn": {
+    "description": "Urgent item.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "urgentNotPaid": "Chưa đóng {title}",
+  "@urgentNotPaid": {
+    "description": "Urgent item.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "urgentOverdueDaysWho": "Quá hạn {days} ngày · {who}",
+  "@urgentOverdueDaysWho": {
+    "description": "Urgent item.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "urgentLendNotPaid": "{lender} chưa trả kỳ này",
+  "@urgentLendNotPaid": {
+    "description": "Urgent item.",
+    "placeholders": {
+      "lender": {
+        "type": "String"
+      }
+    }
+  },
+  "urgentLoanNotPaid": "Chưa đóng kỳ {title}",
+  "@urgentLoanNotPaid": {
+    "description": "Urgent item.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "urgentDocExpired": "{doc} đã hết hạn",
+  "@urgentDocExpired": {
+    "description": "Urgent item.",
+    "placeholders": {
+      "doc": {
+        "type": "String"
+      }
+    }
+  },
+  "urgentDocExpiredOn": "Hết hạn {date}",
+  "@urgentDocExpiredOn": {
+    "description": "Urgent item.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   }
 }
