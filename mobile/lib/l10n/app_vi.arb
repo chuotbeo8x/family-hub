@@ -5548,8 +5548,8 @@
   "@settingsSpaceColor": {
     "description": "Title"
   },
-  "settingsAddWithPlus": "+ Thêm",
-  "@settingsAddWithPlus": {
+  "commonAddWithPlus": "+ Thêm",
+  "@commonAddWithPlus": {
     "description": "Action label"
   },
   "settingsInviteQr": "Mời / QR",
@@ -7460,8 +7460,8 @@
   "@memberProfileHealth": {
     "description": "Member profile section"
   },
-  "memberProfileVaccineDone": "Đã tiêm · {date}",
-  "@memberProfileVaccineDone": {
+  "commonVaccinatedOn": "Đã tiêm · {date}",
+  "@commonVaccinatedOn": {
     "description": "Vaccine row subtitle",
     "placeholders": {
       "date": {
@@ -8737,5 +8737,835 @@
   "msgSearchNone": "Không thấy tin nào có chữ này.",
   "@msgSearchNone": {
     "description": "Messages screen"
+  },
+  "vitalKindBp": "Huyết áp",
+  "@vitalKindBp": {
+    "description": "Health and care screens"
+  },
+  "vitalKindSugar": "Đường huyết",
+  "@vitalKindSugar": {
+    "description": "Health and care screens"
+  },
+  "vitalKindWeight": "Cân nặng",
+  "@vitalKindWeight": {
+    "description": "Health and care screens"
+  },
+  "carePillCount": "{count, plural, other{{count} viên}}",
+  "@carePillCount": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "carePillsDecimal": "{pills} viên",
+  "@carePillsDecimal": {
+    "description": "Pill amount with a decimal, like 1.5",
+    "placeholders": {
+      "pills": {
+        "type": "String"
+      }
+    }
+  },
+  "carePillUnit": "viên",
+  "@carePillUnit": {
+    "description": "Unit after a pill count field"
+  },
+  "careVitalsTitle": "Chỉ số sức khoẻ",
+  "@careVitalsTitle": {
+    "description": "Health and care screens"
+  },
+  "careAddVitalAction": "+ Ghi chỉ số",
+  "@careAddVitalAction": {
+    "description": "Health and care screens"
+  },
+  "careAddVital": "Ghi chỉ số",
+  "@careAddVital": {
+    "description": "Health and care screens"
+  },
+  "careVitalsEmpty": "Chưa ghi chỉ số nào. Ghi huyết áp, đường huyết, cân nặng để cả nhà cùng theo dõi.",
+  "@careVitalsEmpty": {
+    "description": "Health and care screens"
+  },
+  "careVisitsTitle": "Sổ khám bệnh",
+  "@careVisitsTitle": {
+    "description": "Health and care screens"
+  },
+  "careVisitsHint": "Ghi lần khám, chẩn đoán, ảnh đơn thuốc, hẹn tái khám",
+  "@careVisitsHint": {
+    "description": "Health and care screens"
+  },
+  "careVisitsLatest": "Gần nhất: {name} · {date}",
+  "@careVisitsLatest": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "careVisitCount": "{count, plural, other{{count} lần khám}}",
+  "@careVisitCount": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "careCountPills": "Đếm thuốc",
+  "@careCountPills": {
+    "description": "Health and care screens"
+  },
+  "careStockMissing": "Nhập số viên còn và số viên mỗi ngày.",
+  "@careStockMissing": {
+    "description": "Health and care screens"
+  },
+  "carePillsAtHome": "Số viên còn trong nhà",
+  "@carePillsAtHome": {
+    "description": "Health and care screens"
+  },
+  "carePerDay": "Mỗi ngày uống",
+  "@carePerDay": {
+    "description": "Health and care screens"
+  },
+  "careStockHelper": "Tính sẵn theo giờ uống. Đánh dấu \"Đã uống\" thì số viên tự trừ.",
+  "@careStockHelper": {
+    "description": "Health and care screens"
+  },
+  "careStockLow": "{count, plural, other{Chỉ còn đủ {count} ngày, nên mua thêm.}}",
+  "@careStockLow": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "careStockEnough": "{count, plural, other{Đủ dùng {count} ngày. Còn {low} ngày thì app nhắc mua thêm.}}",
+  "@careStockEnough": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "low": {
+        "type": "int"
+      }
+    }
+  },
+  "careVitalMissing": "Chọn người và nhập chỉ số.",
+  "@careVitalMissing": {
+    "description": "Health and care screens"
+  },
+  "careVitalSaved": "Đã ghi {value}.",
+  "@careVitalSaved": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "careVitalWarnedFamily": "{warning}. Đã báo cả nhà trong nhóm gia đình.",
+  "@careVitalWarnedFamily": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "warning": {
+        "type": "String"
+      }
+    }
+  },
+  "careVitalsSection": "Chỉ số",
+  "@careVitalsSection": {
+    "description": "Health and care screens"
+  },
+  "careWhose": "Của ai",
+  "@careWhose": {
+    "description": "Health and care screens"
+  },
+  "careSystolic": "Tâm thu (số trên)",
+  "@careSystolic": {
+    "description": "Health and care screens"
+  },
+  "careDiastolic": "Tâm trương (số dưới)",
+  "@careDiastolic": {
+    "description": "Health and care screens"
+  },
+  "careVitalNoteLabel": "Ghi chú (sau ăn, mệt…)",
+  "@careVitalNoteLabel": {
+    "description": "Health and care screens"
+  },
+  "careVitalThresholds": "Ngưỡng báo: huyết áp từ 140/90 hoặc dưới 90/60; đường huyết từ 7,0 hoặc dưới 3,9 mmol/L; cân nặng đổi từ 3 kg.",
+  "@careVitalThresholds": {
+    "description": "Health and care screens"
+  },
+  "careDailyReminder": "Nhắc đo hằng ngày",
+  "@careDailyReminder": {
+    "description": "Health and care screens"
+  },
+  "careMeasureTaskTitle": "Đo {kind} cho {name}",
+  "@careMeasureTaskTitle": {
+    "description": "Chore title; kind is a lowercase reading type",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "careDailyReminderAdded": "Đã thêm việc đo lúc {time} hằng ngày, có chuông nhắc.",
+  "@careDailyReminderAdded": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "careNoReadings": "Chưa có số đo {kind}.",
+  "@careNoReadings": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "careMeasuredAt": "Lúc đo",
+  "@careMeasuredAt": {
+    "description": "Health and care screens"
+  },
+  "careDeleteReading": "Xoá số đo",
+  "@careDeleteReading": {
+    "description": "Health and care screens"
+  },
+  "careReadingDeleted": "Đã xoá số đo.",
+  "@careReadingDeleted": {
+    "description": "Health and care screens"
+  },
+  "careAddVisit": "Ghi lần khám",
+  "@careAddVisit": {
+    "description": "Health and care screens"
+  },
+  "careEditVisit": "Sửa lần khám",
+  "@careEditVisit": {
+    "description": "Health and care screens"
+  },
+  "careNoVisitsTitle": "Chưa có lần khám nào",
+  "@careNoVisitsTitle": {
+    "description": "Health and care screens"
+  },
+  "careNoVisitsYet": "Chưa có lần khám nào.",
+  "@careNoVisitsYet": {
+    "description": "Health and care screens"
+  },
+  "careNoVisitsHint": "Ghi lại để lần sau đi khám có đủ thông tin cho bác sĩ.",
+  "@careNoVisitsHint": {
+    "description": "Health and care screens"
+  },
+  "careHasPrescriptionPhoto": "có ảnh đơn thuốc",
+  "@careHasPrescriptionPhoto": {
+    "description": "Health and care screens"
+  },
+  "careRevisitOn": "tái khám {date}",
+  "@careRevisitOn": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "careVisitOn": "Lần khám {date}",
+  "@careVisitOn": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "careVisitDate": "Ngày khám",
+  "@careVisitDate": {
+    "description": "Health and care screens"
+  },
+  "carePlace": "Nơi khám",
+  "@carePlace": {
+    "description": "Health and care screens"
+  },
+  "careRevisit": "Tái khám",
+  "@careRevisit": {
+    "description": "Health and care screens"
+  },
+  "careVisitCost": "Tiền khám",
+  "@careVisitCost": {
+    "description": "Health and care screens"
+  },
+  "carePrescription": "Đơn thuốc",
+  "@carePrescription": {
+    "description": "Health and care screens"
+  },
+  "commonViewPhoto": "Xem ảnh",
+  "@commonViewPhoto": {
+    "description": "Button"
+  },
+  "careAddMedsFromVisit": "Thêm thuốc theo đơn này",
+  "@careAddMedsFromVisit": {
+    "description": "Health and care screens"
+  },
+  "careCreateRevisitTask": "Tạo việc đưa đi tái khám",
+  "@careCreateRevisitTask": {
+    "description": "Health and care screens"
+  },
+  "careRevisitTaskCreated": "Đã tạo việc ngày {date}. Giao người đưa đi trong mục Việc.",
+  "@careRevisitTaskCreated": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "careDeleteVisit": "Xoá lần khám",
+  "@careDeleteVisit": {
+    "description": "Health and care screens"
+  },
+  "careVisitDeleted": "Đã xoá lần khám.",
+  "@careVisitDeleted": {
+    "description": "Health and care screens"
+  },
+  "careVisitMissing": "Chọn người đi khám và ngày khám.",
+  "@careVisitMissing": {
+    "description": "Health and care screens"
+  },
+  "careVisitSection": "Lần khám",
+  "@careVisitSection": {
+    "description": "Health and care screens"
+  },
+  "careWhoVisited": "Ai đi khám",
+  "@careWhoVisited": {
+    "description": "Health and care screens"
+  },
+  "careDiagnosis": "Chẩn đoán",
+  "@careDiagnosis": {
+    "description": "Health and care screens"
+  },
+  "careDoctorNotes": "Bác sĩ dặn",
+  "@careDoctorNotes": {
+    "description": "Health and care screens"
+  },
+  "careRevisitDate": "Hẹn tái khám",
+  "@careRevisitDate": {
+    "description": "Health and care screens"
+  },
+  "careNoRevisit": "Không hẹn",
+  "@careNoRevisit": {
+    "description": "Health and care screens"
+  },
+  "careRevisitHint": "App nhắc trước 3 ngày, có trên Lịch.",
+  "@careRevisitHint": {
+    "description": "Health and care screens"
+  },
+  "careCostLabel": "Tiền khám, thuốc (nếu có)",
+  "@careCostLabel": {
+    "description": "Health and care screens"
+  },
+  "careLogToMoney": "Ghi vào Thu chi (Y tế)",
+  "@careLogToMoney": {
+    "description": "Health and care screens"
+  },
+  "carePrescriptionPhoto": "Ảnh đơn thuốc",
+  "@carePrescriptionPhoto": {
+    "description": "Health and care screens"
+  },
+  "careDietTitle": "Kiêng ăn và dị ứng",
+  "@careDietTitle": {
+    "description": "Health and care screens"
+  },
+  "carePickPerson": "Chọn người.",
+  "@carePickPerson": {
+    "description": "Health and care screens"
+  },
+  "careDietPerson": "Người",
+  "@careDietPerson": {
+    "description": "Health and care screens"
+  },
+  "careDietTags": "Thẻ",
+  "@careDietTags": {
+    "description": "Health and care screens"
+  },
+  "careAddTagLabel": "Thêm thẻ khác (\"Dị ứng …\", \"Kiêng …\")",
+  "@careAddTagLabel": {
+    "description": "Health and care screens"
+  },
+  "careDietHint": "Thẻ \"Dị ứng tôm\" hay \"Kiêng mỡ\" sẽ báo khi món trong thực đơn có chữ đó.",
+  "@careDietHint": {
+    "description": "Health and care screens"
+  },
+  "careExpiringDocs": "Giấy tờ sắp hết hạn ({count})",
+  "@careExpiringDocs": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "careExpiresOn": "hạn {date}",
+  "@careExpiresOn": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "careExpiredDaysAgo": "{count, plural, other{Đã hết hạn {count} ngày}}",
+  "@careExpiredDaysAgo": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "careDaysLeft": "{count, plural, other{Còn {count} ngày}}",
+  "@careDaysLeft": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "careExpiryHint": "Nhắc trước 90 và 30 ngày, có trên Lịch.",
+  "@careExpiryHint": {
+    "description": "Health and care screens"
+  },
+  "healthMarkedBy": "{name} đánh dấu",
+  "@healthMarkedBy": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "healthTakenAt": "Đã uống {time}",
+  "@healthTakenAt": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "healthDoseOverdue": "Chưa uống, quá giờ",
+  "@healthDoseOverdue": {
+    "description": "Health and care screens"
+  },
+  "healthTodayMeds": "Thuốc hôm nay",
+  "@healthTodayMeds": {
+    "description": "Health and care screens"
+  },
+  "healthTodayMedsCount": "Thuốc hôm nay ({taken}/{total})",
+  "@healthTodayMedsCount": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "taken": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "healthAddMedAction": "+ Thêm thuốc",
+  "@healthAddMedAction": {
+    "description": "Health and care screens"
+  },
+  "healthAddMed": "Thêm thuốc",
+  "@healthAddMed": {
+    "description": "Health and care screens"
+  },
+  "healthNoMedsToday": "Hôm nay không có thuốc phải uống.",
+  "@healthNoMedsToday": {
+    "description": "Health and care screens"
+  },
+  "healthUpcomingCount": "Sắp tới ({count})",
+  "@healthUpcomingCount": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthByPerson": "Từng người",
+  "@healthByPerson": {
+    "description": "Health and care screens"
+  },
+  "healthCurrentMeds": "Thuốc đang dùng ({count})",
+  "@healthCurrentMeds": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthNoMeds": "Chưa có thuốc nào.",
+  "@healthNoMeds": {
+    "description": "Health and care screens"
+  },
+  "healthNoMedsShort": "Chưa có thuốc.",
+  "@healthNoMedsShort": {
+    "description": "Health and care screens"
+  },
+  "healthNoRecordTitle": "Chưa có hồ sơ sức khoẻ",
+  "@healthNoRecordTitle": {
+    "description": "Health and care screens"
+  },
+  "healthNoRecordHint": "Thêm thuốc, mũi tiêm hoặc chỉ số để theo dõi sức khoẻ từng người.",
+  "@healthNoRecordHint": {
+    "description": "Health and care screens"
+  },
+  "healthNoRecordData": "Chưa có dữ liệu sức khoẻ trong không gian này.",
+  "@healthNoRecordData": {
+    "description": "Health and care screens"
+  },
+  "healthMedCount": "{count, plural, other{{count} thuốc}}",
+  "@healthMedCount": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthShotsDue": "{count, plural, other{{count} mũi chưa tiêm}}",
+  "@healthShotsDue": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthMissedToday": "{count, plural, other{{count} lần chưa uống thuốc hôm nay}}",
+  "@healthMissedToday": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthViewRecord": "Xem hồ sơ sức khoẻ",
+  "@healthViewRecord": {
+    "description": "Health and care screens"
+  },
+  "healthCourseDone": "đã uống xong",
+  "@healthCourseDone": {
+    "description": "Health and care screens"
+  },
+  "healthUntil": "đến {date}",
+  "@healthUntil": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "healthNotCounted": "Chưa đếm thuốc",
+  "@healthNotCounted": {
+    "description": "Health and care screens"
+  },
+  "healthNotCountedShort": "Chưa đếm",
+  "@healthNotCountedShort": {
+    "description": "Health and care screens"
+  },
+  "healthStockLine": "{count, plural, other{{pills}, đủ {count} ngày}}",
+  "@healthStockLine": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pills": {
+        "type": "String"
+      }
+    }
+  },
+  "healthStockLineLow": "{count, plural, other{{pills}, đủ {count} ngày, cần mua thêm}}",
+  "@healthStockLineLow": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pills": {
+        "type": "String"
+      }
+    }
+  },
+  "healthDoseLine": "{name} · lần {time}: {status}",
+  "@healthDoseLine": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "healthStatusTakenAt": "đã uống {time}",
+  "@healthStatusTakenAt": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "healthStatusTaken": "đã uống",
+  "@healthStatusTaken": {
+    "description": "Health and care screens"
+  },
+  "healthStatusNotTaken": "chưa uống",
+  "@healthStatusNotTaken": {
+    "description": "Health and care screens"
+  },
+  "healthAlarmOff": "Tắt chuông",
+  "@healthAlarmOff": {
+    "description": "Health and care screens"
+  },
+  "healthTimes": "Giờ uống",
+  "@healthTimes": {
+    "description": "Health and care screens"
+  },
+  "healthPerDose": "Mỗi lần",
+  "@healthPerDose": {
+    "description": "Health and care screens"
+  },
+  "healthCourse": "Đợt thuốc",
+  "@healthCourse": {
+    "description": "Health and care screens"
+  },
+  "healthLongTerm": "Dùng lâu dài",
+  "@healthLongTerm": {
+    "description": "Health and care screens"
+  },
+  "healthFrom": "Từ {date}",
+  "@healthFrom": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "healthRange": "{start} – đến {end}",
+  "@healthRange": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "healthAtHome": "Còn trong nhà",
+  "@healthAtHome": {
+    "description": "Health and care screens"
+  },
+  "healthLast7Days": "7 ngày qua",
+  "@healthLast7Days": {
+    "description": "Health and care screens"
+  },
+  "healthAdherence": "Uống {taken}/{due} lần",
+  "@healthAdherence": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "taken": {
+        "type": "int"
+      },
+      "due": {
+        "type": "int"
+      }
+    }
+  },
+  "healthMarkNotTaken": "Đánh dấu chưa uống",
+  "@healthMarkNotTaken": {
+    "description": "Health and care screens"
+  },
+  "healthRecount": "Đếm lại thuốc",
+  "@healthRecount": {
+    "description": "Health and care screens"
+  },
+  "healthMedDeleted": "Đã xoá thuốc.",
+  "@healthMedDeleted": {
+    "description": "Health and care screens"
+  },
+  "healthVaccines": "Tiêm chủng",
+  "@healthVaccines": {
+    "description": "Health and care screens"
+  },
+  "healthAddShotAction": "+ Thêm mũi",
+  "@healthAddShotAction": {
+    "description": "Health and care screens"
+  },
+  "healthNoShotsYet": "Chưa có mũi tiêm nào.",
+  "@healthNoShotsYet": {
+    "description": "Health and care screens"
+  },
+  "healthNoShots": "Chưa có mũi tiêm.",
+  "@healthNoShots": {
+    "description": "Health and care screens"
+  },
+  "healthShotsDone": "Đã tiêm {done}/{total} mũi",
+  "@healthShotsDone": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "healthAllShotsDone": "Đã tiêm đủ",
+  "@healthAllShotsDone": {
+    "description": "Health and care screens"
+  },
+  "healthNextShot": "Mũi tới: {name} · {date}",
+  "@healthNextShot": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "healthAddChildSchedule": "Thêm lịch tiêm cho trẻ",
+  "@healthAddChildSchedule": {
+    "description": "Health and care screens"
+  },
+  "healthChildSchedule": "Lịch tiêm cho trẻ",
+  "@healthChildSchedule": {
+    "description": "Health and care screens"
+  },
+  "healthAddShots": "Thêm các mũi",
+  "@healthAddShots": {
+    "description": "Health and care screens"
+  },
+  "healthPickChild": "Chọn bé và ngày sinh.",
+  "@healthPickChild": {
+    "description": "Health and care screens"
+  },
+  "healthChildHasAll": "Bé đã có đủ các mũi này.",
+  "@healthChildHasAll": {
+    "description": "Health and care screens"
+  },
+  "healthShotsAdded": "{count, plural, other{Đã thêm {count} mũi tiêm.}}",
+  "@healthShotsAdded": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthChild": "Bé",
+  "@healthChild": {
+    "description": "Health and care screens"
+  },
+  "healthPastGiven": "Mũi trước hôm nay coi như đã tiêm",
+  "@healthPastGiven": {
+    "description": "Health and care screens"
+  },
+  "healthPastGivenHint": "Tắt nếu bé còn thiếu mũi cũ.",
+  "@healthPastGivenHint": {
+    "description": "Health and care screens"
+  },
+  "healthScheduleNote": "{count} mũi theo lịch tiêm chủng mở rộng và các mũi thường tiêm thêm, ngày tính theo tháng tuổi. Lịch chỉ để tham khảo, hỏi lại trạm y tế hoặc nơi tiêm.",
+  "@healthScheduleNote": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthMedKinds": "{count, plural, other{{count} loại thuốc}}",
+  "@healthMedKinds": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthShotCount": "{count, plural, other{{count} mũi tiêm}}",
+  "@healthShotCount": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthRecord": "Hồ sơ sức khoẻ",
+  "@healthRecord": {
+    "description": "Health and care screens"
+  },
+  "healthMeds": "Thuốc",
+  "@healthMeds": {
+    "description": "Health and care screens"
+  },
+  "healthVisitsCount": "Lần khám ({count})",
+  "@healthVisitsCount": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthAddLogAction": "+ Ghi",
+  "@healthAddLogAction": {
+    "description": "Health and care screens"
+  },
+  "healthScheduledOn": "Hẹn {date}",
+  "@healthScheduledOn": {
+    "description": "Health and care screens",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "healthNotNoted": "Chưa ghi.",
+  "@healthNotNoted": {
+    "description": "Health and care screens"
   }
 }

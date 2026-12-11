@@ -1783,7 +1783,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: _editingSpace == AppSpace.family
                 ? context.l10n.settingsFamilyMembersCount(cfg.members.length)
                 : context.l10n.settingsClanAccessCount(cfg.members.length),
-            actionLabel: canManageMembers ? context.l10n.settingsAddWithPlus : null,
+            actionLabel: canManageMembers ? context.l10n.commonAddWithPlus : null,
             onAction: canManageMembers
                 ? () => showSpaceMemberEditor(context, state, _editingSpace)
                 : null,

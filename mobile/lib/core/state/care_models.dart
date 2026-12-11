@@ -1,6 +1,7 @@
 // Đợt 2 nấc 2c: care (DEC-013), assets (DEC-014) and the scholarship
 // golden board (DEC-016 part 2).
 
+import '../l10n/app_locale.dart';
 import 'settings_models.dart';
 
 /// A doctor's visit with the prescription photo (DEC-013).
@@ -179,11 +180,17 @@ const medicineLowDays = 5;
 
 /// 'bp' huyết áp (mmHg, value/value2), 'sugar' đường huyết (mmol/L),
 /// 'weight' cân nặng (kg).
-const vitalKindLabels = {
-  'bp': 'Huyết áp',
-  'sugar': 'Đường huyết',
-  'weight': 'Cân nặng',
-};
+const vitalKinds = ['bp', 'sugar', 'weight'];
+
+String vitalKindLabel(String kind, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (kind) {
+    'bp' => t.vitalKindBp,
+    'sugar' => t.vitalKindSugar,
+    'weight' => t.vitalKindWeight,
+    _ => kind,
+  };
+}
 
 const vitalUnits = {'bp': 'mmHg', 'sugar': 'mmol/L', 'weight': 'kg'};
 

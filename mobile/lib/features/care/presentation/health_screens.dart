@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/hub_clock.dart';
@@ -23,8 +24,6 @@ String _cleanName(String s) => s.replaceAll(RegExp(r'\s*\(.*?\)'), '').trim();
 String _shortDay(String ddmmyyyy) => ddmmyyyy.length >= 5 ? ddmmyyyy.substring(0, 5) : ddmmyyyy;
 
 String _hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-
-String _pills(double v) => v == v.roundToDouble() ? '${v.toInt()}' : '$v';
 
 /// Everyone with health records in [space], by name.
 List<String> healthPeople(FamilyHubState state, AppSpace space) {
@@ -52,12 +51,13 @@ List<String> healthPeople(FamilyHubState state, AppSpace space) {
 /// Status of a dose today: taken (when, by whom), forgotten, or later.
 ({String text, Color? color}) _doseStatus(BuildContext context, FamilyHubState state, MedicineDose d, DateTime now) {
   if (d.takenOnDay(now)) {
-    final by = d.takenBy.isNotEmpty && d.takenBy != d.memberName ? ' · ${d.takenBy} đánh dấu' : '';
-    return (text: 'Đã uống ${d.takenAtLabel ?? ''}$by', color: HubColors.success(context).fg);
+    final l10n = context.l10n;
+    final by = d.takenBy.isNotEmpty && d.takenBy != d.memberName ? ' · ${l10n.healthMarkedBy(d.takenBy)}' : '';
+    return (text: '${l10n.healthTakenAt(d.takenAtLabel ?? '').trim()}$by', color: HubColors.success(context).fg);
   }
   final minute = now.hour * 60 + now.minute;
   if (minute >= d.minuteOfDay + FamilyHubState.medMissedAfterMinutes) {
-    return (text: 'Chưa uống, quá giờ', color: HubColors.danger(context).fg);
+    return (text: context.l10n.healthDoseOverdue, color: HubColors.danger(context).fg);
   }
   return (text: '', color: null);
 }
@@ -106,7 +106,7 @@ class _DoseRow extends StatelessWidget {
                   Text(
                     [
                       if (showPerson) dose.memberName,
-                      '${_pills(dose.pillsPerDose)} viên',
+                      pillCountText(dose.pillsPerDose, context.l10n),
                       dose.mealTiming,
                     ].join(' · '),
                     maxLines: 1,
@@ -219,18 +219,20 @@ class _HealthViewState extends State<HealthView> {
             ),
             children: [
               SectionHeader(
-                title: today.isEmpty ? 'Thuốc hôm nay' : 'Thuốc hôm nay ($takenCount/${today.length})',
-                actionLabel: canEdit ? '+ Thêm thuốc' : null,
+                title: today.isEmpty
+                    ? listCtx.l10n.healthTodayMeds
+                    : listCtx.l10n.healthTodayMedsCount(takenCount, today.length),
+                actionLabel: canEdit ? listCtx.l10n.healthAddMedAction : null,
                 onAction: canEdit ? () => showMedicineEditor(listCtx, state) : null,
               ),
               HubGap.xs,
               if (today.isEmpty)
-                Text('Hôm nay không có thuốc phải uống.', style: HubText.bodySmall(listCtx))
+                Text(listCtx.l10n.healthNoMedsToday, style: HubText.bodySmall(listCtx))
               else
                 TodayDosesCard(doses: today),
               if (upcoming.isNotEmpty) ...[
                 HubGap.md,
-                SectionHeader(title: 'Sắp tới (${upcoming.length})'),
+                SectionHeader(title: listCtx.l10n.healthUpcomingCount(upcoming.length)),
                 HubGap.xs,
                 HubListGroup(children: [
                   for (final u in upcoming.take(6))
@@ -244,7 +246,7 @@ class _HealthViewState extends State<HealthView> {
               ],
               if (people.isNotEmpty) ...[
                 HubGap.md,
-                const SectionHeader(title: 'Từng người'),
+                SectionHeader(title: listCtx.l10n.healthByPerson),
                 HubGap.xs,
                 HubListGroup(children: [
                   for (final p in people)
@@ -257,10 +259,10 @@ class _HealthViewState extends State<HealthView> {
                 ]),
               ],
               HubGap.md,
-              SectionHeader(title: 'Thuốc đang dùng (${groups.length})'),
+              SectionHeader(title: listCtx.l10n.healthCurrentMeds(groups.length)),
               HubGap.xs,
               if (groups.isEmpty)
-                Text('Chưa có thuốc nào.', style: HubText.bodySmall(listCtx))
+                Text(listCtx.l10n.healthNoMeds, style: HubText.bodySmall(listCtx))
               else
                 HubListGroup(children: [for (final g in groups) MedicineGroupRow(group: g)]),
               HubGap.md,
@@ -279,11 +281,9 @@ class _HealthViewState extends State<HealthView> {
                   ? HubEmptyState(
                       icon: Icons.favorite_outline_rounded,
                       color: AppTheme.loveRose,
-                      title: 'Chưa có hồ sơ sức khoẻ',
-                      subtitle: canEdit
-                          ? 'Thêm thuốc, mũi tiêm hoặc chỉ số để theo dõi sức khoẻ từng người.'
-                          : 'Chưa có dữ liệu sức khoẻ trong không gian này.',
-                      actionLabel: canEdit ? 'Thêm thuốc' : null,
+                      title: context.l10n.healthNoRecordTitle,
+                      subtitle: canEdit ? context.l10n.healthNoRecordHint : context.l10n.healthNoRecordData,
+                      actionLabel: canEdit ? context.l10n.healthAddMed : null,
                       onAction: canEdit ? () => showMedicineEditor(context, state) : null,
                     )
                   : PersonHealthBody(
@@ -324,15 +324,17 @@ class _PersonRow extends StatelessWidget {
       if (_norm(a.reading.personName) == n) warn ??= a.warning;
     }
     final parts = [
-      if (meds > 0) '$meds thuốc',
-      if (shots > 0) '$shots mũi chưa tiêm',
+      if (meds > 0) context.l10n.healthMedCount(meds),
+      if (shots > 0) context.l10n.healthShotsDue(shots),
       if (warn != null) warn,
     ];
     return HubListRow(
       icon: missed > 0 || warn != null ? Icons.error_outline_rounded : Icons.person_outline_rounded,
       iconColor: missed > 0 || warn != null ? HubColors.danger(context).fg : AppTheme.primaryEmerald,
       title: name,
-      subtitle: missed > 0 ? '$missed lần chưa uống thuốc hôm nay' : (parts.isEmpty ? 'Xem hồ sơ sức khoẻ' : parts.join(' · ')),
+      subtitle: missed > 0
+          ? context.l10n.healthMissedToday(missed)
+          : (parts.isEmpty ? context.l10n.healthViewRecord : parts.join(' · ')),
       highlight: selected ? HubColors.accent(context, AppTheme.loveRose) : null,
       trailing: selected
           ? Icon(Icons.chevron_right_rounded, color: HubColors.accent(context, AppTheme.loveRose).fg)
@@ -367,11 +369,12 @@ class MedicineGroupRow extends StatelessWidget {
       subtitle: [
         if (showPerson) d.memberName,
         group.map((x) => x.timeLabel).join(', '),
-        if (d.endDate.isNotEmpty) ended ? 'đã uống xong' : 'đến ${_shortDay(d.endDate)}',
+        if (d.endDate.isNotEmpty) ended ? context.l10n.healthCourseDone : context.l10n.healthUntil(_shortDay(d.endDate)),
       ].join(' · '),
       meta: !hasStock
-          ? 'Chưa đếm thuốc'
-          : '${state.medPillsNow(d.groupKey, now)} viên, đủ $left ngày${low ? ', cần mua thêm' : ''}',
+          ? context.l10n.healthNotCounted
+          : (low ? context.l10n.healthStockLineLow : context.l10n.healthStockLine)(
+              left, context.l10n.carePillCount(state.medPillsNow(d.groupKey, now))),
       trailing: d.alarmEnabled
           ? const Icon(Icons.chevron_right_rounded)
           : Icon(Icons.notifications_off_outlined, size: 18, color: AppTheme.muted(context)),
@@ -395,46 +398,54 @@ void showMedicineGroupDetail(BuildContext context, FamilyHubState state, Medicin
     return '${at.day.toString().padLeft(2, '0')}/${at.month.toString().padLeft(2, '0')} ${_hhmm(at)}'
         '${m.byName.isNotEmpty ? ' · ${m.byName}' : ''}';
   }
+  final l10n = context.l10n;
   showHubDetailSheet(
     context,
     icon: Icons.medication_rounded,
     accent: AppTheme.loveRose,
     title: dose.title,
     subtitle: dueToday
-        ? '${dose.memberName} · lần ${dose.timeLabel}: ${dose.takenOnDay(now) ? 'đã uống${dose.takenAtLabel != null ? ' ${dose.takenAtLabel}' : ''}' : 'chưa uống'}'
+        ? l10n.healthDoseLine(
+            dose.memberName,
+            dose.timeLabel,
+            !dose.takenOnDay(now)
+                ? l10n.healthStatusNotTaken
+                : (dose.takenAtLabel != null ? l10n.healthStatusTakenAt(dose.takenAtLabel!) : l10n.healthStatusTaken),
+          )
         : dose.memberName,
-    tags: [dose.repeatLabel, dose.mealTiming, if (!dose.alarmEnabled) 'Tắt chuông'],
+    tags: [dose.repeatLabel, dose.mealTiming, if (!dose.alarmEnabled) l10n.healthAlarmOff],
     lines: [
-      HubDetailLine(Icons.schedule_rounded, 'Giờ uống', group.map((d) => d.timeLabel).join(', ')),
-      HubDetailLine(Icons.medication_liquid_rounded, 'Mỗi lần',
-          '${_pills(dose.pillsPerDose)} viên${dose.dosage.isNotEmpty ? ' · ${dose.dosage}' : ''}'),
+      HubDetailLine(Icons.schedule_rounded, l10n.healthTimes, group.map((d) => d.timeLabel).join(', ')),
+      HubDetailLine(Icons.medication_liquid_rounded, l10n.healthPerDose,
+          '${pillCountText(dose.pillsPerDose, l10n)}${dose.dosage.isNotEmpty ? ' · ${dose.dosage}' : ''}'),
       HubDetailLine(
         Icons.date_range_rounded,
-        'Đợt thuốc',
+        l10n.healthCourse,
         dose.endDate.isEmpty
-            ? (dose.startDate.isEmpty ? 'Dùng lâu dài' : 'Từ ${dose.startDate}')
-            : '${dose.startDate.isEmpty ? '' : '${dose.startDate} – '}đến ${dose.endDate}',
+            ? (dose.startDate.isEmpty ? l10n.healthLongTerm : l10n.healthFrom(dose.startDate))
+            : (dose.startDate.isEmpty ? l10n.healthUntil(dose.endDate) : l10n.healthRange(dose.startDate, dose.endDate)),
       ),
       HubDetailLine(
         Icons.inventory_2_outlined,
-        'Còn trong nhà',
+        l10n.healthAtHome,
         hasStock
-            ? '${state.medPillsNow(dose.groupKey, now)} viên, đủ ${state.medDaysLeft(dose.groupKey, now)} ngày'
-            : 'Chưa đếm',
+            ? l10n.healthStockLine(
+                state.medDaysLeft(dose.groupKey, now), l10n.carePillCount(state.medPillsNow(dose.groupKey, now)))
+            : l10n.healthNotCountedShort,
       ),
       if (adh.due > 0)
-        HubDetailLine(Icons.fact_check_outlined, '7 ngày qua', 'Uống ${adh.taken}/${adh.due} lần'),
-      for (final m in log.take(5)) HubDetailLine(Icons.check_rounded, 'Đã uống', fmtLog(m)),
+        HubDetailLine(Icons.fact_check_outlined, l10n.healthLast7Days, l10n.healthAdherence(adh.taken, adh.due)),
+      for (final m in log.take(5)) HubDetailLine(Icons.check_rounded, l10n.commonMarkTaken, fmtLog(m)),
     ],
     // Due today: tick this time from here; otherwise the count comes first.
     primaryLabel: dueToday && state.canMarkDose(dose)
-        ? (dose.takenOnDay(now) ? 'Đánh dấu chưa uống' : 'Đã uống')
-        : (canEdit ? (hasStock ? 'Đếm lại thuốc' : 'Đếm thuốc') : null),
+        ? (dose.takenOnDay(now) ? l10n.healthMarkNotTaken : l10n.commonMarkTaken)
+        : (canEdit ? (hasStock ? l10n.healthRecount : l10n.careCountPills) : null),
     primaryIcon: dueToday ? (dose.takenOnDay(now) ? Icons.undo_rounded : Icons.check_circle_outline_rounded) : Icons.inventory_2_outlined,
     onPrimary: dueToday && state.canMarkDose(dose)
         ? () => state.toggleMedicineTaken(dose.alarmId)
         : (canEdit ? () => showMedicineStockForm(context, dose) : null),
-    secondaryLabel: dueToday && canEdit ? (hasStock ? 'Đếm lại thuốc' : 'Đếm thuốc') : null,
+    secondaryLabel: dueToday && canEdit ? (hasStock ? l10n.healthRecount : l10n.careCountPills) : null,
     secondaryIcon: Icons.inventory_2_outlined,
     onSecondary: dueToday && canEdit ? () => showMedicineStockForm(context, dose) : null,
     onEdit: canEdit ? () => showMedicineEditor(context, state, existing: dose) : null,
@@ -442,7 +453,7 @@ void showMedicineGroupDetail(BuildContext context, FamilyHubState state, Medicin
         ? () => deleteWithUndo(
               context,
               state: state,
-              message: 'Đã xoá thuốc.',
+              message: l10n.healthMedDeleted,
               delete: () => state.removeMedicine(dose.groupKey),
             )
         : null,
@@ -467,13 +478,13 @@ class _VaccineSummary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeader(
-          title: 'Tiêm chủng',
-          actionLabel: canEdit ? '+ Thêm mũi' : null,
+          title: context.l10n.healthVaccines,
+          actionLabel: canEdit ? context.l10n.healthAddShotAction : null,
           onAction: canEdit ? () => showVaccineEditor(context, state) : null,
         ),
         HubGap.xs,
         if (byPerson.isEmpty)
-          Text('Chưa có mũi tiêm nào.', style: HubText.bodySmall(context))
+          Text(context.l10n.healthNoShotsYet, style: HubText.bodySmall(context))
         else
           HubListGroup(children: [
             for (final e in byPerson.entries)
@@ -487,8 +498,10 @@ class _VaccineSummary extends StatelessWidget {
                   icon: Icons.vaccines_outlined,
                   iconColor: AppTheme.primaryEmerald,
                   title: e.key,
-                  subtitle: 'Đã tiêm $done/${e.value.length} mũi',
-                  meta: next == null ? 'Đã tiêm đủ' : 'Mũi tới: ${next.name} · ${_shortDay(next.scheduledDate)}',
+                  subtitle: context.l10n.healthShotsDone(done, e.value.length),
+                  meta: next == null
+                      ? context.l10n.healthAllShotsDone
+                      : context.l10n.healthNextShot(next.name, _shortDay(next.scheduledDate)),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {
                     if (onOpenPerson != null) {
@@ -508,7 +521,7 @@ class _VaccineSummary extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               icon: const Icon(Icons.child_care_rounded, size: 18),
-              label: const Text('Thêm lịch tiêm cho trẻ'),
+              label: Text(context.l10n.healthAddChildSchedule),
               onPressed: () => showVaccineSeriesForm(context),
             ),
           ),
@@ -533,13 +546,13 @@ void showVaccineSeriesForm(BuildContext context, {List<String> memberIds = const
   if (ids.isNotEmpty) birth = birthOf(ids.first);
   openFullScreenForm(
     context: context,
-    title: 'Lịch tiêm cho trẻ',
-    saveLabel: 'Thêm các mũi',
+    title: context.l10n.healthChildSchedule,
+    saveLabel: context.l10n.healthAddShots,
     accentColor: AppTheme.primaryEmerald,
     onSave: (pageCtx, _) {
       final b = FamilyHubState.parseDdMmYyyy(birth);
       if (ids.isEmpty || b == null) {
-        showHubSnackBar(pageCtx, 'Chọn bé và ngày sinh.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.healthPickChild);
         return false;
       }
       final n = state.addVaccineSeries(
@@ -548,17 +561,17 @@ void showVaccineSeriesForm(BuildContext context, {List<String> memberIds = const
         birth: b,
         pastGiven: pastGiven,
       );
-      showHubSnackBar(pageCtx, n == 0 ? 'Bé đã có đủ các mũi này.' : 'Đã thêm $n mũi tiêm.');
+      showHubSnackBar(pageCtx, n == 0 ? pageCtx.l10n.healthChildHasAll : pageCtx.l10n.healthShotsAdded(n));
       return true;
     },
     builder: (ctx, setForm) => [
       HubFormSection(
-        title: 'Bé',
+        title: ctx.l10n.healthChild,
         children: [
           HubMemberPicker(
             state: state,
             space: AppSpace.family,
-            label: 'Bé',
+            label: ctx.l10n.healthChild,
             includeClanRelatives: false,
             selectedIds: ids,
             fallbackSelectedText: name,
@@ -570,21 +583,21 @@ void showVaccineSeriesForm(BuildContext context, {List<String> memberIds = const
           ),
           HubGap.sm,
           HubDatePickerField(
-            label: 'Ngày sinh',
+            label: ctx.l10n.commonBirthDate,
             value: birth,
             onChanged: (v) => setForm(() => birth = v),
           ),
           HubGap.xs,
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Mũi trước hôm nay coi như đã tiêm'),
-            subtitle: Text('Tắt nếu bé còn thiếu mũi cũ.', style: HubText.caption(ctx)),
+            title: Text(ctx.l10n.healthPastGiven),
+            subtitle: Text(ctx.l10n.healthPastGivenHint, style: HubText.caption(ctx)),
             value: pastGiven,
             onChanged: (v) => setForm(() => pastGiven = v),
           ),
           HubGap.xs,
           Text(
-            '${childVaccineSchedule.length} mũi theo lịch tiêm chủng mở rộng và các mũi thường tiêm thêm, ngày tính theo tháng tuổi. Lịch chỉ để tham khảo, hỏi lại trạm y tế hoặc nơi tiêm.',
+            ctx.l10n.healthScheduleNote(childVaccineSchedule.length),
             style: HubText.caption(ctx),
           ),
         ],
@@ -642,9 +655,9 @@ class PersonHealthBody extends StatelessWidget {
     final canEdit = state.canEditHealth(space);
     final ids = firstMemberId == null ? const <String>[] : [firstMemberId];
     final summaryParts = [
-      if (groups.isNotEmpty) '${groups.length} loại thuốc',
-      if (shots.isNotEmpty) '${shots.length} mũi tiêm',
-      if (visits.isNotEmpty) '${visits.length} lần khám',
+      if (groups.isNotEmpty) context.l10n.healthMedKinds(groups.length),
+      if (shots.isNotEmpty) context.l10n.healthShotCount(shots.length),
+      if (visits.isNotEmpty) context.l10n.careVisitCount(visits.length),
     ];
 
     return ListView(
@@ -670,7 +683,7 @@ class PersonHealthBody extends StatelessWidget {
                       Text(name, style: HubText.heading(context)),
                       HubGap.xxs,
                       Text(
-                        summaryParts.isEmpty ? 'Hồ sơ sức khoẻ' : summaryParts.join(' · '),
+                        summaryParts.isEmpty ? context.l10n.healthRecord : summaryParts.join(' · '),
                         style: HubText.caption(context),
                       ),
                     ],
@@ -682,49 +695,49 @@ class PersonHealthBody extends StatelessWidget {
           HubGap.md,
         ],
         if (today.isNotEmpty) ...[
-          const SectionHeader(title: 'Thuốc hôm nay'),
+          SectionHeader(title: context.l10n.healthTodayMeds),
           HubGap.xs,
           TodayDosesCard(doses: today, showPerson: false),
           HubGap.md,
         ],
         SectionHeader(
-          title: 'Thuốc',
-          actionLabel: canEdit ? '+ Thêm' : null,
+          title: context.l10n.healthMeds,
+          actionLabel: canEdit ? context.l10n.commonAddWithPlus : null,
           onAction: canEdit ? () => showMedicineEditor(context, state, memberIds: ids, memberName: name) : null,
         ),
         HubGap.xs,
         if (groups.isEmpty)
-          Text('Chưa có thuốc.', style: HubText.bodySmall(context))
+          Text(context.l10n.healthNoMedsShort, style: HubText.bodySmall(context))
         else
           HubListGroup(children: [for (final g in groups) MedicineGroupRow(group: g, showPerson: false)]),
         if (vitalPerson != null) ...[
           HubGap.md,
-          const SectionHeader(title: 'Chỉ số'),
+          SectionHeader(title: context.l10n.careVitalsSection),
           HubGap.xs,
           HubListGroup(children: [VitalPersonRow(personId: vitalPerson.personId, personName: vitalPerson.personName)]),
         ],
         if (space == AppSpace.family) ...[
           HubGap.md,
           SectionHeader(
-            title: 'Lần khám (${visits.length})',
-            actionLabel: canEdit ? '+ Ghi' : null,
+            title: context.l10n.healthVisitsCount(visits.length),
+            actionLabel: canEdit ? context.l10n.healthAddLogAction : null,
             onAction: canEdit ? () => showMedicalVisitForm(context) : null,
           ),
           HubGap.xs,
           if (visits.isEmpty)
-            Text('Chưa có lần khám nào.', style: HubText.bodySmall(context))
+            Text(context.l10n.careNoVisitsYet, style: HubText.bodySmall(context))
           else
             HubListGroup(children: [for (final v in visits.take(5)) MedicalVisitRow(visit: v)]),
         ],
         HubGap.md,
         SectionHeader(
-          title: 'Tiêm chủng',
-          actionLabel: canEdit ? '+ Thêm' : null,
+          title: context.l10n.healthVaccines,
+          actionLabel: canEdit ? context.l10n.commonAddWithPlus : null,
           onAction: canEdit ? () => showVaccineEditor(context, state, memberIds: ids, memberName: name) : null,
         ),
         HubGap.xs,
         if (shots.isEmpty)
-          Text('Chưa có mũi tiêm.', style: HubText.bodySmall(context))
+          Text(context.l10n.healthNoShots, style: HubText.bodySmall(context))
         else
           HubListGroup(children: [
             for (final v in shots)
@@ -732,18 +745,18 @@ class PersonHealthBody extends StatelessWidget {
                 icon: v.completed ? Icons.check_circle_rounded : Icons.vaccines_outlined,
                 iconColor: v.completed ? HubColors.success(context).fg : AppTheme.primaryEmerald,
                 title: v.name,
-                subtitle: v.completed ? 'Đã tiêm · ${v.scheduledDate}' : 'Hẹn ${v.scheduledDate}',
+                subtitle: v.completed ? context.l10n.commonVaccinatedOn(v.scheduledDate) : context.l10n.healthScheduledOn(v.scheduledDate),
                 onTap: () => showVaccineDetail(context, state, v),
               ),
           ]),
         HubGap.md,
         SectionHeader(
-          title: 'Kiêng ăn và dị ứng',
-          actionLabel: canEdit && personId != null ? 'Sửa' : null,
+          title: context.l10n.careDietTitle,
+          actionLabel: canEdit && personId != null ? context.l10n.commonEdit : null,
           onAction: canEdit && personId != null ? () => showDietTagsForm(context, personId: personId) : null,
         ),
         HubGap.xs,
-        Text(tags.isEmpty ? 'Chưa ghi.' : tags.join(', '), style: HubText.bodySmall(context)),
+        Text(tags.isEmpty ? context.l10n.healthNotNoted : tags.join(', '), style: HubText.bodySmall(context)),
       ],
     );
   }
