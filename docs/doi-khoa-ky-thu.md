@@ -1,11 +1,12 @@
 # Đổi khoá ký bản cài thử
 
-Khoá ký bản cài thử cũ (`familyhub-dev.jks`) từng nằm trong repo cùng mật khẩu, nên ai có repo cũng ký được một bản app giả cùng tên gói. Từ nay khoá này không còn trong repo:
+Khoá ký bản cài thử hiện tại (`mobile/android/app/familyhub-dev.jks`) nằm trong repo cùng mật khẩu, nên ai có repo cũng ký được một bản app giả cùng tên gói. Tạm thời vẫn giữ khoá này để dựng APK như trước; làm theo các bước dưới khi muốn đổi thật, trước khi gửi app rộng rãi.
 
-- Trên máy bạn, app đọc khoá từ `mobile/android/dev-key.properties` (không đưa lên git).
-- Trên GitHub, workflow **Build Android APK** lấy khoá từ hai secret `GIAKY_TEST_KEYSTORE_BASE64` và `GIAKY_TEST_STORE_PASSWORD`.
+App đã sẵn cách đọc khoá riêng, không cần sửa code:
 
-Chưa làm xong các bước dưới thì workflow dựng APK dừng với lỗi chỉ về tài liệu này. Bản chạy thử trên máy (`flutter run`) vẫn chạy, nhưng chưa đăng nhập Google được.
+- Trên máy bạn, có `mobile/android/dev-key.properties` (không đưa lên git) thì app ký bằng khoá ghi trong đó.
+- Trên GitHub, có hai secret `GIAKY_TEST_KEYSTORE_BASE64` và `GIAKY_TEST_STORE_PASSWORD` thì workflow **Build Android APK** ký bằng khoá đó.
+- Chưa có thì cả hai nơi vẫn dùng khoá cũ trong repo.
 
 Mọi lệnh chạy trong thư mục `mobile/android`. `keytool` đi kèm Java; trên Windows có sẵn trong Android Studio, ví dụ `"C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe"`.
 
@@ -69,7 +70,7 @@ Khi bản mới đăng nhập được, xoá mã cũ ở Firebase (và ở khoá
 - SHA-1 cũ: `1A:E4:0C:76:82:78:4A:29:8F:1E:24:72:85:17:BD:60:64:FF:1C:83`
 - SHA-256 cũ, nếu có: dòng SHA-256 còn lại không phải mã vừa thêm.
 
-Sau bước này, khoá cũ còn trong lịch sử git nhưng không đăng nhập Google hay gọi Firebase được nữa, nên không cần viết lại lịch sử repo.
+Sau bước này, xoá `mobile/android/app/familyhub-dev.jks` và nhánh khoá cũ trong `build.gradle.kts` (phần `else` trong `create("dev")`). Khoá cũ còn trong lịch sử git nhưng không đăng nhập Google hay gọi Firebase được nữa, nên không cần viết lại lịch sử repo.
 
 ## Ghi chú
 
