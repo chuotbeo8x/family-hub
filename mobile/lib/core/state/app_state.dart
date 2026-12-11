@@ -13,6 +13,7 @@ import '../media/media_upload_queue.dart';
 import '../media/memory_storage_backend.dart';
 import '../notifications/local_alarm_service.dart';
 import '../platform/platform_capabilities.dart';
+import '../security/pin_guard.dart';
 import '../security/vault_crypto_service.dart';
 import '../security/vault_key_storage.dart';
 import '../services/location_weather_service.dart';
@@ -8699,14 +8700,47 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   bool get needsInitialPinSetup => !_appSettings.vaultPinInitialized;
 
-  bool verifyAppPin(String input) =>
-      cryptoService.verifyPin(input, _appSettings.vaultPin);
+  /// Thời gian còn phải chờ trước khi được nhập PIN ứng dụng lại.
+  Duration get appPinLockRemaining =>
+      PinGuard.remaining(_appSettings.pinLockedUntil, hubNow());
+
+  /// Kiểm tra PIN ứng dụng. Khi đang khoá do nhập sai nhiều lần thì luôn trả
+  /// `false` và không tính thêm lần sai. Sai thì tăng bộ đếm (lưu trên máy
+  /// này, giữ qua lần mở lại app); đúng thì xoá bộ đếm và băm lại PIN kiểu cũ.
+  bool verifyAppPin(String input) {
+    if (appPinLockRemaining > Duration.zero) return false;
+    final stored = _appSettings.vaultPin;
+    if (cryptoService.verifyPin(input, stored)) {
+      final rehash = cryptoService.pinNeedsRehash(stored);
+      if (rehash ||
+          _appSettings.pinFailedCount != 0 ||
+          _appSettings.pinLockedUntil.isNotEmpty) {
+        _appSettings = _appSettings.copyWith(
+          vaultPin: rehash ? cryptoService.hashPin(input) : stored,
+          pinFailedCount: 0,
+          pinLockedUntil: '',
+        );
+        _commit();
+      }
+      return true;
+    }
+    if (input.trim().isEmpty || stored.isEmpty) return false;
+    final failed = _appSettings.pinFailedCount + 1;
+    _appSettings = _appSettings.copyWith(
+      pinFailedCount: failed,
+      pinLockedUntil: PinGuard.lockedUntilAfterFailure(failed, hubNow()),
+    );
+    _commit();
+    return false;
+  }
 
   void updateAppPin(String newRawPin) {
     final hashed = cryptoService.hashPin(newRawPin);
     _appSettings = _appSettings.copyWith(
       vaultPin: hashed,
       vaultPinInitialized: true,
+      pinFailedCount: 0,
+      pinLockedUntil: '',
     );
     _commit();
   }
