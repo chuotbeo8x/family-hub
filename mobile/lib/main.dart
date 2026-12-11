@@ -90,6 +90,8 @@ Future<void> main() async {
     unawaited(FirebaseGuard.init());
   }
   final storage = createPlatformKeyValueStore();
+  // Ngôn ngữ đã chọn trên máy (DEC-041), đọc trước khi dựng màn đầu tiên.
+  await loadAppLanguage(storage);
   final state = FamilyHubState(
     storage: storage,
     alarmService: createPlatformAlarmService(),

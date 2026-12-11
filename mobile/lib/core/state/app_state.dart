@@ -2034,6 +2034,32 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _suppressGenealogyListener = false;
   }
 
+  static const String _alarmTimeZoneKey = 'alarm_time_zone';
+
+  /// Đặt lại mọi nhắc trên máy, ví dụ sau khi đổi ngôn ngữ (chữ nhắc đổi
+  /// theo) hoặc múi giờ (DEC-041).
+  Future<void> refreshDeviceAlarms() async {
+    if (!_hydrated || isExploreMode || needsOnboarding) return;
+    await _rescheduleAllRealAlarms();
+  }
+
+  /// Máy đổi múi giờ từ lần đặt nhắc trước (ví dụ bay ra nước ngoài): đặt lại
+  /// các nhắc để kêu theo giờ nơi đang ở. Gọi khi mở app và khi quay lại app.
+  Future<void> syncAlarmTimeZone() async {
+    if (!_hydrated || isExploreMode) return;
+    final name = await alarmService.refreshTimeZone();
+    if (name == null) return;
+    Map<String, dynamic>? saved;
+    try {
+      saved = await storage.readJson(_alarmTimeZoneKey);
+    } catch (_) {}
+    if (saved?['name'] == name) return;
+    try {
+      await storage.writeJson(_alarmTimeZoneKey, {'name': name});
+    } catch (_) {}
+    await refreshDeviceAlarms();
+  }
+
   Future<void> _rescheduleAllRealAlarms() async {
     if (isExploreMode) return;
     await _scheduleInitialAlarms();

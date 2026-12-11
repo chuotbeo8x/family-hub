@@ -56,4 +56,7 @@ class NoopLocalAlarmService implements LocalAlarmService {
 
   @override
   Future<String?> initialNotificationPayload() async => null;
+
+  @override
+  Future<String?> refreshTimeZone() async => null;
 }

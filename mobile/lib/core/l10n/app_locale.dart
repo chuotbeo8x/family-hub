@@ -1,21 +1,75 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../storage/local_database.dart';
 
 export '../../l10n/app_localizations.dart' show AppLocalizations;
 
-/// Ngôn ngữ của app.
+/// Ngôn ngữ của app (DEC-041).
 ///
-/// Chữ hiển thị mới lấy từ tệp ngôn ngữ `lib/l10n/app_<ngôn ngữ>.arb` qua
+/// Chữ hiển thị lấy từ tệp ngôn ngữ `lib/l10n/app_<ngôn ngữ>.arb` qua
 /// [AppLocalizations] (`context.l10n.tenKhoa`), không viết thẳng trong code.
-/// Chữ cũ còn viết thẳng được chuyển dần theo từng khu vực.
 ///
-/// App đang cố định tiếng Việt cho tới khi chuyển xong chữ cũ; bản tiếng Anh
-/// (`app_en.arb`) đi kèm để mỗi khoá mới đều có đủ hai ngôn ngữ.
+/// Mặc định tiếng Việt cho mọi máy, kể cả máy đặt tiếng Anh. Người dùng
+/// chọn English hoặc Theo máy trong Cài đặt; mỗi máy chọn riêng.
 const Locale kAppLocale = Locale('vi');
+const Locale kAppLocaleEn = Locale('en');
 
-const List<Locale> kAppSupportedLocales = [kAppLocale];
+const List<Locale> kAppSupportedLocales = [kAppLocale, kAppLocaleEn];
+
+/// Lựa chọn ngôn ngữ trên máy.
+enum AppLanguage { vi, en, system }
+
+/// Lựa chọn đang dùng. Đổi giá trị là app đổi ngôn ngữ ngay.
+final ValueNotifier<AppLanguage> appLanguage = ValueNotifier(AppLanguage.vi);
+
+const String appLanguageStorageKey = 'app_language';
+
+/// "Theo máy": máy đặt tiếng Anh (ngôn ngữ đầu tiên là `en`) thì English,
+/// còn lại tiếng Việt.
+Locale resolveAppLocale(AppLanguage choice, Iterable<Locale> deviceLocales) {
+  switch (choice) {
+    case AppLanguage.vi:
+      return kAppLocale;
+    case AppLanguage.en:
+      return kAppLocaleEn;
+    case AppLanguage.system:
+      for (final l in deviceLocales) {
+        if (l.languageCode == 'vi') return kAppLocale;
+        if (l.languageCode == 'en') return kAppLocaleEn;
+      }
+      return kAppLocale;
+  }
+}
+
+/// Ngôn ngữ app đang dùng trên máy này.
+Locale currentAppLocale() => resolveAppLocale(
+    appLanguage.value, ui.PlatformDispatcher.instance.locales);
+
+/// Đọc lựa chọn đã lưu trên máy. Chưa chọn hoặc lỗi đọc: tiếng Việt.
+Future<void> loadAppLanguage(LocalKeyValueStore store) async {
+  try {
+    final saved = await store.readJson(appLanguageStorageKey);
+    final name = saved?['value'];
+    appLanguage.value = AppLanguage.values.firstWhere(
+      (l) => l.name == name,
+      orElse: () => AppLanguage.vi,
+    );
+  } catch (_) {
+    appLanguage.value = AppLanguage.vi;
+  }
+}
+
+/// Đổi ngôn ngữ ngay và lưu lại trên máy.
+Future<void> setAppLanguage(LocalKeyValueStore store, AppLanguage choice) async {
+  appLanguage.value = choice;
+  try {
+    await store.writeJson(appLanguageStorageKey, {'value': choice.name});
+  } catch (_) {}
+}
 
 /// Mọi MaterialApp dùng chung danh sách này: chữ của app và chữ do Flutter
 /// tự vẽ (menu Sao chép/Dán, bộ chọn ngày giờ, tooltip nút quay lại...).
@@ -66,4 +120,4 @@ String weekdayName(int weekday, [AppLocalizations? l10n]) {
 
 /// Chữ của app ở nơi không có [BuildContext] (dịch vụ, trạng thái, thông báo
 /// trên máy). Trong màn hình thì dùng `context.l10n`.
-AppLocalizations get appL10n => lookupAppLocalizations(kAppLocale);
+AppLocalizations get appL10n => lookupAppLocalizations(currentAppLocale());

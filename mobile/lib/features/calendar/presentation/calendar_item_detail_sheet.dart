@@ -11,6 +11,7 @@ import '../../notebook/presentation/heritage_module_view.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/utils/hub_clock.dart';
 import '../../../core/utils/date_format.dart';
+import '../../../core/utils/vn_time.dart';
 
 
 /// Shared Material 3 Adaptive Sheet / Supporting-Pane Body displaying full
@@ -119,6 +120,13 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
       ),
     ];
 
+    // Giỗ và ngày lễ tính theo ngày Việt Nam; máy ở giờ khác thì nói thêm
+    // ngày đó là lúc nào ở chỗ người xem (DEC-041).
+    final vnLine = item.sourceType == CalendarSourceType.anniversary ||
+            item.sourceType == CalendarSourceType.holiday
+        ? vnTimeLine(item.date, context.l10n)
+        : null;
+
     final bodyColumn = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -161,6 +169,16 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
             color: AppTheme.onTintAmber(context),
           ),
         ),
+        if (vnLine != null) ...[
+          const SizedBox(height: HubSpacing.xxs),
+          Text(
+            vnLine,
+            style: TextStyle(
+              fontSize: HubFontSize.caption,
+              color: AppTheme.muted(context),
+            ),
+          ),
+        ],
         if (customEv != null && customEv.place.isNotEmpty) ...[
           const SizedBox(height: HubSpacing.xs),
           InkWell(

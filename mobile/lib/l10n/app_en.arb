@@ -4117,5 +4117,15 @@
   "fundSummaryClosed": "Ledger closed",
   "fundSummaryAsOf": "Figures as of {time} {date}",
   "fundSummaryShareText": "Fund summary: {title}",
-  "fundSummaryFailed": "Could not make the image. Please try again."
+  "fundSummaryFailed": "Could not make the image. Please try again.",
+  "settingsLanguage": "Language",
+  "settingsLanguageVi": "Tiếng Việt",
+  "settingsLanguageEn": "English",
+  "settingsLanguageSystem": "Device language",
+  "vnTimeLine": "In Vietnam: {vnDay} {vnDate}, {vnPart}. Where you are: {day} {date}, {part}.",
+  "vnTimePartMorning": "morning",
+  "vnTimePartNoon": "noon",
+  "vnTimePartAfternoon": "afternoon",
+  "vnTimePartEvening": "evening",
+  "vnTimePartNight": "night"
 }

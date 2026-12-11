@@ -5,6 +5,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'device_time_zone_io.dart';
+
 import '../l10n/app_locale.dart';
 import 'local_alarm_service.dart';
 
@@ -88,7 +90,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
     if (_initialized) return;
     try {
       tz_data.initializeTimeZones();
-      tz.setLocalLocation(tz.getLocation('Asia/Ho_Chi_Minh'));
+      _applyDeviceTimeZone();
       const androidInit =
           AndroidInitializationSettings('@drawable/ic_stat_giaky');
       const iosInit = DarwinInitializationSettings(
@@ -116,6 +118,33 @@ class NativeLocalAlarmService implements LocalAlarmService {
       _initialized = true;
     } catch (_) {
       // Gracefully fall back to tracked map in headless environments
+    }
+  }
+
+  /// Nhắc có giờ kêu theo giờ nơi máy đang ở (DEC-041). Không đọc được
+  /// múi giờ thì giữ giờ Việt Nam như trước.
+  String _applyDeviceTimeZone() {
+    var name = vnTimeZoneName;
+    try {
+      name = deviceTimeZoneName();
+    } catch (_) {}
+    try {
+      tz.setLocalLocation(tz.getLocation(name));
+    } catch (_) {
+      name = vnTimeZoneName;
+      tz.setLocalLocation(tz.getLocation(name));
+    }
+    return name;
+  }
+
+  @override
+  Future<String?> refreshTimeZone() async {
+    try {
+      await initialize();
+      if (!_initialized) return null;
+      return _applyDeviceTimeZone();
+    } catch (_) {
+      return null;
     }
   }
 

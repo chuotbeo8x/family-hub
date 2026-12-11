@@ -516,6 +516,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onChanged: (v) =>
                     state.updateAppSettings(cfg.copyWith(textScale: v)),
               ),
+              const SizedBox(height: HubSpacing.md),
+              Text(
+                context.l10n.settingsLanguage,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: HubFontSize.small,
+                  color: AppTheme.ink(context),
+                ),
+              ),
+              const SizedBox(height: HubSpacing.xs),
+              // Mỗi máy chọn riêng, đổi là app đổi ngay (DEC-041).
+              ValueListenableBuilder<AppLanguage>(
+                valueListenable: appLanguage,
+                builder: (context, language, _) =>
+                    HubSegmentedBar<AppLanguage>(
+                  items: [
+                    (value: AppLanguage.vi, label: context.l10n.settingsLanguageVi, icon: null),
+                    (value: AppLanguage.en, label: context.l10n.settingsLanguageEn, icon: null),
+                    (value: AppLanguage.system, label: context.l10n.settingsLanguageSystem, icon: null),
+                  ],
+                  value: language,
+                  onChanged: (v) => setAppLanguage(state.storage, v),
+                ),
+              ),
               const Divider(height: 24),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
