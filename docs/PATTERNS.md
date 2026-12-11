@@ -52,6 +52,7 @@ Một vấn đề — một cách giải. Trước khi viết mới, xem bảng 
 | Chia một số tiền cho nhiều người | `splitAmounts` (bước tròn chọn theo tổng và phần nhỏ nhất, phần dư rải mỗi người một bước); không tự chia rồi cộng dồn phần lẻ cho một người | `mobile/lib/core/state/tools_models.dart` |
 | Mã PIN hoặc mã bí mật ngắn người dùng gõ để mở khoá | Băm bằng PBKDF2 có muối ngẫu nhiên (`VaultCryptoService.hashPin`), so khớp kiểu không lộ thời gian; khoá nhập sai bằng `PinGuard` (5 lần miễn phí, rồi 30 giây gấp đôi tới 15 phút), lưu bộ đếm ở chỗ chỉ thuộc máy này; màn hình hỏi `appPinLockMessage` trước và sau khi thử | `mobile/lib/core/security/pin_guard.dart`, `mobile/lib/core/widgets/app_pin_lock_message.dart` |
 | Thành viên tự ghi khoản đóng góp | Luật chỉ nhận khoản của chính mình (`personId` = hồ sơ của mình), số tiền nguyên dương, chưa xác nhận, không phải bút toán huỷ; `clanCanWriteItem` trong app làm y hệt | `firebase/firestore.rules` (`memberContributionValid`), `mobile/lib/core/sync/clan_permissions.dart` |
+| Hàm gọi được khi chưa đăng nhập, nhận mã ngắn người dùng gõ | Giới hạn số lần nhập sai theo địa chỉ mạng: khoá `redeemRateKey(request.rawRequest)` (mã băm, không lưu địa chỉ), kiểm trước bằng `assertSeniorRedeemAllowed`, mỗi lần sai gọi `recordSeniorRedeemFail`; bộ đếm ở `rateLimits/` chỉ máy chủ đụng vào. Mã ngắn thì cho hạn ngắn và một lượt, siết ở cả luật lẫn hàm | `firebase/functions/src/invites.ts`, `firebase/firestore.rules` |
 
 ## Thuật ngữ (đã chốt 29/11/2026)
 

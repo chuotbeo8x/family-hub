@@ -1,10 +1,18 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { ensureDefaultApp } from './firebase_app';
 import { getAuth } from 'firebase-admin/auth';
-import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
 import { assertRoomForMember } from './limits';
+
+/** Mã ghép máy ông bà sống lâu nhất 24 giờ kể từ lúc dùng thử (B-002). */
+export const SENIOR_INVITE_MAX_TTL_MS = 24 * 60 * 60 * 1000;
+/** Số lần nhập sai mã ghép máy ông bà cho phép trong một khung giờ. */
+export const SENIOR_REDEEM_MAX_FAILS = 10;
+/** Độ dài khung giờ đếm số lần nhập sai. */
+export const SENIOR_REDEEM_WINDOW_MS = 60 * 60 * 1000;
+const RATE_LIMITS = 'rateLimits';
 
 function ensureApp(): void {
   ensureDefaultApp();
@@ -35,6 +43,94 @@ function isInviteExpired(invite: Record<string, unknown>, nowMs: number): boolea
     }
   }
   return true;
+}
+
+/**
+ * Mã ghép máy ông bà (B-002): ngoài hạn ghi trên mã, mã còn hơn 24 giờ mới
+ * hết hạn cũng coi là hết hạn, phòng mã cũ tạo trước khi luật siết lại.
+ */
+function isSeniorInviteExpired(
+  invite: Record<string, unknown>,
+  nowMs: number,
+): boolean {
+  if (isInviteExpired(invite, nowMs)) return true;
+  const rawMs = invite.expiresAtMs;
+  return (
+    typeof rawMs !== 'number' ||
+    !Number.isFinite(rawMs) ||
+    rawMs - nowMs > SENIOR_INVITE_MAX_TTL_MS
+  );
+}
+
+/**
+ * Khoá đếm số lần nhập sai theo địa chỉ mạng của máy gọi. Chỉ lưu mã băm,
+ * không lưu địa chỉ. Không biết địa chỉ thì trả rỗng và bỏ qua giới hạn.
+ */
+export function redeemRateKey(rawRequest: unknown): string {
+  const req = (rawRequest ?? {}) as {
+    ip?: unknown;
+    headers?: Record<string, unknown>;
+  };
+  const forwarded = req.headers?.['x-forwarded-for'];
+  const first =
+    typeof forwarded === 'string'
+      ? forwarded.split(',')[0]?.trim() ?? ''
+      : Array.isArray(forwarded) && typeof forwarded[0] === 'string'
+        ? forwarded[0].split(',')[0]?.trim() ?? ''
+        : '';
+  const ip = first.length > 0 ? first : typeof req.ip === 'string' ? req.ip.trim() : '';
+  if (ip.length === 0) return '';
+  const hash = createHash('sha256').update(`seniorRedeem|${ip}`).digest('hex');
+  return `seniorRedeem_${hash.slice(0, 40)}`;
+}
+
+interface RateDoc {
+  fails: number;
+  windowStartMs: number;
+}
+
+function readRate(data: Record<string, unknown> | undefined, nowMs: number): RateDoc {
+  const fails = typeof data?.fails === 'number' ? data.fails : 0;
+  const start = typeof data?.windowStartMs === 'number' ? data.windowStartMs : 0;
+  if (nowMs - start >= SENIOR_REDEEM_WINDOW_MS) {
+    return { fails: 0, windowStartMs: nowMs };
+  }
+  return { fails, windowStartMs: start };
+}
+
+async function assertSeniorRedeemAllowed(
+  db: Firestore,
+  key: string,
+  nowMs: number,
+): Promise<void> {
+  if (key.length === 0) return;
+  const snap = await db.doc(`${RATE_LIMITS}/${key}`).get();
+  const rate = readRate(snap.data(), nowMs);
+  if (rate.fails >= SENIOR_REDEEM_MAX_FAILS) {
+    throw new HttpsError(
+      'resource-exhausted',
+      'Nhập sai mã quá nhiều lần. Thử lại sau một giờ.',
+    );
+  }
+}
+
+async function recordSeniorRedeemFail(
+  db: Firestore,
+  key: string,
+  nowMs: number,
+): Promise<void> {
+  if (key.length === 0) return;
+  const ref = db.doc(`${RATE_LIMITS}/${key}`);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const rate = readRate(snap.data(), nowMs);
+    tx.set(ref, {
+      fails: rate.fails + 1,
+      windowStartMs: rate.windowStartMs,
+      // Cho chính sách TTL của Firestore tự dọn (nếu đã bật).
+      expireAt: new Date(rate.windowStartMs + SENIOR_REDEEM_WINDOW_MS),
+    });
+  });
 }
 
 function normalizeFamilyLevel(raw: unknown): 'admin' | 'member' | 'senior' {
@@ -593,12 +689,18 @@ export const redeemSeniorInvite = onCall<
   Promise<RedeemSeniorInviteResult>
 >({ region: 'asia-southeast1' }, async (request) => {
   ensureApp();
+  const db = getFirestore();
+  const rateKey = redeemRateKey(request.rawRequest);
+  // Hàm này gọi được khi chưa đăng nhập, nên giới hạn số lần nhập sai để
+  // không ai dò được mã 6 ký tự (B-002).
+  await assertSeniorRedeemAllowed(db, rateKey, Date.now());
+
   const code = normalizeCode(request.data?.code);
   if (!isValidDocId(code)) {
+    await recordSeniorRedeemFail(db, rateKey, Date.now());
     return { status: 'notFound' };
   }
 
-  const db = getFirestore();
   const txResult = await db.runTransaction<RedeemSeniorInviteResult>(
     async (tx) => {
       const inviteRef = db.doc(`invites/${code}`);
@@ -624,13 +726,14 @@ export const redeemSeniorInvite = onCall<
       }
 
       const nowMs = Date.now();
-      if (isInviteExpired(invite, nowMs)) {
+      if (isSeniorInviteExpired(invite, nowMs)) {
         return { status: 'expired' };
       }
 
+      // Mã ghép máy ông bà chỉ dùng một lần, dù mã ghi cho phép nhiều hơn.
       const uses = typeof invite.uses === 'number' ? invite.uses : -1;
       const maxUses = typeof invite.maxUses === 'number' ? invite.maxUses : 0;
-      if (uses < 0 || maxUses <= 0 || uses >= maxUses) {
+      if (uses !== 0 || maxUses <= 0) {
         return { status: 'used' };
       }
 
@@ -695,6 +798,7 @@ export const redeemSeniorInvite = onCall<
   );
 
   if (txResult.status !== 'joined' || !txResult.seniorUid) {
+    await recordSeniorRedeemFail(db, rateKey, Date.now());
     return txResult;
   }
 

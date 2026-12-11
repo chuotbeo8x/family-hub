@@ -163,6 +163,13 @@ describe('Cấu hình chung và phiên đăng nhập web', () => {
     }
   });
 
+  it('bộ đếm nhập sai mã chỉ máy chủ đụng vào (B-002)', async () => {
+    await assertFails(getDoc(doc(anon(), 'rateLimits/seniorRedeem_abc')));
+    await assertFails(getDoc(doc(db('admin'), 'rateLimits/seniorRedeem_abc')));
+    await assertFails(setDoc(doc(db('admin'), 'rateLimits/seniorRedeem_abc'), { fails: 0 }));
+    await assertFails(setDoc(doc(anon(), 'rateLimits/seniorRedeem_abc'), { fails: 0 }));
+  });
+
   it('phiên đăng nhập web chỉ máy chủ đụng vào', async () => {
     await assertFails(getDoc(doc(anon(), 'webLogins/abc')));
     await assertFails(getDoc(doc(db('admin'), 'webLogins/abc')));
@@ -491,7 +498,7 @@ describe('Mã mời', () => {
     await assertSucceeds(setDoc(doc(db('admin'), 'invites/NEW1'), data));
     await assertSucceeds(
       setDoc(doc(db('admin'), 'invites/NEWSEN'), {
-        ...invite('F1'),
+        ...invite('F1', { expiresAtMs: Date.now() + 30 * 60 * 1000, maxUses: 1 }),
         createdBy: 'admin',
         presetLevel: 'senior',
         targetPersonId: 'p_senior',
@@ -509,6 +516,28 @@ describe('Mã mời', () => {
     );
     await assertFails(setDoc(doc(db('member'), 'invites/NEW2'), { ...data, createdBy: 'member' }));
     await assertFails(setDoc(doc(db('admin2'), 'invites/NEW3'), { ...data, createdBy: 'admin2' }));
+  });
+
+  it('mã ghép máy ông bà chỉ dùng một lần và sống tối đa 24 giờ (B-002)', async () => {
+    const senior = (opts: { expiresAtMs?: number; maxUses?: number }) => ({
+      ...invite('F1', opts),
+      createdBy: 'admin',
+      presetLevel: 'senior',
+      ...stamp(),
+    });
+    await assertSucceeds(
+      setDoc(doc(db('admin'), 'invites/SENDAY'), senior({ expiresAtMs: Date.now() + DAY - 60 * 1000, maxUses: 1 })),
+    );
+    await assertFails(
+      setDoc(doc(db('admin'), 'invites/SENTWO'), senior({ expiresAtMs: Date.now() + 30 * 60 * 1000, maxUses: 2 })),
+    );
+    await assertFails(
+      setDoc(doc(db('admin'), 'invites/SENWEEK'), senior({ expiresAtMs: Date.now() + 7 * DAY, maxUses: 1 })),
+    );
+    // Mã thường vẫn tạo được với hạn 7 ngày, nhiều lượt.
+    await assertSucceeds(
+      setDoc(doc(db('admin'), 'invites/MEMWEEK'), { ...invite('F1'), createdBy: 'admin', presetLevel: 'member', ...stamp() }),
+    );
   });
 
   it('mã mới phải có uses = 0', async () => {

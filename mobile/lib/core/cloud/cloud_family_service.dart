@@ -74,6 +74,10 @@ class JoinOutcome {
 const inviteCodeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const inviteCodeLength = 6;
 
+/// Mã ghép máy ông bà sống tối đa 24 giờ và chỉ dùng một lần (B-002). Luật
+/// Firestore và Cloud Function cũng giữ đúng hai giới hạn này.
+const seniorInviteMaxTtl = Duration(hours: 24);
+
 const _idAlphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 class CloudFamilyService {
@@ -542,15 +546,18 @@ class CloudFamilyService {
     }
     final cleanTargetId = targetPersonId?.trim() ?? '';
     final cleanTargetName = targetName?.trim() ?? '';
-    final expiresAt = _now().add(ttl).toUtc();
+    final isSenior = presetLevel == 'senior';
+    final life =
+        isSenior && ttl > seniorInviteMaxTtl ? seniorInviteMaxTtl : ttl;
+    final expiresAt = _now().add(life).toUtc();
     final payload = <String, dynamic>{
       'familyId': fid,
       'createdBy': uid,
       'expiresAt': expiresAt.toIso8601String(),
       'expiresAtMs': expiresAt.millisecondsSinceEpoch,
-      // Mã Thành viên gắn sẵn hồ sơ chỉ dành cho một người (L-006).
-      'maxUses':
-          presetLevel == 'member' && cleanTargetId.isNotEmpty ? 1 : maxUses,
+      // Mã Thành viên gắn sẵn hồ sơ chỉ dành cho một người (L-006); mã ghép
+      // máy ông bà luôn dùng một lần (B-002).
+      'maxUses': isSenior || cleanTargetId.isNotEmpty ? 1 : maxUses,
       'uses': 0,
       'presetLevel': presetLevel,
       if (cleanTargetId.isNotEmpty) 'targetPersonId': cleanTargetId,
@@ -572,7 +579,7 @@ class CloudFamilyService {
     _activeInvite.value = ActiveInviteCode(
       familyId: fid,
       code: code,
-      expiresAt: _now().add(ttl),
+      expiresAt: _now().add(life),
       presetLevel: presetLevel,
       targetPersonId: cleanTargetId.isEmpty ? null : cleanTargetId,
       targetName: cleanTargetName.isEmpty ? null : cleanTargetName,

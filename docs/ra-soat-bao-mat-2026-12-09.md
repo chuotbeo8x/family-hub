@@ -39,6 +39,9 @@ Vài chỗ nên làm thêm, cần người dùng quyết.
   2. Mã máy ông bà: hạn ngắn (24 giờ) và 1 lượt.
   3. Khi app lên Google Play và web có khoá reCAPTCHA: bắt buộc App Check cho Functions,
      Firestore, Storage. Bật sớm hơn thì APK cài tay sẽ bị chặn.
+- **Mục 2 đã sửa (11/12/2026, Đợt 3):** mã máy ông bà một lượt, tối đa 24 giờ (luật và hàm cùng
+  kiểm); `redeemSeniorInvite` chặn một địa chỉ mạng sau 10 lần nhập sai trong một giờ. Mục 1 và 3
+  vẫn chờ.
 
 ### B-003. Một số giới hạn miễn phí lách được bằng cách ghi dồn
 - Gia phả họ (300 người) và Két (10 giấy tờ): luật chặn theo số đếm do máy chủ cập nhật sau. Ghi

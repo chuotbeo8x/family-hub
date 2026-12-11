@@ -153,5 +153,9 @@
         "example": "2"
       }
     }
+  },
+  "seniorInviteTooManyTries": "Bạn đã nhập sai mã nhiều lần. Thử lại sau một giờ.",
+  "@seniorInviteTooManyTries": {
+    "description": "Báo khi nhập sai mã ghép máy ông bà quá nhiều lần"
   }
 }

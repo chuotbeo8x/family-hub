@@ -30,5 +30,6 @@
   "syncDeleteToo": "Delete too",
   "anniversaryVietnamTimeNote": "Anniversary dates follow Vietnam time.",
   "appPinLockedSeconds": "Too many wrong PIN attempts. Try again in {seconds} seconds.",
-  "appPinLockedMinutes": "Too many wrong PIN attempts. Try again in {minutes} minutes."
+  "appPinLockedMinutes": "Too many wrong PIN attempts. Try again in {minutes} minutes.",
+  "seniorInviteTooManyTries": "Too many wrong codes. Try again in an hour."
 }

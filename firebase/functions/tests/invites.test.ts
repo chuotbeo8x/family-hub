@@ -7,7 +7,9 @@ import {
   previewFamilyInvite,
   redeemClanInvite,
   redeemFamilyInvite,
+  redeemRateKey,
   redeemSeniorInvite,
+  SENIOR_REDEEM_MAX_FAILS,
 } from '../src/invites';
 
 const PROJECT_ID = 'demo-familyhub';
@@ -436,13 +438,93 @@ describe('Cloud Functions invites.ts', () => {
       status: 'used',
     });
 
-    // Hai máy dùng mã senior KHÔNG có targetPersonId -> sinh 2 seniorUid khác nhau, không đè nhau.
+    // Mã senior KHÔNG có targetPersonId: máy đầu vào được với seniorUid riêng.
+    // Mã ghép máy ông bà chỉ dùng một lần (B-002), dù mã ghi maxUses: 2.
     const sA = await callRedeemSenior(makeRequest({ code: 'SEN002' }));
     const sB = await callRedeemSenior(makeRequest({ code: 'SEN002' }));
     expect(sA.status).toBe('joined');
-    expect(sB.status).toBe('joined');
-    expect(sA.seniorUid).not.toBe(sB.seniorUid);
-    expect(sA.personId).not.toBe(sB.personId);
+    expect(sA.seniorUid).toMatch(/^senior_F1_/);
+    expect(sA.seniorUid).not.toBe('senior_F1_p_ong');
+    expect(sB).toEqual({ status: 'used' });
+    expect((await db.doc('invites/SEN002').get()).data()?.uses).toBe(1);
+  });
+
+  test('redeemSeniorInvite coi mã còn hạn hơn 24 giờ là hết hạn (B-002)', async () => {
+    const now = Date.now();
+    await db.doc('families/F1').set({ name: 'Nhà Nội', createdBy: 'u_admin' });
+    await db.doc('invites/SENLONG').set({
+      familyId: 'F1',
+      createdBy: 'u_admin',
+      expiresAt: new Date(now + 7 * DAY).toISOString(),
+      expiresAtMs: now + 7 * DAY,
+      maxUses: 1,
+      uses: 0,
+      presetLevel: 'senior',
+    });
+    await db.doc('invites/SENDAY').set({
+      familyId: 'F1',
+      createdBy: 'u_admin',
+      expiresAt: new Date(now + DAY - 60 * 1000).toISOString(),
+      expiresAtMs: now + DAY - 60 * 1000,
+      maxUses: 1,
+      uses: 0,
+      presetLevel: 'senior',
+    });
+
+    expect(await callRedeemSenior(makeRequest({ code: 'SENLONG' }))).toEqual({
+      status: 'expired',
+    });
+    expect((await db.doc('invites/SENLONG').get()).data()?.uses).toBe(0);
+    const ok = await callRedeemSenior(makeRequest({ code: 'SENDAY' }));
+    expect(ok.status).toBe('joined');
+  });
+
+  test('redeemSeniorInvite khoá máy nhập sai quá nhiều lần trong một giờ (B-002)', async () => {
+    const now = Date.now();
+    await db.doc('families/F1').set({ name: 'Nhà Nội', createdBy: 'u_admin' });
+    await db.doc('invites/SENOK1').set({
+      familyId: 'F1',
+      createdBy: 'u_admin',
+      expiresAt: new Date(now + 30 * 60 * 1000).toISOString(),
+      expiresAtMs: now + 30 * 60 * 1000,
+      maxUses: 1,
+      uses: 0,
+      presetLevel: 'senior',
+    });
+    const fromIp = (code: string, ip: string) => ({
+      ...makeRequest({ code }),
+      rawRequest: { ip, headers: {} } as never,
+    });
+
+    for (let i = 0; i < SENIOR_REDEEM_MAX_FAILS; i++) {
+      const res = await callRedeemSenior(fromIp(`SAI${i}`, '203.0.113.7'));
+      expect(res).toEqual({ status: 'notFound' });
+    }
+    // Lần kế tiếp từ cùng địa chỉ bị chặn, kể cả khi mã đúng.
+    await expect(
+      callRedeemSenior(fromIp('SENOK1', '203.0.113.7')),
+    ).rejects.toMatchObject({ code: 'resource-exhausted' });
+    expect((await db.doc('invites/SENOK1').get()).data()?.uses).toBe(0);
+
+    // Máy khác vẫn dùng mã đúng bình thường.
+    const other = await callRedeemSenior(fromIp('SENOK1', '198.51.100.9'));
+    expect(other.status).toBe('joined');
+
+    // Không lưu địa chỉ mạng, chỉ lưu mã băm.
+    const key = redeemRateKey({ ip: '203.0.113.7', headers: {} });
+    const rate = await db.doc(`rateLimits/${key}`).get();
+    expect(rate.data()?.fails).toBe(SENIOR_REDEEM_MAX_FAILS);
+    expect(JSON.stringify(rate.data())).not.toContain('203.0.113.7');
+    expect(key).not.toContain('203.0.113.7');
+  });
+
+  test('redeemRateKey lấy địa chỉ đầu trong x-forwarded-for, không có địa chỉ thì trả rỗng', () => {
+    expect(redeemRateKey({})).toBe('');
+    expect(redeemRateKey(undefined)).toBe('');
+    const a = redeemRateKey({ headers: { 'x-forwarded-for': '203.0.113.7, 10.0.0.1' } });
+    const b = redeemRateKey({ ip: '203.0.113.7', headers: {} });
+    expect(a).toBe(b);
+    expect(a).toMatch(/^seniorRedeem_[0-9a-f]{40}$/);
   });
 
   test('redeemFamilyInvite từ chối mã cấp senior với lỗi failed-precondition và không tăng uses', async () => {
