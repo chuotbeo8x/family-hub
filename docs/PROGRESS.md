@@ -17,6 +17,8 @@
 
 ## Đã xong
 
+- 11/12/2026 — Đợt 4 Q3 bước 2: `main.dart` (2.725 dòng) chỉ còn hàm `main` (khoảng 125 dòng). Phần còn lại chuyển nguyên văn sang 5 tệp `part` trong `lib/app/`: dựng dịch vụ đám mây, gốc app, khung màn chính, thanh điều hướng, băng báo hết phiên. Không đổi code; kiểm bằng cách so từng dòng trước và sau.
+
 - 11/12/2026 — Đợt 4 Q3 bước 1: 23 lớp và hàm mô hình dữ liệu ở đầu `app_state.dart` (khoảng 1.800 dòng) chuyển nguyên văn sang 7 tệp `part` trong `core/state/app_state/` theo khu vực (chăm sóc, tiền, Két, xe, học tập, lịch, sổ tay). Không đổi code, chỉ đổi chỗ; kiểm bằng cách so từng dòng trước và sau. `app_state.dart` còn khoảng 16.500 dòng.
 
 - 11/12/2026 — Đợt 4 Q1: chữ của các mục lịch tự tạo (hạn hoá đơn, trả góp, tiêm chủng, tái khám, xe, kế hoạch, giấy tờ, giỗ, Rằm và Mùng 1) chuyển sang tệp ngôn ngữ. Tên ngày Rằm/Mùng 1 nay viết "Âm lịch" chữ thường như các chỗ khác. 24 khoá mới, dùng lại 9 khoá có sẵn. Kiểm: test/calendar_items_l10n_test.dart.
