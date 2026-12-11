@@ -34,6 +34,9 @@ const maxOpsPerBatch = 400;
 /// Gom các lần đổi liên tiếp trong khoảng này rồi mới gửi.
 const _debounce = Duration(milliseconds: 800);
 
+/// Route singleDoc được xét quyền theo từng khoá (xem `_writableOnly`).
+const _fieldCheckedSingleDocs = {'spaceSettings'};
+
 /// Tên bản ghi duy nhất của route singleDoc (giống sync_diff.dart).
 const _singleDocId = 'value';
 
@@ -1346,7 +1349,23 @@ class SyncEngine {
           }
           after[r.jsonKey] = kept;
         case RouteShape.singleDoc:
-          break;
+          // Cài đặt không gian xét theo từng khoá như luật Firestore: Ban lễ
+          // nghi chỉ được đổi nếp giỗ của họ (DEC-036). Đổi khoá khác thì
+          // cả bản giữ như bản server, thay đổi chỉ nằm trên máy.
+          if (!_fieldCheckedSingleDocs.contains(r.collection)) continue;
+          final shadowVal = _shadow[r.jsonKey];
+          final beforeRaw = _singleValue(_space.scope, r, shadowVal);
+          final afterRaw = _singleValue(_space.scope, r, after[r.jsonKey]);
+          if (afterRaw == null || _deepEq(beforeRaw, afterRaw)) continue;
+          if (check(r.collection, beforeRaw == null ? null : _docData(beforeRaw),
+              _docData(afterRaw))) {
+            continue;
+          }
+          if (_shadow.containsKey(r.jsonKey)) {
+            after[r.jsonKey] = _deepCopy(shadowVal);
+          } else {
+            after.remove(r.jsonKey);
+          }
       }
     }
     return after;

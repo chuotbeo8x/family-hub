@@ -504,7 +504,11 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                           const SizedBox(height: HubSpacing.xxs),
                           Text(
                             nextAnniv.daysUntil == 0
-                                ? l10n.seniorAnniversaryToday(nextAnniv.member.relation)
+                                ? (nextAnniv.occurrence.isEve
+                                    ? l10n.seniorAnniversaryEveToday(
+                                        nextAnniv.member.relation)
+                                    : l10n.seniorAnniversaryToday(
+                                        nextAnniv.member.relation))
                                 : l10n.seniorAnniversaryIn(nextAnniv.daysUntil, nextAnniv.member.relation),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 
 import '../l10n/app_locale.dart';
+import 'anniversary_custom.dart';
 import 'date_format.dart';
+
+export 'anniversary_custom.dart';
 
 /// Vietnamese Lunar Calendar Engine based on Ho Ngoc Duc's astronomical algorithm.
 /// Timezone: GMT+7 (Vietnam standard time, 105 degrees East).
@@ -306,62 +309,55 @@ class VietnameseLunarCalendar {
   /// Ngày dương của ngày giỗ âm trong năm âm [targetLunarYear].
   ///
   /// Giỗ ngày 30 mà tháng năm đó thiếu thì lùi về ngày 29 (không trôi sang
-  /// mùng 1 tháng sau); giỗ tháng nhuận mà năm đó không nhuận tháng ấy thì
-  /// tính theo tháng thường. Cùng cách tính với máy chủ (`lunarToSolarSafe`
-  /// trong `functions/src/lunar.ts`), kiểm bằng
+  /// mùng 1 tháng sau). Người mất tháng nhuận giỗ tháng chính, trừ khi họ
+  /// chọn giỗ tháng nhuận ([leapRule]) và năm đó có đúng tháng nhuận ấy.
+  /// Cùng cách tính với máy chủ (`functions/src/lunar.ts`), kiểm bằng
   /// `test-fixtures/lunar_anniversary_cases.json`.
   static SolarDate getDeathAnniversarySolar(
     int lunarDay,
     int lunarMonth,
     bool isLeap,
-    int targetLunarYear,
-  ) {
-    return lunarToSolarSafe(LunarDate(
-      day: lunarDay,
-      month: lunarMonth,
-      year: targetLunarYear,
-      leap: isLeap,
-    ));
-  }
+    int targetLunarYear, {
+    AnniversaryLeapRule leapRule = AnniversaryLeapRule.regular,
+  }) =>
+      deathAnniversaryDate(
+              lunarDay, lunarMonth, isLeap, targetLunarYear, leapRule)
+          .solar;
 
-  /// Các ngày giỗ rơi trong năm dương [solarYear], theo thứ tự ngày.
-  ///
-  /// Năm dương không trùng năm âm: giỗ tháng 11, 12 âm có năm rơi hai lần
-  /// (đầu và cuối năm dương), có năm không lần nào.
+  /// Các ngày cúng giỗ rơi trong năm dương [solarYear], theo thứ tự ngày
+  /// (xem [anniversaryOccurrencesInSolarYear]).
   static List<SolarDate> anniversariesInSolarYear(
     int lunarDay,
     int lunarMonth,
     bool isLeap,
-    int solarYear,
-  ) {
-    final out = <SolarDate>[
-      for (final lunarYear in [solarYear - 1, solarYear])
-        getDeathAnniversarySolar(lunarDay, lunarMonth, isLeap, lunarYear),
-    ].where((s) => s.year == solarYear).toList()
-      ..sort((a, b) => a.toDateTime().compareTo(b.toDateTime()));
-    return out;
-  }
+    int solarYear, {
+    AnniversaryCustom custom = AnniversaryCustom.standard,
+  }) =>
+      anniversaryOccurrencesInSolarYear(
+              lunarDay, lunarMonth, isLeap, solarYear, custom)
+          .map((o) => o.solar)
+          .toList();
 
-  /// Khoá của một lần giỗ: mã người và năm âm của lần giỗ đó. Dùng năm âm vì
-  /// một năm dương có thể có hai lần giỗ của cùng một người.
-  static String anniversaryOccurrenceKey(String memberId, SolarDate date) =>
-      '${memberId}_${solarToLunar(date).year}';
+  /// Khoá của một ngày cúng: mã người, năm âm của lần giỗ và, với tiên
+  /// thường, đuôi `_tt`. Dùng năm âm vì một năm dương có thể có hai lần giỗ
+  /// của cùng một người.
+  static String anniversaryOccurrenceKey(
+          String memberId, AnniversaryOccurrence occurrence) =>
+      '${memberId}_${occurrence.lunarYear}${occurrence.isEve ? '_tt' : ''}';
 
-  /// Calculates the upcoming solar date on or after [referenceDate].
+  /// Ngày cúng giỗ gần nhất từ [referenceDate] trở đi.
   static SolarDate getUpcomingAnniversarySolar(
     int lunarDay,
     int lunarMonth,
     bool isLeap,
-    DateTime referenceDate,
-  ) {
+    DateTime referenceDate, {
+    AnniversaryCustom custom = AnniversaryCustom.standard,
+  }) {
     final ref = dateOnly(referenceDate);
-    final refLunar = solarToLunar(SolarDate.fromDateTime(ref));
-    final thisYearSolar =
-        getDeathAnniversarySolar(lunarDay, lunarMonth, isLeap, refLunar.year);
-    if (!thisYearSolar.toDateTime().isBefore(ref)) {
-      return thisYearSolar;
-    }
-    return getDeathAnniversarySolar(lunarDay, lunarMonth, isLeap, refLunar.year + 1);
+    return nextAnniversaryOccurrences(
+            lunarDay, lunarMonth, isLeap, ref, custom)
+        .firstWhere((o) => !o.solar.toDateTime().isBefore(ref))
+        .solar;
   }
 
   static String getCanChiYear(int lunarYear) {

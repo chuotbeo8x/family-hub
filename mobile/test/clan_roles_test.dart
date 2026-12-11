@@ -18,6 +18,24 @@ void main() {
     expect(s.canEditHeritage(AppSpace.clan), isFalse);
   });
 
+  test('Ban lễ nghi và quản trị đổi được nếp giỗ, người khác thì không', () {
+    final s = FamilyHubState.sample();
+    s.setActingMember('cm2'); // Thủ quỹ, không ở Ban lễ nghi
+    expect(s.canEditAnniversaryCustom, isFalse);
+    s.setAnniversaryCustom(observe: AnniversaryObserve.both);
+    expect(s.anniversaryCustom, AnniversaryCustom.standard);
+
+    s.setActingMember('cm3'); // quản trị
+    expect(s.canEditAnniversaryCustom, isTrue);
+    expect(s.setClanDuty('cm2', ClanDuty.rites, true), isTrue);
+
+    s.setActingMember('cm2');
+    expect(s.canEditAnniversaryCustom, isTrue);
+    s.setAnniversaryCustom(observe: AnniversaryObserve.both);
+    expect(s.anniversaryCustom.observe, AnniversaryObserve.both);
+    expect(s.anniversaryCustom.leapRule, AnniversaryLeapRule.regular);
+  });
+
   test('scholarship board only: review yes, fund no', () {
     final s = FamilyHubState.sample();
     s.setClanDuty('cm2', ClanDuty.treasurer, false);

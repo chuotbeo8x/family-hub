@@ -158,20 +158,23 @@ extension FamilyHubInbox on FamilyHubState {
             spaceSettings(AppSpace.clan).anniversaryRemindDaysBefore;
         if (nextAnniv != null && nextAnniv.daysUntil <= (remindBefore + 14)) {
           final annivInvite = invitationForEventKey(
-              'u_anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(nextAnniv.member.id, nextAnniv.solarDate)}');
+              'u_anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(nextAnniv.member.id, nextAnniv.occurrence)}');
           final daysText = nextAnniv.daysUntil == 0
               ? appL10n.commonToday
               : appL10n.notifInDays(nextAnniv.daysUntil);
           addItem(HubNotification(
-            id: 'live_anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(nextAnniv.member.id, nextAnniv.solarDate)}',
+            id: 'live_anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(nextAnniv.member.id, nextAnniv.occurrence)}',
             space: AppSpace.clan,
             priority: nextAnniv.daysUntil <= remindBefore
                 ? NotificationPriority.p1Action
                 : NotificationPriority.p2Reminder,
             category: NotificationCategory.anniversary,
             title: nextAnniv.daysUntil == 0
-                ? appL10n.notifAnnivToday(
-                    nextAnniv.member.relation, nextAnniv.member.name)
+                ? (nextAnniv.occurrence.isEve
+                    ? appL10n.notifAnnivEveToday(
+                        nextAnniv.member.relation, nextAnniv.member.name)
+                    : appL10n.notifAnnivToday(
+                        nextAnniv.member.relation, nextAnniv.member.name))
                 : appL10n.notifAnnivInDays(nextAnniv.daysUntil,
                     nextAnniv.member.relation, nextAnniv.member.name),
             body: appL10n.notifAnnivBody(nextAnniv.member.deathAnniversaryLunar ?? '',

@@ -121,6 +121,7 @@ class NativeActionsService {
     String? hometown,
     List<({String title, String author, String content})> heritageAppendix =
         const [],
+    AnniversaryCustom anniversaryCustom = AnniversaryCustom.standard,
     bool shareImmediately = true,
   }) async {
     final pdf = pw.Document(
@@ -267,7 +268,9 @@ class NativeActionsService {
                     return [
                       asciiSafe(m.name),
                       asciiSafe(m.deathAnniversaryLunar ?? '-'),
-                      m.computeSolarAnniversaryForYear(currentYear) ?? '-',
+                      m.computeSolarAnniversaryForYear(currentYear,
+                              custom: anniversaryCustom) ??
+                          '-',
                       burialText.isEmpty ? '-' : asciiSafe(burialText),
                     ];
                   })
@@ -343,6 +346,7 @@ class NativeActionsService {
     required int year,
     String? clanHeadName,
     String? hometown,
+    AnniversaryCustom anniversaryCustom = AnniversaryCustom.standard,
     bool shareImmediately = true,
   }) async {
     final pdf = pw.Document(
@@ -362,19 +366,24 @@ class NativeActionsService {
       if (!m.isAlive && m.deathLunarDay != null && m.deathLunarMonth != null) {
         final lunarStr =
             '${m.deathLunarDay.toString().padLeft(2, '0')}/${m.deathLunarMonth.toString().padLeft(2, '0')}${m.deathLunarLeap ? " nhuan" : ""} Am';
-        // Năm dương [year] có thể có 0, 1 hoặc 2 lần giỗ của cùng một người.
-        for (final solar in VietnameseLunarCalendar.anniversariesInSolarYear(
+        // Năm dương [year] có thể có 0, 1 hoặc 2 lần giỗ của cùng một người,
+        // mỗi lần một hoặc hai ngày cúng theo nếp giỗ của họ.
+        for (final occ in anniversaryOccurrencesInSolarYear(
           m.deathLunarDay!,
           m.deathLunarMonth!,
           m.deathLunarLeap,
           year,
+          anniversaryCustom,
         )) {
+          final solar = occ.solar;
           entries.add((
             member: m,
             solar: solar,
             weekday:
                 weekdayName(solar.toDateTime().weekday),
-            lunarLabel: lunarStr,
+            lunarLabel: occ.isEve
+                ? '$lunarStr • ${asciiSafe(appL10n.annivNoteEve)}'
+                : lunarStr,
           ));
         }
       }

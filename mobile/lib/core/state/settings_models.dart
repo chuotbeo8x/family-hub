@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../l10n/app_locale.dart';
 import 'identity_models.dart';
+import '../utils/anniversary_custom.dart';
+
+export '../utils/anniversary_custom.dart';
 
 enum AppSpace {
   personal,
@@ -1008,6 +1011,11 @@ class SpaceSettings {
   /// clan founder, 2 = my whole branch, 3 = the whole clan.
   final int anniversaryScope;
 
+  /// Nếp giỗ của họ (DEC-036): [AnniversaryLeapRule] và [AnniversaryObserve]
+  /// theo tên, lưu cùng chỗ với [anniversaryRemindDaysBefore].
+  final String anniversaryLeapRule;
+  final String anniversaryObserve;
+
   /// Hide divorced spouses on the clan tree (still listed in profiles).
   final bool hideFormerSpouses;
   final bool requireApprovalForGenealogy;
@@ -1029,6 +1037,8 @@ class SpaceSettings {
     this.genealogyBookPreface = '',
     this.anniversaryRemindDaysBefore = 3,
     this.anniversaryScope = 1,
+    this.anniversaryLeapRule = 'regular',
+    this.anniversaryObserve = 'exact',
     this.hideFormerSpouses = false,
     this.requireApprovalForGenealogy = false,
     this.members = const [],
@@ -1038,6 +1048,9 @@ class SpaceSettings {
 
   bool isModuleEnabled(OptionalModule module) =>
       enabledModules[module] ?? false;
+
+  AnniversaryCustom get anniversaryCustom =>
+      AnniversaryCustom.parse(anniversaryLeapRule, anniversaryObserve);
 
   SpaceSettings copyWith({
     String? name,
@@ -1054,6 +1067,8 @@ class SpaceSettings {
     String? genealogyBookPreface,
     int? anniversaryRemindDaysBefore,
     int? anniversaryScope,
+    String? anniversaryLeapRule,
+    String? anniversaryObserve,
     bool? hideFormerSpouses,
     bool? requireApprovalForGenealogy,
     List<SpaceMember>? members,
@@ -1075,6 +1090,8 @@ class SpaceSettings {
       anniversaryRemindDaysBefore:
           anniversaryRemindDaysBefore ?? this.anniversaryRemindDaysBefore,
       anniversaryScope: anniversaryScope ?? this.anniversaryScope,
+      anniversaryLeapRule: anniversaryLeapRule ?? this.anniversaryLeapRule,
+      anniversaryObserve: anniversaryObserve ?? this.anniversaryObserve,
       hideFormerSpouses: hideFormerSpouses ?? this.hideFormerSpouses,
       requireApprovalForGenealogy:
           requireApprovalForGenealogy ?? this.requireApprovalForGenealogy,
@@ -1101,6 +1118,8 @@ class SpaceSettings {
         'genealogyBookPreface': genealogyBookPreface,
         'anniversaryRemindDaysBefore': anniversaryRemindDaysBefore,
         'anniversaryScope': anniversaryScope,
+        'anniversaryLeapRule': anniversaryLeapRule,
+        'anniversaryObserve': anniversaryObserve,
         'hideFormerSpouses': hideFormerSpouses,
         'requireApprovalForGenealogy': requireApprovalForGenealogy,
         'members': members.map((m) => m.toJson()).toList(),
@@ -1151,6 +1170,10 @@ class SpaceSettings {
               fallback.anniversaryRemindDaysBefore,
       anniversaryScope: (json['anniversaryScope'] as num?)?.toInt() ??
           fallback.anniversaryScope,
+      anniversaryLeapRule: json['anniversaryLeapRule'] as String? ??
+          fallback.anniversaryLeapRule,
+      anniversaryObserve: json['anniversaryObserve'] as String? ??
+          fallback.anniversaryObserve,
       hideFormerSpouses:
           json['hideFormerSpouses'] as bool? ?? fallback.hideFormerSpouses,
       requireApprovalForGenealogy:
@@ -1584,5 +1607,26 @@ String anniversaryScopeLabel(int scope, [AppLocalizations? l10n]) {
     1 => t.settingsScopeDirectLine,
     2 => t.settingsScopeMyBranch,
     _ => t.settingsScopeWholeClan,
+  };
+}
+
+/// Tên lựa chọn "người mất tháng nhuận giỗ vào" (DEC-036).
+String anniversaryLeapRuleLabel(AnniversaryLeapRule rule,
+    [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (rule) {
+    AnniversaryLeapRule.regular => t.settingsAnnivLeapRegular,
+    AnniversaryLeapRule.leap => t.settingsAnnivLeapLeap,
+  };
+}
+
+/// Tên lựa chọn "nhà cúng giỗ vào" (DEC-036).
+String anniversaryObserveLabel(AnniversaryObserve observe,
+    [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (observe) {
+    AnniversaryObserve.exact => t.settingsAnnivObserveExact,
+    AnniversaryObserve.dayBefore => t.settingsAnnivObserveDayBefore,
+    AnniversaryObserve.both => t.settingsAnnivObserveBoth,
   };
 }

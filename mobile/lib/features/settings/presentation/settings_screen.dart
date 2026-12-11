@@ -2069,6 +2069,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             cfg.copyWith(anniversaryScope: v));
                       },
                     ),
+                    _buildAnniversaryCustom(context, state, cfg),
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
                       title: Text(
@@ -2242,6 +2243,79 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// Nếp giỗ của họ (DEC-036): tháng nhuận và ngày cúng. Quản trị và Ban lễ
+  /// nghi đổi được; người khác chỉ xem.
+  Widget _buildAnniversaryCustom(
+    BuildContext context,
+    FamilyHubState state,
+    SpaceSettings cfg,
+  ) {
+    final l10n = context.l10n;
+    final custom = cfg.anniversaryCustom;
+    final canEdit = state.canEditAnniversaryCustom;
+    final hint = TextStyle(
+      fontSize: HubFontSize.caption,
+      color: AppTheme.muted(context),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: HubSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.settingsAnnivCustomTitle,
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: HubFontSize.small,
+            ),
+          ),
+          const SizedBox(height: HubSpacing.xs),
+          if (canEdit) ...[
+            HubSelectField<AnniversaryLeapRule>(
+              label: l10n.settingsAnnivLeapLabel,
+              sheetTitle: l10n.settingsAnnivLeapLabel,
+              value: custom.leapRule,
+              options: [
+                for (final rule in AnniversaryLeapRule.values)
+                  HubSelectOption(
+                      value: rule, label: anniversaryLeapRuleLabel(rule, l10n)),
+              ],
+              onChanged: (v) {
+                if (v == null) return;
+                state.setAnniversaryCustom(leapRule: v);
+              },
+            ),
+            const SizedBox(height: HubSpacing.sm),
+            HubSelectField<AnniversaryObserve>(
+              label: l10n.settingsAnnivObserveLabel,
+              sheetTitle: l10n.settingsAnnivObserveLabel,
+              value: custom.observe,
+              options: [
+                for (final observe in AnniversaryObserve.values)
+                  HubSelectOption(
+                      value: observe,
+                      label: anniversaryObserveLabel(observe, l10n)),
+              ],
+              onChanged: (v) {
+                if (v == null) return;
+                state.setAnniversaryCustom(observe: v);
+              },
+            ),
+          ] else ...[
+            _kvRow(l10n.settingsAnnivLeapLabel,
+                anniversaryLeapRuleLabel(custom.leapRule, l10n)),
+            _kvRow(l10n.settingsAnnivObserveLabel,
+                anniversaryObserveLabel(custom.observe, l10n)),
+          ],
+          const SizedBox(height: HubSpacing.xs),
+          Text(l10n.settingsAnnivObserveHint, style: hint),
+          if (!canEdit) Text(l10n.settingsAnnivCustomNoPermission, style: hint),
+          const SizedBox(height: HubSpacing.sm),
+        ],
+      ),
     );
   }
 

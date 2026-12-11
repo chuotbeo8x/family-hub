@@ -21571,5 +21571,122 @@
   "calMoonNote": "Ngày lễ truyền thống thắp hương gia tiên.",
   "@calMoonNote": {
     "description": "Note on full moon and first day events."
+  },
+  "calAnnivEveOf": "Tiên thường: giỗ {relation} ({name})",
+  "@calAnnivEveOf": {
+    "description": "Tên ngày tiên thường (hôm trước ngày giỗ) trên lịch.",
+    "placeholders": {
+      "relation": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "commonAnniversaryEveShort": "Tiên thường {what}",
+  "@commonAnniversaryEveShort": {
+    "description": "Tiêu đề ngắn ngày tiên thường.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "notifAnnivEveToday": "Hôm nay tiên thường, mai giỗ {relation} ({name})",
+  "@notifAnnivEveToday": {
+    "description": "Inbox title on the eve-offering day.",
+    "placeholders": {
+      "relation": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "annivNoteEve": "Tiên thường, giỗ chính ngày mai",
+  "@annivNoteEve": {
+    "description": "Ghi chú trên thẻ giỗ ngày tiên thường."
+  },
+  "annivNoteShortMonth": "Tháng này thiếu, giỗ lùi về 29",
+  "@annivNoteShortMonth": {
+    "description": "Ghi chú: giỗ ngày 30 rơi vào tháng thiếu."
+  },
+  "annivNoteLeapAsRegular": "Mất tháng {month} nhuận, giỗ theo tháng {month}",
+  "@annivNoteLeapAsRegular": {
+    "description": "Ghi chú: người mất tháng nhuận, giỗ tháng chính.",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "annivNoteLeapThisYear": "Năm nay có tháng {month} nhuận, nhà giỗ theo tháng nhuận",
+  "@annivNoteLeapThisYear": {
+    "description": "Ghi chú: năm có đúng tháng nhuận, họ giỗ tháng nhuận.",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAnnivCustomTitle": "Nếp giỗ của họ",
+  "@settingsAnnivCustomTitle": {
+    "description": "Tiêu đề mục nếp giỗ trong cài đặt họ."
+  },
+  "settingsAnnivLeapLabel": "Người mất vào tháng nhuận, giỗ vào",
+  "@settingsAnnivLeapLabel": {
+    "description": "Câu hỏi về tháng nhuận."
+  },
+  "settingsAnnivLeapRegular": "Tháng chính (thường gặp)",
+  "@settingsAnnivLeapRegular": {
+    "description": "Lựa chọn tháng nhuận."
+  },
+  "settingsAnnivLeapLeap": "Tháng nhuận, nếu năm đó có",
+  "@settingsAnnivLeapLeap": {
+    "description": "Lựa chọn tháng nhuận."
+  },
+  "settingsAnnivObserveLabel": "Nhà cúng giỗ vào",
+  "@settingsAnnivObserveLabel": {
+    "description": "Câu hỏi ngày cúng."
+  },
+  "settingsAnnivObserveExact": "Đúng ngày mất",
+  "@settingsAnnivObserveExact": {
+    "description": "Lựa chọn ngày cúng."
+  },
+  "settingsAnnivObserveDayBefore": "Trước một ngày",
+  "@settingsAnnivObserveDayBefore": {
+    "description": "Lựa chọn ngày cúng."
+  },
+  "settingsAnnivObserveBoth": "Cả hai ngày",
+  "@settingsAnnivObserveBoth": {
+    "description": "Lựa chọn ngày cúng."
+  },
+  "settingsAnnivObserveHint": "Trước một ngày là tiên thường. Cả hai ngày là tiên thường hôm trước, chánh kỵ hôm sau.",
+  "@settingsAnnivObserveHint": {
+    "description": "Giải thích lựa chọn ngày cúng."
+  },
+  "settingsAnnivCustomNoPermission": "Chỉ quản trị và Ban lễ nghi đổi được.",
+  "@settingsAnnivCustomNoPermission": {
+    "description": "Người không có quyền đổi nếp giỗ."
+  },
+  "seniorAnniversaryEveToday": "Hôm nay: Tiên thường, mai giỗ {relation}",
+  "@seniorAnniversaryEveToday": {
+    "description": "Người cao tuổi: hôm nay là ngày tiên thường.",
+    "placeholders": {
+      "relation": {
+        "type": "String"
+      }
+    }
+  },
+  "careReasonAnnivEveToday": "Hôm nay tiên thường, mai giỗ {relation}",
+  "@careReasonAnnivEveToday": {
+    "description": "Lý do gợi ý hỏi thăm: hôm nay tiên thường.",
+    "placeholders": {
+      "relation": {
+        "type": "String"
+      }
+    }
   }
 }

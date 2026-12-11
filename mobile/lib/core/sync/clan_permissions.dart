@@ -64,6 +64,13 @@ bool _deepEq(dynamic a, dynamic b) {
   return a == b;
 }
 
+/// Khoá nếp giỗ trong cài đặt họ, Ban lễ nghi được đổi (giống luật
+/// Firestore của `clans/{cid}/spaceSettings`).
+const anniversaryCustomSettingKeys = {
+  'anniversaryLeapRule',
+  'anniversaryObserve',
+};
+
 bool _onlyChangedKeys(
   Map<String, dynamic> before,
   Map<String, dynamic> after,
@@ -88,7 +95,8 @@ bool clanLevelCanWrite(ClanRole me, String collection) {
   if (!me.isNonViewer) return false;
   switch (collection) {
     case 'spaceSettings':
-      return me.isAdmin;
+      // Ban lễ nghi chỉ đổi được nếp giỗ (xem [clanCanWriteItem]).
+      return me.isAdmin || me.hasDuty('rites');
     case 'fundAccount':
     case 'fundCampaigns':
     case 'expenses':
@@ -161,6 +169,14 @@ bool clanCanWriteItem(
   }
 
   if (me.isAdmin) return true;
+
+  // Nếp giỗ của họ (DEC-036): Ban lễ nghi sửa được, chỉ hai khoá này.
+  if (collection == 'spaceSettings') {
+    return before != null &&
+        after != null &&
+        me.hasDuty('rites') &&
+        _onlyChangedKeys(before, after, anniversaryCustomSettingKeys);
+  }
 
   final myBranch = branchKeyOf(me.branchKey);
   bool branchMatchesPerson(String? pid) {

@@ -60,6 +60,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
           clanHeadName: clanCfg.clanHeadName,
           hometown: clanCfg.clanHometown,
           heritageAppendix: appendix,
+          anniversaryCustom: state.anniversaryCustom,
           shareImmediately: true,
         );
       } else {
@@ -69,6 +70,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
           year: _selectedYear,
           clanHeadName: clanCfg.clanHeadName,
           hometown: clanCfg.clanHometown,
+          anniversaryCustom: state.anniversaryCustom,
           shareImmediately: true,
         );
       }
@@ -111,6 +113,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
         m.deathLunarMonth!,
         m.deathLunarLeap,
         _selectedYear,
+        custom: state.anniversaryCustom,
       ).map((solar) => (
             member: m,
             solar: solar,

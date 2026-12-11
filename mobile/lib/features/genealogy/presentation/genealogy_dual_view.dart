@@ -604,7 +604,10 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
   }) {
     final appState = FamilyHubScope.maybeOf(context);
     final currentYear = hubNow().year;
-    final computedSolar = member.computeSolarAnniversaryForYear(currentYear);
+    final computedSolar = member.computeSolarAnniversaryForYear(
+      currentYear,
+      custom: appState?.anniversaryCustom ?? AnniversaryCustom.standard,
+    );
     final displayPhone = appState != null
         ? appState.maskPhone(member.phone)
         : member.phone;
