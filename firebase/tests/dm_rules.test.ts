@@ -14,7 +14,6 @@ import {
   getDoc,
   getDocs,
   query,
-  serverTimestamp,
   setDoc,
   updateDoc,
   where,
@@ -417,11 +416,7 @@ describe('Luật directMessages, familyMessages, sosAlerts, sentReminders & devi
         isTest: false,
       });
     });
-    const ack = (uid: string, name = 'Lan') => ({
-      uid,
-      name,
-      at: serverTimestamp(),
-    });
+    const ack = (uid: string, name = 'Lan') => ({ uid, name, ...stamp() });
     const ackPath = (uid: string) => `families/F1/sosAlerts/s_ack/acks/${uid}`;
 
     // Thành viên nhận cho chính mình; cả nhà đọc được.
@@ -451,7 +446,8 @@ describe('Luật directMessages, familyMessages, sosAlerts, sentReminders & devi
       setDoc(doc(db('other'), ackPath('other')), {
         uid: 'other',
         name: 'Lan',
-        at: new Date('2026-12-01T00:00:00.000Z'),
+        _by: 'device-1',
+        _at: new Date('2026-12-01T00:00:00.000Z'),
       }),
     );
     await assertFails(

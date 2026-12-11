@@ -230,7 +230,6 @@ export const onSosAlertCreated = onDocumentCreated(
 export interface SosAckDoc {
   uid?: unknown;
   name?: unknown;
-  at?: unknown;
 }
 
 function addResults(a: SendPushResult, b: SendPushResult): SendPushResult {

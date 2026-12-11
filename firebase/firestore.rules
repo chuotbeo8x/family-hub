@@ -363,11 +363,11 @@ service cloud.firestore {
           allow read: if isMember(fid);
           allow create: if isMember(fid)
             && request.auth.uid == uid
-            && request.resource.data.keys().hasOnly(['uid', 'name', 'at'])
+            && request.resource.data.keys().hasOnly(['uid', 'name', '_by', '_at'])
             && request.resource.data.uid == uid
             && request.resource.data.name is string
             && request.resource.data.name.size() <= 80
-            && request.resource.data.at == request.time
+            && request.resource.data._at == request.time
             && get(/databases/$(database)/documents/families/$(fid)/sosAlerts/$(id)).data.senderUid != uid;
           allow update, delete: if false;
         }
