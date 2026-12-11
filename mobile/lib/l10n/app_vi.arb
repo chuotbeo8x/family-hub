@@ -18702,5 +18702,369 @@
   "seasonBirthdayGreeting": "Chúc Mừng Sinh Nhật! Chúc Một Tuổi Mới Thật Nhiều Niềm Vui",
   "@seasonBirthdayGreeting": {
     "description": "Seasonal theme greeting"
+  },
+  "planTplGioTitle": "Chuẩn bị cỗ giỗ",
+  "@planTplGioTitle": {
+    "description": "Ready-made plan template title (gio)."
+  },
+  "planTplGioStep1": "Báo họ hàng, gửi lời mời",
+  "@planTplGioStep1": {
+    "description": "Step 1 of the \"Chuẩn bị cỗ giỗ\" plan template."
+  },
+  "planTplGioStep2": "Lên thực đơn mâm cỗ",
+  "@planTplGioStep2": {
+    "description": "Step 2 of the \"Chuẩn bị cỗ giỗ\" plan template."
+  },
+  "planTplGioStep3": "Đi chợ đồ khô trước 2 ngày",
+  "@planTplGioStep3": {
+    "description": "Step 3 of the \"Chuẩn bị cỗ giỗ\" plan template."
+  },
+  "planTplGioStep4": "Dọn bàn thờ, lau bát hương",
+  "@planTplGioStep4": {
+    "description": "Step 4 of the \"Chuẩn bị cỗ giỗ\" plan template."
+  },
+  "planTplGioStep5": "Chuẩn bị hương, hoa, vàng mã",
+  "@planTplGioStep5": {
+    "description": "Step 5 of the \"Chuẩn bị cỗ giỗ\" plan template."
+  },
+  "planTplGioStep6": "Xem lại bài văn khấn",
+  "@planTplGioStep6": {
+    "description": "Step 6 of the \"Chuẩn bị cỗ giỗ\" plan template."
+  },
+  "planTplGioStep7": "Đi chợ đồ tươi sáng hôm giỗ",
+  "@planTplGioStep7": {
+    "description": "Step 7 of the \"Chuẩn bị cỗ giỗ\" plan template."
+  },
+  "planTplGioStep8": "Nấu cỗ",
+  "@planTplGioStep8": {
+    "description": "Step 8 of the \"Chuẩn bị cỗ giỗ\" plan template."
+  },
+  "planTplGioStep9": "Cúng và mời khách",
+  "@planTplGioStep9": {
+    "description": "Step 9 of the \"Chuẩn bị cỗ giỗ\" plan template."
+  },
+  "planTplGioStep10": "Dọn dẹp, chia lộc",
+  "@planTplGioStep10": {
+    "description": "Step 10 of the \"Chuẩn bị cỗ giỗ\" plan template."
+  },
+  "planTplTetTitle": "Sắm Tết",
+  "@planTplTetTitle": {
+    "description": "Ready-made plan template title (tet)."
+  },
+  "planTplTetStep1": "Dọn dẹp, sửa sang nhà cửa",
+  "@planTplTetStep1": {
+    "description": "Step 1 of the \"Sắm Tết\" plan template."
+  },
+  "planTplTetStep2": "Cúng ông Công ông Táo (23 tháng Chạp)",
+  "@planTplTetStep2": {
+    "description": "Step 2 of the \"Sắm Tết\" plan template."
+  },
+  "planTplTetStep3": "Lau dọn bàn thờ",
+  "@planTplTetStep3": {
+    "description": "Step 3 of the \"Sắm Tết\" plan template."
+  },
+  "planTplTetStep4": "Mua quần áo mới",
+  "@planTplTetStep4": {
+    "description": "Step 4 of the \"Sắm Tết\" plan template."
+  },
+  "planTplTetStep5": "Mua bánh chưng, giò, mứt",
+  "@planTplTetStep5": {
+    "description": "Step 5 of the \"Sắm Tết\" plan template."
+  },
+  "planTplTetStep6": "Mua hoa, cây cảnh",
+  "@planTplTetStep6": {
+    "description": "Step 6 of the \"Sắm Tết\" plan template."
+  },
+  "planTplTetStep7": "Chuẩn bị tiền lì xì",
+  "@planTplTetStep7": {
+    "description": "Step 7 of the \"Sắm Tết\" plan template."
+  },
+  "planTplTetStep8": "Bày mâm ngũ quả",
+  "@planTplTetStep8": {
+    "description": "Step 8 of the \"Sắm Tết\" plan template."
+  },
+  "planTplTetStep9": "Cúng tất niên",
+  "@planTplTetStep9": {
+    "description": "Step 9 of the \"Sắm Tết\" plan template."
+  },
+  "planTplTetStep10": "Cúng giao thừa",
+  "@planTplTetStep10": {
+    "description": "Step 10 of the \"Sắm Tết\" plan template."
+  },
+  "planTplDulichTitle": "Du lịch có trẻ nhỏ",
+  "@planTplDulichTitle": {
+    "description": "Ready-made plan template title (dulich)."
+  },
+  "planTplDulichStep1": "Đặt phòng, vé",
+  "@planTplDulichStep1": {
+    "description": "Step 1 of the \"Du lịch có trẻ nhỏ\" plan template."
+  },
+  "planTplDulichStep2": "Giấy tờ: căn cước, giấy khai sinh của bé",
+  "@planTplDulichStep2": {
+    "description": "Step 2 of the \"Du lịch có trẻ nhỏ\" plan template."
+  },
+  "planTplDulichStep3": "Thuốc hạ sốt, men tiêu hoá, băng dán",
+  "@planTplDulichStep3": {
+    "description": "Step 3 of the \"Du lịch có trẻ nhỏ\" plan template."
+  },
+  "planTplDulichStep4": "Quần áo, đồ bơi, áo khoác mỏng",
+  "@planTplDulichStep4": {
+    "description": "Step 4 of the \"Du lịch có trẻ nhỏ\" plan template."
+  },
+  "planTplDulichStep5": "Bỉm, sữa, bình sữa, khăn ướt",
+  "@planTplDulichStep5": {
+    "description": "Step 5 of the \"Du lịch có trẻ nhỏ\" plan template."
+  },
+  "planTplDulichStep6": "Đồ chơi, sách cho bé đi đường",
+  "@planTplDulichStep6": {
+    "description": "Step 6 of the \"Du lịch có trẻ nhỏ\" plan template."
+  },
+  "planTplDulichStep7": "Sạc dự phòng",
+  "@planTplDulichStep7": {
+    "description": "Step 7 of the \"Du lịch có trẻ nhỏ\" plan template."
+  },
+  "planTplDulichStep8": "Nhờ người trông nhà, tưới cây",
+  "@planTplDulichStep8": {
+    "description": "Step 8 of the \"Du lịch có trẻ nhỏ\" plan template."
+  },
+  "planTplKhambenhTitle": "Đưa người thân đi khám bệnh",
+  "@planTplKhambenhTitle": {
+    "description": "Ready-made plan template title (khambenh)."
+  },
+  "planTplKhambenhStep1": "Đặt lịch khám",
+  "@planTplKhambenhStep1": {
+    "description": "Step 1 of the \"Đưa người thân đi khám bệnh\" plan template."
+  },
+  "planTplKhambenhStep2": "Mang căn cước, thẻ bảo hiểm y tế",
+  "@planTplKhambenhStep2": {
+    "description": "Step 2 of the \"Đưa người thân đi khám bệnh\" plan template."
+  },
+  "planTplKhambenhStep3": "Mang sổ khám và đơn thuốc cũ",
+  "@planTplKhambenhStep3": {
+    "description": "Step 3 of the \"Đưa người thân đi khám bệnh\" plan template."
+  },
+  "planTplKhambenhStep4": "Ghi sẵn triệu chứng, điều cần hỏi bác sĩ",
+  "@planTplKhambenhStep4": {
+    "description": "Step 4 of the \"Đưa người thân đi khám bệnh\" plan template."
+  },
+  "planTplKhambenhStep5": "Nhịn ăn nếu phải xét nghiệm máu",
+  "@planTplKhambenhStep5": {
+    "description": "Step 5 of the \"Đưa người thân đi khám bệnh\" plan template."
+  },
+  "planTplKhambenhStep6": "Nhờ người đưa đón",
+  "@planTplKhambenhStep6": {
+    "description": "Step 6 of the \"Đưa người thân đi khám bệnh\" plan template."
+  },
+  "planTplKhambenhStep7": "Mua thuốc theo đơn",
+  "@planTplKhambenhStep7": {
+    "description": "Step 7 of the \"Đưa người thân đi khám bệnh\" plan template."
+  },
+  "planTplKhambenhStep8": "Hẹn lịch tái khám",
+  "@planTplKhambenhStep8": {
+    "description": "Step 8 of the \"Đưa người thân đi khám bệnh\" plan template."
+  },
+  "planTplDulich1Title": "Chuyến đi",
+  "@planTplDulich1Title": {
+    "description": "Ready-made plan template title (dulich1)."
+  },
+  "planTplDulich1Step1": "Đặt vé, phòng",
+  "@planTplDulich1Step1": {
+    "description": "Step 1 of the \"Chuyến đi\" plan template."
+  },
+  "planTplDulich1Step2": "Căn cước, giấy tờ cần mang",
+  "@planTplDulich1Step2": {
+    "description": "Step 2 of the \"Chuyến đi\" plan template."
+  },
+  "planTplDulich1Step3": "Thuốc thường dùng",
+  "@planTplDulich1Step3": {
+    "description": "Step 3 of the \"Chuyến đi\" plan template."
+  },
+  "planTplDulich1Step4": "Quần áo theo thời tiết",
+  "@planTplDulich1Step4": {
+    "description": "Step 4 of the \"Chuyến đi\" plan template."
+  },
+  "planTplDulich1Step5": "Sạc, tai nghe, sạc dự phòng",
+  "@planTplDulich1Step5": {
+    "description": "Step 5 of the \"Chuyến đi\" plan template."
+  },
+  "planTplDulich1Step6": "Báo người thân lịch trình",
+  "@planTplDulich1Step6": {
+    "description": "Step 6 of the \"Chuyến đi\" plan template."
+  },
+  "planTplKham1Title": "Đi khám sức khoẻ",
+  "@planTplKham1Title": {
+    "description": "Ready-made plan template title (kham1)."
+  },
+  "planTplKham1Step1": "Đặt lịch khám",
+  "@planTplKham1Step1": {
+    "description": "Step 1 of the \"Đi khám sức khoẻ\" plan template."
+  },
+  "planTplKham1Step2": "Mang căn cước, thẻ bảo hiểm y tế",
+  "@planTplKham1Step2": {
+    "description": "Step 2 of the \"Đi khám sức khoẻ\" plan template."
+  },
+  "planTplKham1Step3": "Ghi sẵn triệu chứng, điều cần hỏi",
+  "@planTplKham1Step3": {
+    "description": "Step 3 of the \"Đi khám sức khoẻ\" plan template."
+  },
+  "planTplKham1Step4": "Nhịn ăn nếu phải xét nghiệm máu",
+  "@planTplKham1Step4": {
+    "description": "Step 4 of the \"Đi khám sức khoẻ\" plan template."
+  },
+  "planTplKham1Step5": "Mua thuốc theo đơn",
+  "@planTplKham1Step5": {
+    "description": "Step 5 of the \"Đi khám sức khoẻ\" plan template."
+  },
+  "planTplKham1Step6": "Hẹn lịch tái khám",
+  "@planTplKham1Step6": {
+    "description": "Step 6 of the \"Đi khám sức khoẻ\" plan template."
+  },
+  "planTplGiotoTitle": "Lo Giỗ Tổ & họp họ",
+  "@planTplGiotoTitle": {
+    "description": "Ready-made plan template title (gioto)."
+  },
+  "planTplGiotoStep1": "Họp ban trị sự, chốt ngày và chương trình",
+  "@planTplGiotoStep1": {
+    "description": "Step 1 of the \"Lo Giỗ Tổ & họp họ\" plan template."
+  },
+  "planTplGiotoStep2": "Mở đợt quỹ Giỗ Tổ, báo các chi",
+  "@planTplGiotoStep2": {
+    "description": "Step 2 of the \"Lo Giỗ Tổ & họp họ\" plan template."
+  },
+  "planTplGiotoStep3": "Gửi lời mời các chi, xác nhận số người",
+  "@planTplGiotoStep3": {
+    "description": "Step 3 of the \"Lo Giỗ Tổ & họp họ\" plan template."
+  },
+  "planTplGiotoStep4": "Phân công bếp, đặt mâm cỗ",
+  "@planTplGiotoStep4": {
+    "description": "Step 4 of the \"Lo Giỗ Tổ & họp họ\" plan template."
+  },
+  "planTplGiotoStep5": "Dọn dẹp nhà thờ tổ, bàn thờ",
+  "@planTplGiotoStep5": {
+    "description": "Step 5 of the \"Lo Giỗ Tổ & họp họ\" plan template."
+  },
+  "planTplGiotoStep6": "Sắm lễ: hương, hoa, vàng mã, mâm ngũ quả",
+  "@planTplGiotoStep6": {
+    "description": "Step 6 of the \"Lo Giỗ Tổ & họp họ\" plan template."
+  },
+  "planTplGiotoStep7": "Chuẩn bị văn tế, người đọc",
+  "@planTplGiotoStep7": {
+    "description": "Step 7 of the \"Lo Giỗ Tổ & họp họ\" plan template."
+  },
+  "planTplGiotoStep8": "Bố trí chỗ ngồi theo chi, theo đời",
+  "@planTplGiotoStep8": {
+    "description": "Step 8 of the \"Lo Giỗ Tổ & họp họ\" plan template."
+  },
+  "planTplGiotoStep9": "Tế lễ và họp họ",
+  "@planTplGiotoStep9": {
+    "description": "Step 9 of the \"Lo Giỗ Tổ & họp họ\" plan template."
+  },
+  "planTplGiotoStep10": "Báo cáo thu chi sau Giỗ Tổ",
+  "@planTplGiotoStep10": {
+    "description": "Step 10 of the \"Lo Giỗ Tổ & họp họ\" plan template."
+  },
+  "planTplTamoTitle": "Tảo mộ Thanh minh",
+  "@planTplTamoTitle": {
+    "description": "Ready-made plan template title (tamo)."
+  },
+  "planTplTamoStep1": "Rà danh sách mộ phần cần thăm",
+  "@planTplTamoStep1": {
+    "description": "Step 1 of the \"Tảo mộ Thanh minh\" plan template."
+  },
+  "planTplTamoStep2": "Phân công các chi theo khu nghĩa trang",
+  "@planTplTamoStep2": {
+    "description": "Step 2 of the \"Tảo mộ Thanh minh\" plan template."
+  },
+  "planTplTamoStep3": "Chuẩn bị dụng cụ: cuốc, chổi, sơn",
+  "@planTplTamoStep3": {
+    "description": "Step 3 of the \"Tảo mộ Thanh minh\" plan template."
+  },
+  "planTplTamoStep4": "Sắm lễ: hương, hoa, vàng mã",
+  "@planTplTamoStep4": {
+    "description": "Step 4 of the \"Tảo mộ Thanh minh\" plan template."
+  },
+  "planTplTamoStep5": "Sửa sang mộ hư hỏng, ghi lại tình trạng",
+  "@planTplTamoStep5": {
+    "description": "Step 5 of the \"Tảo mộ Thanh minh\" plan template."
+  },
+  "planTplTamoStep6": "Báo lại ảnh mộ sau khi tảo",
+  "@planTplTamoStep6": {
+    "description": "Step 6 of the \"Tảo mộ Thanh minh\" plan template."
+  },
+  "planTplTusuaTitle": "Tu sửa từ đường",
+  "@planTplTusuaTitle": {
+    "description": "Ready-made plan template title (tusua)."
+  },
+  "planTplTusuaStep1": "Khảo sát hiện trạng, chụp ảnh",
+  "@planTplTusuaStep1": {
+    "description": "Step 1 of the \"Tu sửa từ đường\" plan template."
+  },
+  "planTplTusuaStep2": "Họp họ, thống nhất hạng mục",
+  "@planTplTusuaStep2": {
+    "description": "Step 2 of the \"Tu sửa từ đường\" plan template."
+  },
+  "planTplTusuaStep3": "Xin báo giá ít nhất 2 nơi",
+  "@planTplTusuaStep3": {
+    "description": "Step 3 of the \"Tu sửa từ đường\" plan template."
+  },
+  "planTplTusuaStep4": "Mở đợt quỹ tu sửa",
+  "@planTplTusuaStep4": {
+    "description": "Step 4 of the \"Tu sửa từ đường\" plan template."
+  },
+  "planTplTusuaStep5": "Xem ngày khởi công",
+  "@planTplTusuaStep5": {
+    "description": "Step 5 of the \"Tu sửa từ đường\" plan template."
+  },
+  "planTplTusuaStep6": "Làm lễ động thổ / xin phép tổ tiên",
+  "@planTplTusuaStep6": {
+    "description": "Step 6 of the \"Tu sửa từ đường\" plan template."
+  },
+  "planTplTusuaStep7": "Theo dõi thi công, nghiệm thu",
+  "@planTplTusuaStep7": {
+    "description": "Step 7 of the \"Tu sửa từ đường\" plan template."
+  },
+  "planTplTusuaStep8": "Lễ khánh thành, báo cáo chi phí",
+  "@planTplTusuaStep8": {
+    "description": "Step 8 of the \"Tu sửa từ đường\" plan template."
+  },
+  "planTplKhuyenhocTitle": "Trao khuyến học",
+  "@planTplKhuyenhocTitle": {
+    "description": "Ready-made plan template title (khuyenhoc)."
+  },
+  "planTplKhuyenhocStep1": "Thông báo các chi gửi giấy khen",
+  "@planTplKhuyenhocStep1": {
+    "description": "Step 1 of the \"Trao khuyến học\" plan template."
+  },
+  "planTplKhuyenhocStep2": "Ban khuyến học duyệt hồ sơ",
+  "@planTplKhuyenhocStep2": {
+    "description": "Step 2 of the \"Trao khuyến học\" plan template."
+  },
+  "planTplKhuyenhocStep3": "Chốt danh sách và mức thưởng",
+  "@planTplKhuyenhocStep3": {
+    "description": "Step 3 of the \"Trao khuyến học\" plan template."
+  },
+  "planTplKhuyenhocStep4": "Chuẩn bị phong bì, giấy khen của họ",
+  "@planTplKhuyenhocStep4": {
+    "description": "Step 4 of the \"Trao khuyến học\" plan template."
+  },
+  "planTplKhuyenhocStep5": "Lên Bảng vàng",
+  "@planTplKhuyenhocStep5": {
+    "description": "Step 5 of the \"Trao khuyến học\" plan template."
+  },
+  "planTplKhuyenhocStep6": "Trao thưởng trong buổi họp họ",
+  "@planTplKhuyenhocStep6": {
+    "description": "Step 6 of the \"Trao khuyến học\" plan template."
+  },
+  "planTplGioTitleFor": "Chuẩn bị giỗ {relation} ({name})",
+  "@planTplGioTitleFor": {
+    "description": "Title of the death anniversary plan for the next anniversary. relation is the saved kinship word, name is the person.",
+    "placeholders": {
+      "relation": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -1,5 +1,6 @@
-// DEC-012: ready-made Vietnamese checklists that become a plan in one tap.
+// DEC-012: ready-made checklists that become a plan in one tap.
 
+import '../l10n/app_locale.dart';
 import 'settings_models.dart';
 
 class PlanTemplate {
@@ -18,106 +19,113 @@ class PlanTemplate {
 }
 
 /// Templates offered in [space].
-List<PlanTemplate> planTemplatesFor(AppSpace space) =>
-    [for (final t in planTemplates) if (t.spaces.contains(space)) t];
+List<PlanTemplate> planTemplatesFor(AppSpace space, [AppLocalizations? l10n]) =>
+    [for (final t in planTemplatesIn(l10n)) if (t.spaces.contains(space)) t];
 
-const planTemplates = <PlanTemplate>[
-  PlanTemplate('gio', 'Chuẩn bị cỗ giỗ', 7, [
-    'Báo họ hàng, gửi lời mời',
-    'Lên thực đơn mâm cỗ',
-    'Đi chợ đồ khô trước 2 ngày',
-    'Dọn bàn thờ, lau bát hương',
-    'Chuẩn bị hương, hoa, vàng mã',
-    'Xem lại bài văn khấn',
-    'Đi chợ đồ tươi sáng hôm giỗ',
-    'Nấu cỗ',
-    'Cúng và mời khách',
-    'Dọn dẹp, chia lộc',
-  ], daysBefore: [7, 5, 2, 2, 1, 1, 0, 0, 0, 0]),
-  PlanTemplate('tet', 'Sắm Tết', 21, [
-    'Dọn dẹp, sửa sang nhà cửa',
-    'Cúng ông Công ông Táo (23 tháng Chạp)',
-    'Lau dọn bàn thờ',
-    'Mua quần áo mới',
-    'Mua bánh chưng, giò, mứt',
-    'Mua hoa, cây cảnh',
-    'Chuẩn bị tiền lì xì',
-    'Bày mâm ngũ quả',
-    'Cúng tất niên',
-    'Cúng giao thừa',
-  ]),
-  PlanTemplate('dulich', 'Du lịch có trẻ nhỏ', 10, spaces: {AppSpace.family}, [
-    'Đặt phòng, vé',
-    'Giấy tờ: căn cước, giấy khai sinh của bé',
-    'Thuốc hạ sốt, men tiêu hoá, băng dán',
-    'Quần áo, đồ bơi, áo khoác mỏng',
-    'Bỉm, sữa, bình sữa, khăn ướt',
-    'Đồ chơi, sách cho bé đi đường',
-    'Sạc dự phòng',
-    'Nhờ người trông nhà, tưới cây',
-  ]),
-  PlanTemplate('khambenh', 'Đưa người thân đi khám bệnh', 3, [
-    'Đặt lịch khám',
-    'Mang căn cước, thẻ bảo hiểm y tế',
-    'Mang sổ khám và đơn thuốc cũ',
-    'Ghi sẵn triệu chứng, điều cần hỏi bác sĩ',
-    'Nhịn ăn nếu phải xét nghiệm máu',
-    'Nhờ người đưa đón',
-    'Mua thuốc theo đơn',
-    'Hẹn lịch tái khám',
-  ]),
-  PlanTemplate('dulich1', 'Chuyến đi', 7, spaces: {AppSpace.personal}, [
-    'Đặt vé, phòng',
-    'Căn cước, giấy tờ cần mang',
-    'Thuốc thường dùng',
-    'Quần áo theo thời tiết',
-    'Sạc, tai nghe, sạc dự phòng',
-    'Báo người thân lịch trình',
-  ]),
-  PlanTemplate('kham1', 'Đi khám sức khoẻ', 3, spaces: {AppSpace.personal}, [
-    'Đặt lịch khám',
-    'Mang căn cước, thẻ bảo hiểm y tế',
-    'Ghi sẵn triệu chứng, điều cần hỏi',
-    'Nhịn ăn nếu phải xét nghiệm máu',
-    'Mua thuốc theo đơn',
-    'Hẹn lịch tái khám',
-  ]),
-  PlanTemplate('gioto', 'Lo Giỗ Tổ & họp họ', 30, spaces: {AppSpace.clan}, [
-    'Họp ban trị sự, chốt ngày và chương trình',
-    'Mở đợt quỹ Giỗ Tổ, báo các chi',
-    'Gửi lời mời các chi, xác nhận số người',
-    'Phân công bếp, đặt mâm cỗ',
-    'Dọn dẹp nhà thờ tổ, bàn thờ',
-    'Sắm lễ: hương, hoa, vàng mã, mâm ngũ quả',
-    'Chuẩn bị văn tế, người đọc',
-    'Bố trí chỗ ngồi theo chi, theo đời',
-    'Tế lễ và họp họ',
-    'Báo cáo thu chi sau Giỗ Tổ',
-  ]),
-  PlanTemplate('tamo', 'Tảo mộ Thanh minh', 14, spaces: {AppSpace.clan}, [
-    'Rà danh sách mộ phần cần thăm',
-    'Phân công các chi theo khu nghĩa trang',
-    'Chuẩn bị dụng cụ: cuốc, chổi, sơn',
-    'Sắm lễ: hương, hoa, vàng mã',
-    'Sửa sang mộ hư hỏng, ghi lại tình trạng',
-    'Báo lại ảnh mộ sau khi tảo',
-  ]),
-  PlanTemplate('tusua', 'Tu sửa từ đường', 60, spaces: {AppSpace.clan}, [
-    'Khảo sát hiện trạng, chụp ảnh',
-    'Họp họ, thống nhất hạng mục',
-    'Xin báo giá ít nhất 2 nơi',
-    'Mở đợt quỹ tu sửa',
-    'Xem ngày khởi công',
-    'Làm lễ động thổ / xin phép tổ tiên',
-    'Theo dõi thi công, nghiệm thu',
-    'Lễ khánh thành, báo cáo chi phí',
-  ]),
-  PlanTemplate('khuyenhoc', 'Trao khuyến học', 30, spaces: {AppSpace.clan}, [
-    'Thông báo các chi gửi giấy khen',
-    'Ban khuyến học duyệt hồ sơ',
-    'Chốt danh sách và mức thưởng',
-    'Chuẩn bị phong bì, giấy khen của họ',
-    'Lên Bảng vàng',
-    'Trao thưởng trong buổi họp họ',
-  ]),
-];
+/// Built-in templates in the app language ([l10n] when given).
+List<PlanTemplate> planTemplatesIn([AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return [
+    PlanTemplate('gio', t.planTplGioTitle, 7, [
+      t.planTplGioStep1,
+      t.planTplGioStep2,
+      t.planTplGioStep3,
+      t.planTplGioStep4,
+      t.planTplGioStep5,
+      t.planTplGioStep6,
+      t.planTplGioStep7,
+      t.planTplGioStep8,
+      t.planTplGioStep9,
+      t.planTplGioStep10,
+    ], daysBefore: [7, 5, 2, 2, 1, 1, 0, 0, 0, 0]),
+    PlanTemplate('tet', t.planTplTetTitle, 21, [
+      t.planTplTetStep1,
+      t.planTplTetStep2,
+      t.planTplTetStep3,
+      t.planTplTetStep4,
+      t.planTplTetStep5,
+      t.planTplTetStep6,
+      t.planTplTetStep7,
+      t.planTplTetStep8,
+      t.planTplTetStep9,
+      t.planTplTetStep10,
+    ]),
+    PlanTemplate('dulich', t.planTplDulichTitle, 10, spaces: {AppSpace.family}, [
+      t.planTplDulichStep1,
+      t.planTplDulichStep2,
+      t.planTplDulichStep3,
+      t.planTplDulichStep4,
+      t.planTplDulichStep5,
+      t.planTplDulichStep6,
+      t.planTplDulichStep7,
+      t.planTplDulichStep8,
+    ]),
+    PlanTemplate('khambenh', t.planTplKhambenhTitle, 3, [
+      t.planTplKhambenhStep1,
+      t.planTplKhambenhStep2,
+      t.planTplKhambenhStep3,
+      t.planTplKhambenhStep4,
+      t.planTplKhambenhStep5,
+      t.planTplKhambenhStep6,
+      t.planTplKhambenhStep7,
+      t.planTplKhambenhStep8,
+    ]),
+    PlanTemplate('dulich1', t.planTplDulich1Title, 7, spaces: {AppSpace.personal}, [
+      t.planTplDulich1Step1,
+      t.planTplDulich1Step2,
+      t.planTplDulich1Step3,
+      t.planTplDulich1Step4,
+      t.planTplDulich1Step5,
+      t.planTplDulich1Step6,
+    ]),
+    PlanTemplate('kham1', t.planTplKham1Title, 3, spaces: {AppSpace.personal}, [
+      t.planTplKham1Step1,
+      t.planTplKham1Step2,
+      t.planTplKham1Step3,
+      t.planTplKham1Step4,
+      t.planTplKham1Step5,
+      t.planTplKham1Step6,
+    ]),
+    PlanTemplate('gioto', t.planTplGiotoTitle, 30, spaces: {AppSpace.clan}, [
+      t.planTplGiotoStep1,
+      t.planTplGiotoStep2,
+      t.planTplGiotoStep3,
+      t.planTplGiotoStep4,
+      t.planTplGiotoStep5,
+      t.planTplGiotoStep6,
+      t.planTplGiotoStep7,
+      t.planTplGiotoStep8,
+      t.planTplGiotoStep9,
+      t.planTplGiotoStep10,
+    ]),
+    PlanTemplate('tamo', t.planTplTamoTitle, 14, spaces: {AppSpace.clan}, [
+      t.planTplTamoStep1,
+      t.planTplTamoStep2,
+      t.planTplTamoStep3,
+      t.planTplTamoStep4,
+      t.planTplTamoStep5,
+      t.planTplTamoStep6,
+    ]),
+    PlanTemplate('tusua', t.planTplTusuaTitle, 60, spaces: {AppSpace.clan}, [
+      t.planTplTusuaStep1,
+      t.planTplTusuaStep2,
+      t.planTplTusuaStep3,
+      t.planTplTusuaStep4,
+      t.planTplTusuaStep5,
+      t.planTplTusuaStep6,
+      t.planTplTusuaStep7,
+      t.planTplTusuaStep8,
+    ]),
+    PlanTemplate('khuyenhoc', t.planTplKhuyenhocTitle, 30, spaces: {AppSpace.clan}, [
+      t.planTplKhuyenhocStep1,
+      t.planTplKhuyenhocStep2,
+      t.planTplKhuyenhocStep3,
+      t.planTplKhuyenhocStep4,
+      t.planTplKhuyenhocStep5,
+      t.planTplKhuyenhocStep6,
+    ]),
+  ];
+}
+
+/// Built-in templates in the app language.
+List<PlanTemplate> get planTemplates => planTemplatesIn();
