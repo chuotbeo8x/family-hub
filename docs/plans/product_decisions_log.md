@@ -452,3 +452,15 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - Firebase Remote Config: thêm một dịch vụ và thư viện nữa trong khi `appConfig` đã có sẵn, đã có luật và trang quản trị.
   - Nhắc cập nhật nhưng vẫn cho dùng: chưa làm, chưa cần.
 - **Cách dùng:** `docs/buoc-cap-nhat.md`.
+
+## DEC-036: Lịch giỗ theo nếp từng nhà, làm bản nhỏ
+- **Trạng thái:** Đã chốt hướng (11/12/2026), đặc tả chờ duyệt.
+- **Bối cảnh:** Gia Ký đang cho người mất tháng nhuận giỗ vào tháng nhuận những năm có nhuận đúng tháng ấy, trong khi phần lớn nguồn tìm hiểu nói giỗ hằng năm ở tháng chính. Nhiều vùng cúng trước một ngày (tiên thường) hoặc cả hai ngày. Chưa app nào cho mỗi nhà chọn nếp của mình. Tài liệu tìm hiểu: Claude Doc "Gia Ký: tìm hiểu lịch giỗ theo nếp từng nhà".
+- **Quyết định:** người dùng chọn **làm bản nhỏ**:
+  - Mặc định người mất tháng nhuận giỗ ở tháng chính.
+  - Mỗi nhà, mỗi họ chọn: tháng chính hay tháng nhuận khi năm đó có; cúng đúng ngày, trước một ngày hay cả hai.
+  - Ngày 30 tháng thiếu giữ cách lùi về 29, ghi rõ trên thẻ giỗ.
+- **Phương án đã loại:**
+  - Chỉ sửa tháng nhuận, không thêm cài đặt: không giúp các nhà cúng tiên thường.
+  - Ngày 30 tháng thiếu thành mùng 1 tháng sau: không tìm thấy nguồn nào nói có nhà làm vậy.
+- **Đặc tả:** `docs/features/lich-gio-theo-nep-nha.md`.
