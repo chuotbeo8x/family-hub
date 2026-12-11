@@ -58,9 +58,9 @@ Vài chỗ nên làm thêm, cần người dùng quyết.
   "mỗi tài khoản đã tạo bao nhiêu nhà/họ". Luật giờ giữ nguyên trường này.
 - **B-005 — ĐÃ SỬA:** tên và mã hồ sơ gửi lên khi vào nhà/họ không giới hạn độ dài. Giờ tên cắt
   ở 80 ký tự, mã hồ sơ sai dạng thì máy chủ tạo mã mới.
-- **B-006:** ảnh Khuyến học trong Storage: mọi người trong họ đọc được nếu biết đường dẫn, trong khi
-  hồ sơ (Firestore) chỉ người nộp và ban khuyến học đọc. Đường dẫn khó đoán nên rủi ro thấp. Có thể
-  siết luật Storage sau.
+- **B-006 — ĐÃ SỬA (11/12/2026):** ảnh Khuyến học trong Storage: mọi người trong họ đọc được nếu biết
+  đường dẫn, trong khi hồ sơ (Firestore) chỉ người nộp và ban khuyến học đọc. Giờ luật Storage chỉ cho
+  người nộp và ban khuyến học xem ảnh hồ sơ; ảnh Bảng Vàng (`aw_*`) vẫn cả họ xem.
 - **B-007:** khoá ký APK bản dev (`mobile/android/app/familyhub-dev.jks`, mật khẩu trong
   `build.gradle.kts`) nằm trong repo, và bản release tự dùng khoá này khi thiếu `key.properties`.
   Repo đang riêng tư nên chấp nhận được. Bản lên Google Play phải ký bằng khoá upload riêng

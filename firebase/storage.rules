@@ -145,6 +145,27 @@ service firebase.storage {
         && subId.matches('^sub_' + request.auth.uid + '_.*');
     }
 
+    // Hồ sơ của chính mình (đã duyệt hay chưa) – chỉ để đọc ảnh.
+    function isMySubmission(cid, subId) {
+      let me = clanPersonId(cid);
+      return me is string
+        && me != ''
+        && firestore.exists(scholarshipSubmissionPath(cid, subId))
+        && firestore.get(scholarshipSubmissionPath(cid, subId))
+             .data.get('submittedById', '') == me;
+    }
+
+    // Ảnh Khuyến học (B-006): ảnh Bảng Vàng (mã aw_*) cả họ xem được; ảnh hồ sơ
+    // nộp (giấy khen, bảng điểm của trẻ) chỉ người nộp và ban khuyến học xem.
+    // Đủ trong giới hạn 2 lần đọc Firestore: thẻ thành viên + hồ sơ nộp.
+    function canReadClanScholarship(cid, recordId) {
+      return hasClanDuty(cid, 'scholarship')
+        || (isClanMember(cid)
+            && (recordId.matches('^aw_.*')
+                || isNewOwnSubmissionPrefix(cid, recordId)
+                || isMySubmission(cid, recordId)));
+    }
+
     function validClanMediaCategory(category) {
       return category in ['genealogy', 'scholarship', 'heritage', 'fund'];
     }
@@ -226,7 +247,8 @@ service firebase.storage {
     // --- Ảnh Dòng họ ---
     match /clans/{cid}/media/{category}/{recordId}/{file} {
       allow read: if validClanMediaCategory(category)
-        && isClanMember(cid);
+        && ((category == 'scholarship' && canReadClanScholarship(cid, recordId))
+            || (category != 'scholarship' && isClanMember(cid)));
 
       allow create, update: if validClanMediaCategory(category)
         && isImageUpload()

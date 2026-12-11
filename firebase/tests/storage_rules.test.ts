@@ -522,10 +522,10 @@ test('thành viên thường non-viewer tự sửa được ảnh genealogy/{myP
     removeObj(mem, 'clans/C1/media/scholarship/sub_member_other/seed.jpg'),
   );
 
-  // Thành viên thứ ba (p_con, không thuộc ban khuyến học) bị chặn ghi/xoá ảnh bài nộp của p_other;
-  // thành viên cùng họ đọc được ảnh theo luật họ (allow read: isClanMember), còn người ngoài họ bị chặn đọc/ghi/xoá.
+  // Thành viên thứ ba (p_con, không thuộc ban khuyến học) bị chặn đọc/ghi/xoá ảnh bài nộp của p_other
+  // (B-006: ảnh hồ sơ nộp chỉ người nộp và ban khuyến học xem), người ngoài họ cũng bị chặn.
   const con = storageFor('con');
-  await assertSucceeds(
+  await assertFails(
     readObj(con, 'clans/C1/media/scholarship/sub_member_other/seed.jpg'),
   );
   await assertFails(
@@ -579,6 +579,66 @@ test('thành viên thường non-viewer tự sửa được ảnh genealogy/{myP
       removeObj(s, `clans/C1/media/scholarship/sub_member_other/${uid}.jpg`),
     );
   }
+});
+
+test('ảnh Khuyến học: hồ sơ nộp chỉ người nộp và ban khuyến học xem, ảnh Bảng Vàng aw_* cả họ xem (B-006)', async () => {
+  const mem = storageFor('member');
+  const con = storageFor('con');
+  const viewer = storageFor('viewer');
+
+  // Người nộp (p_mem) xem được ảnh hồ sơ của mình, cả khi đã duyệt.
+  for (const id of ['ss_pending', 'ss_rejected', 'ss_approved', 'sub_member_approved']) {
+    await assertSucceeds(readObj(mem, `clans/C1/media/scholarship/${id}/seed.jpg`));
+  }
+  // Ảnh vừa tải lên trước khi hồ sơ được tạo (tiền tố sub_<uid>_ của chính mình).
+  await assertSucceeds(
+    upload(mem, 'clans/C1/media/scholarship/sub_member_fresh/cert.jpg'),
+  );
+  await assertSucceeds(
+    readObj(mem, 'clans/C1/media/scholarship/sub_member_fresh/cert.jpg'),
+  );
+
+  // Hồ sơ của người khác: thành viên thường và người chỉ xem đều bị chặn,
+  // kể cả khi mã hồ sơ trùng tiền tố sub_<uid>_ của mình (sub_member_other là của p_other).
+  for (const s of [mem, con, viewer]) {
+    await assertFails(readObj(s, 'clans/C1/media/scholarship/ss_other/seed.jpg'));
+    await assertFails(
+      readObj(s, 'clans/C1/media/scholarship/sub_member_other/seed.jpg'),
+    );
+  }
+  for (const id of ['ss_pending', 'ss_approved']) {
+    await assertFails(readObj(con, `clans/C1/media/scholarship/${id}/seed.jpg`));
+    await assertFails(readObj(viewer, `clans/C1/media/scholarship/${id}/seed.jpg`));
+  }
+  // Ảnh vừa tải của người khác cũng bị chặn.
+  await assertFails(
+    readObj(con, 'clans/C1/media/scholarship/sub_member_fresh/cert.jpg'),
+  );
+
+  // Ban khuyến học và quản trị họ xem được mọi hồ sơ.
+  for (const uid of ['sch', 'admin']) {
+    const s = storageFor(uid);
+    for (const id of ['ss_pending', 'ss_other', 'sub_member_other', 'sub_member_fresh']) {
+      const file = id === 'sub_member_fresh' ? 'cert.jpg' : 'seed.jpg';
+      await assertSucceeds(readObj(s, `clans/C1/media/scholarship/${id}/${file}`));
+    }
+  }
+  // badViewer có duties rác nhưng là người chỉ xem: không được coi là ban khuyến học.
+  await assertFails(
+    readObj(storageFor('badViewer'), 'clans/C1/media/scholarship/ss_other/seed.jpg'),
+  );
+
+  // Ảnh Bảng Vàng aw_* cả họ xem được; người ngoài họ thì không.
+  for (const s of [mem, con, viewer]) {
+    await assertSucceeds(readObj(s, 'clans/C1/media/scholarship/aw_1/seed.jpg'));
+  }
+  await assertFails(
+    readObj(storageFor('stranger'), 'clans/C1/media/scholarship/aw_1/seed.jpg'),
+  );
+
+  // Các mục khác của họ vẫn theo luật cũ: thành viên nào cũng xem được.
+  await assertSucceeds(readObj(con, 'clans/C1/media/genealogy/p_c2/seed.jpg'));
+  await assertSucceeds(readObj(con, 'clans/C1/media/heritage/ha_1/seed.jpg'));
 });
 
 test('thủ quỹ tải được ảnh hoá đơn quỹ lên clans/{cid}/media/fund nhưng KHÔNG xoá được; lễ nghi ghi/xoá được heritage', async () => {
