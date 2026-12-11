@@ -251,6 +251,112 @@ describe('Cloud Functions daily_reminders.ts', () => {
     expect(msgZero.sent[0].tokens).toEqual(['tok_c3']);
   });
 
+  test('nếp giỗ của họ (DEC-036): cả hai ngày nhắc trước theo ngày tiên thường và báo cả hai ngày; trước một ngày không báo ngày mất', async () => {
+    // 25/10/2026 Âm = 03/12/2026 Dương, tiên thường 02/12/2026.
+    const seed = async (cid: string, observe: string) => {
+      await db.doc(`clans/${cid}/spaceSettings/value`).set({
+        value: { anniversaryRemindDaysBefore: 3, anniversaryObserve: observe },
+      });
+      await db.doc(`clans/${cid}/members/u_${cid}`).set({
+        personId: `m_${cid}`,
+        name: 'Anh Minh',
+        level: 'admin',
+      });
+      await db.doc(`users/u_${cid}/devices/d1`).set({
+        fcmToken: `tok_${cid}`,
+        platform: 'android',
+        notifyAnniversary: true,
+      });
+      await db.doc(`clans/${cid}/clanPersons/p_cu`).set({
+        id: 'p_cu',
+        name: 'Nguyễn Văn Cụ',
+        relation: 'Cụ',
+        isAlive: false,
+        deathLunarDay: 25,
+        deathLunarMonth: 10,
+        deathLunarLeap: false,
+      });
+    };
+    await seed('CB', 'both');
+    await seed('CD', 'dayBefore');
+
+    const run = async (iso: string) => {
+      const m = new FakeMessaging();
+      await runDailyRemindersForDate(db, m, new Date(iso));
+      return m.sent.map((x) => ({
+        token: x.tokens[0],
+        title: x.notification?.title ?? '',
+      }));
+    };
+
+    // 29/11: còn 3 ngày tới hôm tiên thường (02/12) -> cả hai họ được nhắc.
+    const d29 = await run('2026-11-29T00:30:00.000Z');
+    expect(d29.map((x) => x.token).sort()).toEqual(['tok_CB', 'tok_CD']);
+    for (const x of d29) expect(x.title).toContain('Còn 3 ngày');
+
+    // 30/11: còn 3 ngày tới ngày mất nhưng không phải ngày cúng đầu -> không nhắc.
+    expect(await run('2026-11-30T00:30:00.000Z')).toEqual([]);
+
+    // 02/12: hôm tiên thường -> cả hai họ nhận câu tiên thường.
+    const d02 = await run('2026-12-02T00:30:00.000Z');
+    expect(d02.map((x) => x.token).sort()).toEqual(['tok_CB', 'tok_CD']);
+    for (const x of d02) {
+      expect(x.title).toBe('Mai giỗ Cụ Nguyễn Văn Cụ, hôm nay tiên thường');
+    }
+
+    // 03/12: đúng ngày mất -> chỉ họ cúng cả hai ngày được báo.
+    const d03 = await run('2026-12-03T00:30:00.000Z');
+    expect(d03).toEqual([
+      { token: 'tok_CB', title: 'Hôm nay giỗ Cụ Nguyễn Văn Cụ' },
+    ]);
+  });
+
+  test('nếp giỗ của họ (DEC-036): người mất tháng nhuận mặc định giỗ tháng chính, chọn tháng nhuận thì giỗ tháng nhuận khi năm đó có', async () => {
+    // Năm 2020 nhuận tháng 4: 10/4 = 02/05/2020, 10/4 nhuận = 01/06/2020.
+    const seed = async (cid: string, leapRule?: string) => {
+      await db.doc(`clans/${cid}/spaceSettings/value`).set({
+        value: {
+          anniversaryRemindDaysBefore: 0,
+          ...(leapRule ? { anniversaryLeapRule: leapRule } : {}),
+        },
+      });
+      await db.doc(`clans/${cid}/members/u_${cid}`).set({
+        personId: `m_${cid}`,
+        name: 'Anh Minh',
+        level: 'admin',
+      });
+      await db.doc(`users/u_${cid}/devices/d1`).set({
+        fcmToken: `tok_${cid}`,
+        platform: 'android',
+        notifyAnniversary: true,
+      });
+      await db.doc(`clans/${cid}/clanPersons/p_ba`).set({
+        id: 'p_ba',
+        name: 'Lê Thị Cúc',
+        relation: 'Bà',
+        isAlive: false,
+        deathLunarDay: 10,
+        deathLunarMonth: 4,
+        deathLunarLeap: true,
+      });
+    };
+    await seed('CR');
+    await seed('CL', 'leap');
+
+    const tokensOn = async (iso: string) => {
+      const m = new FakeMessaging();
+      await runDailyRemindersForDate(db, m, new Date(iso));
+      return m.sent.flatMap((x) => x.tokens).sort();
+    };
+    expect(await tokensOn('2020-05-02T00:30:00.000Z')).toEqual(['tok_CR']);
+    expect(await tokensOn('2020-06-01T00:30:00.000Z')).toEqual(['tok_CL']);
+    // Năm 2021 không nhuận tháng 4: cả hai họ giỗ 10/4 = 21/05/2021.
+    expect(await tokensOn('2021-05-21T00:30:00.000Z')).toEqual([
+      'tok_CL',
+      'tok_CR',
+    ]);
+  });
+
   test('nhắc customEvents lặp âm lịch khi remindBefore == null và BỎ QUA khi remindBefore != null để không trùng máy', async () => {
     await db.doc('clans/C1/members/u_c1').set({
       personId: 'm_c1',

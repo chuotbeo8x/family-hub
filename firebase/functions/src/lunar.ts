@@ -294,6 +294,168 @@ export function lunarToSolarSafe(lunar: LunarDateParts): SolarDateParts {
 }
 
 /**
+ * Nếp giỗ của một họ (DEC-036), lưu trong spaceSettings cùng chỗ với
+ * "Nhắc trước ngày giỗ". Cùng cách tính với app
+ * (`mobile/lib/core/utils/anniversary_custom.dart`), kiểm bằng phần
+ * `custom` của `test-fixtures/lunar_anniversary_cases.json`.
+ *
+ * - leapRule: người mất tháng nhuận giỗ vào tháng chính ('regular', mặc định)
+ *   hay vào tháng nhuận khi năm đó có đúng tháng nhuận ấy ('leap').
+ * - observe: cúng đúng ngày mất ('exact', mặc định), trước một ngày
+ *   ('dayBefore', tiên thường) hay cả hai ngày ('both').
+ *
+ * Giỗ làm đúng ngày hoặc sớm hơn, không bao giờ sau ngày mất.
+ */
+export type AnniversaryLeapRule = 'regular' | 'leap';
+export type AnniversaryObserve = 'exact' | 'dayBefore' | 'both';
+
+export interface AnniversaryCustom {
+  leapRule: AnniversaryLeapRule;
+  observe: AnniversaryObserve;
+}
+
+export const DEFAULT_ANNIVERSARY_CUSTOM: AnniversaryCustom = {
+  leapRule: 'regular',
+  observe: 'exact',
+};
+
+/** Đọc nếp giỗ từ cài đặt của họ; giá trị lạ hoặc thiếu thì dùng mặc định. */
+export function parseAnniversaryCustom(
+  settings: Record<string, unknown>,
+): AnniversaryCustom {
+  const leap = settings.anniversaryLeapRule;
+  const observe = settings.anniversaryObserve;
+  return {
+    leapRule: leap === 'leap' ? 'leap' : 'regular',
+    observe:
+      observe === 'dayBefore' || observe === 'both' ? observe : 'exact',
+  };
+}
+
+/**
+ * Vì sao ngày giỗ năm đó khác ngày mất ghi trong gia phả:
+ * - shortMonth: tháng thiếu, giỗ ngày 30 lùi về 29.
+ * - leapAsRegular: mất tháng nhuận, giỗ theo tháng chính.
+ * - leapThisYear: năm có đúng tháng nhuận ấy, nhà giỗ theo tháng nhuận.
+ */
+export type AnniversaryNote = 'shortMonth' | 'leapAsRegular' | 'leapThisYear';
+
+/** Lần cúng: tiên thường (hôm trước) hay chánh kỵ (đúng ngày mất). */
+export type AnniversaryKind = 'tienThuong' | 'chinhKy';
+
+export interface AnniversaryOccurrence {
+  kind: AnniversaryKind;
+  solar: SolarDateParts;
+  /** Năm âm của lần giỗ (không phải của ngày cúng). */
+  lunarYear: number;
+  notes: AnniversaryNote[];
+}
+
+/** Ngày dương của ngày mất âm trong năm âm [lunarYear], theo nếp tháng nhuận. */
+export function deathAnniversaryDate(
+  lunarDay: number,
+  lunarMonth: number,
+  isLeap: boolean,
+  lunarYear: number,
+  leapRule: AnniversaryLeapRule,
+): { solar: SolarDateParts; notes: AnniversaryNote[] } {
+  const useLeap =
+    isLeap &&
+    leapRule === 'leap' &&
+    lunarYearHasLeapMonth(lunarYear, lunarMonth);
+  const notes: AnniversaryNote[] = [];
+  if (isLeap) notes.push(useLeap ? 'leapThisYear' : 'leapAsRegular');
+  const exact = lunarToSolar(lunarDay, lunarMonth, lunarYear, useLeap);
+  if (exact !== null) return { solar: exact, notes };
+  if (lunarDay === 30) notes.push('shortMonth');
+  return {
+    solar: lunarToSolarSafe({
+      day: lunarDay,
+      month: lunarMonth,
+      year: lunarYear,
+      isLeap: useLeap,
+    }),
+    notes,
+  };
+}
+
+function shiftSolar(s: SolarDateParts, days: number): SolarDateParts {
+  return jdToDate(jdFromDate(s.day, s.month, s.year) + days);
+}
+
+/** Các ngày nhà cúng cho lần giỗ năm âm [lunarYear], ngày sớm trước. */
+export function anniversaryOccurrences(
+  lunarDay: number,
+  lunarMonth: number,
+  isLeap: boolean,
+  lunarYear: number,
+  custom: AnniversaryCustom = DEFAULT_ANNIVERSARY_CUSTOM,
+): AnniversaryOccurrence[] {
+  const main = deathAnniversaryDate(
+    lunarDay,
+    lunarMonth,
+    isLeap,
+    lunarYear,
+    custom.leapRule,
+  );
+  const tienThuong: AnniversaryOccurrence = {
+    kind: 'tienThuong',
+    solar: shiftSolar(main.solar, -1),
+    lunarYear,
+    notes: main.notes,
+  };
+  const chinhKy: AnniversaryOccurrence = {
+    kind: 'chinhKy',
+    solar: main.solar,
+    lunarYear,
+    notes: main.notes,
+  };
+  switch (custom.observe) {
+    case 'dayBefore':
+      return [tienThuong];
+    case 'both':
+      return [tienThuong, chinhKy];
+    default:
+      return [chinhKy];
+  }
+}
+
+/**
+ * Các ngày cúng của lần giỗ kế tiếp tính từ [refDateVn]: lần giỗ còn ít nhất
+ * một ngày cúng từ hôm nay trở đi.
+ */
+export function nextAnniversaryOccurrences(
+  lunarDay: number,
+  lunarMonth: number,
+  isLeap: boolean,
+  refDateVn: SolarDateParts,
+  custom: AnniversaryCustom = DEFAULT_ANNIVERSARY_CUSTOM,
+): AnniversaryOccurrence[] {
+  const refLunar = solarToLunar(
+    refDateVn.day,
+    refDateVn.month,
+    refDateVn.year,
+  );
+  const refJd = jdFromDate(refDateVn.day, refDateVn.month, refDateVn.year);
+  const thisYear = anniversaryOccurrences(
+    lunarDay,
+    lunarMonth,
+    isLeap,
+    refLunar.year,
+    custom,
+  );
+  const last = thisYear[thisYear.length - 1].solar;
+  if (jdFromDate(last.day, last.month, last.year) >= refJd) return thisYear;
+  return anniversaryOccurrences(
+    lunarDay,
+    lunarMonth,
+    isLeap,
+    refLunar.year + 1,
+    custom,
+  );
+}
+
+/**
  * Số ngày còn lại từ [refDateVn] tới lần giỗ kế tiếp (hoặc 0 nếu đúng hôm nay).
  */
 export function daysUntilLunarAnniversary(

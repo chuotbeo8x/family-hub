@@ -1,5 +1,5 @@
 {
-  "_note": "Ví dụ chung cho lịch âm của app (Dart) và máy chủ (TS). Ngày giỗ ngày 30 rơi vào tháng thiếu thì lùi về ngày 29; tháng nhuận chỉ dùng khi năm đó có đúng tháng nhuận ấy. inYear: các lần giỗ rơi trong một năm dương (có năm 2 lần, có năm không lần nào).",
+  "_note": "Ví dụ chung cho lịch âm của app (Dart) và máy chủ (TS). Ngày giỗ ngày 30 rơi vào tháng thiếu thì lùi về ngày 29; tháng nhuận chỉ dùng khi năm đó có đúng tháng nhuận ấy. inYear: các lần giỗ rơi trong một năm dương (có năm 2 lần, có năm không lần nào). custom và next: nếp giỗ của họ (DEC-036). leapRule regular = người mất tháng nhuận giỗ tháng chính, leap = giỗ tháng nhuận khi năm đó có; observe exact = đúng ngày mất, dayBefore = trước một ngày (tiên thường), both = cả hai ngày. occurrences là các ngày cúng, sớm trước; notes giải thích vì sao ngày khác ngày mất.",
   "safe": [
     {"lunarDay": 30, "lunarMonth": 12, "leap": false, "lunarYear": 2024, "solar": "28/01/2025"},
     {"lunarDay": 30, "lunarMonth": 12, "leap": false, "lunarYear": 2025, "solar": "16/02/2026"},
@@ -195,5 +195,26 @@
     {"lunarDay": 25, "lunarMonth": 11, "leap": false, "solarYear": 2030, "dates": ["19/12/2030"]},
     {"lunarDay": 25, "lunarMonth": 11, "leap": false, "solarYear": 2031, "dates": []},
     {"lunarDay": 25, "lunarMonth": 11, "leap": false, "solarYear": 2032, "dates": ["07/01/2032", "27/12/2032"]}
+  ],
+  "custom": [
+    {"lunarDay": 10, "lunarMonth": 4, "leap": true, "lunarYear": 2020, "leapRule": "regular", "observe": "exact", "occurrences": [{"kind": "chinhKy", "solar": "02/05/2020", "lunarYear": 2020, "notes": ["leapAsRegular"]}]},
+    {"lunarDay": 10, "lunarMonth": 4, "leap": true, "lunarYear": 2020, "leapRule": "leap", "observe": "exact", "occurrences": [{"kind": "chinhKy", "solar": "01/06/2020", "lunarYear": 2020, "notes": ["leapThisYear"]}]},
+    {"lunarDay": 10, "lunarMonth": 4, "leap": true, "lunarYear": 2021, "leapRule": "regular", "observe": "exact", "occurrences": [{"kind": "chinhKy", "solar": "21/05/2021", "lunarYear": 2021, "notes": ["leapAsRegular"]}]},
+    {"lunarDay": 10, "lunarMonth": 4, "leap": true, "lunarYear": 2021, "leapRule": "leap", "observe": "exact", "occurrences": [{"kind": "chinhKy", "solar": "21/05/2021", "lunarYear": 2021, "notes": ["leapAsRegular"]}]},
+    {"lunarDay": 10, "lunarMonth": 4, "leap": false, "lunarYear": 2020, "leapRule": "leap", "observe": "exact", "occurrences": [{"kind": "chinhKy", "solar": "02/05/2020", "lunarYear": 2020, "notes": []}]},
+    {"lunarDay": 30, "lunarMonth": 4, "leap": true, "lunarYear": 2020, "leapRule": "leap", "observe": "exact", "occurrences": [{"kind": "chinhKy", "solar": "20/06/2020", "lunarYear": 2020, "notes": ["leapThisYear", "shortMonth"]}]},
+    {"lunarDay": 30, "lunarMonth": 4, "leap": true, "lunarYear": 2020, "leapRule": "regular", "observe": "exact", "occurrences": [{"kind": "chinhKy", "solar": "22/05/2020", "lunarYear": 2020, "notes": ["leapAsRegular"]}]},
+    {"lunarDay": 30, "lunarMonth": 3, "leap": false, "lunarYear": 2024, "leapRule": "regular", "observe": "exact", "occurrences": [{"kind": "chinhKy", "solar": "07/05/2024", "lunarYear": 2024, "notes": ["shortMonth"]}]},
+    {"lunarDay": 30, "lunarMonth": 3, "leap": false, "lunarYear": 2024, "leapRule": "regular", "observe": "both", "occurrences": [{"kind": "tienThuong", "solar": "06/05/2024", "lunarYear": 2024, "notes": ["shortMonth"]}, {"kind": "chinhKy", "solar": "07/05/2024", "lunarYear": 2024, "notes": ["shortMonth"]}]},
+    {"lunarDay": 10, "lunarMonth": 3, "leap": false, "lunarYear": 2026, "leapRule": "regular", "observe": "dayBefore", "occurrences": [{"kind": "tienThuong", "solar": "25/04/2026", "lunarYear": 2026, "notes": []}]},
+    {"lunarDay": 1, "lunarMonth": 3, "leap": false, "lunarYear": 2026, "leapRule": "regular", "observe": "both", "occurrences": [{"kind": "tienThuong", "solar": "16/04/2026", "lunarYear": 2026, "notes": []}, {"kind": "chinhKy", "solar": "17/04/2026", "lunarYear": 2026, "notes": []}]},
+    {"lunarDay": 1, "lunarMonth": 1, "leap": false, "lunarYear": 2027, "leapRule": "regular", "observe": "dayBefore", "occurrences": [{"kind": "tienThuong", "solar": "05/02/2027", "lunarYear": 2027, "notes": []}]},
+    {"lunarDay": 10, "lunarMonth": 4, "leap": true, "lunarYear": 2020, "leapRule": "leap", "observe": "both", "occurrences": [{"kind": "tienThuong", "solar": "31/05/2020", "lunarYear": 2020, "notes": ["leapThisYear"]}, {"kind": "chinhKy", "solar": "01/06/2020", "lunarYear": 2020, "notes": ["leapThisYear"]}]}
+  ],
+  "next": [
+    {"lunarDay": 1, "lunarMonth": 1, "leap": false, "ref": "05/02/2027", "leapRule": "regular", "observe": "dayBefore", "occurrences": [{"kind": "tienThuong", "solar": "05/02/2027", "lunarYear": 2027, "notes": []}]},
+    {"lunarDay": 1, "lunarMonth": 1, "leap": false, "ref": "05/02/2027", "leapRule": "regular", "observe": "exact", "occurrences": [{"kind": "chinhKy", "solar": "06/02/2027", "lunarYear": 2027, "notes": []}]},
+    {"lunarDay": 1, "lunarMonth": 3, "leap": false, "ref": "17/04/2026", "leapRule": "regular", "observe": "both", "occurrences": [{"kind": "tienThuong", "solar": "16/04/2026", "lunarYear": 2026, "notes": []}, {"kind": "chinhKy", "solar": "17/04/2026", "lunarYear": 2026, "notes": []}]},
+    {"lunarDay": 1, "lunarMonth": 3, "leap": false, "ref": "11/12/2026", "leapRule": "regular", "observe": "both", "occurrences": [{"kind": "tienThuong", "solar": "06/04/2027", "lunarYear": 2027, "notes": []}, {"kind": "chinhKy", "solar": "07/04/2027", "lunarYear": 2027, "notes": []}]}
   ]
 }

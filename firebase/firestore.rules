@@ -732,6 +732,10 @@ service cloud.firestore {
       match /spaceSettings/{id} {
         allow read: if isClanMember(cid);
         allow write: if isClanMember(cid) && clanLevel(cid) == 'admin';
+        // Ban lễ nghi đổi được nếp giỗ của họ, không đổi gì khác (DEC-036).
+        allow update: if hasDuty(cid, 'rites')
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['anniversaryLeapRule', 'anniversaryObserve', '_by', '_at']);
       }
 
       match /sentReminders/{id} {

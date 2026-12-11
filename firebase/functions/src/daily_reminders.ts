@@ -18,6 +18,8 @@ import {
 import {
   daysUntilLunarAnniversary,
   jdFromDate,
+  nextAnniversaryOccurrences,
+  parseAnniversaryCustom,
   parseVnDate,
   solarToLunar,
   toVnDateComponents,
@@ -162,14 +164,16 @@ async function loadAnniversaryOffsets(db: Firestore): Promise<number[]> {
 
 /**
  * Ngày âm (tháng → các ngày) của hôm nay + từng mốc. Ngày 29 kèm ngày 30
- * vì giỗ ngày 30 rơi vào ngày 29 khi tháng thiếu.
+ * vì giỗ ngày 30 rơi vào ngày 29 khi tháng thiếu. Mỗi mốc kèm thêm ngày
+ * hôm sau, vì nhà cúng trước một ngày (tiên thường) có ngày cúng sớm hơn
+ * ngày mất một ngày (DEC-036).
  */
 function lunarTargets(
   refSolar: SolarDateParts,
   offsets: number[],
 ): Map<number, Set<number>> {
   const byMonth = new Map<number, Set<number>>();
-  for (const n of offsets) {
+  for (const n of new Set(offsets.flatMap((o) => [o, o + 1]))) {
     const s = addDaysToSolar(refSolar, n);
     const l = solarToLunar(s.day, s.month, s.year);
     const days = byMonth.get(l.month) ?? new Set<number>();
@@ -405,18 +409,28 @@ export async function runDailyRemindersForDate(
     }
     const isLeap = data.deathLunarLeap === true;
 
+    // Nhắc trước N ngày tính từ ngày cúng đầu tiên; mỗi ngày cúng có một
+    // thông báo trong ngày (DEC-036).
     const remindBefore = await getRemindDaysBefore('clan', cid);
-    const daysUntil = daysUntilLunarAnniversary(
+    const occurrences = nextAnniversaryOccurrences(
       lunarDay,
       lunarMonth,
       isLeap,
       refSolar,
+      parseAnniversaryCustom(await getSpaceSettings('clan', cid)),
     );
-    if (daysUntil !== remindBefore && daysUntil !== 0) {
+    const daysTo = (s: SolarDateParts) =>
+      jdFromDate(s.day, s.month, s.year) - refJd;
+    const dueToday = occurrences.find((o) => daysTo(o.solar) === 0);
+    const first = occurrences[0];
+    const occ = dueToday ?? first;
+    const daysUntil = daysTo(occ.solar);
+    if (dueToday === undefined && daysUntil !== remindBefore) {
       continue;
     }
+    const isEve = daysUntil === 0 && occ.kind === 'tienThuong';
 
-    const occSolar = addDaysToSolar(refSolar, daysUntil);
+    const occSolar = occ.solar;
     const solarStr = formatSolarDdMmYyyy(occSolar);
     const name = cleanText(data.name) || cleanText(data.fullName);
     const relation = cleanText(data.relation);
@@ -430,8 +444,9 @@ export async function runDailyRemindersForDate(
         savedLunarLabel ||
         t(isLeap ? 'reminderLunarDateLeap' : 'reminderLunarDate', { date: lunarDate }, lang);
       return {
-        title:
-          daysUntil === 0
+        title: isEve
+          ? t('reminderAnnivEveTitle', { who }, lang)
+          : daysUntil === 0
             ? t('reminderAnnivTodayTitle', { who }, lang)
             : t('reminderAnnivSoonTitle', { days: daysUntil, who }, lang),
         body: t(
@@ -445,7 +460,7 @@ export async function runDailyRemindersForDate(
     candidates.push({
       space: 'clan',
       spaceId: cid,
-      markerKey: `${refVn.isoDate}_anniv_person_${personId}_d${daysUntil}`,
+      markerKey: `${refVn.isoDate}_anniv_person_${personId}_${isEve ? 't' : 'd'}${daysUntil}`,
       text,
       categoryKey: 'notifyAnniversary',
       clanPersonId: personId,
