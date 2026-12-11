@@ -101,7 +101,7 @@ class _TodayScreenState extends State<TodayScreen> {
     if (!launched) {
       showHubSnackBar(
         context,
-        context.l10n.todayPhoneNumberOf(name, phone),
+        context.l10n.commonPhoneNumberOf(name, phone),
         icon: Icons.call_rounded,
       );
     }

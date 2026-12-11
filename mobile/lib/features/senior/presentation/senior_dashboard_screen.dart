@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'emergency_card.dart';
 import 'sos_screen.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
@@ -55,7 +56,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
         SnackBar(
           behavior: SnackBarBehavior.floating,
           content: Text(
-            'Số điện thoại $name: $phone',
+            context.l10n.commonPhoneNumberOf(name, phone),
             style: const TextStyle(fontSize: HubFontSize.body),
           ),
         ),
@@ -99,26 +100,26 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                   if (!isDialog) ...[
                     const HubSheetHandle(),
                     const SizedBox(height: HubSpacing.md),
-                    const Text(
-                      'Hộp thư yêu thương từ con cháu',
-                      style: TextStyle(
+                    Text(
+                      ctx.l10n.seniorLoveInboxTitle,
+                      style: const TextStyle(
                         fontSize: HubFontSize.heading,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   ] else
-                    const Row(
+                    Row(
                       children: [
                         Expanded(
                           child: Text(
-                            'Hộp thư yêu thương từ con cháu',
-                            style: TextStyle(
+                            ctx.l10n.seniorLoveInboxTitle,
+                            style: const TextStyle(
                               fontSize: HubFontSize.heading,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
-                        CloseButton(),
+                        const CloseButton(),
                       ],
                     ),
                   const SizedBox(height: HubSpacing.sm),
@@ -174,6 +175,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
     FamilyHubState state, {
     SeniorContact? existing,
   }) {
+    final l10n = context.l10n;
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     String relation = existing?.relation ?? 'Con trai';
     final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
@@ -185,16 +187,16 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Thêm số gọi nhanh' : 'Sửa số gọi nhanh',
-      saveLabel: 'Lưu',
+      title: existing == null ? l10n.seniorContactAddTitle : l10n.seniorContactEditTitle,
+      saveLabel: l10n.commonSave,
       accentColor: AppTheme.primaryEmerald,
-      deleteLabel: 'Xoá số liên hệ này',
+      deleteLabel: l10n.seniorContactDelete,
       onDelete: existing == null
           ? null
           : () => state.removeSeniorContact(existing.id),
       onSave: (pageCtx, setFormState) {
         if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập đầy đủ họ tên và số điện thoại.');
+          showHubSnackBar(pageCtx, l10n.seniorContactMissing);
           return false;
         }
         final resolvedRel =
@@ -217,12 +219,12 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Chọn người thân',
+          title: l10n.seniorContactPickSection,
           children: [
             HubMemberPicker(
               state: state,
               space: AppSpace.family,
-              label: 'Chọn người thân trong nhà / gia phả',
+              label: l10n.seniorContactPickLabel,
               allowClear: true,
               selectedIds: pickedIds,
               onSelected: (picked) {
@@ -245,18 +247,18 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Người thân',
+          title: l10n.seniorContactSection,
           children: [
             TextField(
               controller: nameCtrl,
               style: const TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w600),
-              decoration: const InputDecoration(labelText: 'Họ tên'),
+              decoration: InputDecoration(labelText: l10n.commonFullName),
             ),
             const SizedBox(height: HubSpacing.md),
             HubRelationPicker(
               space: AppSpace.family,
               initialValue: relation,
-              labelText: 'Mối quan hệ',
+              labelText: l10n.seniorContactRelation,
               onChanged: (v) => relation = v,
             ),
             const SizedBox(height: HubSpacing.md),
@@ -264,7 +266,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
               controller: phoneCtrl,
               keyboardType: TextInputType.phone,
               style: const TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w600),
-              decoration: const InputDecoration(labelText: 'Số điện thoại'),
+              decoration: InputDecoration(labelText: l10n.commonPhoneNumber),
             ),
           ],
         ),
@@ -277,9 +279,9 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
       MaterialPageRoute(
         builder: (ctx) => Scaffold(
           appBar: AppBar(
-            title: const Text(
-              'Cây gia phả đại tộc (chữ lớn)',
-              style: TextStyle(fontSize: HubFontSize.heading, fontWeight: FontWeight.w700),
+            title: Text(
+              ctx.l10n.seniorGenealogyLargeTitle,
+              style: const TextStyle(fontSize: HubFontSize.heading, fontWeight: FontWeight.w700),
             ),
           ),
           body: GenealogyDualView(state: state.genealogy, largeText: true),
@@ -292,9 +294,9 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text(
-          'Sổ vàng quỹ khuyến học',
-          style: TextStyle(fontSize: HubFontSize.heading, fontWeight: FontWeight.w700),
+        title: Text(
+          ctx.l10n.seniorScholarshipTitle,
+          style: const TextStyle(fontSize: HubFontSize.heading, fontWeight: FontWeight.w700),
         ),
         content: SingleChildScrollView(
           child: Column(
@@ -314,7 +316,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Đóng', style: TextStyle(fontSize: HubFontSize.title)),
+            child: Text(ctx.l10n.commonClose, style: const TextStyle(fontSize: HubFontSize.title)),
           ),
         ],
       ),
@@ -328,6 +330,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
     return AnimatedBuilder(
       animation: state,
       builder: (context, _) {
+        final l10n = context.l10n;
         final now = hubNow();
         final todaySolar = SolarDate.fromDateTime(now);
         final todayLunar = VietnameseLunarCalendar.solarToLunar(todaySolar);
@@ -382,7 +385,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               _oneLine(
-                                'BÁO ĐỘNG KHẨN CẤP (SOS)',
+                                l10n.seniorSosBannerTitle,
                                 const TextStyle(
                                   fontSize: HubFontSize.title,
                                   fontWeight: FontWeight.w800,
@@ -392,8 +395,8 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                               const SizedBox(height: HubSpacing.xxs),
                               _oneLine(
                                 PlatformCapabilities.canCallPhoneDirect
-                                    ? 'Gọi 115 & gửi vị trí cho con cháu'
-                                    : 'Mở Thẻ khẩn cấp & số người thân',
+                                    ? l10n.seniorSosBannerCall
+                                    : l10n.seniorSosBannerCard,
                                 const TextStyle(
                                   fontSize: HubFontSize.small,
                                   color: Color(0xFFFEE2E2),
@@ -420,9 +423,9 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'HÔM NAY',
-                          style: TextStyle(
+                        Text(
+                          l10n.seniorTodayHeader,
+                          style: const TextStyle(
                             fontSize: HubFontSize.small,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.8,
@@ -437,7 +440,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                             alignment: Alignment.centerRight,
                             child: StatusPill(
                               label:
-                                  'Năm $canChi • Tiết ${VietnameseLunarCalendar.getSolarTerm(todaySolar)}',
+                                  l10n.seniorYearTerm(canChi, VietnameseLunarCalendar.getSolarTerm(todaySolar)),
                               backgroundColor: const Color(0xFFFEF3C7),
                               textColor: AppTheme.primaryAmberDark,
                               fontSize: HubFontSize.caption,
@@ -458,7 +461,9 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                   ),
                   const SizedBox(height: HubSpacing.xs),
                   _oneLine(
-                    'Ngày ${todayLunar.day} tháng ${todayLunar.month}${todayLunar.leap ? " nhuận" : ""} âm lịch',
+                    todayLunar.leap
+                        ? l10n.seniorLunarDateLeap(todayLunar.day, todayLunar.month)
+                        : l10n.seniorLunarDate(todayLunar.day, todayLunar.month),
                     const TextStyle(
                       fontSize: HubFontSize.heading,
                       fontWeight: FontWeight.w700,
@@ -467,7 +472,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                   ),
                   const SizedBox(height: HubSpacing.xxs),
                   _oneLine(
-                    'Giờ tốt Hoàng đạo: $auspicious',
+                    l10n.seniorAuspiciousHours(auspicious),
                     const TextStyle(
                       fontSize: HubFontSize.body,
                       color: AppTheme.primaryEmeraldDark,
@@ -486,9 +491,9 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'VIỆC DÒNG HỌ SẮP TỚI',
-                            style: TextStyle(
+                          Text(
+                            l10n.seniorUpcomingClanHeader,
+                            style: const TextStyle(
                               fontSize: HubFontSize.small,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.5,
@@ -497,7 +502,9 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                           ),
                           const SizedBox(height: HubSpacing.xxs),
                           Text(
-                            '${nextAnniv.daysUntil == 0 ? "Hôm nay" : "Còn ${nextAnniv.daysUntil} ngày"}: Giỗ ${nextAnniv.member.relation}',
+                            nextAnniv.daysUntil == 0
+                                ? l10n.seniorAnniversaryToday(nextAnniv.member.relation)
+                                : l10n.seniorAnniversaryIn(nextAnniv.daysUntil, nextAnniv.member.relation),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -508,7 +515,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                           ),
                           const SizedBox(height: HubSpacing.xxs),
                           Text(
-                            '${nextAnniv.member.deathAnniversaryLunar} • Dương lịch: ${nextAnniv.solarDate.formatted}',
+                            l10n.seniorAnniversaryDates(nextAnniv.member.deathAnniversaryLunar ?? '', nextAnniv.solarDate.formatted),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -552,7 +559,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               _oneLine(
-                                'Lời chúc từ ${latestLove.sender}',
+                                l10n.seniorLoveFrom(latestLove.sender),
                                 const TextStyle(
                                   fontSize: HubFontSize.title,
                                   fontWeight: FontWeight.w700,
@@ -560,7 +567,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                 ),
                               ),
                               Text(
-                                '${latestLove.timestampLabel} • Xem ${state.loveMessages.length} thư',
+                                l10n.seniorLoveMeta(latestLove.timestampLabel, state.loveMessages.length),
                                 style: const TextStyle(
                                   fontSize: HubFontSize.small,
                                   color: AppTheme.inkMuted,
@@ -591,7 +598,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                     ),
                     const SizedBox(height: HubSpacing.md),
                     _oneLine(
-                      'Trả lời nhanh cho con cháu',
+                      l10n.seniorQuickReplyHeader,
                       TextStyle(
                         fontSize: HubFontSize.small,
                         fontWeight: FontWeight.w700,
@@ -603,11 +610,11 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        for (final (reply, replyIcon) in const [
-                          ('Đã đọc, cảm ơn con nhiều', Icons.favorite_rounded),
-                          ('Đã uống thuốc đầy đủ rồi', Icons.medication_rounded),
-                          ('Ông/Bà khoẻ, con yên tâm nhé', Icons.sentiment_satisfied_rounded),
-                          ('Lúc nào rảnh gọi cho Ông/Bà nhé', Icons.call_rounded),
+                        for (final (reply, replyIcon) in [
+                          (l10n.seniorQuickReplyRead, Icons.favorite_rounded),
+                          (l10n.seniorQuickReplyMedicine, Icons.medication_rounded),
+                          (l10n.seniorQuickReplyWell, Icons.sentiment_satisfied_rounded),
+                          (l10n.seniorQuickReplyCallMe, Icons.call_rounded),
                         ])
                           FilledButton.tonalIcon(
                             icon: Icon(replyIcon, size: 22),
@@ -628,7 +635,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                               state.sendSeniorQuickReply(reply);
                               showHubSnackBar(
                                 context,
-                                'Đã gửi phản hồi: "$reply"',
+                                l10n.seniorQuickReplySent(reply),
                                 icon: Icons.favorite_rounded,
                                 accentColor: AppTheme.loveRose,
                               );
@@ -654,9 +661,9 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Hôm nay có',
-                        style: TextStyle(fontSize: HubFontSize.heading, fontWeight: FontWeight.w700),
+                      Text(
+                        l10n.seniorAgendaHeader,
+                        style: const TextStyle(fontSize: HubFontSize.heading, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: HubSpacing.sm),
                       for (final a in agenda)
@@ -736,9 +743,9 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                   const SizedBox(height: HubSpacing.xxs),
                                   Text(
                                     dose.taken
-                                        ? 'Đã uống lúc ${dose.takenAtLabel ?? ""}'
+                                        ? l10n.seniorDoseTakenAt(dose.takenAtLabel ?? '')
                                         : (missed
-                                            ? 'Chưa uống, đã quá ${dose.timeLabel}'
+                                            ? l10n.seniorDoseMissed(dose.timeLabel)
                                             : '${dose.partOfDay} ${dose.timeLabel} · ${dose.mealTiming}'),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -780,8 +787,8 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                               fit: BoxFit.scaleDown,
                               child: Text(
                                 dose.taken
-                                    ? 'ĐÃ BÁO CHO CON: ĐÃ UỐNG THUỐC'
-                                    : 'XÁC NHẬN ĐÃ UỐNG THUỐC',
+                                    ? l10n.seniorDoseConfirmed
+                                    : l10n.seniorDoseConfirm,
                                 maxLines: 1,
                                 softWrap: false,
                                 style: const TextStyle(
@@ -805,7 +812,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
               children: [
                 Expanded(
                   child: _oneLine(
-                    'Dòng họ & gọi nhanh',
+                    l10n.seniorClanQuickDial,
                     const TextStyle(
                       fontSize: HubFontSize.heading,
                       fontWeight: FontWeight.w700,
@@ -816,7 +823,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                 const SizedBox(width: HubSpacing.xs),
                 TextButton.icon(
                   icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                  label: hubButtonLabel('Thêm số'),
+                  label: hubButtonLabel(l10n.seniorAddNumber),
                   onPressed: () => _showContactEditorDialog(context, state),
                 ),
               ],
@@ -828,8 +835,8 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                   child: _buildActionTile(
                     icon: Icons.account_tree_rounded,
                     color: AppTheme.primaryAmber,
-                    title: 'Cây gia phả',
-                    subtitle: '${state.genealogy.members.length} thành viên',
+                    title: l10n.seniorGenealogyTile,
+                    subtitle: l10n.seniorMemberCount(state.genealogy.members.length),
                     onTap: () => _openLargeGenealogyModal(context, state),
                   ),
                 ),
@@ -838,8 +845,8 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                   child: _buildActionTile(
                     icon: Icons.emoji_events_rounded,
                     color: AppTheme.primaryEmerald,
-                    title: 'Quỹ khuyến học',
-                    subtitle: 'Sổ vàng con cháu',
+                    title: l10n.seniorScholarshipTile,
+                    subtitle: l10n.seniorScholarshipSubtitle,
                     onTap: () => _openScholarshipDialog(context, state),
                   ),
                 ),
@@ -928,7 +935,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             top: -HubSpacing.sm,
             right: -HubSpacing.sm,
             child: IconButton(
-              tooltip: 'Sửa ${contact.name}',
+              tooltip: context.l10n.seniorEditContact(contact.name),
               icon: const Icon(Icons.edit_outlined,
                   size: 20, color: AppTheme.inkMuted),
               onPressed: () =>
@@ -963,8 +970,8 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
           HubGap.xs,
           StatusPill(
             label: PlatformCapabilities.canCallPhoneDirect
-                ? 'Bấm để gọi'
-                : 'Xem số',
+                ? context.l10n.seniorTapToCall
+                : context.l10n.seniorViewNumber,
             icon: Icons.call_rounded,
             backgroundColor: const Color(0xFFD1FAE5),
             textColor: AppTheme.primaryEmeraldDark,
@@ -1040,7 +1047,8 @@ class _SeniorInvitations extends StatelessWidget {
                             .copyWith(fontWeight: FontWeight.w700),
                       ),
                       Text(
-                        'Đã báo: ${state.myRsvpForEvent(inv.id, space: inv.space)!.status.label}',
+                        context.l10n.seniorRsvpAnswered(
+                            state.myRsvpForEvent(inv.id, space: inv.space)!.status.label),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: HubText.body(context)
@@ -1052,7 +1060,7 @@ class _SeniorInvitations extends StatelessWidget {
                 if (state.canAnswerInvitation(inv))
                   TextButton(
                     onPressed: () => openInvitation(context, inv.id),
-                    child: hubButtonLabel('Đổi'),
+                    child: hubButtonLabel(context.l10n.seniorRsvpChange),
                   ),
               ],
             ),
@@ -1079,7 +1087,7 @@ class _PendingCard extends StatelessWidget {
       childrenCount: 0,
     );
     HubHaptics.medium();
-    showHubSnackBar(context, 'Đã báo con cháu.',
+    showHubSnackBar(context, context.l10n.seniorRsvpSent,
         icon: Icons.check_circle_rounded);
   }
 
@@ -1102,7 +1110,7 @@ class _PendingCard extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'MỜI ĐI DỰ',
+                    context.l10n.seniorInvitationHeader,
                     style: HubText.title(context).copyWith(
                       fontWeight: FontWeight.w800,
                       color: AppTheme.accentText(context, accent),
@@ -1127,7 +1135,7 @@ class _PendingCard extends StatelessWidget {
             ),
           ),
           Text(
-            'Người mời: ${inv.hostName}',
+            context.l10n.seniorInvitationHost(inv.hostName),
             style: HubText.body(context)
                 .copyWith(color: AppTheme.muted(context)),
           ),
@@ -1140,13 +1148,13 @@ class _PendingCard extends StatelessWidget {
                 foregroundColor: Colors.white,
               ),
               icon: const Icon(Icons.check_circle_rounded, size: 28),
-              label: const FittedBox(
+              label: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  'CÓ, TÔI ĐI',
+                  context.l10n.seniorRsvpGoing,
                   maxLines: 1,
                   softWrap: false,
-                  style: TextStyle(
+                  style: const TextStyle(
                       fontSize: HubFontSize.title, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -1158,13 +1166,13 @@ class _PendingCard extends StatelessWidget {
             height: 64,
             child: OutlinedButton.icon(
               icon: const Icon(Icons.cancel_outlined, size: 28),
-              label: const FittedBox(
+              label: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  'KHÔNG ĐI ĐƯỢC',
+                  context.l10n.seniorRsvpDecline,
                   maxLines: 1,
                   softWrap: false,
-                  style: TextStyle(
+                  style: const TextStyle(
                       fontSize: HubFontSize.title, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -1175,9 +1183,9 @@ class _PendingCard extends StatelessWidget {
           TextButton(
             onPressed: () => showRsvpSheet(context, inv,
                 initial: RsvpStatus.going),
-            child: const FittedBox(
+            child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text('Đi cùng nhiều người? Bấm để ghi số',
+              child: Text(context.l10n.seniorRsvpWithOthers,
                   maxLines: 1, softWrap: false),
             ),
           ),

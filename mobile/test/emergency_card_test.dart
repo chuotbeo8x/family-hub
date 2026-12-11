@@ -1,6 +1,8 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/features/senior/presentation/emergency_card.dart';
+import 'package:family_hub/l10n/app_localizations.dart';
 
 void main() {
   test('card shows what is filled in and hides what the owner turned off', () {
@@ -17,6 +19,15 @@ void main() {
     expect(labels, isNot(contains('Nhóm máu')));
     expect(labels, isNot(contains('Địa chỉ nhà')));
     expect(labels, contains('Báo cho'));
+  });
+
+  test('nhãn thẻ khẩn cấp theo ngôn ngữ truyền vào', () {
+    final s = FamilyHubState.sample();
+    s.updateUserProfile(s.userProfile.copyWith(bloodType: 'O+'));
+    final en = lookupAppLocalizations(const Locale('en'));
+    final labels = emergencyCardLines(s, l10n: en).map((l) => l.label).toList();
+    expect(labels, containsAll(['Full name', 'Blood type']));
+    expect(labels, isNot(contains('Nhóm máu')));
   });
 
   test('SOS button is off by default and is saved', () {

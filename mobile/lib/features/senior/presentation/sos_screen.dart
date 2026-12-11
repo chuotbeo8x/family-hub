@@ -165,21 +165,22 @@ class _SosScreenState extends State<SosScreen> {
 
   Future<void> _call(String name, String phone) async {
     HapticFeedback.mediumImpact();
+    final l10n = context.l10n;
     if (widget.isTest) {
-      _done.add('thử: mở gọi $name');
+      _done.add(l10n.sosLogCallTest(name));
       setState(() {
-        _alertNote = 'Đây là thử. Lúc thật sẽ mở bàn phím gọi $name.';
+        _alertNote = l10n.sosCallTestNote(name);
       });
       return;
     }
     final r = await SosService.call(phone);
     _done.add(r == SosCallResult.failed
-        ? 'không mở được cuộc gọi $name'
-        : 'đã mở bàn phím gọi $name');
+        ? l10n.sosLogCallFailed(name)
+        : l10n.sosLogCallOpened(name));
     if (mounted) {
       if (r == SosCallResult.failed) {
         setState(() {
-          _alertNote = 'Không mở được bàn phím gọi $name ($phone).';
+          _alertNote = l10n.sosCallFailedNote(name, phone);
         });
       } else {
         setState(() {});
@@ -189,6 +190,7 @@ class _SosScreenState extends State<SosScreen> {
 
   Future<void> _textEveryone() async {
     HapticFeedback.mediumImpact();
+    final l10n = context.l10n;
     final state = _state ?? FamilyHubScope.of(context);
     final contacts = state.sosContacts;
     final msg = state.buildSosMessage(
@@ -205,8 +207,8 @@ class _SosScreenState extends State<SosScreen> {
       msg,
     );
     _done.add(ok
-        ? 'đã mở tin nhắn cho ${contacts.length} người'
-        : 'không mở được tin nhắn');
+        ? l10n.sosLogSmsOpened(contacts.length)
+        : l10n.sosLogSmsFailed);
     if (mounted) setState(() {});
   }
 
@@ -281,18 +283,18 @@ class _SosScreenState extends State<SosScreen> {
           for (final c in contacts)
             _bigButton(
               icon: Icons.call_rounded,
-              label: 'Gọi ${c.name.split(' (').first}',
+              label: context.l10n.sosCallTarget(c.name.split(' (').first),
               onTap: () => _call(c.name, c.phone),
             ),
           _bigButton(
             icon: Icons.local_hospital_rounded,
-            label: 'Gọi cấp cứu 115',
+            label: context.l10n.sosCall115,
             onTap: () => _call('115', '115'),
           ),
           if (contacts.isNotEmpty)
             _bigButton(
               icon: Icons.sms_rounded,
-              label: 'Nhắn vị trí cho người thân',
+              label: context.l10n.sosTextLocation,
               onTap: _textEveryone,
             ),
         ] else ...[
@@ -355,7 +357,7 @@ class _SosScreenState extends State<SosScreen> {
         backgroundColor: const Color(0xFFFFF5F5),
         foregroundColor: _darkRed,
         title: Text(
-          canCall ? 'Khẩn cấp' : 'Thẻ khẩn cấp',
+          canCall ? context.l10n.sosTitle : context.l10n.emergencyCardTitle,
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
@@ -419,9 +421,12 @@ class _SosScreenState extends State<SosScreen> {
 
   /// What to read to the 115 operator.
   Widget _addressCard(String home) {
+    final l10n = context.l10n;
     final locLine = _loc == null
-        ? 'Chưa lấy được vị trí'
-        : 'Đã có vị trí${_loc!.accuracyM != null ? ' (sai số ~${_loc!.accuracyM!.round()}m)' : ''}, gửi kèm báo khẩn & tin nhắn';
+        ? l10n.sosNoLocation
+        : (_loc!.accuracyM != null
+            ? l10n.sosLocationReadyAccuracy(_loc!.accuracyM!.round())
+            : l10n.sosLocationReady);
     return Container(
       padding: const EdgeInsets.all(HubSpacing.md),
       decoration: BoxDecoration(
@@ -432,9 +437,9 @@ class _SosScreenState extends State<SosScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'ĐỌC CHO TỔNG ĐÀI 115',
-            style: TextStyle(
+          Text(
+            l10n.sosReadTo115,
+            style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.6,
@@ -445,7 +450,7 @@ class _SosScreenState extends State<SosScreen> {
           Text(
             home.isNotEmpty
                 ? home
-                : 'Chưa có địa chỉ nhà (thêm ở Cài đặt > Cá nhân > Thông tin khẩn cấp)',
+                : l10n.sosNoHomeAddress,
             style: TextStyle(
               fontSize: home.isNotEmpty ? 26 : 18,
               fontWeight: FontWeight.w800,
@@ -475,7 +480,7 @@ class _SosScreenState extends State<SosScreen> {
           if (_battery != null) ...[
             const SizedBox(height: HubSpacing.xxs),
             Text(
-              'Pin còn $_battery%',
+              l10n.sosBatteryLeft(_battery!),
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: _battery! <= 20 ? FontWeight.w800 : FontWeight.w400,
@@ -501,9 +506,9 @@ class _SosScreenState extends State<SosScreen> {
           color: _red,
           borderRadius: HubRadius.pillAll,
         ),
-        child: const Text(
-          'ĐANG THỬ · KHÔNG GỬI HAY GỌI AI',
-          style: TextStyle(
+        child: Text(
+          context.l10n.sosTestBadge,
+          style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
             color: Colors.white,
