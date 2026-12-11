@@ -372,7 +372,7 @@ class NativeActionsService {
             member: m,
             solar: solar,
             weekday:
-                VietnameseLunarCalendar.getWeekdayVietnamese(solar.toDateTime()),
+                weekdayName(solar.toDateTime().weekday),
             lunarLabel: lunarStr,
           ));
         }

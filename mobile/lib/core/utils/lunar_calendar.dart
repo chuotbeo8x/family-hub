@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../l10n/app_locale.dart';
+
 /// Vietnamese Lunar Calendar Engine based on Ho Ngoc Duc's astronomical algorithm.
 /// Timezone: GMT+7 (Vietnam standard time, 105 degrees East).
 class LunarDate {
@@ -15,13 +17,19 @@ class LunarDate {
     this.leap = false,
   });
 
-  String get shortLabel => leap ? '$day/$month nhuận' : '$day/$month';
+  String get shortLabel =>
+      leap ? appL10n.lunarShortLeap('$day/$month') : '$day/$month';
 
   /// "19/10 âm lịch, năm Bính Ngọ" — short enough for one line; callers
   /// must not add another "Âm lịch:" prefix.
-  String get fullLabel {
-    final leapText = leap ? ' nhuận' : '';
-    return '$day/$month$leapText âm lịch, năm ${VietnameseLunarCalendar.getCanChiYear(year)}';
+  String get fullLabel => fullLabelIn();
+
+  String fullLabelIn([AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    final canChi = VietnameseLunarCalendar.getCanChiYear(year);
+    return leap
+        ? t.lunarFullLeap('$day/$month', canChi)
+        : t.lunarFull('$day/$month', canChi);
   }
 
   @override
@@ -73,31 +81,31 @@ class VietnameseLunarCalendar {
   static const double _pi = math.pi;
 
   static const List<String> _can = [
-    'Giáp',
-    'Ất',
-    'Bính',
-    'Đinh',
-    'Mậu',
-    'Kỷ',
+    'Giáp', // l10n-ignore: lunar calendar term
+    'Ất', // l10n-ignore: lunar calendar term
+    'Bính', // l10n-ignore: lunar calendar term
+    'Đinh', // l10n-ignore: lunar calendar term
+    'Mậu', // l10n-ignore: lunar calendar term
+    'Kỷ', // l10n-ignore: lunar calendar term
     'Canh',
-    'Tân',
-    'Nhâm',
-    'Quý',
+    'Tân', // l10n-ignore: lunar calendar term
+    'Nhâm', // l10n-ignore: lunar calendar term
+    'Quý', // l10n-ignore: lunar calendar term
   ];
 
   static const List<String> _chi = [
-    'Tý',
-    'Sửu',
-    'Dần',
-    'Mão',
-    'Thìn',
-    'Tỵ',
-    'Ngọ',
-    'Mùi',
-    'Thân',
-    'Dậu',
-    'Tuất',
-    'Hợi',
+    'Tý', // l10n-ignore: lunar calendar term
+    'Sửu', // l10n-ignore: lunar calendar term
+    'Dần', // l10n-ignore: lunar calendar term
+    'Mão', // l10n-ignore: lunar calendar term
+    'Thìn', // l10n-ignore: lunar calendar term
+    'Tỵ', // l10n-ignore: lunar calendar term
+    'Ngọ', // l10n-ignore: lunar calendar term
+    'Mùi', // l10n-ignore: lunar calendar term
+    'Thân', // l10n-ignore: lunar calendar term
+    'Dậu', // l10n-ignore: lunar calendar term
+    'Tuất', // l10n-ignore: lunar calendar term
+    'Hợi', // l10n-ignore: lunar calendar term
   ];
 
   static int _floor(double d) => d.floor();
@@ -361,43 +369,22 @@ class VietnameseLunarCalendar {
     return '${_can[canIndex]} ${_chi[chiIndex]}';
   }
 
-  static String getWeekdayVietnamese(DateTime date) {
-    switch (date.weekday) {
-      case DateTime.monday:
-        return 'Thứ Hai';
-      case DateTime.tuesday:
-        return 'Thứ Ba';
-      case DateTime.wednesday:
-        return 'Thứ Tư';
-      case DateTime.thursday:
-        return 'Thứ Năm';
-      case DateTime.friday:
-        return 'Thứ Sáu';
-      case DateTime.saturday:
-        return 'Thứ Bảy';
-      case DateTime.sunday:
-        return 'Chủ Nhật';
-      default:
-        return '';
-    }
-  }
-
   static String getAuspiciousHours(SolarDate solar) {
     final jd = jdFromDate(solar.day, solar.month, solar.year);
     final chiDay = (jd + 1) % 12;
     switch (chiDay % 6) {
       case 0:
-        return 'Tý, Sửu, Mão, Ngọ';
+        return 'Tý, Sửu, Mão, Ngọ'; // l10n-ignore: lunar calendar term
       case 1:
-        return 'Dần, Mão, Tỵ, Thân';
+        return 'Dần, Mão, Tỵ, Thân'; // l10n-ignore: lunar calendar term
       case 2:
-        return 'Tý, Sửu, Thìn, Tỵ';
+        return 'Tý, Sửu, Thìn, Tỵ'; // l10n-ignore: lunar calendar term
       case 3:
-        return 'Tý, Dần, Mão, Ngọ';
+        return 'Tý, Dần, Mão, Ngọ'; // l10n-ignore: lunar calendar term
       case 4:
-        return 'Dần, Thìn, Tỵ, Thân';
+        return 'Dần, Thìn, Tỵ, Thân'; // l10n-ignore: lunar calendar term
       default:
-        return 'Thìn, Tỵ, Thân, Tuất';
+        return 'Thìn, Tỵ, Thân, Tuất'; // l10n-ignore: lunar calendar term
     }
   }
 
@@ -422,30 +409,30 @@ class VietnameseLunarCalendar {
 
   /// 24 Tiết Khí indexed by `floor(sunLongitudeDegrees / 15)` (0° = Xuân Phân, 15° = Thanh Minh, ..., 345° = Kinh Trập).
   static const List<String> _solarTerms = [
-    'Xuân Phân',
+    'Xuân Phân', // l10n-ignore: lunar calendar term
     'Thanh Minh',
-    'Cốc Vũ',
-    'Lập Hạ',
-    'Tiểu Mãn',
-    'Mang Chủng',
-    'Hạ Chí',
-    'Tiểu Thử',
-    'Đại Thử',
-    'Lập Thu',
-    'Xử Thử',
-    'Bạch Lộ',
-    'Thu Phân',
-    'Hàn Lộ',
-    'Sương Giáng',
-    'Lập Đông',
-    'Tiểu Tuyết',
-    'Đại Tuyết',
-    'Đông Chí',
-    'Tiểu Hàn',
-    'Đại Hàn',
-    'Lập Xuân',
-    'Vũ Thuỷ',
-    'Kinh Trập',
+    'Cốc Vũ', // l10n-ignore: lunar calendar term
+    'Lập Hạ', // l10n-ignore: lunar calendar term
+    'Tiểu Mãn', // l10n-ignore: lunar calendar term
+    'Mang Chủng', // l10n-ignore: lunar calendar term
+    'Hạ Chí', // l10n-ignore: lunar calendar term
+    'Tiểu Thử', // l10n-ignore: lunar calendar term
+    'Đại Thử', // l10n-ignore: lunar calendar term
+    'Lập Thu', // l10n-ignore: lunar calendar term
+    'Xử Thử', // l10n-ignore: lunar calendar term
+    'Bạch Lộ', // l10n-ignore: lunar calendar term
+    'Thu Phân', // l10n-ignore: lunar calendar term
+    'Hàn Lộ', // l10n-ignore: lunar calendar term
+    'Sương Giáng', // l10n-ignore: lunar calendar term
+    'Lập Đông', // l10n-ignore: lunar calendar term
+    'Tiểu Tuyết', // l10n-ignore: lunar calendar term
+    'Đại Tuyết', // l10n-ignore: lunar calendar term
+    'Đông Chí', // l10n-ignore: lunar calendar term
+    'Tiểu Hàn', // l10n-ignore: lunar calendar term
+    'Đại Hàn', // l10n-ignore: lunar calendar term
+    'Lập Xuân', // l10n-ignore: lunar calendar term
+    'Vũ Thuỷ', // l10n-ignore: lunar calendar term
+    'Kinh Trập', // l10n-ignore: lunar calendar term
   ];
 
   static int _solarTermIndex(int jdn) =>
@@ -489,130 +476,130 @@ class VietnameseLunarCalendar {
     // 1. Traditional Lunar Holidays & Rằm / Mùng 1
     if (!lunar.leap) {
       if (isLunarNewYearsEve(date)) {
-        markers.add(const VietnameseCalendarMarker(
+        markers.add(VietnameseCalendarMarker(
           id: 'lunar_giao_thua',
-          title: 'Tất Niên & Giao Thừa',
-          subtitle: 'Đêm giao thừa đón năm mới Âm lịch',
+          title: appL10n.markerLunarGiaoThuaTitle,
+          subtitle: appL10n.markerLunarGiaoThuaSub,
           kind: CulturalMarkerKind.lunarHoliday,
-          heritageKeyword: 'Giao Thừa',
+          heritageKeyword: 'Giao Thừa', // l10n-ignore: saved value
           isTombSweepingOccasion: true,
           careAudience: 'parents_elders',
         ));
       }
       if (lunar.month == 1 && lunar.day == 1) {
-        markers.add(const VietnameseCalendarMarker(
+        markers.add(VietnameseCalendarMarker(
           id: 'lunar_tet_1',
-          title: 'Mùng 1 Tết Nguyên Đán',
-          subtitle: 'Chúc Tết ông bà, bố mẹ và họ hàng',
+          title: appL10n.markerLunarTet1Title,
+          subtitle: appL10n.markerLunarTet1Sub,
           kind: CulturalMarkerKind.lunarHoliday,
-          heritageKeyword: 'Tết',
+          heritageKeyword: 'Tết', // l10n-ignore: saved value
           careAudience: 'all_family',
         ));
       } else if (lunar.month == 1 && lunar.day == 2) {
-        markers.add(const VietnameseCalendarMarker(
+        markers.add(VietnameseCalendarMarker(
           id: 'lunar_tet_2',
-          title: 'Mùng 2 Tết Nguyên Đán',
-          subtitle: 'Tết bên ngoại & thăm hỏi họ hàng',
+          title: appL10n.markerLunarTet2Title,
+          subtitle: appL10n.markerLunarTet2Sub,
           kind: CulturalMarkerKind.lunarHoliday,
           careAudience: 'parents_elders',
         ));
       } else if (lunar.month == 1 && lunar.day == 3) {
-        markers.add(const VietnameseCalendarMarker(
+        markers.add(VietnameseCalendarMarker(
           id: 'lunar_tet_3',
-          title: 'Mùng 3 Tết Nguyên Đán',
-          subtitle: 'Lễ hoá vàng & chúc Tết thầy cô',
+          title: appL10n.markerLunarTet3Title,
+          subtitle: appL10n.markerLunarTet3Sub,
           kind: CulturalMarkerKind.lunarHoliday,
-          heritageKeyword: 'Tết',
+          heritageKeyword: 'Tết', // l10n-ignore: saved value
         ));
       } else if (lunar.month == 1 && lunar.day == 15) {
-        markers.add(const VietnameseCalendarMarker(
+        markers.add(VietnameseCalendarMarker(
           id: 'lunar_nguyen_tieu',
-          title: 'Rằm Tháng Giêng (Tết Nguyên Tiêu)',
-          subtitle: 'Cúng Rằm đầu năm cầu bình an cho gia đình',
+          title: appL10n.markerLunarNguyenTieuTitle,
+          subtitle: appL10n.markerLunarNguyenTieuSub,
           kind: CulturalMarkerKind.lunarHoliday,
-          heritageKeyword: 'Rằm',
+          heritageKeyword: 'Rằm', // l10n-ignore: saved value
         ));
       } else if (lunar.month == 3 && lunar.day == 3) {
-        markers.add(const VietnameseCalendarMarker(
+        markers.add(VietnameseCalendarMarker(
           id: 'lunar_han_thuc',
-          title: 'Tết Hàn Thực (3/3 Âm)',
-          subtitle: 'Làm bánh trôi, bánh chay dâng cúng tổ tiên',
+          title: appL10n.markerLunarHanThucTitle,
+          subtitle: appL10n.markerLunarHanThucSub,
           kind: CulturalMarkerKind.lunarHoliday,
-          heritageKeyword: 'Rằm',
+          heritageKeyword: 'Rằm', // l10n-ignore: saved value
         ));
       } else if (lunar.month == 3 && lunar.day == 10) {
-        markers.add(const VietnameseCalendarMarker(
+        markers.add(VietnameseCalendarMarker(
           id: 'lunar_gio_to_hv',
-          title: 'Giỗ Tổ Hùng Vương (10/3 Âm)',
-          subtitle: 'Ngày lễ tưởng nhớ các Vua Hùng',
+          title: appL10n.markerLunarGioToHvTitle,
+          subtitle: appL10n.markerLunarGioToHvSub,
           kind: CulturalMarkerKind.lunarHoliday,
         ));
       } else if (lunar.month == 4 && lunar.day == 15) {
-        markers.add(const VietnameseCalendarMarker(
+        markers.add(VietnameseCalendarMarker(
           id: 'lunar_phat_dan',
-          title: 'Lễ Phật Đản & Rằm Tháng Tư',
-          subtitle: 'Ngày Rằm tháng 4 Âm lịch',
+          title: appL10n.markerLunarPhatDanTitle,
+          subtitle: appL10n.markerLunarPhatDanSub,
           kind: CulturalMarkerKind.lunarHoliday,
-          heritageKeyword: 'Rằm',
+          heritageKeyword: 'Rằm', // l10n-ignore: saved value
         ));
       } else if (lunar.month == 5 && lunar.day == 5) {
-        markers.add(const VietnameseCalendarMarker(
+        markers.add(VietnameseCalendarMarker(
           id: 'lunar_doan_ngo',
-          title: 'Tết Đoan Ngọ (5/5 Âm)',
-          subtitle: 'Tết diệt sâu bọ, cơm rượu nếp & hoa quả mùa hè',
+          title: appL10n.markerLunarDoanNgoTitle,
+          subtitle: appL10n.markerLunarDoanNgoSub,
           kind: CulturalMarkerKind.lunarHoliday,
-          heritageKeyword: 'Rằm',
+          heritageKeyword: 'Rằm', // l10n-ignore: saved value
         ));
       } else if (lunar.month == 7 && lunar.day == 15) {
-        markers.add(const VietnameseCalendarMarker(
+        markers.add(VietnameseCalendarMarker(
           id: 'lunar_vu_lan',
-          title: 'Lễ Vu Lan Báo Hiếu (Rằm Tháng 7)',
-          subtitle: 'Dịp báo hiếu ông bà, cha mẹ & cúng gia tiên',
+          title: appL10n.markerLunarVuLanTitle,
+          subtitle: appL10n.markerLunarVuLanSub,
           kind: CulturalMarkerKind.lunarHoliday,
-          heritageKeyword: 'Rằm',
+          heritageKeyword: 'Rằm', // l10n-ignore: saved value
           careAudience: 'parents_elders',
         ));
       } else if (lunar.month == 8 && lunar.day == 15) {
-        markers.add(const VietnameseCalendarMarker(
+        markers.add(VietnameseCalendarMarker(
           id: 'lunar_trung_thu',
-          title: 'Tết Trung Thu (Rằm Tháng 8)',
-          subtitle: 'Tết đoàn viên, phá cỗ trông trăng cùng con cháu',
+          title: appL10n.markerLunarTrungThuTitle,
+          subtitle: appL10n.markerLunarTrungThuSub,
           kind: CulturalMarkerKind.lunarHoliday,
-          heritageKeyword: 'Rằm',
+          heritageKeyword: 'Rằm', // l10n-ignore: saved value
           careAudience: 'children',
         ));
       } else if (lunar.month == 10 && lunar.day == 15) {
-        markers.add(const VietnameseCalendarMarker(
+        markers.add(VietnameseCalendarMarker(
           id: 'lunar_ha_nguyen',
-          title: 'Tết Hạ Nguyên / Cơm Mới (Rằm Tháng 10)',
-          subtitle: 'Dâng cơm mới tạ ơn tổ tiên',
+          title: appL10n.markerLunarHaNguyenTitle,
+          subtitle: appL10n.markerLunarHaNguyenSub,
           kind: CulturalMarkerKind.lunarHoliday,
-          heritageKeyword: 'Rằm',
+          heritageKeyword: 'Rằm', // l10n-ignore: saved value
         ));
       } else if (lunar.month == 12 && lunar.day == 23) {
-        markers.add(const VietnameseCalendarMarker(
+        markers.add(VietnameseCalendarMarker(
           id: 'lunar_ong_tao',
-          title: 'Ông Công Ông Táo (23 Chạp)',
-          subtitle: 'Tiễn Táo Quân về trời & chuẩn bị tảo mộ cuối năm',
+          title: appL10n.markerLunarOngTaoTitle,
+          subtitle: appL10n.markerLunarOngTaoSub,
           kind: CulturalMarkerKind.lunarHoliday,
-          heritageKeyword: 'Ông Táo',
+          heritageKeyword: 'Ông Táo', // l10n-ignore: saved value
           isTombSweepingOccasion: true,
         ));
       } else if (lunar.day == 1) {
         markers.add(VietnameseCalendarMarker(
           id: 'lunar_mung1_${lunar.month}',
-          title: 'Mùng 1 Tháng ${lunar.month} Âm lịch',
-          subtitle: 'Thắp hương gia tiên đầu tháng, cầu bình an',
+          title: appL10n.markerLunarFirstTitle(lunar.month),
+          subtitle: appL10n.markerLunarFirstSub,
           kind: CulturalMarkerKind.fullOrNewMoon,
-          heritageKeyword: 'Rằm',
+          heritageKeyword: 'Rằm', // l10n-ignore: saved value
         ));
       } else if (lunar.day == 15) {
         markers.add(VietnameseCalendarMarker(
           id: 'lunar_ram_${lunar.month}',
-          title: 'Ngày Rằm Tháng ${lunar.month} Âm lịch',
-          subtitle: 'Thắp hương ngày Rằm & đọc văn khấn tại gia',
+          title: appL10n.markerLunarFullTitle(lunar.month),
+          subtitle: appL10n.markerLunarFullSub,
           kind: CulturalMarkerKind.fullOrNewMoon,
-          heritageKeyword: 'Rằm',
+          heritageKeyword: 'Rằm', // l10n-ignore: saved value
         ));
       }
     }
@@ -622,23 +609,23 @@ class VietnameseLunarCalendar {
     if (termStart != null) {
       final isThanhMinh = termStart == 'Thanh Minh';
       final isSeasonalShift = const [
-        'Lập Đông',
-        'Tiểu Hàn',
-        'Đại Hàn',
-        'Tiểu Thử',
-        'Đại Thử',
-        'Lập Xuân',
+        'Lập Đông', // l10n-ignore: lunar calendar term
+        'Tiểu Hàn', // l10n-ignore: lunar calendar term
+        'Đại Hàn', // l10n-ignore: lunar calendar term
+        'Tiểu Thử', // l10n-ignore: lunar calendar term
+        'Đại Thử', // l10n-ignore: lunar calendar term
+        'Lập Xuân', // l10n-ignore: lunar calendar term
       ].contains(termStart);
       markers.add(VietnameseCalendarMarker(
         id: 'term_${solar.month}_${solar.day}',
-        title: 'Tiết $termStart',
+        title: appL10n.markerSolarTermTitle(termStart),
         subtitle: isThanhMinh
-            ? 'Dịp tảo mộ, thăm viếng mộ phần tổ tiên dòng họ'
+            ? appL10n.markerThanhMinhSub
             : (isSeasonalShift
-                ? 'Thời điểm giao mùa — chú ý giữ gìn sức khoẻ cho ông bà, cha mẹ'
-                : 'Ngày khởi đầu Tiết $termStart trong 24 Tiết Khí'),
+                ? appL10n.markerSeasonShiftSub
+                : appL10n.markerSolarTermSub(termStart)),
         kind: CulturalMarkerKind.solarTerm,
-        heritageKeyword: isThanhMinh ? 'Giỗ' : null,
+        heritageKeyword: isThanhMinh ? 'Giỗ' : null, // l10n-ignore: saved value
         isTombSweepingOccasion: isThanhMinh,
         careAudience: isSeasonalShift ? 'parents_elders' : null,
       ));
@@ -647,88 +634,88 @@ class VietnameseLunarCalendar {
     // 3. Vietnamese National & Commemorative Solar Holidays
     final key = '${solar.day}/${solar.month}';
     final solarHolidays = <String, VietnameseCalendarMarker>{
-      '1/1': const VietnameseCalendarMarker(
+      '1/1': VietnameseCalendarMarker(
         id: 'sol_1_1',
-        title: 'Tết Dương Lịch (1/1)',
-        subtitle: 'Chúc mừng năm mới dương lịch',
+        title: appL10n.markerSol11Title,
+        subtitle: appL10n.markerSol11Sub,
         kind: CulturalMarkerKind.solarHoliday,
         careAudience: 'all_family',
       ),
-      '27/2': const VietnameseCalendarMarker(
+      '27/2': VietnameseCalendarMarker(
         id: 'sol_27_2',
-        title: 'Ngày Thầy thuốc Việt Nam (27/2)',
-        subtitle: 'Tri ân đội ngũ y bác sĩ',
+        title: appL10n.markerSol272Title,
+        subtitle: appL10n.markerSol272Sub,
         kind: CulturalMarkerKind.solarHoliday,
       ),
-      '8/3': const VietnameseCalendarMarker(
+      '8/3': VietnameseCalendarMarker(
         id: 'sol_8_3',
-        title: 'Quốc tế Phụ nữ (8/3)',
-        subtitle: 'Gửi lời chúc & quà tới Bà, Mẹ, Vợ và chị em trong nhà',
+        title: appL10n.markerSol83Title,
+        subtitle: appL10n.markerSol83Sub,
         kind: CulturalMarkerKind.solarHoliday,
         careAudience: 'women',
       ),
-      '30/4': const VietnameseCalendarMarker(
+      '30/4': VietnameseCalendarMarker(
         id: 'sol_30_4',
-        title: 'Ngày Giải phóng miền Nam (30/4)',
-        subtitle: 'Ngày lễ lớn của đất nước',
+        title: appL10n.markerSol304Title,
+        subtitle: appL10n.markerSol304Sub,
         kind: CulturalMarkerKind.solarHoliday,
       ),
-      '1/5': const VietnameseCalendarMarker(
+      '1/5': VietnameseCalendarMarker(
         id: 'sol_1_5',
-        title: 'Ngày Quốc tế Lao động (1/5)',
-        subtitle: 'Dịp nghỉ lễ sum họp gia đình',
+        title: appL10n.markerSol15Title,
+        subtitle: appL10n.markerSol15Sub,
         kind: CulturalMarkerKind.solarHoliday,
       ),
-      '1/6': const VietnameseCalendarMarker(
+      '1/6': VietnameseCalendarMarker(
         id: 'sol_1_6',
-        title: 'Ngày Quốc tế Thiếu nhi (1/6)',
-        subtitle: 'Dành thời gian vui chơi & tặng quà cho con cháu',
+        title: appL10n.markerSol16Title,
+        subtitle: appL10n.markerSol16Sub,
         kind: CulturalMarkerKind.solarHoliday,
         careAudience: 'children',
       ),
-      '28/6': const VietnameseCalendarMarker(
+      '28/6': VietnameseCalendarMarker(
         id: 'sol_28_6',
-        title: 'Ngày Gia đình Việt Nam (28/6)',
-        subtitle: 'Gợi ý tổ chức bữa cơm sum họp đầm ấm cho cả nhà',
+        title: appL10n.markerSol286Title,
+        subtitle: appL10n.markerSol286Sub,
         kind: CulturalMarkerKind.solarHoliday,
         careAudience: 'all_family',
       ),
-      '27/7': const VietnameseCalendarMarker(
+      '27/7': VietnameseCalendarMarker(
         id: 'sol_27_7',
-        title: 'Ngày Thương binh - Liệt sĩ (27/7)',
-        subtitle: 'Uống nước nhớ nguồn, tri ân thế hệ đi trước',
+        title: appL10n.markerSol277Title,
+        subtitle: appL10n.markerSol277Sub,
         kind: CulturalMarkerKind.solarHoliday,
       ),
-      '2/9': const VietnameseCalendarMarker(
+      '2/9': VietnameseCalendarMarker(
         id: 'sol_2_9',
-        title: 'Ngày Quốc khánh Việt Nam (2/9)',
-        subtitle: 'Kỷ niệm Quốc khánh nước CHXHCN Việt Nam',
+        title: appL10n.markerSol29Title,
+        subtitle: appL10n.markerSol29Sub,
         kind: CulturalMarkerKind.solarHoliday,
       ),
-      '1/10': const VietnameseCalendarMarker(
+      '1/10': VietnameseCalendarMarker(
         id: 'sol_1_10',
-        title: 'Ngày Quốc tế Người cao tuổi (1/10)',
-        subtitle: 'Gọi điện hỏi thăm sức khoẻ Ông Bà, Bố Mẹ',
+        title: appL10n.markerSol110Title,
+        subtitle: appL10n.markerSol110Sub,
         kind: CulturalMarkerKind.solarHoliday,
         careAudience: 'parents_elders',
       ),
-      '20/10': const VietnameseCalendarMarker(
+      '20/10': VietnameseCalendarMarker(
         id: 'sol_20_10',
-        title: 'Ngày Phụ nữ Việt Nam (20/10)',
-        subtitle: 'Gửi lời chúc yêu thương tới Bà, Mẹ, Vợ và chị em',
+        title: appL10n.markerSol2010Title,
+        subtitle: appL10n.markerSol2010Sub,
         kind: CulturalMarkerKind.solarHoliday,
         careAudience: 'women',
       ),
-      '20/11': const VietnameseCalendarMarker(
+      '20/11': VietnameseCalendarMarker(
         id: 'sol_20_11',
-        title: 'Ngày Nhà giáo Việt Nam (20/11)',
-        subtitle: 'Tri ân thầy cô giáo',
+        title: appL10n.markerSol2011Title,
+        subtitle: appL10n.markerSol2011Sub,
         kind: CulturalMarkerKind.solarHoliday,
       ),
-      '22/12': const VietnameseCalendarMarker(
+      '22/12': VietnameseCalendarMarker(
         id: 'sol_22_12',
-        title: 'Ngày Thành lập QĐND Việt Nam (22/12)',
-        subtitle: 'Ngày hội Quốc phòng toàn dân',
+        title: appL10n.markerSol2212Title,
+        subtitle: appL10n.markerSol2212Sub,
         kind: CulturalMarkerKind.solarHoliday,
       ),
     };

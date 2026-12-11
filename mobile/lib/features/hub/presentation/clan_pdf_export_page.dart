@@ -114,8 +114,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
       ).map((solar) => (
             member: m,
             solar: solar,
-            weekday: VietnameseLunarCalendar.getWeekdayVietnamese(
-                solar.toDateTime()),
+            weekday: weekdayName(solar.toDateTime().weekday, context.l10n),
           ));
     }).toList()
       ..sort((a, b) => a.solar.toDateTime().compareTo(b.solar.toDateTime()));

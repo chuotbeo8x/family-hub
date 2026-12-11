@@ -18064,5 +18064,298 @@
   "personStatusDeceasedDesc": "Người đã khuất",
   "@personStatusDeceasedDesc": {
     "description": "Person status description"
+  },
+  "markerLunarGiaoThuaTitle": "Tất Niên & Giao Thừa",
+  "@markerLunarGiaoThuaTitle": {
+    "description": "Calendar day marker title"
+  },
+  "markerLunarGiaoThuaSub": "Đêm giao thừa đón năm mới Âm lịch",
+  "@markerLunarGiaoThuaSub": {
+    "description": "Calendar day marker note"
+  },
+  "markerLunarTet1Title": "Mùng 1 Tết Nguyên Đán",
+  "@markerLunarTet1Title": {
+    "description": "Calendar day marker title"
+  },
+  "markerLunarTet1Sub": "Chúc Tết ông bà, bố mẹ và họ hàng",
+  "@markerLunarTet1Sub": {
+    "description": "Calendar day marker note"
+  },
+  "markerLunarTet2Title": "Mùng 2 Tết Nguyên Đán",
+  "@markerLunarTet2Title": {
+    "description": "Calendar day marker title"
+  },
+  "markerLunarTet2Sub": "Tết bên ngoại & thăm hỏi họ hàng",
+  "@markerLunarTet2Sub": {
+    "description": "Calendar day marker note"
+  },
+  "markerLunarTet3Title": "Mùng 3 Tết Nguyên Đán",
+  "@markerLunarTet3Title": {
+    "description": "Calendar day marker title"
+  },
+  "markerLunarTet3Sub": "Lễ hoá vàng & chúc Tết thầy cô",
+  "@markerLunarTet3Sub": {
+    "description": "Calendar day marker note"
+  },
+  "markerLunarNguyenTieuTitle": "Rằm Tháng Giêng (Tết Nguyên Tiêu)",
+  "@markerLunarNguyenTieuTitle": {
+    "description": "Calendar day marker title"
+  },
+  "markerLunarNguyenTieuSub": "Cúng Rằm đầu năm cầu bình an cho gia đình",
+  "@markerLunarNguyenTieuSub": {
+    "description": "Calendar day marker note"
+  },
+  "markerLunarHanThucTitle": "Tết Hàn Thực (3/3 Âm)",
+  "@markerLunarHanThucTitle": {
+    "description": "Calendar day marker title"
+  },
+  "markerLunarHanThucSub": "Làm bánh trôi, bánh chay dâng cúng tổ tiên",
+  "@markerLunarHanThucSub": {
+    "description": "Calendar day marker note"
+  },
+  "markerLunarGioToHvTitle": "Giỗ Tổ Hùng Vương (10/3 Âm)",
+  "@markerLunarGioToHvTitle": {
+    "description": "Calendar day marker title"
+  },
+  "markerLunarGioToHvSub": "Ngày lễ tưởng nhớ các Vua Hùng",
+  "@markerLunarGioToHvSub": {
+    "description": "Calendar day marker note"
+  },
+  "markerLunarPhatDanTitle": "Lễ Phật Đản & Rằm Tháng Tư",
+  "@markerLunarPhatDanTitle": {
+    "description": "Calendar day marker title"
+  },
+  "markerLunarPhatDanSub": "Ngày Rằm tháng 4 Âm lịch",
+  "@markerLunarPhatDanSub": {
+    "description": "Calendar day marker note"
+  },
+  "markerLunarDoanNgoTitle": "Tết Đoan Ngọ (5/5 Âm)",
+  "@markerLunarDoanNgoTitle": {
+    "description": "Calendar day marker title"
+  },
+  "markerLunarDoanNgoSub": "Tết diệt sâu bọ, cơm rượu nếp & hoa quả mùa hè",
+  "@markerLunarDoanNgoSub": {
+    "description": "Calendar day marker note"
+  },
+  "markerLunarVuLanTitle": "Lễ Vu Lan Báo Hiếu (Rằm Tháng 7)",
+  "@markerLunarVuLanTitle": {
+    "description": "Calendar day marker title"
+  },
+  "markerLunarVuLanSub": "Dịp báo hiếu ông bà, cha mẹ & cúng gia tiên",
+  "@markerLunarVuLanSub": {
+    "description": "Calendar day marker note"
+  },
+  "markerLunarTrungThuTitle": "Tết Trung Thu (Rằm Tháng 8)",
+  "@markerLunarTrungThuTitle": {
+    "description": "Calendar day marker title"
+  },
+  "markerLunarTrungThuSub": "Tết đoàn viên, phá cỗ trông trăng cùng con cháu",
+  "@markerLunarTrungThuSub": {
+    "description": "Calendar day marker note"
+  },
+  "markerLunarHaNguyenTitle": "Tết Hạ Nguyên / Cơm Mới (Rằm Tháng 10)",
+  "@markerLunarHaNguyenTitle": {
+    "description": "Calendar day marker title"
+  },
+  "markerLunarHaNguyenSub": "Dâng cơm mới tạ ơn tổ tiên",
+  "@markerLunarHaNguyenSub": {
+    "description": "Calendar day marker note"
+  },
+  "markerLunarOngTaoTitle": "Ông Công Ông Táo (23 Chạp)",
+  "@markerLunarOngTaoTitle": {
+    "description": "Calendar day marker title"
+  },
+  "markerLunarOngTaoSub": "Tiễn Táo Quân về trời & chuẩn bị tảo mộ cuối năm",
+  "@markerLunarOngTaoSub": {
+    "description": "Calendar day marker note"
+  },
+  "markerSol11Title": "Tết Dương Lịch (1/1)",
+  "@markerSol11Title": {
+    "description": "Calendar day marker title"
+  },
+  "markerSol11Sub": "Chúc mừng năm mới dương lịch",
+  "@markerSol11Sub": {
+    "description": "Calendar day marker note"
+  },
+  "markerSol272Title": "Ngày Thầy thuốc Việt Nam (27/2)",
+  "@markerSol272Title": {
+    "description": "Calendar day marker title"
+  },
+  "markerSol272Sub": "Tri ân đội ngũ y bác sĩ",
+  "@markerSol272Sub": {
+    "description": "Calendar day marker note"
+  },
+  "markerSol83Title": "Quốc tế Phụ nữ (8/3)",
+  "@markerSol83Title": {
+    "description": "Calendar day marker title"
+  },
+  "markerSol83Sub": "Gửi lời chúc & quà tới Bà, Mẹ, Vợ và chị em trong nhà",
+  "@markerSol83Sub": {
+    "description": "Calendar day marker note"
+  },
+  "markerSol304Title": "Ngày Giải phóng miền Nam (30/4)",
+  "@markerSol304Title": {
+    "description": "Calendar day marker title"
+  },
+  "markerSol304Sub": "Ngày lễ lớn của đất nước",
+  "@markerSol304Sub": {
+    "description": "Calendar day marker note"
+  },
+  "markerSol15Title": "Ngày Quốc tế Lao động (1/5)",
+  "@markerSol15Title": {
+    "description": "Calendar day marker title"
+  },
+  "markerSol15Sub": "Dịp nghỉ lễ sum họp gia đình",
+  "@markerSol15Sub": {
+    "description": "Calendar day marker note"
+  },
+  "markerSol16Title": "Ngày Quốc tế Thiếu nhi (1/6)",
+  "@markerSol16Title": {
+    "description": "Calendar day marker title"
+  },
+  "markerSol16Sub": "Dành thời gian vui chơi & tặng quà cho con cháu",
+  "@markerSol16Sub": {
+    "description": "Calendar day marker note"
+  },
+  "markerSol286Title": "Ngày Gia đình Việt Nam (28/6)",
+  "@markerSol286Title": {
+    "description": "Calendar day marker title"
+  },
+  "markerSol286Sub": "Gợi ý tổ chức bữa cơm sum họp đầm ấm cho cả nhà",
+  "@markerSol286Sub": {
+    "description": "Calendar day marker note"
+  },
+  "markerSol277Title": "Ngày Thương binh - Liệt sĩ (27/7)",
+  "@markerSol277Title": {
+    "description": "Calendar day marker title"
+  },
+  "markerSol277Sub": "Uống nước nhớ nguồn, tri ân thế hệ đi trước",
+  "@markerSol277Sub": {
+    "description": "Calendar day marker note"
+  },
+  "markerSol29Title": "Ngày Quốc khánh Việt Nam (2/9)",
+  "@markerSol29Title": {
+    "description": "Calendar day marker title"
+  },
+  "markerSol29Sub": "Kỷ niệm Quốc khánh nước CHXHCN Việt Nam",
+  "@markerSol29Sub": {
+    "description": "Calendar day marker note"
+  },
+  "markerSol110Title": "Ngày Quốc tế Người cao tuổi (1/10)",
+  "@markerSol110Title": {
+    "description": "Calendar day marker title"
+  },
+  "markerSol110Sub": "Gọi điện hỏi thăm sức khoẻ Ông Bà, Bố Mẹ",
+  "@markerSol110Sub": {
+    "description": "Calendar day marker note"
+  },
+  "markerSol2010Title": "Ngày Phụ nữ Việt Nam (20/10)",
+  "@markerSol2010Title": {
+    "description": "Calendar day marker title"
+  },
+  "markerSol2010Sub": "Gửi lời chúc yêu thương tới Bà, Mẹ, Vợ và chị em",
+  "@markerSol2010Sub": {
+    "description": "Calendar day marker note"
+  },
+  "markerSol2011Title": "Ngày Nhà giáo Việt Nam (20/11)",
+  "@markerSol2011Title": {
+    "description": "Calendar day marker title"
+  },
+  "markerSol2011Sub": "Tri ân thầy cô giáo",
+  "@markerSol2011Sub": {
+    "description": "Calendar day marker note"
+  },
+  "markerSol2212Title": "Ngày Thành lập QĐND Việt Nam (22/12)",
+  "@markerSol2212Title": {
+    "description": "Calendar day marker title"
+  },
+  "markerSol2212Sub": "Ngày hội Quốc phòng toàn dân",
+  "@markerSol2212Sub": {
+    "description": "Calendar day marker note"
+  },
+  "markerLunarFirstTitle": "Mùng 1 Tháng {month} Âm lịch",
+  "@markerLunarFirstTitle": {
+    "description": "Calendar day marker title",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "markerLunarFirstSub": "Thắp hương gia tiên đầu tháng, cầu bình an",
+  "@markerLunarFirstSub": {
+    "description": "Calendar day marker note"
+  },
+  "markerLunarFullTitle": "Ngày Rằm Tháng {month} Âm lịch",
+  "@markerLunarFullTitle": {
+    "description": "Calendar day marker title",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "markerLunarFullSub": "Thắp hương ngày Rằm & đọc văn khấn tại gia",
+  "@markerLunarFullSub": {
+    "description": "Calendar day marker note"
+  },
+  "markerSolarTermTitle": "Tiết {term}",
+  "@markerSolarTermTitle": {
+    "description": "Calendar day marker title; term is a Vietnamese solar term name",
+    "placeholders": {
+      "term": {
+        "type": "String"
+      }
+    }
+  },
+  "markerThanhMinhSub": "Dịp tảo mộ, thăm viếng mộ phần tổ tiên dòng họ",
+  "@markerThanhMinhSub": {
+    "description": "Calendar day marker note"
+  },
+  "markerSeasonShiftSub": "Thời điểm giao mùa — chú ý giữ gìn sức khoẻ cho ông bà, cha mẹ",
+  "@markerSeasonShiftSub": {
+    "description": "Calendar day marker note"
+  },
+  "markerSolarTermSub": "Ngày khởi đầu Tiết {term} trong 24 Tiết Khí",
+  "@markerSolarTermSub": {
+    "description": "Calendar day marker note",
+    "placeholders": {
+      "term": {
+        "type": "String"
+      }
+    }
+  },
+  "lunarShortLeap": "{date} nhuận",
+  "@lunarShortLeap": {
+    "description": "Lunar date with a leap month",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lunarFull": "{date} âm lịch, năm {canChi}",
+  "@lunarFull": {
+    "description": "Full lunar date",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "canChi": {
+        "type": "String"
+      }
+    }
+  },
+  "lunarFullLeap": "{date} nhuận âm lịch, năm {canChi}",
+  "@lunarFullLeap": {
+    "description": "Full lunar date with a leap month",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "canChi": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -999,7 +999,7 @@ class _TodayScreenState extends State<TodayScreen> {
     final now = hubNow();
     final todaySolar = SolarDate.fromDateTime(now);
     final todayLunar = VietnameseLunarCalendar.solarToLunar(todaySolar);
-    final weekday = VietnameseLunarCalendar.getWeekdayVietnamese(now);
+    final weekday = weekdayName(now.weekday, context.l10n);
     final canChi = VietnameseLunarCalendar.getCanChiYear(todayLunar.year);
     final auspicious = VietnameseLunarCalendar.getAuspiciousHours(todaySolar);
     final solarTerm = VietnameseLunarCalendar.getSolarTerm(todaySolar);
