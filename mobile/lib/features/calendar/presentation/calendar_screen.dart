@@ -12,6 +12,7 @@ import '../../../core/widgets/member_picker.dart';
 import 'calendar_item_detail_sheet.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../../core/l10n/app_locale.dart';
 
 /// Tab 2: Lịch Âm–Dương Hợp Nhất — Mặc định hiển thị theo Tuần (Week View)
 /// với tuỳ chọn mở rộng Tháng, bộ lọc theo Không gian & Chủ đề, tự động tổng hợp
@@ -917,6 +918,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     color: AppTheme.muted(context),
                   ),
                 ),
+                if (isOutsideVietnamTime())
+                  Text(
+                    context.l10n.anniversaryVietnamTimeNote,
+                    style: TextStyle(
+                      fontSize: HubFontSize.caption,
+                      fontStyle: FontStyle.italic,
+                      color: AppTheme.muted(context),
+                    ),
+                  ),
               ],
             ),
           ),

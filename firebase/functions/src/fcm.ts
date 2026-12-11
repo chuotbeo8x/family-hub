@@ -1,5 +1,6 @@
 import {
   FieldValue,
+  Timestamp,
   type DocumentReference,
   type Firestore,
 } from 'firebase-admin/firestore';
@@ -41,6 +42,11 @@ export interface SendPushParams {
   categoryKey?: string;
   isEmergency?: boolean;
   nowDate?: Date;
+  /**
+   * Máy đang trong giờ yên lặng thì không bỏ tin mà hẹn gửi lúc hết giờ
+   * yên lặng (theo giờ của máy), qua `users/{uid}/pendingPushes`.
+   */
+  deferIfQuiet?: boolean;
 }
 
 export interface SendPushResult {
@@ -48,6 +54,40 @@ export interface SendPushResult {
   successCount: number;
   failureCount: number;
   removedTokenCount: number;
+  /** Số máy được hẹn gửi sau giờ yên lặng (chỉ có khi lớn hơn 0). */
+  deferredTokens?: number;
+}
+
+/** Lệch múi giờ hợp lệ của máy (phút), hoặc `null` khi máy không gửi. */
+export function deviceOffsetMinutes(device: DeviceDoc): number | null {
+  const raw = device.timezoneOffsetMinutes;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return null;
+  const v = Math.trunc(raw);
+  return v >= -14 * 60 && v <= 14 * 60 ? v : null;
+}
+
+/**
+ * Phút trong ngày theo giờ của máy: dùng lệch múi giờ máy gửi lên, máy
+ * không gửi thì dùng giờ Việt Nam như trước.
+ */
+export function deviceMinutesOfDay(device: DeviceDoc, now: Date): number {
+  const offset = deviceOffsetMinutes(device);
+  if (offset === null) return toVnDateComponents(now).minutesOfDay;
+  const utcMinutes = now.getUTCHours() * 60 + now.getUTCMinutes();
+  return (((utcMinutes + offset) % 1440) + 1440) % 1440;
+}
+
+/**
+ * Lúc hết giờ yên lặng kế tiếp của máy (ngay sau phút cuối), tính từ [now].
+ * Gọi khi máy đang trong giờ yên lặng.
+ */
+export function quietHoursEndAt(device: DeviceDoc, now: Date): Date {
+  const end = parseClockMinutes(device.quietEnd) ?? 0;
+  const mins = deviceMinutesOfDay(device, now);
+  const wait = ((end - mins + 1440) % 1440) + 1;
+  const at = new Date(now.getTime() + wait * 60_000);
+  at.setUTCSeconds(0, 0);
+  return at;
 }
 
 const CLOCK_RE = /^(\d{1,2}):(\d{2})$/;
@@ -102,6 +142,40 @@ function stringifyData(data: Record<string, string>): Record<string, string> {
   return out;
 }
 
+/** Một tin đẩy gửi tới nhiều máy, cùng dạng cho mọi nơi gửi. */
+export function buildMulticast(p: {
+  tokens: string[];
+  title: string;
+  body: string;
+  data: Record<string, string>;
+  channelId: string;
+  isEmergency: boolean;
+}): MulticastMessage {
+  return {
+    tokens: p.tokens,
+    notification: {
+      title: p.title,
+      body: p.body,
+    },
+    data: p.data,
+    android: {
+      priority: p.isEmergency ? 'high' : 'normal',
+      notification: {
+        channelId: p.channelId,
+      },
+    },
+    // Bản web: bấm thông báo thì mở Gia Ký; tin khẩn cấp đòi bấm mới tắt.
+    webpush: {
+      headers: { Urgency: p.isEmergency ? 'high' : 'normal' },
+      notification: {
+        icon: WEB_PUSH_ICON,
+        requireInteraction: p.isEmergency,
+      },
+      fcmOptions: { link: WEB_APP_URL },
+    },
+  };
+}
+
 export async function sendPushToUids(
   db: Firestore,
   messaging: MessagingLike,
@@ -124,9 +198,8 @@ export async function sendPushToUids(
   }
 
   const isEmergency = params.isEmergency === true;
-  const nowVnMinutes = toVnDateComponents(
-    params.nowDate ?? new Date(),
-  ).minutesOfDay;
+  const nowDate = params.nowDate ?? new Date();
+  let deferredTokens = 0;
 
   const deviceSnaps = await Promise.all(
     uniqueUids.map((uid) => db.collection(`users/${uid}/devices`).get()),
@@ -149,7 +222,30 @@ export async function sendPushToUids(
         if (params.categoryKey && device[params.categoryKey] === false) {
           continue;
         }
-        if (shouldSuppressByQuietHours(device, nowVnMinutes)) {
+        if (
+          shouldSuppressByQuietHours(
+            device,
+            deviceMinutesOfDay(device, nowDate),
+          )
+        ) {
+          if (params.deferIfQuiet === true) {
+            const uid = doc.ref.parent.parent?.id ?? '';
+            if (uid.length > 0) {
+              await db.collection(`users/${uid}/pendingPushes`).add({
+                deviceId: doc.id,
+                dueAt: Timestamp.fromDate(quietHoursEndAt(device, nowDate)),
+                title: params.title,
+                body: params.bodyForDevice
+                  ? params.bodyForDevice(device)
+                  : params.body,
+                channelId: params.channelId,
+                categoryKey: params.categoryKey ?? '',
+                data: stringifyData(params.data),
+                createdAt: FieldValue.serverTimestamp(),
+              });
+              deferredTokens += 1;
+            }
+          }
           continue;
         }
       }
@@ -173,6 +269,7 @@ export async function sendPushToUids(
       successCount: 0,
       failureCount: 0,
       removedTokenCount: 0,
+      ...(deferredTokens > 0 ? { deferredTokens } : {}),
     };
   }
 
@@ -184,29 +281,16 @@ export async function sendPushToUids(
   for (const [body, groupTargets] of groups.entries()) {
     for (let i = 0; i < groupTargets.length; i += MAX_MULTICAST_TOKENS) {
       const chunk = groupTargets.slice(i, i + MAX_MULTICAST_TOKENS);
-      const batchResp = await messaging.sendEachForMulticast({
-        tokens: chunk.map((t) => t.token),
-        notification: {
+      const batchResp = await messaging.sendEachForMulticast(
+        buildMulticast({
+          tokens: chunk.map((t) => t.token),
           title: params.title,
           body,
-        },
-        data: payloadData,
-        android: {
-          priority: isEmergency ? 'high' : 'normal',
-          notification: {
-            channelId: params.channelId,
-          },
-        },
-        // Bản web: bấm thông báo thì mở Gia Ký; tin khẩn cấp đòi bấm mới tắt.
-        webpush: {
-          headers: { Urgency: isEmergency ? 'high' : 'normal' },
-          notification: {
-            icon: WEB_PUSH_ICON,
-            requireInteraction: isEmergency,
-          },
-          fcmOptions: { link: WEB_APP_URL },
-        },
-      });
+          data: payloadData,
+          channelId: params.channelId,
+          isEmergency,
+        }),
+      );
 
       successCount += batchResp.successCount;
       failureCount += batchResp.failureCount;
@@ -241,5 +325,6 @@ export async function sendPushToUids(
     successCount,
     failureCount,
     removedTokenCount,
+    ...(deferredTokens > 0 ? { deferredTokens } : {}),
   };
 }

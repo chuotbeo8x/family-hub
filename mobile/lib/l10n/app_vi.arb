@@ -89,5 +89,9 @@
         "example": "20/12/2026"
       }
     }
+  },
+  "anniversaryVietnamTimeNote": "Ngày giỗ tính theo giờ Việt Nam.",
+  "@anniversaryVietnamTimeNote": {
+    "description": "Ghi chú dưới ngày giỗ sắp tới khi máy đặt múi giờ khác Việt Nam"
   }
 }
