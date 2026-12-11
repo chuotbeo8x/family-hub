@@ -16228,9 +16228,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         await alarmService.scheduleOneShotReminder(
           id: _vaultAlarmId(doc.id, days),
           title: days == 0
-              ? 'Giấy tờ trong Két đến hạn hôm nay'
-              : 'Nhắc hạn giấy tờ trong Két',
-          body: 'Có giấy tờ trong Két sắp hết hạn — mở Gia Ký để xem',
+              ? appL10n.vaultReminderDueToday
+              : appL10n.vaultReminderTitle,
+          body: appL10n.vaultReminderBody,
           time: at,
           payload: payload,
         );
@@ -16249,7 +16249,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       unawaited(requestNotificationPermissionIfNeeded());
     }
     unawaited(_scheduleVaultDocReminders(normalized));
-    logVaultAudit('Thêm giấy tờ bảo mật: ${normalized.title}');
+    logVaultAudit(appL10n.vaultAuditAdd(normalized.title));
     if (!isExploreMode) {
       final cb = onVaultDocumentUpserted;
       if (cb != null) {
@@ -16274,7 +16274,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         unawaited(requestNotificationPermissionIfNeeded());
       }
       unawaited(_scheduleVaultDocReminders(normalized));
-      logVaultAudit('Cập nhật giấy tờ: ${normalized.title}');
+      logVaultAudit(appL10n.vaultAuditUpdate(normalized.title));
       if (!isExploreMode) {
         final cb = onVaultDocumentUpserted;
         if (cb != null) {
@@ -16295,7 +16295,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     for (final pth in removed.pagePaths) {
       await cryptoService.deleteStoredFile(pth);
     }
-    logVaultAudit('Xoá giấy tờ: ${removed.title}');
+    logVaultAudit(appL10n.vaultAuditDelete(removed.title));
     if (!isExploreMode) {
       final cb = onVaultDocumentDeleted;
       if (cb != null) {
@@ -16362,8 +16362,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       expiresAt: hubNow().add(duration),
     );
     logVaultAudit(active
-        ? 'Bật uỷ quyền khẩn cấp cho $grantedToName (${duration.inHours}h)'
-        : 'Thu hồi quyền uỷ quyền khẩn cấp');
+        ? appL10n.vaultAuditBreakGlassOn(grantedToName, duration.inHours)
+        : appL10n.vaultAuditBreakGlassOff);
     return true;
   }
 
@@ -16720,7 +16720,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (d.isEmpty) return null;
     if (const {'112', '113', '114', '115'}.contains(d)) return null;
     if (d.length < 9 || d.length > 13)
-      return 'Số "${phone.trim()}" chưa đủ số, kiểm tra lại.';
+      return appL10n.sosPhoneTooShort(phone.trim());
     return null;
   }
 
@@ -16754,7 +16754,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   ({String name, String phone}) get sosFirstCall {
     final list = sosContacts;
     if (_userProfile.sosCallFirst == '115' || list.isEmpty) {
-      return (name: 'Cấp cứu 115', phone: '115');
+      return (name: appL10n.sosEmergency115, phone: '115');
     }
     return (name: list.first.name, phone: list.first.phone);
   }
@@ -16815,25 +16815,26 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }) {
     final hh = at.hour.toString().padLeft(2, '0');
     final mm = at.minute.toString().padLeft(2, '0');
+    final t = appL10n;
     final b = StringBuffer();
-    if (isTest) b.write('[THỬ - KHÔNG PHẢI THẬT] ');
-    b.write('${sosSenderName.toUpperCase()} CẦN GIÚP NGAY ($hh:$mm).');
+    if (isTest) b.write('${t.sosSmsTestTag} ');
+    b.write(t.sosSmsHeader(sosSenderName.toUpperCase(), '$hh:$mm'));
     if (lat != null && lng != null) {
-      b.write(' Vị trí: https://maps.google.com/?q='
-          '${lat.toStringAsFixed(6)},${lng.toStringAsFixed(6)}');
+      b.write(' ${t.sosSmsLocation('https://maps.google.com/?q='
+          '${lat.toStringAsFixed(6)},${lng.toStringAsFixed(6)}')}');
       if (locationIsOld) {
-        b.write(' (vị trí lấy trước đó, có thể đã đổi)');
+        b.write(' ${t.sosSmsLocationOld}');
       } else if (accuracyM != null) {
-        b.write(' (sai số ~${accuracyM.round()}m)');
+        b.write(' ${t.sosSmsAccuracy(accuracyM.round())}');
       }
       b.write('.');
     } else {
-      b.write(' Chưa lấy được vị trí.');
+      b.write(' ${t.sosSmsNoLocation}');
     }
     final home = _userProfile.homeAddress.trim();
-    if (home.isNotEmpty) b.write(' Nhà: $home.');
-    if (batteryPercent != null) b.write(' Pin $batteryPercent%.');
-    b.write(' Gọi lại ngay.');
+    if (home.isNotEmpty) b.write(' ${t.sosSmsHome(home)}');
+    if (batteryPercent != null) b.write(' ${t.sosSmsBattery(batteryPercent)}');
+    b.write(' ${t.sosSmsCallBack}');
     return b.toString();
   }
 

@@ -21273,5 +21273,172 @@
         "type": "String"
       }
     }
+  },
+  "vaultReminderDueToday": "Giấy tờ trong Két đến hạn hôm nay",
+  "@vaultReminderDueToday": {
+    "description": "Local reminder title."
+  },
+  "vaultReminderTitle": "Nhắc hạn giấy tờ trong Két",
+  "@vaultReminderTitle": {
+    "description": "Local reminder title."
+  },
+  "vaultReminderBody": "Có giấy tờ trong Két sắp hết hạn — mở Gia Ký để xem",
+  "@vaultReminderBody": {
+    "description": "Local reminder body."
+  },
+  "vaultAuditAdd": "Thêm giấy tờ bảo mật: {title}",
+  "@vaultAuditAdd": {
+    "description": "Safe access log.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultAuditUpdate": "Cập nhật giấy tờ: {title}",
+  "@vaultAuditUpdate": {
+    "description": "Safe access log.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultAuditDelete": "Xoá giấy tờ: {title}",
+  "@vaultAuditDelete": {
+    "description": "Safe access log.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultAuditBreakGlassOn": "Bật uỷ quyền khẩn cấp cho {name} ({hours}h)",
+  "@vaultAuditBreakGlassOn": {
+    "description": "Safe access log.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultAuditBreakGlassOff": "Thu hồi quyền uỷ quyền khẩn cấp",
+  "@vaultAuditBreakGlassOff": {
+    "description": "Safe access log."
+  },
+  "vaultAuditOpen": "Mở {title}",
+  "@vaultAuditOpen": {
+    "description": "Safe access log.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultAuditUnlock": "Mở khoá Két giấy tờ",
+  "@vaultAuditUnlock": {
+    "description": "Safe access log."
+  },
+  "vaultAuditLock": "Khoá Két giấy tờ",
+  "@vaultAuditLock": {
+    "description": "Safe access log."
+  },
+  "vaultAuditCopyNumber": "Chép số {title}",
+  "@vaultAuditCopyNumber": {
+    "description": "Safe access log.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultAuditSendPhoto": "Gửi ảnh {title}",
+  "@vaultAuditSendPhoto": {
+    "description": "Safe access log.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "sosPhoneTooShort": "Số \"{phone}\" chưa đủ số, kiểm tra lại.",
+  "@sosPhoneTooShort": {
+    "description": "SOS contact check.",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "sosEmergency115": "Cấp cứu 115",
+  "@sosEmergency115": {
+    "description": "SOS first call name."
+  },
+  "sosSmsTestTag": "[THỬ - KHÔNG PHẢI THẬT]",
+  "@sosSmsTestTag": {
+    "description": "SOS text prefix."
+  },
+  "sosSmsHeader": "{name} CẦN GIÚP NGAY ({time}).",
+  "@sosSmsHeader": {
+    "description": "SOS text; name is upper case.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "sosSmsLocation": "Vị trí: {link}",
+  "@sosSmsLocation": {
+    "description": "SOS text.",
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "sosSmsLocationOld": "(vị trí lấy trước đó, có thể đã đổi)",
+  "@sosSmsLocationOld": {
+    "description": "SOS text."
+  },
+  "sosSmsAccuracy": "(sai số ~{meters}m)",
+  "@sosSmsAccuracy": {
+    "description": "SOS text.",
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      }
+    }
+  },
+  "sosSmsNoLocation": "Chưa lấy được vị trí.",
+  "@sosSmsNoLocation": {
+    "description": "SOS text."
+  },
+  "sosSmsHome": "Nhà: {address}.",
+  "@sosSmsHome": {
+    "description": "SOS text.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "sosSmsBattery": "Pin {percent}%.",
+  "@sosSmsBattery": {
+    "description": "SOS text.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "sosSmsCallBack": "Gọi lại ngay.",
+  "@sosSmsCallBack": {
+    "description": "SOS text."
   }
 }

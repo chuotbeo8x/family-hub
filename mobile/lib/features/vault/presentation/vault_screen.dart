@@ -196,7 +196,7 @@ class _VaultScreenState extends State<VaultScreen> {
   void _selectSplitDoc(FamilyHubState state, VaultDocument doc) {
     final targetKey = _docContentKey(doc);
     if (_selectedDocId == doc.id && _loadedDocKey == targetKey) return;
-    state.logVaultAudit('Mở ${doc.title}'); // l10n-ignore: saved audit log, changes with app_state
+    state.logVaultAudit(appL10n.vaultAuditOpen(doc.title));
     setState(() {
       _selectedDocId = doc.id;
       _prepareSplitDoc(state, doc, immediate: true);
@@ -211,7 +211,7 @@ class _VaultScreenState extends State<VaultScreen> {
       title: context.l10n.vaultUnlockTitle,
     );
     if (!mounted || !ok) return;
-    state.logVaultAudit('Mở khoá Két giấy tờ'); // l10n-ignore: saved audit log, changes with app_state
+    state.logVaultAudit(appL10n.vaultAuditUnlock);
     showHubSnackBar(context, context.l10n.vaultUnlocked);
   }
 
@@ -674,7 +674,7 @@ class _VaultScreenState extends State<VaultScreen> {
     VaultDocument item,
   ) async {
     if (!PlatformCapabilities.canAccessVault) return;
-    state.logVaultAudit('Mở ${item.title}'); // l10n-ignore: saved audit log, changes with app_state
+    state.logVaultAudit(appL10n.vaultAuditOpen(item.title));
     final result = await _decryptDocumentPages(state, item);
     final pages = result.pages;
     if (!mounted) {
@@ -808,7 +808,7 @@ class _VaultScreenState extends State<VaultScreen> {
                             await Clipboard.setData(
                               ClipboardData(text: item.docNumber),
                             );
-                            state.logVaultAudit('Chép số ${item.title}'); // l10n-ignore: saved audit log, changes with app_state
+                            state.logVaultAudit(appL10n.vaultAuditCopyNumber(item.title));
                             if (ctx.mounted) {
                               showHubSnackBar(ctx, ctx.l10n.vaultNumberCopied);
                             }
@@ -864,7 +864,7 @@ class _VaultScreenState extends State<VaultScreen> {
                           title: item.title,
                           pages: pages,
                           onBeforeShare: () =>
-                              state.logVaultAudit('Gửi ảnh ${item.title}'), // l10n-ignore: saved audit log, changes with app_state
+                              state.logVaultAudit(appL10n.vaultAuditSendPhoto(item.title)),
                           shareFiles: widget.shareTempFiles,
                           tempDirectoryResolver: widget.tempDirectoryResolver,
                         );
@@ -1246,7 +1246,7 @@ class _VaultScreenState extends State<VaultScreen> {
                       await Clipboard.setData(
                         ClipboardData(text: item.docNumber),
                       );
-                      state.logVaultAudit('Chép số ${item.title}'); // l10n-ignore: saved audit log, changes with app_state
+                      state.logVaultAudit(appL10n.vaultAuditCopyNumber(item.title));
                       if (mounted) {
                         showHubSnackBar(
                           this.context,
@@ -1328,7 +1328,7 @@ class _VaultScreenState extends State<VaultScreen> {
                           title: item.title,
                           pages: pagesSnapshot,
                           onBeforeShare: () =>
-                              state.logVaultAudit('Gửi ảnh ${item.title}'), // l10n-ignore: saved audit log, changes with app_state
+                              state.logVaultAudit(appL10n.vaultAuditSendPhoto(item.title)),
                           shareFiles: widget.shareTempFiles,
                           tempDirectoryResolver: widget.tempDirectoryResolver,
                         );
@@ -1454,7 +1454,7 @@ class _VaultScreenState extends State<VaultScreen> {
                     HubHaptics.light();
                     _decryptGen++;
                     _wipeDecryptedBuffers();
-                    state.logVaultAudit('Khoá Két giấy tờ'); // l10n-ignore: saved audit log, changes with app_state
+                    state.logVaultAudit(appL10n.vaultAuditLock);
                     state.lockSecurityNow();
                   },
                 ),
