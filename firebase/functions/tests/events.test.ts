@@ -1814,3 +1814,78 @@ describe('Khuyến học: báo cả họ khi mở đợt', () => {
     expect(close.sent).toHaveLength(0);
   });
 });
+
+describe('Thông báo theo ngôn ngữ của từng máy', () => {
+  beforeAll(() => {
+    if (!process.env.FIRESTORE_EMULATOR_HOST) {
+      throw new Error('Cần chạy với FIRESTORE_EMULATOR_HOST');
+    }
+  });
+
+  beforeEach(async () => {
+    await clearEmulatorFirestore();
+    await db.doc('families/F1/members/u_hung').set({ personId: 'm5', name: 'Nguyễn Hùng', level: 'admin' });
+    await db.doc('families/F1/members/u_mai').set({ personId: 'm6', name: 'Trần Thị Mai', level: 'member' });
+    await db.doc('users/u_hung/devices/d1').set({ fcmToken: 'tok_hung', platform: 'android' });
+    // Hai máy của Mai: một máy tiếng Anh bật xem trước, một máy không ghi ngôn ngữ.
+    await db.doc('users/u_mai/devices/d_en').set({
+      fcmToken: 'tok_mai_en',
+      platform: 'ios',
+      language: 'en',
+      showDmPreviewOnLockScreen: true,
+    });
+    await db.doc('users/u_mai/devices/d_vi').set({ fcmToken: 'tok_mai_vi', platform: 'android' });
+  });
+
+  test('tin nhắn riêng: máy tiếng Anh nhận tiêu đề tiếng Anh, máy không ghi ngôn ngữ vẫn nhận tiếng Việt', async () => {
+    const m = new FakeMessaging();
+    await handleDirectMessageCreated({
+      db,
+      messaging: m,
+      familyId: 'F1',
+      msgId: 'dm_lang',
+      message: {
+        id: 'dm_lang',
+        channel: 'direct',
+        senderPersonId: 'm5',
+        senderName: 'Nguyễn Hùng',
+        content: 'Tối nay về ăn cơm nhé',
+        participantIds: ['m5', 'm6'],
+      },
+      nowDate: DAYTIME_VN,
+    });
+    expect(m.sent).toHaveLength(2);
+    const en = m.sent.find((x) => x.tokens.includes('tok_mai_en'))!;
+    const vi = m.sent.find((x) => x.tokens.includes('tok_mai_vi'))!;
+    expect(en.notification).toEqual({
+      title: 'Private message from Nguyễn Hùng',
+      body: 'Tối nay về ăn cơm nhé',
+    });
+    expect(vi.notification).toEqual({
+      title: 'Tin nhắn riêng từ Nguyễn Hùng',
+      body: 'Tin nhắn mới từ Nguyễn Hùng',
+    });
+  });
+
+  test('thành viên mới vào nhà: mỗi máy nhận đúng ngôn ngữ của máy', async () => {
+    const m = new FakeMessaging();
+    await handleFamilyMemberJoined({
+      db,
+      messaging: m,
+      familyId: 'F1',
+      uid: 'u_hung',
+      member: { personId: 'm5', name: 'Nguyễn Hùng', inviteCode: 'ABC123' },
+      nowDate: DAYTIME_VN,
+    });
+    const en = m.sent.find((x) => x.tokens.includes('tok_mai_en'))!;
+    const vi = m.sent.find((x) => x.tokens.includes('tok_mai_vi'))!;
+    expect(en.notification).toEqual({
+      title: 'New member in your family',
+      body: 'Nguyễn Hùng just joined your family.',
+    });
+    expect(vi.notification).toEqual({
+      title: 'Thành viên mới vào gia đình',
+      body: 'Nguyễn Hùng vừa vào nhà.',
+    });
+  });
+});

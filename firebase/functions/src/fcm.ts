@@ -6,6 +6,7 @@ import {
 } from 'firebase-admin/firestore';
 import type { BatchResponse, MulticastMessage } from 'firebase-admin/messaging';
 import { toVnDateComponents } from './lunar';
+import { resolveLang, type Lang } from './messages';
 
 /** Địa chỉ bản web; bấm thông báo trên trình duyệt thì mở trang này. */
 export const WEB_APP_URL = 'https://gia-ky.web.app/';
@@ -25,6 +26,8 @@ export interface DeviceDoc {
   notifyMemberJoined?: unknown;
   notifyAnniversary?: unknown;
   notifyBillsAndVehicles?: unknown;
+  /** Ngôn ngữ của app trên máy (ví dụ `vi`, `en`); thiếu thì dùng tiếng Việt. */
+  language?: unknown;
   [key: string]: unknown;
 }
 
@@ -32,10 +35,21 @@ export interface MessagingLike {
   sendEachForMulticast(message: MulticastMessage): Promise<BatchResponse>;
 }
 
-export interface SendPushParams {
-  uids: string[];
+/** Tiêu đề và nội dung của một tin đẩy. */
+export interface PushText {
   title: string;
   body: string;
+}
+
+export interface SendPushParams {
+  uids: string[];
+  /**
+   * Câu chữ theo ngôn ngữ của từng máy. Có thì dùng cái này, không dùng
+   * `title`/`body`/`bodyForDevice`.
+   */
+  text?: (lang: Lang, device: DeviceDoc) => PushText;
+  title?: string;
+  body?: string;
   bodyForDevice?: (device: DeviceDoc) => string;
   channelId: string;
   data: Record<string, string>;
@@ -130,6 +144,25 @@ export function shouldSuppressByQuietHours(
   return mins >= start || mins <= end;
 }
 
+/** Ngôn ngữ của máy, đọc từ trường `language` máy ghi lên. */
+export function deviceLang(device: DeviceDoc): Lang {
+  return resolveLang(device.language);
+}
+
+/** Tiêu đề và nội dung tin đẩy cho một máy, theo ngôn ngữ của máy đó. */
+export function pushTextFor(
+  params: Pick<SendPushParams, 'text' | 'title' | 'body' | 'bodyForDevice'>,
+  device: DeviceDoc,
+): PushText {
+  if (params.text) return params.text(deviceLang(device), device);
+  return {
+    title: params.title ?? '',
+    body: params.bodyForDevice
+      ? params.bodyForDevice(device)
+      : (params.body ?? ''),
+  };
+}
+
 function isInvalidTokenError(code: unknown): boolean {
   return typeof code === 'string' && UNREGISTERED_ERROR_CODES.has(code);
 }
@@ -205,9 +238,10 @@ export async function sendPushToUids(
     uniqueUids.map((uid) => db.collection(`users/${uid}/devices`).get()),
   );
 
+  // Gom các máy nhận cùng câu chữ để gửi chung một lần.
   const groups = new Map<
     string,
-    Array<{ ref: DocumentReference; token: string }>
+    { text: PushText; targets: Array<{ ref: DocumentReference; token: string }> }
   >();
   let attemptedTokens = 0;
 
@@ -231,13 +265,12 @@ export async function sendPushToUids(
           if (params.deferIfQuiet === true) {
             const uid = doc.ref.parent.parent?.id ?? '';
             if (uid.length > 0) {
+              const later = pushTextFor(params, device);
               await db.collection(`users/${uid}/pendingPushes`).add({
                 deviceId: doc.id,
                 dueAt: Timestamp.fromDate(quietHoursEndAt(device, nowDate)),
-                title: params.title,
-                body: params.bodyForDevice
-                  ? params.bodyForDevice(device)
-                  : params.body,
+                title: later.title,
+                body: later.body,
                 channelId: params.channelId,
                 categoryKey: params.categoryKey ?? '',
                 data: stringifyData(params.data),
@@ -250,14 +283,13 @@ export async function sendPushToUids(
         }
       }
 
-      const body = params.bodyForDevice
-        ? params.bodyForDevice(device)
-        : params.body;
-      const existingGroup = groups.get(body);
+      const text = pushTextFor(params, device);
+      const groupKey = `${text.title}\u0000${text.body}`;
+      const existingGroup = groups.get(groupKey);
       if (existingGroup) {
-        existingGroup.push({ ref: doc.ref, token });
+        existingGroup.targets.push({ ref: doc.ref, token });
       } else {
-        groups.set(body, [{ ref: doc.ref, token }]);
+        groups.set(groupKey, { text, targets: [{ ref: doc.ref, token }] });
       }
       attemptedTokens += 1;
     }
@@ -278,14 +310,14 @@ export async function sendPushToUids(
   let failureCount = 0;
   const staleRefs: DocumentReference[] = [];
 
-  for (const [body, groupTargets] of groups.entries()) {
+  for (const { text, targets: groupTargets } of groups.values()) {
     for (let i = 0; i < groupTargets.length; i += MAX_MULTICAST_TOKENS) {
       const chunk = groupTargets.slice(i, i + MAX_MULTICAST_TOKENS);
       const batchResp = await messaging.sendEachForMulticast(
         buildMulticast({
           tokens: chunk.map((t) => t.token),
-          title: params.title,
-          body,
+          title: text.title,
+          body: text.body,
           data: payloadData,
           channelId: params.channelId,
           isEmergency,

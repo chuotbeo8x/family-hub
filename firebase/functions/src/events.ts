@@ -10,6 +10,7 @@ import {
   type MessagingLike,
   type SendPushResult,
 } from './fcm';
+import { t } from './messages';
 
 const REGION = 'asia-southeast1';
 const CHANNEL_MESSAGES = 'family_hub_messages';
@@ -399,19 +400,22 @@ export async function handleFamilyMessageCreated(params: {
 
   if (recipientUids.length === 0) return EMPTY_RESULT;
 
-  const senderName = cleanText(params.message.senderName) || 'Người thân';
-  const title =
-    channel === 'seniorMailbox'
-      ? `Thư Ông/Bà từ ${senderName}`
-      : `Tin nhắn gia đình từ ${senderName}`;
-  const body =
-    truncatePreview(params.message.content, 120) ||
-    'Có tin nhắn mới trong gia đình.';
+  const savedName = cleanText(params.message.senderName);
+  const preview = truncatePreview(params.message.content, 120);
 
   return sendPushToUids(params.db, params.messaging, {
     uids: recipientUids,
-    title,
-    body,
+    text: (lang) => {
+      const name = savedName || t('commonFamilyMember', {}, lang);
+      return {
+        title: t(
+          channel === 'seniorMailbox' ? 'pushSeniorMailTitle' : 'pushFamilyChatTitle',
+          { name },
+          lang,
+        ),
+        body: preview || t('pushFamilyChatEmpty', {}, lang),
+      };
+    },
     channelId: CHANNEL_MESSAGES,
     categoryKey: 'notifyMessages',
     isEmergency: false,
@@ -465,18 +469,24 @@ export async function handleDirectMessageCreated(params: {
   );
   if (recipientUids.length === 0) return EMPTY_RESULT;
 
-  const senderName = cleanText(params.message.senderName) || 'Người thân';
-  const hiddenBody = `Tin nhắn mới từ ${senderName}`;
-  const previewBody =
-    truncatePreview(params.message.content, 80) || hiddenBody;
+  const savedName = cleanText(params.message.senderName);
+  const preview = truncatePreview(params.message.content, 80);
   const targetId = directConversationKey(senderPersonId, recipientPersonIds[0]);
 
   return sendPushToUids(params.db, params.messaging, {
     uids: recipientUids,
-    title: `Tin nhắn riêng từ ${senderName}`,
-    body: hiddenBody,
-    bodyForDevice: (device) =>
-      device.showDmPreviewOnLockScreen === true ? previewBody : hiddenBody,
+    text: (lang, device) => {
+      const name = savedName || t('commonFamilyMember', {}, lang);
+      const hiddenBody = t('pushDmHidden', { name }, lang);
+      return {
+        title: t('pushDmTitle', { name }, lang),
+        // Nội dung tin chỉ hiện khi máy bật xem trước trên màn hình khoá.
+        body:
+          device.showDmPreviewOnLockScreen === true && preview
+            ? preview
+            : hiddenBody,
+      };
+    },
     channelId: CHANNEL_MESSAGES,
     categoryKey: 'notifyMessages',
     isEmergency: false,
@@ -524,15 +534,19 @@ export async function handleClanMessageCreated(params: {
 
   if (recipientUids.length === 0) return EMPTY_RESULT;
 
-  const senderName = cleanText(params.message.senderName) || 'Ban quản trị họ';
-  const body =
-    truncatePreview(params.message.content, 120) ||
-    'Có thông báo mới trên Bảng tin Dòng họ.';
+  const savedName = cleanText(params.message.senderName);
+  const preview = truncatePreview(params.message.content, 120);
 
   return sendPushToUids(params.db, params.messaging, {
     uids: recipientUids,
-    title: `Bảng tin Dòng họ từ ${senderName}`,
-    body,
+    text: (lang) => ({
+      title: t(
+        'pushClanBoardTitle',
+        { name: savedName || t('pushClanBoardSenderDefault', {}, lang) },
+        lang,
+      ),
+      body: preview || t('pushClanBoardEmpty', {}, lang),
+    }),
     channelId: CHANNEL_MESSAGES,
     categoryKey: 'notifyMessages',
     isEmergency: false,
@@ -573,17 +587,23 @@ export async function handleEventInvitationCreated(params: {
   const recipientUids = resolveUidsForPersonIds(members, inviteeIds, excluded);
   if (recipientUids.length === 0) return EMPTY_RESULT;
 
-  const hostName = cleanText(params.invitation.hostName) || 'Người thân';
-  const invTitle = cleanText(params.invitation.title) || 'Sự kiện';
+  const hostName = cleanText(params.invitation.hostName);
+  const invTitle = cleanText(params.invitation.title);
   const dateLabel = cleanText(params.invitation.dateLabel);
 
   return sendPushToUids(params.db, params.messaging, {
     uids: recipientUids,
-    title: `${hostName} mời dự ${invTitle}`,
-    body:
-      dateLabel.length > 0
-        ? dateLabel
-        : 'Mở ứng dụng để xem chi tiết và trả lời.',
+    text: (lang) => ({
+      title: t(
+        'pushInviteTitle',
+        {
+          host: hostName || t('commonFamilyMember', {}, lang),
+          event: invTitle || t('pushInviteEventDefault', {}, lang),
+        },
+        lang,
+      ),
+      body: dateLabel || t('pushInviteOpenApp', {}, lang),
+    }),
     channelId: CHANNEL_REMINDERS,
     categoryKey: 'notifyInvitations',
     isEmergency: false,
@@ -634,12 +654,14 @@ export async function handleScholarshipRoundWritten(params: {
   const deadline = cleanText(params.after.deadline);
   return sendPushToUids(params.db, params.messaging, {
     uids: recipientUids,
-    title: year
-      ? `Đã mở đợt khuyến học ${year}`
-      : 'Đã mở đợt khuyến học',
-    body: deadline
-      ? `Nộp thành tích của con cháu trước ngày ${deadline}.`
-      : 'Mở ứng dụng để nộp thành tích của con cháu.',
+    text: (lang) => ({
+      title: year
+        ? t('pushScholarshipTitleYear', { year }, lang)
+        : t('pushScholarshipTitle', {}, lang),
+      body: deadline
+        ? t('pushScholarshipBodyDeadline', { deadline }, lang)
+        : t('pushScholarshipBody', {}, lang),
+    }),
     channelId: CHANNEL_REMINDERS,
     categoryKey: 'notifyMessages',
     isEmergency: false,
@@ -745,20 +767,25 @@ export async function handleTaskWritten(params: {
 
   if (recipientUids.length === 0) return EMPTY_RESULT;
 
-  const taskTitle = cleanText(after.title) || 'Việc mới';
+  const savedTaskTitle = cleanText(after.title);
   const createdByName = cleanText(after.createdByName);
   const dueDate = cleanText(after.dueDate);
-  const title =
-    isCreate && createdByName.length > 0
-      ? `${createdByName} giao việc cho bạn`
-      : 'Bạn có việc mới được giao';
-  const body =
-    dueDate.length > 0 ? `${taskTitle} · Hạn ${dueDate}` : taskTitle;
 
   return sendPushToUids(params.db, params.messaging, {
     uids: recipientUids,
-    title,
-    body,
+    text: (lang) => {
+      const task = savedTaskTitle || t('pushTaskDefaultTitle', {}, lang);
+      return {
+        title:
+          isCreate && createdByName.length > 0
+            ? t('pushTaskAssignedBy', { name: createdByName }, lang)
+            : t('pushTaskAssigned', {}, lang),
+        body:
+          dueDate.length > 0
+            ? t('pushTaskDue', { task, due: dueDate }, lang)
+            : task,
+      };
+    },
     channelId: CHANNEL_REMINDERS,
     categoryKey: 'notifyTasks',
     isEmergency: false,
@@ -797,19 +824,23 @@ async function handleMemberJoined(params: {
 
   if (recipientUids.length === 0) return EMPTY_RESULT;
 
-  const memberName = cleanText(params.member.name) || 'Thành viên mới';
+  const savedName = cleanText(params.member.name);
   const isFamily = params.space === 'family';
-  const title = isFamily
-    ? 'Thành viên mới vào gia đình'
-    : 'Thành viên mới vào dòng họ';
-  const body = isFamily
-    ? `${memberName} vừa vào nhà.`
-    : `${memberName} vừa vào dòng họ.`;
 
   return sendPushToUids(params.db, params.messaging, {
     uids: recipientUids,
-    title,
-    body,
+    text: (lang) => {
+      const name = savedName || t('pushMemberDefaultName', {}, lang);
+      return isFamily
+        ? {
+            title: t('pushMemberJoinedFamilyTitle', {}, lang),
+            body: t('pushMemberJoinedFamilyBody', { name }, lang),
+          }
+        : {
+            title: t('pushMemberJoinedClanTitle', {}, lang),
+            body: t('pushMemberJoinedClanBody', { name }, lang),
+          };
+    },
     channelId: CHANNEL_REMINDERS,
     categoryKey: 'notifyMemberJoined',
     isEmergency: false,

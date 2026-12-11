@@ -12,6 +12,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import {
   sendPushToUids,
   type MessagingLike,
+  type PushText,
   type SendPushResult,
 } from './fcm';
 import {
@@ -28,7 +29,7 @@ import {
   treePersonFromDoc,
   type TreePerson,
 } from './anniversary_scope';
-import { DEFAULT_LANG, t } from './messages';
+import { t, type Lang, type MessageKey } from './messages';
 
 const REGION = 'asia-southeast1';
 const CHANNEL_REMINDERS = 'family_hub_reminders';
@@ -205,8 +206,8 @@ interface ReminderCandidate {
   space: 'family' | 'clan';
   spaceId: string;
   markerKey: string;
-  title: string;
-  body: string;
+  /** Câu chữ theo ngôn ngữ của từng máy nhận. */
+  text: (lang: Lang) => PushText;
   categoryKey: 'notifyAnniversary' | 'notifyBillsAndVehicles';
   data: Record<string, string>;
   /** Giỗ của người trên cây họ: chỉ nhắc tài khoản có người này trong phạm vi. */
@@ -417,34 +418,35 @@ export async function runDailyRemindersForDate(
 
     const occSolar = addDaysToSolar(refSolar, daysUntil);
     const solarStr = formatSolarDdMmYyyy(occSolar);
-    const lang = DEFAULT_LANG;
-    const personName =
-      cleanText(data.name) ||
-      cleanText(data.fullName) ||
-      t('commonFamilyMember', {}, lang);
+    const name = cleanText(data.name) || cleanText(data.fullName);
     const relation = cleanText(data.relation);
-    const who = relation ? `${relation} ${personName}` : personName;
     const lunarDate = `${String(lunarDay).padStart(2, '0')}/${String(lunarMonth).padStart(2, '0')}`;
-    const lunarLabel =
-      cleanText(data.deathAnniversaryLunar) ||
-      t(isLeap ? 'reminderLunarDateLeap' : 'reminderLunarDate', { date: lunarDate }, lang);
+    const savedLunarLabel = cleanText(data.deathAnniversaryLunar);
 
-    const title =
-      daysUntil === 0
-        ? t('reminderAnnivTodayTitle', { who }, lang)
-        : t('reminderAnnivSoonTitle', { days: daysUntil, who }, lang);
-    const body = t(
-      'reminderAnnivBody',
-      { lunar: lunarLabel, solar: solarStr },
-      lang,
-    );
+    const text = (lang: Lang): PushText => {
+      const personName = name || t('commonFamilyMember', {}, lang);
+      const who = relation ? `${relation} ${personName}` : personName;
+      const lunarLabel =
+        savedLunarLabel ||
+        t(isLeap ? 'reminderLunarDateLeap' : 'reminderLunarDate', { date: lunarDate }, lang);
+      return {
+        title:
+          daysUntil === 0
+            ? t('reminderAnnivTodayTitle', { who }, lang)
+            : t('reminderAnnivSoonTitle', { days: daysUntil, who }, lang),
+        body: t(
+          'reminderAnnivBody',
+          { lunar: lunarLabel, solar: solarStr },
+          lang,
+        ),
+      };
+    };
 
     candidates.push({
       space: 'clan',
       spaceId: cid,
       markerKey: `${refVn.isoDate}_anniv_person_${personId}_d${daysUntil}`,
-      title,
-      body,
+      text,
       categoryKey: 'notifyAnniversary',
       clanPersonId: personId,
       data: {
@@ -516,32 +518,35 @@ export async function runDailyRemindersForDate(
 
     const occSolar = addDaysToSolar(refSolar, daysUntil);
     const solarStr = formatSolarDdMmYyyy(occSolar);
-    const lang = DEFAULT_LANG;
-    const eventTitle =
-      cleanText(data.title) || t('reminderEventDefaultTitle', {}, lang);
-    const lunarLabel =
-      cleanText(data.lunarLabel) ||
-      t(
-        lunarLeap ? 'reminderLunarDateLeap' : 'reminderLunarDate',
-        { date: `${lunarDay}/${lunarMonth}` },
-        lang,
-      );
+    const savedTitle = cleanText(data.title);
+    const savedLunarLabel = cleanText(data.lunarLabel);
     const place = cleanText(data.place);
 
-    const title =
-      daysUntil === 0
-        ? t('reminderEventTodayTitle', { title: eventTitle }, lang)
-        : t('reminderEventSoonTitle', { days: daysUntil, title: eventTitle }, lang);
-    const body = [lunarLabel, t('reminderSolarDate', { date: solarStr }, lang), place]
-      .filter((s) => s.length > 0)
-      .join(' · ');
+    const text = (lang: Lang): PushText => {
+      const eventTitle = savedTitle || t('reminderEventDefaultTitle', {}, lang);
+      const lunarLabel =
+        savedLunarLabel ||
+        t(
+          lunarLeap ? 'reminderLunarDateLeap' : 'reminderLunarDate',
+          { date: `${lunarDay}/${lunarMonth}` },
+          lang,
+        );
+      return {
+        title:
+          daysUntil === 0
+            ? t('reminderEventTodayTitle', { title: eventTitle }, lang)
+            : t('reminderEventSoonTitle', { days: daysUntil, title: eventTitle }, lang),
+        body: [lunarLabel, t('reminderSolarDate', { date: solarStr }, lang), place]
+          .filter((s) => s.length > 0)
+          .join(' · '),
+      };
+    };
 
     candidates.push({
       space,
       spaceId,
       markerKey: `${refVn.isoDate}_anniv_event_${eventId}_d${daysUntil}`,
-      title,
-      body,
+      text,
       categoryKey: 'notifyAnniversary',
       data: {
         type: 'anniversary',
@@ -572,29 +577,27 @@ export async function runDailyRemindersForDate(
 
     const kind = cleanText(data.kind).toLowerCase() || 'car';
     const isCar = kind === 'car' || kind === 'ecar';
-    const lang = DEFAULT_LANG;
-    const vehicleName =
-      cleanText(data.name) || t('reminderVehicleDefaultName', {}, lang);
+    const savedName = cleanText(data.name);
     const plate = cleanText(data.plate);
 
-    const fields: Array<{ kindKey: string; label: string; raw: unknown }> = [];
+    const fields: Array<{ kindKey: string; labelKey: MessageKey; raw: unknown }> = [];
     if (isCar) {
       fields.push(
         {
           kindKey: 'inspection',
-          label: t('reminderVehicleInspection', {}, lang),
+          labelKey: 'reminderVehicleInspection',
           raw: data.inspectionDue,
         },
         {
           kindKey: 'roadFee',
-          label: t('reminderVehicleRoadFee', {}, lang),
+          labelKey: 'reminderVehicleRoadFee',
           raw: data.roadFeeDue,
         },
       );
     }
     fields.push({
       kindKey: 'insurance',
-      label: t('reminderVehicleInsurance', {}, lang),
+      labelKey: 'reminderVehicleInsurance',
       raw: data.insuranceDue,
     });
 
@@ -605,21 +608,25 @@ export async function runDailyRemindersForDate(
       if (!VEHICLE_REMIND_DAYS.has(daysLeft)) continue;
 
       const dueStr = formatSolarDdMmYyyy(due);
-      const title = t(
-        'reminderVehicleTitle',
-        { label: f.label, name: vehicleName },
-        lang,
-      );
-      const body =
-        t('reminderVehicleBody', { days: daysLeft, due: dueStr }, lang) +
-        (plate ? t('reminderVehiclePlate', { plate }, lang) : '');
+      const text = (lang: Lang): PushText => ({
+        title: t(
+          'reminderVehicleTitle',
+          {
+            label: t(f.labelKey, {}, lang),
+            name: savedName || t('reminderVehicleDefaultName', {}, lang),
+          },
+          lang,
+        ),
+        body:
+          t('reminderVehicleBody', { days: daysLeft, due: dueStr }, lang) +
+          (plate ? t('reminderVehiclePlate', { plate }, lang) : ''),
+      });
 
       candidates.push({
         space: 'family',
         spaceId: fid,
         markerKey: `${refVn.isoDate}_vehicle_${vehicleId}_${f.kindKey}_d${daysLeft}`,
-        title,
-        body,
+        text,
         categoryKey: 'notifyBillsAndVehicles',
         data: {
           type: 'vehicle',
@@ -664,8 +671,7 @@ export async function runDailyRemindersForDate(
     try {
       pushRes = await sendPushToUids(db, messaging, {
         uids,
-        title: c.title,
-        body: c.body,
+        text: c.text,
         channelId: CHANNEL_REMINDERS,
         categoryKey: c.categoryKey,
         isEmergency: false,

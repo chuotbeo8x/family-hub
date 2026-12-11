@@ -165,13 +165,11 @@ export async function handleSosAlertCreated(params: {
   });
   if (!claimed) return EMPTY_RESULT;
 
-  const { title, body } = buildSosNotificationContent(params.alert);
   let result: SendPushResult;
   try {
     result = await sendPushToUids(params.db, params.messaging, {
       uids: recipientUids,
-      title,
-      body,
+      text: (lang) => buildSosNotificationContent(params.alert, lang),
       channelId: 'family_hub_emergency',
       isEmergency: true,
       nowDate: now,
