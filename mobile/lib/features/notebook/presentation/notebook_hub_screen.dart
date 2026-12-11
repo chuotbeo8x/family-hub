@@ -22,6 +22,7 @@ import '../../vehicles/presentation/vehicle_screens.dart';
 import '../../appliances/presentation/appliance_screens.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../../core/services/native_actions_service.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/utils/hub_clock.dart';
 
@@ -1429,7 +1430,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
     final showPanel = HubLedgerLayout.showsPanel(availableWidth);
     final danger = HubColors.danger(context).fg;
     final emerald = AppTheme.onTintEmerald(context);
-    String money(int v) => state.maskMoney('${formatVndDigits(v)} đ');
+    String money(int v) => state.maskMoney(formatVnd(v));
     final q = normalizeVietnamese(_loanQuery);
     bool matches(LoanRecord l) =>
         q.isEmpty || normalizeVietnamese('${l.title} ${l.lender} ${l.note}').contains(q);
@@ -1457,24 +1458,24 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
             : null,
         subtitle: [
           loan.lender,
-          if (!loan.isSettled) 'còn ${money(loan.remainingAmount)}',
-          if (!loan.isSettled) '${loan.isLend ? 'thu' : 'trả'} được $pct%',
-          if (!loan.isSettled && loan.dueDay > 0) 'ngày ${loan.dueDay}',
+          if (!loan.isSettled) context.l10n.notebookLoanRemaining(money(loan.remainingAmount)),
+          if (!loan.isSettled) (loan.isLend ? context.l10n.notebookLoanCollectedPct(pct) : context.l10n.notebookLoanRepaidPct(pct)),
+          if (!loan.isSettled && loan.dueDay > 0) context.l10n.notebookLoanDueDayShort(loan.dueDay),
         ].join(' · '),
         trailing: loan.isSettled || loan.monthlyPayment <= 0 || !state.canEditFinance(loan.spaceOwner)
             ? const Icon(Icons.chevron_right_rounded)
             : HubRowAction(
-                label: loan.paidThisMonth ? 'Đã xong kỳ' : (loan.isLend ? 'Đã nhận' : 'Đóng kỳ'),
+                label: loan.paidThisMonth ? context.l10n.notebookLoanPeriodDone : (loan.isLend ? context.l10n.notebookLoanReceived : context.l10n.notebookLoanPayPeriod),
                 outlined: loan.paidThisMonth,
                 onPressed: () {
                   state.toggleLoanPaid(loan.id);
                   showHubSnackBar(
                     context,
                     loan.paidThisMonth
-                        ? 'Đã bỏ kỳ này.'
+                        ? context.l10n.notebookLoanPeriodUndone
                         : (loan.isLend
-                            ? 'Đã ghi khoản thu vào Thu chi.'
-                            : 'Đã trừ dư nợ và ghi khoản chi vào Thu chi.'),
+                            ? context.l10n.notebookLoanIncomeLogged
+                            : context.l10n.notebookLoanPaidLogged),
                   );
                 },
               ),
@@ -1497,29 +1498,29 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
         (!showDone || done.isEmpty);
 
     List<Widget> overview() => [
-          Text('Tổng quan vay nợ', style: HubText.title(context)),
+          Text(context.l10n.notebookLoanOverview, style: HubText.title(context)),
           const SizedBox(height: HubSpacing.sm),
           SoftSurfaceCard(
             padding: const EdgeInsets.all(HubSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                HubLedgerStat(label: 'Mình còn nợ', value: money(totals.owe), color: danger),
+                HubLedgerStat(label: context.l10n.notebookLoanIOwe, value: money(totals.owe), color: danger),
                 const SizedBox(height: HubSpacing.sm),
-                HubLedgerStat(label: 'Người khác nợ mình', value: money(totals.owed), color: emerald),
+                HubLedgerStat(label: context.l10n.notebookLoanOwedToMe, value: money(totals.owed), color: emerald),
                 const SizedBox(height: HubSpacing.sm),
                 HubLedgerStat(
-                  label: 'Đang theo dõi',
-                  value: '${loans.where((l) => !l.isSettled).length} khoản, đã xong ${loans.where((l) => l.isSettled).length}',
+                  label: context.l10n.notebookLoanTracking,
+                  value: context.l10n.notebookLoanTrackingCount(loans.where((l) => !l.isSettled).length, loans.where((l) => l.isSettled).length),
                 ),
               ],
             ),
           ),
           const SizedBox(height: HubSpacing.md),
-          const SectionHeader(title: 'Kỳ đóng hằng tháng'),
+          SectionHeader(title: context.l10n.notebookLoanMonthlyDue),
           const SizedBox(height: HubSpacing.xs),
           if (dueLoans.isEmpty)
-            Text('Không có kỳ nào phải đóng.', style: HubText.caption(context))
+            Text(context.l10n.notebookLoanNoDue, style: HubText.caption(context))
           else
             HubListGroup(children: [
               for (final l in dueLoans)
@@ -1528,9 +1529,9 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                   iconColor: l.paidThisMonth ? AppTheme.primaryEmerald : AppTheme.accentIndigo,
                   title: l.title,
                   subtitle: [
-                    if (l.dueDay > 0) 'Ngày ${l.dueDay}',
+                    if (l.dueDay > 0) context.l10n.settingsDayOfMonth(l.dueDay),
                     money(l.monthlyPayment),
-                    if (l.paidThisMonth) 'tháng này đã xong',
+                    if (l.paidThisMonth) context.l10n.notebookLoanDoneThisMonth,
                   ].join(' · '),
                   onTap: () => open(l),
                 ),
@@ -1548,8 +1549,8 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
           spacing: HubSpacing.lg,
           runSpacing: HubSpacing.xs,
           children: [
-            HubLedgerStat(label: 'Mình còn nợ', value: money(totals.owe), color: danger),
-            HubLedgerStat(label: 'Người khác nợ mình', value: money(totals.owed), color: emerald),
+            HubLedgerStat(label: context.l10n.notebookLoanIOwe, value: money(totals.owe), color: danger),
+            HubLedgerStat(label: context.l10n.notebookLoanOwedToMe, value: money(totals.owed), color: emerald),
           ],
         ),
         if (canAdd)
@@ -1559,7 +1560,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
               foregroundColor: Colors.white,
             ),
             icon: const Icon(Icons.add_rounded, size: 18),
-            label: hubButtonLabel('Thêm khoản vay'),
+            label: hubButtonLabel(context.l10n.notebookLoanAdd),
             onPressed: () => _showLoanEditorDialog(context, state),
           ),
       ],
@@ -1568,19 +1569,19 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
     final segmented = HubSegmentedBar<String>(
       value: _loanFilter,
       onChanged: (v) => setState(() => _loanFilter = v),
-      items: const [
-        (value: 'ALL', label: 'Tất cả', icon: null),
-        (value: 'BORROW', label: 'Đi vay', icon: null),
-        (value: 'LEND', label: 'Cho vay', icon: null),
-        (value: 'DONE', label: 'Đã xong', icon: null),
+      items: [
+        (value: 'ALL', label: context.l10n.commonAll, icon: null),
+        (value: 'BORROW', label: context.l10n.notebookLoanBorrow, icon: null),
+        (value: 'LEND', label: context.l10n.notebookLoanLend, icon: null),
+        (value: 'DONE', label: context.l10n.adminDone, icon: null),
       ],
     );
     final search = TextField(
       onChanged: (v) => setState(() => _loanQuery = v.trim()),
-      decoration: const InputDecoration(
+      decoration: InputDecoration(
         isDense: true,
         prefixIcon: Icon(Icons.search_rounded, size: 19),
-        hintText: 'Tìm khoản vay',
+        hintText: context.l10n.notebookLoanSearch,
       ),
     );
 
@@ -1615,14 +1616,14 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                 const SizedBox(height: HubSpacing.md),
                 Text(
                   loans.isEmpty
-                      ? 'Chưa có khoản vay, trả góp hay cho mượn nào.'
-                      : 'Không có khoản vay phù hợp.',
+                      ? context.l10n.notebookLoanEmpty
+                      : context.l10n.notebookLoanNoMatch,
                   style: TextStyle(color: AppTheme.muted(context)),
                 ),
               ],
-              if (showOwe && owe.isNotEmpty) ...section('Mình đi vay', owe),
-              if (showOwed && owed.isNotEmpty) ...section('Mình cho vay', owed),
-              if (showDone && done.isNotEmpty) ...section('Đã xong', done),
+              if (showOwe && owe.isNotEmpty) ...section(context.l10n.notebookLoanIBorrowed, owe),
+              if (showOwed && owed.isNotEmpty) ...section(context.l10n.notebookLoanILent, owed),
+              if (showDone && done.isNotEmpty) ...section(context.l10n.adminDone, done),
               if (!showPanel) ...[
                 const SizedBox(height: HubSpacing.lg),
                 ...overview(),
@@ -1646,7 +1647,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       HubLedgerPanelHeader(
-                        title: 'Chi tiết khoản vay',
+                        title: context.l10n.notebookLoanDetail,
                         onClose: closeDetail,
                       ),
                       Expanded(
@@ -1678,42 +1679,42 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
   ) {
     final orig = loan.originalAmount > 0 ? loan.originalAmount : loan.remainingAmount;
     final paid = orig - loan.remainingAmount;
-    String money(int v) => state.maskMoney('${formatVndDigits(v)} đ');
+    String money(int v) => state.maskMoney(formatVnd(v));
     final canEdit = state.canEditFinance(loan.spaceOwner);
     showHubDetailSheet(
       context,
       icon: loan.isLend ? Icons.call_received_rounded : Icons.account_balance_outlined,
       accent: AppTheme.accentIndigo,
       title: loan.title,
-      subtitle: loan.isLend ? '${loan.lender} nợ mình' : 'Mình nợ ${loan.lender}',
+      subtitle: loan.isLend ? context.l10n.notebookLoanOwesMe(loan.lender) : context.l10n.notebookLoanIOweName(loan.lender),
       tags: [
-        if (loan.isSettled) loan.isLend ? 'Đã thu xong' : 'Đã trả xong',
-        if (!loan.isSettled && loan.paidThisMonth) loan.isLend ? 'Đã nhận kỳ tháng này' : 'Đã đóng kỳ tháng này',
+        if (loan.isSettled) loan.isLend ? context.l10n.notebookLoanFullyCollected : context.l10n.notebookLoanFullyRepaid,
+        if (!loan.isSettled && loan.paidThisMonth) loan.isLend ? context.l10n.notebookLoanReceivedThisMonth : context.l10n.notebookLoanPaidThisMonth,
       ],
       lines: [
-        HubDetailLine(Icons.account_balance_wallet_outlined, 'Còn lại', money(loan.remainingAmount)),
-        HubDetailLine(Icons.done_all_rounded, loan.isLend ? 'Đã thu' : 'Đã trả',
+        HubDetailLine(Icons.account_balance_wallet_outlined, context.l10n.financeRemaining, money(loan.remainingAmount)),
+        HubDetailLine(Icons.done_all_rounded, loan.isLend ? context.l10n.clanFundCollected : context.l10n.notifActionPaid,
             '${money(paid)} / ${money(orig)}'),
         if (loan.monthlyPayment > 0)
-          HubDetailLine(Icons.event_repeat_rounded, 'Mỗi tháng',
-              '${money(loan.monthlyPayment)} · còn khoảng ${loan.monthsLeft} kỳ'),
-        if (loan.dueDay > 0) HubDetailLine(Icons.event_rounded, 'Ngày đóng', 'Ngày ${loan.dueDay} hằng tháng'),
+          HubDetailLine(Icons.event_repeat_rounded, context.l10n.notebookLoanMonthly,
+              context.l10n.notebookLoanMonthlyLeft(money(loan.monthlyPayment), loan.monthsLeft)),
+        if (loan.dueDay > 0) HubDetailLine(Icons.event_rounded, context.l10n.notebookLoanDueDay, context.l10n.financeBillDueDay(loan.dueDay)),
         if (loan.interestRate > 0)
-          HubDetailLine(Icons.percent_rounded, 'Lãi suất',
-              '${loan.interestRate}%/năm · tháng này khoảng ${money(loan.monthInterest)} tiền lãi'),
+          HubDetailLine(Icons.percent_rounded, context.l10n.notebookLoanInterest,
+              context.l10n.notebookLoanInterestLine('${loan.interestRate}', money(loan.monthInterest))),
       ],
       note: loan.note,
       primaryLabel: canEdit && !loan.isSettled
           ? (loan.paidThisMonth
-              ? 'Bỏ kỳ tháng này'
-              : (loan.isLend ? 'Đã nhận tiền kỳ này' : 'Đóng kỳ tháng này'))
+              ? context.l10n.notebookLoanUndoThisMonth
+              : (loan.isLend ? context.l10n.notebookLoanMarkReceived : context.l10n.notebookLoanPayThisMonth))
           : null,
       primaryIcon: Icons.payments_rounded,
       onPrimary: canEdit && !loan.isSettled ? () => state.toggleLoanPaid(loan.id) : null,
       onEdit: canEdit ? () => _showLoanEditorDialog(context, state, existing: loan) : null,
       onDelete: canEdit
           ? () => deleteWithUndo(context,
-              state: state, message: 'Đã xoá khoản vay.', delete: () => state.removeLoan(loan.id))
+              state: state, message: context.l10n.notebookLoanDeleted, delete: () => state.removeLoan(loan.id))
           : null,
     );
   }
@@ -1744,21 +1745,21 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Thêm khoản vay' : 'Sửa khoản vay',
-      saveLabel: 'Lưu',
+      title: existing == null ? context.l10n.notebookLoanAdd : context.l10n.notebookLoanEdit,
+      saveLabel: context.l10n.commonSave,
       accentColor: AppTheme.accentIndigo,
-      deleteLabel: 'Xoá khoản vay này',
+      deleteLabel: context.l10n.notebookLoanDeleteThis,
       onDelete: existing == null ? null : () => state.removeLoan(existing.id),
       onSave: (pageCtx, setFormState) {
         final orig = money(origCtrl);
         var rem = money(remCtrl);
         if (rem <= 0) rem = orig;
         if (titleCtrl.text.trim().isEmpty || rem <= 0) {
-          showHubSnackBar(pageCtx, 'Nhập tên khoản và số tiền.');
+          showHubSnackBar(pageCtx, pageCtx.l10n.notebookLoanEnterTitleAmount);
           return false;
         }
         if (lenderCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, direction == 'lend' ? 'Nhập ai mượn.' : 'Nhập vay của ai.');
+          showHubSnackBar(pageCtx, direction == 'lend' ? pageCtx.l10n.notebookLoanEnterBorrower : pageCtx.l10n.notebookLoanEnterLender);
           return false;
         }
         final rate = double.tryParse(rateCtrl.text.replaceAll(',', '.')) ?? 0;
@@ -1794,14 +1795,14 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Khoản vay',
+          title: pageCtx.l10n.notebookLoan,
           children: [
             HubChoiceChips<String>(
               label: '',
               value: direction,
-              options: const [
-                HubSelectOption(value: 'borrow', label: 'Mình đi vay'),
-                HubSelectOption(value: 'lend', label: 'Mình cho vay'),
+              options: [
+                HubSelectOption(value: 'borrow', label: pageCtx.l10n.notebookLoanIBorrowed),
+                HubSelectOption(value: 'lend', label: pageCtx.l10n.notebookLoanILent),
               ],
               onChanged: (v) => setFormState(() => direction = v),
             ),
@@ -1809,21 +1810,21 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
             TextField(
               controller: titleCtrl,
               decoration: InputDecoration(
-                labelText: direction == 'lend' ? 'Cho vay việc gì' : 'Tên khoản vay',
+                labelText: direction == 'lend' ? pageCtx.l10n.notebookLoanLendFor : pageCtx.l10n.notebookLoanName,
               ),
             ),
             const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: lenderCtrl,
               decoration: InputDecoration(
-                labelText: direction == 'lend' ? 'Ai mượn' : 'Vay của ai (ngân hàng, người thân)',
+                labelText: direction == 'lend' ? pageCtx.l10n.notebookLoanBorrower : pageCtx.l10n.notebookLoanLenderField,
               ),
             ),
           ],
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Tiền và kỳ trả',
+          title: pageCtx.l10n.notebookLoanMoneySection,
           children: [
             Row(
               children: [
@@ -1831,7 +1832,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                   child: TextField(
                     controller: origCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Số tiền vay', suffixText: 'đ'),
+                    decoration: InputDecoration(labelText: pageCtx.l10n.notebookLoanAmount, suffixText: vndSign),
                   ),
                 ),
                 const SizedBox(width: HubSpacing.sm),
@@ -1839,7 +1840,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                   child: TextField(
                     controller: remCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Còn lại', suffixText: 'đ'),
+                    decoration: InputDecoration(labelText: pageCtx.l10n.financeRemaining, suffixText: vndSign),
                   ),
                 ),
               ],
@@ -1851,7 +1852,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                   child: TextField(
                     controller: payCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Mỗi tháng (nếu có)', suffixText: 'đ'),
+                    decoration: InputDecoration(labelText: pageCtx.l10n.notebookLoanMonthlyOptional, suffixText: vndSign),
                   ),
                 ),
                 const SizedBox(width: HubSpacing.sm),
@@ -1859,21 +1860,21 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                   child: TextField(
                     controller: rateCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'Lãi (nếu có)', suffixText: '%/năm'),
+                    decoration: InputDecoration(labelText: pageCtx.l10n.notebookLoanInterestOptional, suffixText: pageCtx.l10n.notebookLoanPerYear),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: HubSpacing.sm),
             HubSelectField<int>(
-              label: 'Ngày đóng hằng tháng',
-              placeholder: 'Không có lịch cố định',
+              label: pageCtx.l10n.financeBillDueDayLabel,
+              placeholder: pageCtx.l10n.notebookLoanNoFixedDay,
               value: dueDay,
               allowClear: true,
-              clearLabel: 'Không có lịch cố định',
+              clearLabel: pageCtx.l10n.notebookLoanNoFixedDay,
               searchable: false,
               options: [
-                for (var d = 1; d <= 31; d++) HubSelectOption(value: d, label: 'Ngày $d'),
+                for (var d = 1; d <= 31; d++) HubSelectOption(value: d, label: pageCtx.l10n.settingsDayOfMonth(d)),
               ],
               onChanged: (v) => setFormState(() => dueDay = v),
             ),
@@ -1882,7 +1883,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
               controller: noteCtrl,
               minLines: 2,
               maxLines: 5,
-              decoration: const InputDecoration(labelText: 'Ghi chú (nếu cần)'),
+              decoration: InputDecoration(labelText: pageCtx.l10n.commonNoteOptional),
             ),
           ],
         ),
@@ -1897,28 +1898,28 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
   ) {
     final orig = loan.originalAmount > 0 ? loan.originalAmount : loan.remainingAmount;
     final paid = orig - loan.remainingAmount;
-    String money(int v) => state.maskMoney('${formatVndDigits(v)} đ');
+    String money(int v) => state.maskMoney(formatVnd(v));
     final canEdit = state.canEditFinance(loan.spaceOwner);
     final lines = <HubDetailLine>[
-      HubDetailLine(Icons.account_balance_wallet_outlined, 'Còn lại', money(loan.remainingAmount)),
+      HubDetailLine(Icons.account_balance_wallet_outlined, context.l10n.financeRemaining, money(loan.remainingAmount)),
       HubDetailLine(
         Icons.done_all_rounded,
-        loan.isLend ? 'Đã thu' : 'Đã trả',
+        loan.isLend ? context.l10n.clanFundCollected : context.l10n.notifActionPaid,
         '${money(paid)} / ${money(orig)}',
       ),
       if (loan.monthlyPayment > 0)
         HubDetailLine(
           Icons.event_repeat_rounded,
-          'Mỗi tháng',
-          '${money(loan.monthlyPayment)} · còn khoảng ${loan.monthsLeft} kỳ',
+          context.l10n.notebookLoanMonthly,
+          context.l10n.notebookLoanMonthlyLeft(money(loan.monthlyPayment), loan.monthsLeft),
         ),
       if (loan.dueDay > 0)
-        HubDetailLine(Icons.event_rounded, 'Ngày đóng', 'Ngày ${loan.dueDay} hằng tháng'),
+        HubDetailLine(Icons.event_rounded, context.l10n.notebookLoanDueDay, context.l10n.financeBillDueDay(loan.dueDay)),
       if (loan.interestRate > 0)
         HubDetailLine(
           Icons.percent_rounded,
-          'Lãi suất',
-          '${loan.interestRate}%/năm · tháng này khoảng ${money(loan.monthInterest)} tiền lãi',
+          context.l10n.notebookLoanInterest,
+          context.l10n.notebookLoanInterestLine('${loan.interestRate}', money(loan.monthInterest)),
         ),
     ];
 
@@ -1951,7 +1952,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                         Text(loan.title, style: HubText.heading(context)),
                         HubGap.xxs,
                         Text(
-                          loan.isLend ? '${loan.lender} nợ mình' : 'Mình nợ ${loan.lender}',
+                          loan.isLend ? context.l10n.notebookLoanOwesMe(loan.lender) : context.l10n.notebookLoanIOweName(loan.lender),
                           style: HubText.bodySmall(context).copyWith(color: AppTheme.muted(context)),
                         ),
                       ],
@@ -1967,12 +1968,12 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                   children: [
                     if (loan.isSettled)
                       StatusPill.role(
-                        label: loan.isLend ? 'Đã thu xong' : 'Đã trả xong',
+                        label: loan.isLend ? context.l10n.notebookLoanFullyCollected : context.l10n.notebookLoanFullyRepaid,
                         role: HubColors.success(context),
                       ),
                     if (!loan.isSettled && loan.paidThisMonth)
                       StatusPill.role(
-                        label: loan.isLend ? 'Đã nhận kỳ tháng này' : 'Đã đóng kỳ tháng này',
+                        label: loan.isLend ? context.l10n.notebookLoanReceivedThisMonth : context.l10n.notebookLoanPaidThisMonth,
                         role: HubColors.accent(context, AppTheme.accentIndigo),
                       ),
                   ],
@@ -2026,8 +2027,8 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
         if (canEdit && !loan.isSettled) ...[
           HubButton(
             label: loan.paidThisMonth
-                ? 'Bỏ kỳ tháng này'
-                : (loan.isLend ? 'Đã nhận tiền kỳ này' : 'Đóng kỳ tháng này'),
+                ? context.l10n.notebookLoanUndoThisMonth
+                : (loan.isLend ? context.l10n.notebookLoanMarkReceived : context.l10n.notebookLoanPayThisMonth),
             icon: Icons.payments_rounded,
             expand: true,
             size: HubButtonSize.lg,
@@ -2037,10 +2038,10 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
               showHubSnackBar(
                 context,
                 wasPaid
-                    ? 'Đã bỏ kỳ này.'
+                    ? context.l10n.notebookLoanPeriodUndone
                     : (loan.isLend
-                        ? 'Đã ghi khoản thu vào Thu chi.'
-                        : 'Đã trừ dư nợ và ghi khoản chi vào Thu chi.'),
+                        ? context.l10n.notebookLoanIncomeLogged
+                        : context.l10n.notebookLoanPaidLogged),
               );
             },
           ),
@@ -2052,7 +2053,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
               Expanded(
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: hubButtonLabel('Sửa'),
+                  label: hubButtonLabel(context.l10n.commonEdit),
                   onPressed: () => _showLoanEditorDialog(context, state, existing: loan),
                 ),
               ),
@@ -2061,11 +2062,11 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                 child: OutlinedButton.icon(
                   style: hubDangerOutlinedStyle(context),
                   icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: hubButtonLabel('Xoá'),
+                  label: hubButtonLabel(context.l10n.commonDelete),
                   onPressed: () => deleteWithUndo(
                     context,
                     state: state,
-                    message: 'Đã xoá khoản vay.',
+                    message: context.l10n.notebookLoanDeleted,
                     delete: () => state.removeLoan(loan.id),
                   ),
                 ),
@@ -2088,7 +2089,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
         final owed = loans.where((l) => l.isLend && !l.isSettled).toList();
         final done = loans.where((l) => l.isSettled).toList();
         final canAdd = state.canEditFinance(state.activeSpace);
-        String money(int v) => state.maskMoney('${formatVndDigits(v)} đ');
+        String money(int v) => state.maskMoney(formatVnd(v));
 
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -2109,24 +2110,24 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                 title: loan.title,
                 subtitle: [
                   loan.lender,
-                  if (!loan.isSettled) 'còn ${money(loan.remainingAmount)}',
-                  if (!loan.isSettled) '${loan.isLend ? 'thu' : 'trả'} được $pct%',
-                  if (!loan.isSettled && loan.dueDay > 0) 'ngày ${loan.dueDay}',
+                  if (!loan.isSettled) context.l10n.notebookLoanRemaining(money(loan.remainingAmount)),
+                  if (!loan.isSettled) (loan.isLend ? context.l10n.notebookLoanCollectedPct(pct) : context.l10n.notebookLoanRepaidPct(pct)),
+                  if (!loan.isSettled && loan.dueDay > 0) context.l10n.notebookLoanDueDayShort(loan.dueDay),
                 ].join(' · '),
                 trailing: loan.isSettled || loan.monthlyPayment <= 0 || !state.canEditFinance(loan.spaceOwner)
                     ? const Icon(Icons.chevron_right_rounded)
                     : HubRowAction(
-                        label: loan.paidThisMonth ? 'Đã xong kỳ' : (loan.isLend ? 'Đã nhận' : 'Đóng kỳ'),
+                        label: loan.paidThisMonth ? context.l10n.notebookLoanPeriodDone : (loan.isLend ? context.l10n.notebookLoanReceived : context.l10n.notebookLoanPayPeriod),
                         outlined: loan.paidThisMonth,
                         onPressed: () {
                           state.toggleLoanPaid(loan.id);
                           showHubSnackBar(
                             context,
                             loan.paidThisMonth
-                                ? 'Đã bỏ kỳ này.'
+                                ? context.l10n.notebookLoanPeriodUndone
                                 : (loan.isLend
-                                    ? 'Đã ghi khoản thu vào Thu chi.'
-                                    : 'Đã trừ dư nợ và ghi khoản chi vào Thu chi.'),
+                                    ? context.l10n.notebookLoanIncomeLogged
+                                    : context.l10n.notebookLoanPaidLogged),
                           );
                         },
                       ),
@@ -2139,7 +2140,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
               floatingActionButton: canAdd
                   ? FloatingActionButton.extended(
                       icon: const Icon(Icons.add_rounded),
-                      label: const Text('Thêm khoản vay'),
+                      label: Text(context.l10n.notebookLoanAdd),
                       onPressed: () => _showLoanEditorDialog(context, state),
                     )
                   : null,
@@ -2160,7 +2161,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Mình còn nợ',
+                                Text(context.l10n.notebookLoanIOwe,
                                     style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(listCtx))),
                                 FittedBox(
                                   fit: BoxFit.scaleDown,
@@ -2178,7 +2179,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Người khác nợ mình',
+                                Text(context.l10n.notebookLoanOwedToMe,
                                     style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(listCtx))),
                                 FittedBox(
                                   fit: BoxFit.scaleDown,
@@ -2196,24 +2197,24 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                     ),
                     if (loans.isEmpty) ...[
                       const SizedBox(height: HubSpacing.md),
-                      Text('Chưa có khoản vay, trả góp hay cho mượn nào.',
+                      Text(context.l10n.notebookLoanEmpty,
                           style: TextStyle(color: AppTheme.muted(listCtx))),
                     ],
                     if (owe.isNotEmpty) ...[
                       const SizedBox(height: HubSpacing.md),
-                      SectionHeader(title: 'Mình đi vay (${owe.length})'),
+                      SectionHeader(title: '${context.l10n.notebookLoanIBorrowed} (${owe.length})'),
                       const SizedBox(height: HubSpacing.xs),
                       HubListGroup(children: [for (final l in owe) row(l)]),
                     ],
                     if (owed.isNotEmpty) ...[
                       const SizedBox(height: HubSpacing.md),
-                      SectionHeader(title: 'Mình cho vay (${owed.length})'),
+                      SectionHeader(title: '${context.l10n.notebookLoanILent} (${owed.length})'),
                       const SizedBox(height: HubSpacing.xs),
                       HubListGroup(children: [for (final l in owed) row(l)]),
                     ],
                     if (done.isNotEmpty) ...[
                       const SizedBox(height: HubSpacing.md),
-                      SectionHeader(title: 'Đã xong (${done.length})'),
+                      SectionHeader(title: '${context.l10n.adminDone} (${done.length})'),
                       const SizedBox(height: HubSpacing.xs),
                       HubListGroup(children: [for (final l in done) row(l)]),
                     ],
@@ -2255,8 +2256,8 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
       final verified = await verifySensitiveAccess(
         context,
         state,
-        title: 'Mở ghi chú nhạy cảm',
-        subtitle: 'Nhập mã PIN để xem "${note.title}":',
+        title: context.l10n.notebookNoteOpenSensitive,
+        subtitle: context.l10n.notebookNoteEnterPin(note.title),
       );
       if (!verified || !context.mounted) return;
     }
@@ -2295,23 +2296,23 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Sao chép nội dung',
+                    tooltip: ctx.l10n.notebookNoteCopyContent,
                     icon: const Icon(Icons.copy_rounded, size: 20),
                     onPressed: () async {
                       await Clipboard.setData(ClipboardData(
                           text: note.isWifi
                               ? [
                                   'Wi-Fi: ${note.wifiSsid}',
-                                  if (note.wifiSecurity != 'nopass') 'Mật khẩu: ${note.wifiPassword}',
+                                  if (note.wifiSecurity != 'nopass') ctx.l10n.notebookWifiPasswordLine(note.wifiPassword),
                                   if (note.content.trim().isNotEmpty) note.content.trim(),
                                 ].join('\n')
                               : note.content));
                       if (!ctx.mounted) return;
-                      showHubSnackBar(ctx, 'Đã sao chép nội dung ghi chú.');
+                      showHubSnackBar(ctx, ctx.l10n.notebookNoteCopied);
                     },
                   ),
                   IconButton(
-                    tooltip: 'Ghim hoặc bỏ ghim',
+                    tooltip: ctx.l10n.notebookNotePinToggle,
                     icon: Icon(
                       note.pinned
                           ? Icons.push_pin_rounded
@@ -2333,13 +2334,13 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    '${note.updatedBy} • ${note.spaceOwner == "PERSONAL" ? "Cá nhân" : "Gia đình"}',
+                    '${note.updatedBy} • ${note.spaceOwner == 'PERSONAL' ? ctx.l10n.commonPersonal : ctx.l10n.commonFamily}',
                     style:
                         const TextStyle(fontSize: HubFontSize.caption, color: AppTheme.inkMuted),
                   ),
                   if (note.isSensitive)
                     StatusPill(
-                      label: 'Đã mở khoá',
+                      label: ctx.l10n.notebookNoteUnlocked,
                       icon: Icons.lock_open_rounded,
                       backgroundColor: HubColors.accent(context, HubColors.accent(context, AppTheme.accentIndigo).onTint).tint,
                       textColor: HubColors.accent(context, AppTheme.accentIndigo).onTint,
@@ -2362,7 +2363,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                 ),
                 const SizedBox(height: HubSpacing.xs),
                 Center(
-                  child: Text('Mở máy ảnh, quét mã để vào mạng ${note.wifiSsid}',
+                  child: Text(ctx.l10n.notebookWifiScanHint(note.wifiSsid),
                       textAlign: TextAlign.center, style: HubText.caption(ctx)),
                 ),
                 const SizedBox(height: HubSpacing.xs),
@@ -2371,19 +2372,19 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                     Expanded(
                       child: Text(
                         note.wifiSecurity == 'nopass'
-                            ? 'Mạng ${note.wifiSsid} · không mật khẩu'
-                            : 'Mạng ${note.wifiSsid} · mật khẩu ${note.wifiPassword}',
+                            ? ctx.l10n.notebookWifiOpenNetwork(note.wifiSsid)
+                            : ctx.l10n.notebookWifiNetworkPassword(note.wifiSsid, note.wifiPassword),
                         style: const TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w600),
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Chia sẻ thông tin Wi-Fi',
+                      tooltip: ctx.l10n.notebookWifiShare,
                       icon: const Icon(Icons.share_rounded, size: 20),
                       onPressed: () => NativeActionsService.shareTextContent(
                         subject: 'Wi-Fi ${note.wifiSsid}',
                         text: note.wifiSecurity == 'nopass'
-                            ? 'Wi-Fi: ${note.wifiSsid} (không mật khẩu)'
-                            : 'Wi-Fi: ${note.wifiSsid}\nMật khẩu: ${note.wifiPassword}',
+                            ? ctx.l10n.notebookWifiShareOpen(note.wifiSsid)
+                            : ctx.l10n.notebookWifiShareText(note.wifiSsid, note.wifiPassword),
                       ),
                     ),
                   ],
@@ -2401,7 +2402,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: hubButtonLabel('Sửa ghi chú'),
+                      label: hubButtonLabel(ctx.l10n.notebookNoteEdit),
                       onPressed: () {
                         Navigator.pop(ctx);
                         _showNoteEditorDialog(context, state, existing: note);
@@ -2413,12 +2414,12 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                     child: OutlinedButton.icon(
                       style: hubDangerOutlinedStyle(ctx),
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: hubButtonLabel('Xoá'),
+                      label: hubButtonLabel(ctx.l10n.commonDelete),
                       onPressed: () async {
                         deleteWithUndo(
                           ctx,
                           state: state,
-                          message: 'Đã xoá ghi chú.',
+                          message: ctx.l10n.notebookNoteDeleted,
                           delete: () => state.removeSharedNote(note.id),
                         );
                         if (ctx.mounted) Navigator.pop(ctx);
@@ -2451,25 +2452,25 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Thêm ghi chú mới' : 'Sửa ghi chú',
-      saveLabel: 'Lưu ghi chú',
+      title: existing == null ? context.l10n.notebookNoteAddNew : context.l10n.notebookNoteEdit,
+      saveLabel: context.l10n.notebookNoteSave,
       accentColor: AppTheme.accentViolet,
-      deleteLabel: 'Xoá ghi chú này',
+      deleteLabel: context.l10n.notebookNoteDeleteThis,
       onDelete: existing == null
           ? null
           : () => state.removeSharedNote(existing.id),
       onSave: (pageCtx, setFormState) {
         if (isWifi && ssidCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập tên mạng Wi-Fi.');
+          showHubSnackBar(pageCtx, pageCtx.l10n.notebookWifiEnterSsid);
           return false;
         }
         if (titleCtrl.text.trim().isEmpty ||
             (!isWifi && bodyCtrl.text.trim().isEmpty)) {
-          showHubSnackBar(pageCtx, 'Nhập đầy đủ tiêu đề và nội dung.');
+          showHubSnackBar(pageCtx, pageCtx.l10n.notebookNoteEnterTitleBody);
           return false;
         }
         if (isWifi) {
-          final problem = wifiPasswordProblem(passCtrl.text, wifiSecurity);
+          final problem = wifiPasswordProblem(passCtrl.text, wifiSecurity, pageCtx.l10n);
           if (problem != null) {
             showHubSnackBar(pageCtx, problem);
             return false;
@@ -2502,26 +2503,26 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Thông tin ghi chú',
+          title: pageCtx.l10n.notebookNoteInfo,
           children: [
             TextField(
               controller: titleCtrl,
-              decoration: const InputDecoration(labelText: 'Tiêu đề'),
+              decoration: InputDecoration(labelText: pageCtx.l10n.notebookNoteTitle),
             ),
             const SizedBox(height: HubSpacing.sm),
             HubChoiceChips<String>(
-              label: 'Không gian lưu trữ',
+              label: pageCtx.l10n.vaultStorageSpace,
               value: spaceOwner,
-              options: const [
+              options: [
                 HubSelectOption(
                   value: 'FAMILY',
-                  label: 'Gia đình',
+                  label: pageCtx.l10n.commonFamily,
                   icon: Icons.home_rounded,
                   color: AppTheme.primaryEmerald,
                 ),
                 HubSelectOption(
                   value: 'PERSONAL',
-                  label: 'Cá nhân',
+                  label: pageCtx.l10n.commonPersonal,
                   icon: Icons.person_rounded,
                   color: AppTheme.accentIndigo,
                 ),
@@ -2540,12 +2541,12 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                     : AppTheme.muted(pageCtx),
                 size: 38,
               ),
-              title: const Text(
-                'Ghi chú nhạy cảm',
+              title: Text(
+                pageCtx.l10n.notebookNoteSensitive,
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
               ),
-              subtitle: const Text(
-                'Cần mã PIN hoặc vân tay để xem.',
+              subtitle: Text(
+                pageCtx.l10n.notebookNoteSensitiveHint,
                 style: TextStyle(fontSize: HubFontSize.caption),
               ),
               value: isSensitive,
@@ -2555,31 +2556,31 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Mạng Wi-Fi',
+          title: pageCtx.l10n.notebookWifiSection,
           children: [
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Đây là mạng Wi-Fi'),
-              subtitle: const Text('Hiện mã QR để khách quét là vào mạng.'),
+              title: Text(pageCtx.l10n.notebookWifiToggle),
+              subtitle: Text(pageCtx.l10n.notebookWifiToggleHint),
               value: isWifi,
               onChanged: (v) => setFormState(() {
                 isWifi = v;
-                if (v && titleCtrl.text.trim().isEmpty) titleCtrl.text = 'Wi-Fi nhà';
+                if (v && titleCtrl.text.trim().isEmpty) titleCtrl.text = pageCtx.l10n.notebookWifiDefaultTitle;
               }),
             ),
             if (isWifi) ...[
               TextField(
                 controller: ssidCtrl,
-                decoration: const InputDecoration(labelText: 'Tên mạng (SSID)'),
+                decoration: InputDecoration(labelText: pageCtx.l10n.notebookWifiSsid),
               ),
               const SizedBox(height: HubSpacing.sm),
               HubChoiceChips<String>(
-                label: 'Bảo mật',
+                label: pageCtx.l10n.notebookWifiSecurity,
                 value: wifiSecurity,
-                options: const [
+                options: [
                   HubSelectOption(value: 'WPA', label: 'WPA/WPA2'),
                   HubSelectOption(value: 'WEP', label: 'WEP'),
-                  HubSelectOption(value: 'nopass', label: 'Không mật khẩu'),
+                  HubSelectOption(value: 'nopass', label: pageCtx.l10n.notebookWifiNoPassword),
                 ],
                 onChanged: (v) => setFormState(() => wifiSecurity = v),
               ),
@@ -2587,7 +2588,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                 const SizedBox(height: HubSpacing.sm),
                 TextField(
                   controller: passCtrl,
-                  decoration: const InputDecoration(labelText: 'Mật khẩu'),
+                  decoration: InputDecoration(labelText: pageCtx.l10n.accountPassword),
                 ),
               ],
             ],
@@ -2595,7 +2596,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: isWifi ? 'Ghi chú thêm (không bắt buộc)' : 'Nội dung ghi chú',
+          title: isWifi ? pageCtx.l10n.notebookNoteExtraOptional : pageCtx.l10n.notebookNoteBody,
           children: [
             TextField(
               controller: bodyCtrl,
@@ -2620,9 +2621,9 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
       return HubEmptyState(
         icon: Icons.sticky_note_2_rounded,
         color: AppTheme.accentViolet,
-        title: 'Chưa có ghi chú nào',
-        subtitle: 'Lưu Wi-Fi, mã cửa hoặc các ghi chú dùng chung để mở nhanh.',
-        actionLabel: 'Thêm ghi chú',
+        title: context.l10n.notebookNoteEmptyTitle,
+        subtitle: context.l10n.notebookNoteEmptyHint,
+        actionLabel: context.l10n.notebookNoteAdd,
         onAction: () => _showNoteEditorDialog(context, state),
       );
     }
@@ -2652,23 +2653,23 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                   ),
                   if (!locked)
                     IconButton(
-                      tooltip: 'Sao chép nội dung',
+                      tooltip: context.l10n.notebookNoteCopyContent,
                       icon: const Icon(Icons.copy_rounded, size: 20),
                       onPressed: () async {
                         await Clipboard.setData(ClipboardData(
                             text: note.isWifi
                                 ? [
                                     'Wi-Fi: ${note.wifiSsid}',
-                                    if (note.wifiSecurity != 'nopass') 'Mật khẩu: ${note.wifiPassword}',
+                                    if (note.wifiSecurity != 'nopass') context.l10n.notebookWifiPasswordLine(note.wifiPassword),
                                     if (note.content.trim().isNotEmpty) note.content.trim(),
                                   ].join('\n')
                                 : note.content));
                         if (!context.mounted) return;
-                        showHubSnackBar(context, 'Đã sao chép nội dung ghi chú.');
+                        showHubSnackBar(context, context.l10n.notebookNoteCopied);
                       },
                     ),
                   IconButton(
-                    tooltip: 'Ghim hoặc bỏ ghim',
+                    tooltip: context.l10n.notebookNotePinToggle,
                     icon: Icon(
                       note.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
                       color: note.pinned ? AppTheme.accentViolet : AppTheme.muted(context),
@@ -2683,12 +2684,12 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    '${note.updatedBy} • ${note.spaceOwner == "PERSONAL" ? "Cá nhân" : "Gia đình"}',
+                    '${note.updatedBy} • ${note.spaceOwner == 'PERSONAL' ? context.l10n.commonPersonal : context.l10n.commonFamily}',
                     style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
                   ),
                   if (note.isSensitive)
                     StatusPill(
-                      label: locked ? 'Đang khoá' : 'Đã mở khoá',
+                      label: locked ? context.l10n.adminLocked : context.l10n.notebookNoteUnlocked,
                       icon: locked ? Icons.lock_rounded : Icons.lock_open_rounded,
                       backgroundColor: HubColors.accent(
                               context, HubColors.accent(context, AppTheme.accentIndigo).onTint)
@@ -2709,14 +2710,14 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                     ),
                     HubGap.sm,
                     Text(
-                      'Ghi chú nhạy cảm được bảo vệ bằng mã PIN.',
+                      context.l10n.notebookNoteProtected,
                       textAlign: TextAlign.center,
                       style: HubText.bodySmall(context),
                     ),
                     HubGap.md,
                     FilledButton.icon(
                       icon: const Icon(Icons.lock_open_rounded, size: 18),
-                      label: hubButtonLabel('Mở khoá để xem'),
+                      label: hubButtonLabel(context.l10n.notebookNoteUnlockToView),
                       onPressed: () => _handleOpenNote(context, state, note, isSplit: true),
                     ),
                   ],
@@ -2737,7 +2738,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                   const SizedBox(height: HubSpacing.xs),
                   Center(
                     child: Text(
-                      'Mở máy ảnh, quét mã để vào mạng ${note.wifiSsid}',
+                      context.l10n.notebookWifiScanHint(note.wifiSsid),
                       textAlign: TextAlign.center,
                       style: HubText.caption(context),
                     ),
@@ -2748,19 +2749,19 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                       Expanded(
                         child: Text(
                           note.wifiSecurity == 'nopass'
-                              ? 'Mạng ${note.wifiSsid} · không mật khẩu'
-                              : 'Mạng ${note.wifiSsid} · mật khẩu ${note.wifiPassword}',
+                              ? context.l10n.notebookWifiOpenNetwork(note.wifiSsid)
+                              : context.l10n.notebookWifiNetworkPassword(note.wifiSsid, note.wifiPassword),
                           style: const TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w600),
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Chia sẻ thông tin Wi-Fi',
+                        tooltip: context.l10n.notebookWifiShare,
                         icon: const Icon(Icons.share_rounded, size: 20),
                         onPressed: () => NativeActionsService.shareTextContent(
                           subject: 'Wi-Fi ${note.wifiSsid}',
                           text: note.wifiSecurity == 'nopass'
-                              ? 'Wi-Fi: ${note.wifiSsid} (không mật khẩu)'
-                              : 'Wi-Fi: ${note.wifiSsid}\nMật khẩu: ${note.wifiPassword}',
+                              ? context.l10n.notebookWifiShareOpen(note.wifiSsid)
+                              : context.l10n.notebookWifiShareText(note.wifiSsid, note.wifiPassword),
                         ),
                       ),
                     ],
@@ -2783,7 +2784,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
               Expanded(
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: hubButtonLabel('Sửa ghi chú'),
+                  label: hubButtonLabel(context.l10n.notebookNoteEdit),
                   onPressed: () => _showNoteEditorDialog(context, state, existing: note),
                 ),
               ),
@@ -2792,11 +2793,11 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                 child: OutlinedButton.icon(
                   style: hubDangerOutlinedStyle(context),
                   icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: hubButtonLabel('Xoá'),
+                  label: hubButtonLabel(context.l10n.commonDelete),
                   onPressed: () => deleteWithUndo(
                     context,
                     state: state,
-                    message: 'Đã xoá ghi chú.',
+                    message: context.l10n.notebookNoteDeleted,
                     delete: () => state.removeSharedNote(note.id),
                   ),
                 ),
@@ -2833,7 +2834,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
               floatingActionButton: showFab
                   ? FloatingActionButton.extended(
                       icon: const Icon(Icons.note_add_rounded),
-                      label: const Text('Thêm ghi chú'),
+                      label: Text(context.l10n.notebookNoteAdd),
                       onPressed: () => _showNoteEditorDialog(context, state),
                     )
                   : null,
@@ -2852,7 +2853,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                         width: double.infinity,
                         child: FilledButton.icon(
                           icon: const Icon(Icons.note_add_rounded, size: 18),
-                          label: hubButtonLabel('Thêm ghi chú'),
+                          label: hubButtonLabel(context.l10n.notebookNoteAdd),
                           onPressed: () => _showNoteEditorDialog(listCtx, state),
                         ),
                       ),
@@ -2860,16 +2861,16 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                     ],
                     SectionHeader(
                       title: state.activeSpace == AppSpace.personal
-                          ? 'Ghi chú riêng tư (cá nhân)'
-                          : 'Ghi chú dùng chung (gia đình)',
+                          ? context.l10n.notebookNotePrivateHeader
+                          : context.l10n.notebookNoteSharedHeader,
                     ),
                     const SizedBox(height: HubSpacing.sm),
                     if (notes.isEmpty)
-                      const SoftSurfaceCard(
+                      SoftSurfaceCard(
                         padding: EdgeInsets.all(20),
                         child: Center(
                           child: Text(
-                            'Chưa có ghi chú.',
+                            context.l10n.notebookNoteEmpty,
                             style: TextStyle(color: AppTheme.inkMuted),
                           ),
                         ),
@@ -2930,7 +2931,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                                     ),
                                     if (note.isSensitive)
                                       StatusPill(
-                                        label: 'Nhạy cảm',
+                                        label: context.l10n.notebookNoteSensitiveBadge,
                                         icon: Icons.lock_rounded,
                                         backgroundColor: HubColors.accent(
                                                 listCtx,
@@ -2952,7 +2953,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                                       SizedBox(width: HubSpacing.xs),
                                       Expanded(
                                         child: Text(
-                                          '•••••••• • Chạm để mở',
+                                          '•••••••• • ${context.l10n.notebookNoteTapToOpen}',
                                           style: TextStyle(
                                             fontSize: HubFontSize.small,
                                             fontWeight: FontWeight.w600,

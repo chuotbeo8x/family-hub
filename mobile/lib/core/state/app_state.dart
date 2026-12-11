@@ -1491,16 +1491,15 @@ class SharedNote {
 
 /// Why a Wi-Fi password would not work, or null: WPA needs 8 to 63
 /// characters, WEP 5 or 13 (or 10/26 hex digits).
-String? wifiPasswordProblem(String password, String security) {
+String? wifiPasswordProblem(String password, String security, [AppLocalizations? l10n]) {
   if (security == 'nopass') return null;
+  final t = l10n ?? appL10n;
   final n = password.length;
-  if (n == 0) return 'Nhập mật khẩu Wi-Fi, hoặc chọn "Không mật khẩu".';
+  if (n == 0) return t.notebookWifiPasswordEmpty;
   if (security == 'WEP') {
-    return const {5, 10, 13, 26}.contains(n)
-        ? null
-        : 'Mật khẩu WEP có 5 hoặc 13 ký tự.';
+    return const {5, 10, 13, 26}.contains(n) ? null : t.notebookWifiWepLength;
   }
-  if (n < 8 || n > 63) return 'Mật khẩu Wi-Fi (WPA) có từ 8 đến 63 ký tự.';
+  if (n < 8 || n > 63) return t.notebookWifiWpaLength;
   return null;
 }
 

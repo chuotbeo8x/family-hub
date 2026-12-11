@@ -14440,5 +14440,516 @@
         "type": "String"
       }
     }
+  },
+  "notebookLoanPeriodDone": "Đã xong kỳ",
+  "@notebookLoanPeriodDone": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanReceived": "Đã nhận",
+  "@notebookLoanReceived": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanPayPeriod": "Đóng kỳ",
+  "@notebookLoanPayPeriod": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanPeriodUndone": "Đã bỏ kỳ này.",
+  "@notebookLoanPeriodUndone": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanIncomeLogged": "Đã ghi khoản thu vào Thu chi.",
+  "@notebookLoanIncomeLogged": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanPaidLogged": "Đã trừ dư nợ và ghi khoản chi vào Thu chi.",
+  "@notebookLoanPaidLogged": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanOverview": "Tổng quan vay nợ",
+  "@notebookLoanOverview": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanIOwe": "Mình còn nợ",
+  "@notebookLoanIOwe": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanOwedToMe": "Người khác nợ mình",
+  "@notebookLoanOwedToMe": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanTracking": "Đang theo dõi",
+  "@notebookLoanTracking": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanMonthlyDue": "Kỳ đóng hằng tháng",
+  "@notebookLoanMonthlyDue": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanNoDue": "Không có kỳ nào phải đóng.",
+  "@notebookLoanNoDue": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanDoneThisMonth": "tháng này đã xong",
+  "@notebookLoanDoneThisMonth": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanAdd": "Thêm khoản vay",
+  "@notebookLoanAdd": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanBorrow": "Đi vay",
+  "@notebookLoanBorrow": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanLend": "Cho vay",
+  "@notebookLoanLend": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanSearch": "Tìm khoản vay",
+  "@notebookLoanSearch": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanEmpty": "Chưa có khoản vay, trả góp hay cho mượn nào.",
+  "@notebookLoanEmpty": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanNoMatch": "Không có khoản vay phù hợp.",
+  "@notebookLoanNoMatch": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanIBorrowed": "Mình đi vay",
+  "@notebookLoanIBorrowed": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanILent": "Mình cho vay",
+  "@notebookLoanILent": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanDetail": "Chi tiết khoản vay",
+  "@notebookLoanDetail": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanFullyCollected": "Đã thu xong",
+  "@notebookLoanFullyCollected": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanFullyRepaid": "Đã trả xong",
+  "@notebookLoanFullyRepaid": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanReceivedThisMonth": "Đã nhận kỳ tháng này",
+  "@notebookLoanReceivedThisMonth": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanPaidThisMonth": "Đã đóng kỳ tháng này",
+  "@notebookLoanPaidThisMonth": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanMonthly": "Mỗi tháng",
+  "@notebookLoanMonthly": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanDueDay": "Ngày đóng",
+  "@notebookLoanDueDay": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanInterest": "Lãi suất",
+  "@notebookLoanInterest": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanUndoThisMonth": "Bỏ kỳ tháng này",
+  "@notebookLoanUndoThisMonth": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanMarkReceived": "Đã nhận tiền kỳ này",
+  "@notebookLoanMarkReceived": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanPayThisMonth": "Đóng kỳ tháng này",
+  "@notebookLoanPayThisMonth": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanDeleted": "Đã xoá khoản vay.",
+  "@notebookLoanDeleted": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanEdit": "Sửa khoản vay",
+  "@notebookLoanEdit": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanDeleteThis": "Xoá khoản vay này",
+  "@notebookLoanDeleteThis": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanEnterTitleAmount": "Nhập tên khoản và số tiền.",
+  "@notebookLoanEnterTitleAmount": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanEnterBorrower": "Nhập ai mượn.",
+  "@notebookLoanEnterBorrower": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanEnterLender": "Nhập vay của ai.",
+  "@notebookLoanEnterLender": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoan": "Khoản vay",
+  "@notebookLoan": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanLendFor": "Cho vay việc gì",
+  "@notebookLoanLendFor": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanName": "Tên khoản vay",
+  "@notebookLoanName": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanBorrower": "Ai mượn",
+  "@notebookLoanBorrower": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanLenderField": "Vay của ai (ngân hàng, người thân)",
+  "@notebookLoanLenderField": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanMoneySection": "Tiền và kỳ trả",
+  "@notebookLoanMoneySection": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanAmount": "Số tiền vay",
+  "@notebookLoanAmount": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanMonthlyOptional": "Mỗi tháng (nếu có)",
+  "@notebookLoanMonthlyOptional": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanInterestOptional": "Lãi (nếu có)",
+  "@notebookLoanInterestOptional": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanPerYear": "%/năm",
+  "@notebookLoanPerYear": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanNoFixedDay": "Không có lịch cố định",
+  "@notebookLoanNoFixedDay": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteOpenSensitive": "Mở ghi chú nhạy cảm",
+  "@notebookNoteOpenSensitive": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteCopyContent": "Sao chép nội dung",
+  "@notebookNoteCopyContent": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteCopied": "Đã sao chép nội dung ghi chú.",
+  "@notebookNoteCopied": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNotePinToggle": "Ghim hoặc bỏ ghim",
+  "@notebookNotePinToggle": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteUnlocked": "Đã mở khoá",
+  "@notebookNoteUnlocked": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookWifiShare": "Chia sẻ thông tin Wi-Fi",
+  "@notebookWifiShare": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteEdit": "Sửa ghi chú",
+  "@notebookNoteEdit": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteDeleted": "Đã xoá ghi chú.",
+  "@notebookNoteDeleted": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteAddNew": "Thêm ghi chú mới",
+  "@notebookNoteAddNew": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteSave": "Lưu ghi chú",
+  "@notebookNoteSave": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteDeleteThis": "Xoá ghi chú này",
+  "@notebookNoteDeleteThis": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookWifiEnterSsid": "Nhập tên mạng Wi-Fi.",
+  "@notebookWifiEnterSsid": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteEnterTitleBody": "Nhập đầy đủ tiêu đề và nội dung.",
+  "@notebookNoteEnterTitleBody": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteInfo": "Thông tin ghi chú",
+  "@notebookNoteInfo": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteTitle": "Tiêu đề",
+  "@notebookNoteTitle": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteSensitive": "Ghi chú nhạy cảm",
+  "@notebookNoteSensitive": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteSensitiveHint": "Cần mã PIN hoặc vân tay để xem.",
+  "@notebookNoteSensitiveHint": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookWifiSection": "Mạng Wi-Fi",
+  "@notebookWifiSection": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookWifiToggle": "Đây là mạng Wi-Fi",
+  "@notebookWifiToggle": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookWifiToggleHint": "Hiện mã QR để khách quét là vào mạng.",
+  "@notebookWifiToggleHint": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookWifiDefaultTitle": "Wi-Fi nhà",
+  "@notebookWifiDefaultTitle": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookWifiSsid": "Tên mạng (SSID)",
+  "@notebookWifiSsid": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookWifiSecurity": "Bảo mật",
+  "@notebookWifiSecurity": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookWifiNoPassword": "Không mật khẩu",
+  "@notebookWifiNoPassword": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteExtraOptional": "Ghi chú thêm (không bắt buộc)",
+  "@notebookNoteExtraOptional": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteBody": "Nội dung ghi chú",
+  "@notebookNoteBody": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteEmptyTitle": "Chưa có ghi chú nào",
+  "@notebookNoteEmptyTitle": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteEmptyHint": "Lưu Wi-Fi, mã cửa hoặc các ghi chú dùng chung để mở nhanh.",
+  "@notebookNoteEmptyHint": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteAdd": "Thêm ghi chú",
+  "@notebookNoteAdd": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteProtected": "Ghi chú nhạy cảm được bảo vệ bằng mã PIN.",
+  "@notebookNoteProtected": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteUnlockToView": "Mở khoá để xem",
+  "@notebookNoteUnlockToView": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNotePrivateHeader": "Ghi chú riêng tư (cá nhân)",
+  "@notebookNotePrivateHeader": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteSharedHeader": "Ghi chú dùng chung (gia đình)",
+  "@notebookNoteSharedHeader": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteEmpty": "Chưa có ghi chú.",
+  "@notebookNoteEmpty": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteSensitiveBadge": "Nhạy cảm",
+  "@notebookNoteSensitiveBadge": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookNoteTapToOpen": "Chạm để mở",
+  "@notebookNoteTapToOpen": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookWifiPasswordEmpty": "Nhập mật khẩu Wi-Fi, hoặc chọn \"Không mật khẩu\".",
+  "@notebookWifiPasswordEmpty": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookWifiWepLength": "Mật khẩu WEP có 5 hoặc 13 ký tự.",
+  "@notebookWifiWepLength": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookWifiWpaLength": "Mật khẩu Wi-Fi (WPA) có từ 8 đến 63 ký tự.",
+  "@notebookWifiWpaLength": {
+    "description": "Notebook loans and notes"
+  },
+  "notebookLoanRemaining": "còn {amount}",
+  "@notebookLoanRemaining": {
+    "description": "Notebook loans and notes",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookLoanCollectedPct": "thu được {pct}%",
+  "@notebookLoanCollectedPct": {
+    "description": "Notebook loans and notes",
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookLoanRepaidPct": "trả được {pct}%",
+  "@notebookLoanRepaidPct": {
+    "description": "Notebook loans and notes",
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookLoanDueDayShort": "ngày {day}",
+  "@notebookLoanDueDayShort": {
+    "description": "Notebook loans and notes",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookLoanTrackingCount": "{open} khoản, đã xong {done}",
+  "@notebookLoanTrackingCount": {
+    "description": "Notebook loans and notes",
+    "placeholders": {
+      "open": {
+        "type": "int"
+      },
+      "done": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookLoanOwesMe": "{name} nợ mình",
+  "@notebookLoanOwesMe": {
+    "description": "Notebook loans and notes",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookLoanIOweName": "Mình nợ {name}",
+  "@notebookLoanIOweName": {
+    "description": "Notebook loans and notes",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookLoanMonthlyLeft": "{count, plural, other{{amount} · còn khoảng {count} kỳ}}",
+  "@notebookLoanMonthlyLeft": {
+    "description": "Notebook loans and notes",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookLoanInterestLine": "{rate}%/năm · tháng này khoảng {amount} tiền lãi",
+  "@notebookLoanInterestLine": {
+    "description": "Notebook loans and notes",
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookNoteEnterPin": "Nhập mã PIN để xem \"{title}\":",
+  "@notebookNoteEnterPin": {
+    "description": "Notebook loans and notes",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookWifiPasswordLine": "Mật khẩu: {password}",
+  "@notebookWifiPasswordLine": {
+    "description": "Notebook loans and notes",
+    "placeholders": {
+      "password": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookWifiScanHint": "Mở máy ảnh, quét mã để vào mạng {ssid}",
+  "@notebookWifiScanHint": {
+    "description": "Notebook loans and notes",
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookWifiOpenNetwork": "Mạng {ssid} · không mật khẩu",
+  "@notebookWifiOpenNetwork": {
+    "description": "Notebook loans and notes",
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookWifiNetworkPassword": "Mạng {ssid} · mật khẩu {password}",
+  "@notebookWifiNetworkPassword": {
+    "description": "Notebook loans and notes",
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      },
+      "password": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookWifiShareOpen": "Wi-Fi: {ssid} (không mật khẩu)",
+  "@notebookWifiShareOpen": {
+    "description": "Notebook loans and notes",
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookWifiShareText": "Wi-Fi: {ssid}\nMật khẩu: {password}",
+  "@notebookWifiShareText": {
+    "description": "Notebook loans and notes",
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      },
+      "password": {
+        "type": "String"
+      }
+    }
   }
 }
