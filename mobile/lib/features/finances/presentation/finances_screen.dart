@@ -659,7 +659,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
             const SizedBox(height: HubSpacing.sm),
             HubSelectField<int>(
               label: context.l10n.financeBillDueDayLabel,
-              placeholder: context.l10n.financeChooseDay,
+              placeholder: context.l10n.commonChooseDay,
               helperText: context.l10n.financeBillDueHelper,
               value: dueDay,
               leadingIcon: Icons.calendar_today_rounded,

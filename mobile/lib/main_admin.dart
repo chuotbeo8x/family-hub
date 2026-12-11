@@ -14,12 +14,15 @@ Future<void> main() async {
       .timeout(const Duration(seconds: 8), onTimeout: () => false)
       .catchError((_) => false);
   if (!FirebaseBootstrap.isReady) {
-    runApp(const MaterialApp(
+    runApp(MaterialApp(
       locale: kAppLocale,
       supportedLocales: kAppSupportedLocales,
       localizationsDelegates: kAppLocalizationsDelegates,
       home: Scaffold(
-        body: Center(child: Text('Chưa kết nối được Firebase. Tải lại trang.')),
+        body: Builder(
+          builder: (context) => Center(
+              child: Text(context.l10n.adminFirebaseNotConnected)),
+        ),
       ),
     ));
     return;

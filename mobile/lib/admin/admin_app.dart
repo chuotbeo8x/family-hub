@@ -17,38 +17,46 @@ import '../core/l10n/app_locale.dart';
 import 'admin_api.dart';
 import 'admin_theme.dart';
 
-const Map<String, String> planLabels = {
-  'free': 'Miễn phí',
-  'plus': 'Mở rộng',
-};
+/// Các gói, theo thứ tự hiện.
+const planKeys = ['free', 'plus'];
+
+String planLabel(String plan, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (plan) {
+    'free' => t.adminPlanFree,
+    'plus' => t.adminPlanPlus,
+    _ => plan,
+  };
+}
 
 /// Ngày giờ ISO -> "08/12/2026 10:05" (giờ máy). Rỗng thì "Chưa có".
-String formatAdminTime(String iso) {
+String formatAdminTime(String iso, [AppLocalizations? l10n]) {
   final t = DateTime.tryParse(iso);
-  if (t == null) return 'Chưa có';
+  if (t == null) return (l10n ?? appL10n).adminNoTime;
   final l = t.toLocal();
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(l.day)}/${two(l.month)}/${l.year} ${two(l.hour)}:${two(l.minute)}';
 }
 
-String _providerText(List<dynamic> providers) {
+String _providerText(List<dynamic> providers, AppLocalizations t) {
   final names = providers.map((p) => switch (p) {
         'google.com' => 'Google',
-        'password' => 'Email',
+        'password' => t.adminEmail,
         _ => p.toString(),
       });
-  return names.isEmpty ? 'Mã ghép máy' : names.join(', ');
+  return names.isEmpty ? t.adminPairingCode : names.join(', ');
 }
 
-String _levelText(String level) => switch (level) {
-      'admin' => 'Quản trị',
-      'manager' => 'Quản lý',
-      'senior' => 'Ông/Bà',
-      'viewer' => 'Chỉ xem',
-      _ => 'Thành viên',
+String _levelText(String level, AppLocalizations t) => switch (level) {
+      'admin' => t.roleAdmin,
+      'manager' => t.adminLevelManager,
+      'senior' => t.adminLevelSenior,
+      'viewer' => t.roleViewer,
+      _ => t.roleMember,
     };
 
-String _kindText(String kind) => kind == 'families' ? 'Nhà' : 'Dòng họ';
+String _kindText(String kind, AppLocalizations t) =>
+    kind == 'families' ? t.adminKindFamily : t.commonClan;
 
 String _s(Object? v) => v is String ? v : '';
 
@@ -63,65 +71,78 @@ String _nameOr(Map<String, dynamic> m, String fallbackKey) {
 
 sealed class AdminPlace {
   const AdminPlace();
-  String get label;
+  String labelIn(AppLocalizations t);
 }
 
 class OverviewPlace extends AdminPlace {
   const OverviewPlace();
   @override
-  String get label => 'Tổng quan';
+  String labelIn(AppLocalizations t) => t.adminOverview;
 }
 
 /// Bộ lọc của trang Tìm.
-const Map<String, String> searchTypes = {
-  'all': 'Tất cả',
-  'users': 'Người',
-  'families': 'Nhà',
-  'clans': 'Dòng họ',
-  'disabled': 'Đang khoá',
-  'noAdmin': 'Chưa có quản trị',
-};
+const searchTypeKeys = [
+  'all',
+  'users',
+  'families',
+  'clans',
+  'disabled',
+  'noAdmin',
+];
+
+String searchTypeLabel(String type, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (type) {
+    'all' => t.commonAll,
+    'users' => t.adminPeople,
+    'families' => t.adminKindFamily,
+    'clans' => t.commonClan,
+    'disabled' => t.adminLocked,
+    'noAdmin' => t.adminNoAdmin,
+    _ => t.adminSearch,
+  };
+}
 
 class SearchPlace extends AdminPlace {
   const SearchPlace(this.query, [this.type = 'all']);
   final String query;
   final String type;
   @override
-  String get label => query.isNotEmpty
-      ? 'Tìm "$query"'
+  String labelIn(AppLocalizations t) => query.isNotEmpty
+      ? t.adminSearchFor(query)
       : type == 'all'
-          ? 'Tìm'
-          : searchTypes[type] ?? 'Tìm';
+          ? t.adminSearch
+          : searchTypeLabel(type, t);
 }
 
 class LoginConfigPlace extends AdminPlace {
   const LoginConfigPlace();
   @override
-  String get label => 'Đăng nhập';
+  String labelIn(AppLocalizations t) => t.accountSignIn;
 }
 
 class LimitsPlace extends AdminPlace {
   const LimitsPlace();
   @override
-  String get label => 'Giới hạn miễn phí';
+  String labelIn(AppLocalizations t) => t.adminFreeLimits;
 }
 
 class VersionPlace extends AdminPlace {
   const VersionPlace();
   @override
-  String get label => 'Phiên bản app';
+  String labelIn(AppLocalizations t) => t.adminAppVersion;
 }
 
 class IndexPlace extends AdminPlace {
   const IndexPlace();
   @override
-  String get label => 'Dữ liệu tìm kiếm';
+  String labelIn(AppLocalizations t) => t.adminSearchIndex;
 }
 
 class AuditPlace extends AdminPlace {
   const AuditPlace();
   @override
-  String get label => 'Nhật ký';
+  String labelIn(AppLocalizations t) => t.adminAuditLog;
 }
 
 class UserPlace extends AdminPlace {
@@ -129,7 +150,7 @@ class UserPlace extends AdminPlace {
   final String uid;
   final String name;
   @override
-  String get label => name.isEmpty ? 'Tài khoản' : name;
+  String labelIn(AppLocalizations t) => name.isEmpty ? t.accountTitle : name;
 }
 
 class SpacePlace extends AdminPlace {
@@ -138,17 +159,28 @@ class SpacePlace extends AdminPlace {
   final String id;
   final String name;
   @override
-  String get label => name.isEmpty ? _kindText(kind) : name;
+  String labelIn(AppLocalizations t) =>
+      name.isEmpty ? _kindText(kind, t) : name;
+}
+
+/// Nhóm ở thanh bên; null là nhóm đầu không tiêu đề.
+enum AdminSectionGroup { config, system }
+
+String adminSectionGroupLabel(AdminSectionGroup g, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (g) {
+    AdminSectionGroup.config => t.adminGroupConfig,
+    AdminSectionGroup.system => t.adminGroupSystem,
+  };
 }
 
 /// Một mục ở thanh bên. Thêm chức năng mới: thêm một dòng vào
-/// [adminSections] (và một trang), không sửa khung.
+/// [adminSections] (và một trang), không sửa khung. Tên mục là tên của
+/// chỗ gốc ([AdminPlace.labelIn]).
 class AdminSection {
-  const AdminSection(this.group, this.label, this.icon, this.root);
+  const AdminSection(this.group, this.icon, this.root);
 
-  /// Tên nhóm; null là nhóm đầu không tiêu đề.
-  final String? group;
-  final String label;
+  final AdminSectionGroup? group;
   final IconData icon;
   final AdminPlace root;
 }
@@ -156,18 +188,16 @@ class AdminSection {
 /// Khung trang quản trị, xem docs/quan-tri-he-thong-quy-hoach.md.
 /// Mục chưa làm thì chưa thêm vào đây.
 const adminSections = [
+  AdminSection(null, Icons.space_dashboard_outlined, OverviewPlace()),
+  AdminSection(null, Icons.search_rounded, SearchPlace('')),
   AdminSection(
-      null, 'Tổng quan', Icons.space_dashboard_outlined, OverviewPlace()),
-  AdminSection(null, 'Tìm', Icons.search_rounded, SearchPlace('')),
+      AdminSectionGroup.config, Icons.login_rounded, LoginConfigPlace()),
+  AdminSection(AdminSectionGroup.config, Icons.tune_rounded, LimitsPlace()),
   AdminSection(
-      'Cấu hình', 'Đăng nhập', Icons.login_rounded, LoginConfigPlace()),
-  AdminSection('Cấu hình', 'Giới hạn miễn phí', Icons.tune_rounded,
-      LimitsPlace()),
-  AdminSection('Cấu hình', 'Phiên bản app', Icons.system_update_rounded,
-      VersionPlace()),
-  AdminSection('Hệ thống', 'Dữ liệu tìm kiếm', Icons.manage_search_rounded,
-      IndexPlace()),
-  AdminSection('Hệ thống', 'Nhật ký', Icons.history_rounded, AuditPlace()),
+      AdminSectionGroup.config, Icons.system_update_rounded, VersionPlace()),
+  AdminSection(
+      AdminSectionGroup.system, Icons.manage_search_rounded, IndexPlace()),
+  AdminSection(AdminSectionGroup.system, Icons.history_rounded, AuditPlace()),
 ];
 
 typedef AdminOpen = void Function(AdminPlace place);
@@ -181,7 +211,7 @@ class AdminApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Gia Ký · Quản trị hệ thống',
+        onGenerateTitle: (context) => context.l10n.adminSiteTitle,
         debugShowCheckedModeBanner: false,
         locale: kAppLocale,
         supportedLocales: kAppSupportedLocales,
@@ -274,13 +304,13 @@ class _AdminGateState extends State<AdminGate> {
       return _card([
         const Row(children: [AdminLogo(size: 44)]),
         const SizedBox(height: 20),
-        Text('Quản trị hệ thống', style: text.headlineSmall),
+        Text(context.l10n.adminSystemAdmin, style: text.headlineSmall),
         const SizedBox(height: 4),
-        Text('Chỉ dành cho chủ hệ thống Gia Ký.', style: text.bodySmall),
+        Text(context.l10n.adminOwnerOnly, style: text.bodySmall),
         const SizedBox(height: 24),
         FilledButton(
           onPressed: _busy ? null : _signIn,
-          child: const Text('Đăng nhập bằng Google'),
+          child: Text(context.l10n.adminSignInWithGoogle),
         ),
         if (_error != null) ...[
           const SizedBox(height: 12),
@@ -303,10 +333,10 @@ class _AdminGateState extends State<AdminGate> {
             Text(
               err is AdminFailure
                   ? err.messageVi
-                  : 'Tài khoản ${user.email ?? user.uid} không có quyền quản trị hệ thống.',
+                  : context.l10n.adminNoPermission(user.email ?? user.uid),
             ),
             const SizedBox(height: 20),
-            OutlinedButton(onPressed: _signOut, child: const Text('Đăng xuất')),
+            OutlinedButton(onPressed: _signOut, child: Text(context.l10n.accountSignOut)),
           ]);
         }
         return AdminShell(api: widget.api, user: user, onSignOut: _signOut);
@@ -395,6 +425,7 @@ class _AdminShellState extends State<AdminShell> {
       };
 
   Widget _sidebar() {
+    final t = context.l10n;
     final root = _stack.first;
     Widget item(IconData icon, String label, AdminPlace place, bool on) =>
         _NavItem(
@@ -405,22 +436,22 @@ class _AdminShellState extends State<AdminShell> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 20),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
             child: Row(children: [
-              AdminLogo(),
-              SizedBox(width: 10),
+              const AdminLogo(),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Gia Ký',
-                        style: TextStyle(
+                    Text(t.appName,
+                        style: const TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 16,
                             color: Colors.white)),
-                    Text('Quản trị hệ thống',
-                        style: TextStyle(
+                    Text(t.adminSystemAdmin,
+                        style: const TextStyle(
                             fontSize: 12.5, color: AdminColors.sidebarText)),
                   ],
                 ),
@@ -433,7 +464,7 @@ class _AdminShellState extends State<AdminShell> {
                     adminSections[i - 1].group != adminSections[i].group))
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 18, 16, 6),
-                child: Text(adminSections[i].group!,
+                child: Text(adminSectionGroupLabel(adminSections[i].group!, t),
                     style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -441,7 +472,7 @@ class _AdminShellState extends State<AdminShell> {
               ),
             item(
                 adminSections[i].icon,
-                adminSections[i].label,
+                adminSections[i].root.labelIn(t),
                 adminSections[i].root,
                 root.runtimeType == adminSections[i].root.runtimeType),
           ],
@@ -460,7 +491,7 @@ class _AdminShellState extends State<AdminShell> {
                 ),
               ),
               IconButton(
-                tooltip: 'Đăng xuất',
+                tooltip: context.l10n.accountSignOut,
                 color: Colors.white,
                 icon: const Icon(Icons.logout_rounded, size: 18),
                 onPressed: widget.onSignOut,
@@ -482,7 +513,7 @@ class _AdminShellState extends State<AdminShell> {
         child: Row(children: [
           if (!wide) ...[
             IconButton(
-              tooltip: 'Mục',
+              tooltip: context.l10n.adminMenu,
               icon: const Icon(Icons.menu_rounded),
               onPressed: () => _scaffold.currentState?.openDrawer(),
             ),
@@ -497,8 +528,8 @@ class _AdminShellState extends State<AdminShell> {
                   key: const ValueKey('admin_search'),
                   controller: _search,
                   textInputAction: TextInputAction.search,
-                  decoration: const InputDecoration(
-                    hintText: 'Tìm người, nhà, dòng họ: tên, email hoặc mã',
+                  decoration: InputDecoration(
+                    hintText: context.l10n.adminSearchHint,
                     prefixIcon: Icon(Icons.search_rounded,
                         size: 18, color: AdminColors.muted),
                     prefixIconConstraints:
@@ -528,11 +559,11 @@ class _AdminShellState extends State<AdminShell> {
                     size: 16, color: AdminColors.muted),
               ),
             if (i == _stack.length - 1)
-              Text(_stack[i].label,
+              Text(_stack[i].labelIn(context.l10n),
                   style:
                       const TextStyle(fontSize: 13, color: AdminColors.muted))
             else
-              AdminLink(_stack[i].label,
+              AdminLink(_stack[i].labelIn(context.l10n),
                   style: const TextStyle(fontSize: 13), onTap: () => _back(i)),
           ],
         ],
@@ -668,9 +699,9 @@ class _LoaderState extends State<_Loader> {
                 Expanded(
                     child: Text(e is AdminFailure
                         ? e.messageVi
-                        : 'Không tải được. Kiểm tra mạng rồi thử lại.')),
+                        : context.l10n.adminLoadFailed)),
                 OutlinedButton(
-                    onPressed: _reload, child: const Text('Thử lại')),
+                    onPressed: _reload, child: Text(context.l10n.commonRetry)),
               ]),
             );
           }
@@ -768,7 +799,7 @@ Future<bool> _confirm(
       actions: [
         OutlinedButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Huỷ')),
+            child: Text(ctx.l10n.commonCancel)),
         FilledButton(
           style: danger
               ? FilledButton.styleFrom(backgroundColor: AdminColors.dangerFg)
@@ -787,13 +818,14 @@ final _dangerOutline = OutlinedButton.styleFrom(
   side: const BorderSide(color: AdminColors.dangerFg),
 );
 
-AdminBadge _planBadge(String plan, String until) => plan == 'plus'
-    ? AdminBadge(
-        until.isEmpty
-            ? planLabels['plus']!
-            : '${planLabels['plus']} đến $until',
-        tone: AdminTone.warn)
-    : AdminBadge(planLabels[plan] ?? plan);
+AdminBadge _planBadge(String plan, String until, AppLocalizations t) =>
+    plan == 'plus'
+        ? AdminBadge(
+            until.isEmpty
+                ? planLabel('plus', t)
+                : t.adminPlanUntil(planLabel('plus', t), until),
+            tone: AdminTone.warn)
+        : AdminBadge(planLabel(plan, t));
 
 Widget _muted(String s) => Text(s,
     maxLines: 1,
@@ -815,31 +847,31 @@ class OverviewPage extends StatelessWidget {
         builder: (context, d, reload) {
           int n(String k) => (d[k] as num?)?.toInt() ?? 0;
           final stats = [
-            ('Tài khoản', n('users')),
-            ('Hoạt động 7 ngày', n('activeUsers7d')),
-            ('Đang khoá', n('disabledUsers')),
-            ('Nhà', n('families')),
-            ('Dòng họ', n('clans')),
+            (context.l10n.accountTitle, n('users')),
+            (context.l10n.adminActive7d, n('activeUsers7d')),
+            (context.l10n.adminLocked, n('disabledUsers')),
+            (context.l10n.adminKindFamily, n('families')),
+            (context.l10n.commonClan, n('clans')),
           ];
           final todo = [
             if (d['indexStale'] == true)
               (
-                'Dữ liệu tìm kiếm chưa dựng hoặc bị lệch. Ô tìm và các con số có thể thiếu.',
-                'Dựng lại',
+                context.l10n.adminIndexStale,
+                context.l10n.adminRebuild,
                 const IndexPlace() as AdminPlace,
                 AdminTone.warn,
               ),
             if (n('spacesWithoutAdmin') > 0)
               (
-                '${n('spacesWithoutAdmin')} nhà hoặc họ chưa có quản trị.',
-                'Xem',
+                context.l10n.adminSpacesWithoutAdmin(n('spacesWithoutAdmin')),
+                context.l10n.adminView,
                 const SearchPlace('', 'noAdmin'),
                 AdminTone.danger,
               ),
             if (n('disabledUsers') > 0)
               (
-                '${n('disabledUsers')} tài khoản đang khoá.',
-                'Xem',
+                context.l10n.adminLockedAccountsCount(n('disabledUsers')),
+                context.l10n.adminView,
                 const SearchPlace('', 'disabled'),
                 AdminTone.neutral,
               ),
@@ -847,7 +879,7 @@ class OverviewPage extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const _PageHeader(title: 'Tổng quan'),
+              _PageHeader(title: context.l10n.adminOverview),
               AdminPanel(
                 child: LayoutBuilder(builder: (context, c) {
                   final perRow = c.maxWidth >= 700 ? 5 : 2;
@@ -887,11 +919,11 @@ class OverviewPage extends StatelessWidget {
               ),
               _gap,
               AdminPanel(
-                title: 'Cần xử lý',
+                title: context.l10n.adminToDo,
                 child: todo.isEmpty
-                    ? const Padding(
+                    ? Padding(
                         padding: EdgeInsets.all(16),
-                        child: Text('Không có việc gì cần xử lý.',
+                        child: Text(context.l10n.adminNothingToDo,
                             style: TextStyle(color: AdminColors.muted)),
                       )
                     : Column(children: [
@@ -952,14 +984,15 @@ class AdminPagedTable extends StatefulWidget {
     required this.row,
     this.onTap,
     this.trailing,
-    this.empty = 'Không có kết quả.',
+    this.empty,
   });
   final Future<Map<String, dynamic>> Function(String? cursor) load;
   final List<AdminColumn> columns;
   final List<Widget> Function(Map<String, dynamic> item) row;
   final void Function(Map<String, dynamic> item)? onTap;
   final Widget? Function(Map<String, dynamic> item)? trailing;
-  final String empty;
+  /// Câu khi không có dòng nào; null thì "Không có kết quả.".
+  final String? empty;
 
   @override
   State<AdminPagedTable> createState() => _AdminPagedTableState();
@@ -998,7 +1031,7 @@ class _AdminPagedTableState extends State<AdminPagedTable> {
         _loading = false;
         _error = e is AdminFailure
             ? e.messageVi
-            : 'Không tải được. Kiểm tra mạng rồi thử lại.';
+            : context.l10n.adminLoadFailed;
       });
     }
   }
@@ -1014,7 +1047,7 @@ class _AdminPagedTableState extends State<AdminPagedTable> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AdminTable(
         columns: widget.columns,
-        empty: widget.empty,
+        empty: widget.empty ?? context.l10n.adminNoResults,
         rows: [for (final it in _items) widget.row(it)],
         onTap: widget.onTap == null ? null : (i) => widget.onTap!(_items[i]),
         trailing:
@@ -1028,7 +1061,8 @@ class _AdminPagedTableState extends State<AdminPagedTable> {
             Expanded(
               child: Text(
                 _error ??
-                    'Đang xem ${_count(_items.length)} trên ${_count(_total)}',
+                    context.l10n
+                        .adminShowingOf(_count(_items.length), _count(_total)),
                 style: TextStyle(
                     fontSize: 13,
                     color: _error == null
@@ -1040,10 +1074,10 @@ class _AdminPagedTableState extends State<AdminPagedTable> {
               OutlinedButton(
                 onPressed: _loading ? null : () => _more(first: _items.isEmpty),
                 child: Text(_loading
-                    ? 'Đang tải'
+                    ? context.l10n.adminLoading
                     : _error != null
-                        ? 'Thử lại'
-                        : 'Tải thêm'),
+                        ? context.l10n.commonRetry
+                        : context.l10n.adminLoadMore),
               ),
           ]),
         ),
@@ -1054,19 +1088,20 @@ class _AdminPagedTableState extends State<AdminPagedTable> {
 
 // Cột và dòng dùng chung cho bảng người, bảng nhà/họ.
 
-const _userColumns = [
-  AdminColumn('Tên', flex: 3),
-  AdminColumn('Email', flex: 4, minWidth: 620),
-  AdminColumn('Nhà', flex: 3, minWidth: 480),
-  AdminColumn('Dòng họ', flex: 3, minWidth: 760),
-  AdminColumn('Hoạt động', flex: 3, minWidth: 860),
-];
+List<AdminColumn> _userColumns(AppLocalizations t) => [
+      AdminColumn(t.adminName, flex: 3),
+      AdminColumn(t.adminEmail, flex: 4, minWidth: 620),
+      AdminColumn(t.adminKindFamily, flex: 3, minWidth: 480),
+      AdminColumn(t.commonClan, flex: 3, minWidth: 760),
+      AdminColumn(t.adminActivity, flex: 3, minWidth: 860),
+    ];
 
-List<Widget> _userRow(Map<String, dynamic> u, AdminOpen open) {
+List<Widget> _userRow(
+    Map<String, dynamic> u, AdminOpen open, AppLocalizations t) {
   Widget space(String kind) {
     final id = _s(u[kind == 'families' ? 'familyId' : 'clanId']);
     final name = _s(u[kind == 'families' ? 'familyName' : 'clanName']);
-    if (id.isEmpty) return _muted('Chưa vào');
+    if (id.isEmpty) return _muted(t.adminNotJoined);
     return AdminLink(name.isEmpty ? id : name,
         onTap: () => open(SpacePlace(kind, id, name)));
   }
@@ -1084,27 +1119,27 @@ List<Widget> _userRow(Map<String, dynamic> u, AdminOpen open) {
       ],
       if (u['disabled'] == true) ...[
         const SizedBox(width: 8),
-        const AdminBadge('Đang khoá', tone: AdminTone.danger),
+        AdminBadge(t.adminLocked, tone: AdminTone.danger),
       ],
     ]),
     _muted(_s(u['email'])),
     space('families'),
     space('clans'),
-    _muted(formatAdminTime(_s(u['lastActiveAt']))),
+    _muted(formatAdminTime(_s(u['lastActiveAt']), t)),
   ];
 }
 
 void Function(Map<String, dynamic>) _openUser(AdminOpen open) =>
     (u) => open(UserPlace(_s(u['uid']), _s(u['name'])));
 
-const _spaceColumns = [
-  AdminColumn('Tên', flex: 4),
-  AdminColumn('Loại', flex: 2, minWidth: 520),
-  AdminColumn('Số người', flex: 2),
-  AdminColumn('Gói', flex: 3, minWidth: 640),
-];
+List<AdminColumn> _spaceColumns(AppLocalizations t) => [
+      AdminColumn(t.adminName, flex: 4),
+      AdminColumn(t.adminKind, flex: 2, minWidth: 520),
+      AdminColumn(t.adminMemberCount, flex: 2),
+      AdminColumn(t.adminPlan, flex: 3, minWidth: 640),
+    ];
 
-List<Widget> _spaceRow(Map<String, dynamic> s) => [
+List<Widget> _spaceRow(Map<String, dynamic> s, AppLocalizations t) => [
       Row(children: [
         Flexible(
             child: Text(_nameOr(s, 'id'),
@@ -1113,14 +1148,15 @@ List<Widget> _spaceRow(Map<String, dynamic> s) => [
                 style: const TextStyle(fontWeight: FontWeight.w500))),
         if (s['adminCount'] == 0) ...[
           const SizedBox(width: 8),
-          const AdminBadge('Chưa có quản trị', tone: AdminTone.danger),
+          AdminBadge(t.adminNoAdmin, tone: AdminTone.danger),
         ],
       ]),
-      _muted(_kindText(_s(s['kind']))),
+      _muted(_kindText(_s(s['kind']), t)),
       _muted('${s['memberCount'] ?? 0}'),
       Align(
         alignment: Alignment.centerLeft,
-        child: _planBadge(_s(s['plan']).ifEmpty('free'), _s(s['planUntil'])),
+        child:
+            _planBadge(_s(s['plan']).ifEmpty('free'), _s(s['planUntil']), t),
       ),
     ];
 
@@ -1146,14 +1182,14 @@ class SearchPage extends StatelessWidget {
   /// Đổi bộ lọc: thay trang hiện tại, không chồng thêm.
   final AdminOpen replace;
 
-  Widget _filters() => Padding(
+  Widget _filters(AppLocalizations t) => Padding(
         padding: const EdgeInsets.only(bottom: 16),
         child: Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final e in searchTypes.entries)
+          for (final key in searchTypeKeys)
             _FilterChip(
-              label: e.value,
-              selected: e.key == type,
-              onTap: () => replace(SearchPlace(query, e.key)),
+              label: searchTypeLabel(key, t),
+              selected: key == type,
+              onTap: () => replace(SearchPlace(query, key)),
             ),
         ]),
       );
@@ -1161,11 +1197,11 @@ class SearchPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final header = _PageHeader(
-      title: query.isEmpty ? 'Tìm' : 'Kết quả cho "$query"',
+      title: query.isEmpty ? context.l10n.adminSearch : context.l10n.adminResultsFor(query),
       subtitle: Text(
         query.isEmpty
-            ? 'Gõ vào ô tìm ở trên: tên, email hoặc mã. Không dấu cũng được.'
-            : 'Tìm theo tên, email hoặc mã, không cần dấu.',
+            ? context.l10n.adminSearchHelpEmpty
+            : context.l10n.adminSearchHelp,
         style: Theme.of(context).textTheme.bodySmall,
       ),
     );
@@ -1175,7 +1211,7 @@ class SearchPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           header,
-          _filters(),
+          _filters(context.l10n),
           AdminPanel(
             child: AdminPagedTable(
               load: (cursor) => api.run('search', {
@@ -1183,8 +1219,12 @@ class SearchPage extends StatelessWidget {
                 'type': type,
                 if (cursor != null) 'cursor': cursor,
               }),
-              columns: users ? _userColumns : _spaceColumns,
-              row: users ? (u) => _userRow(u, open) : _spaceRow,
+              columns: users
+                  ? _userColumns(context.l10n)
+                  : _spaceColumns(context.l10n),
+              row: users
+                  ? (u) => _userRow(u, open, context.l10n)
+                  : (s) => _spaceRow(s, context.l10n),
               onTap: users ? _openUser(open) : _openSpace(open),
             ),
           ),
@@ -1201,15 +1241,19 @@ class SearchPage extends StatelessWidget {
           return AdminPanel(
             title: '$label (${_count(total)})',
             trailing: total > items.length
-                ? AdminLink('Xem tất cả',
+                ? AdminLink(context.l10n.commonViewAll,
                     onTap: () => replace(SearchPlace(query, key)))
                 : null,
             child: AdminTable(
-              columns: users ? _userColumns : _spaceColumns,
-              empty: 'Không có kết quả.',
+              columns: users
+                  ? _userColumns(context.l10n)
+                  : _spaceColumns(context.l10n),
+              empty: context.l10n.adminNoResults,
               rows: [
                 for (final it in items)
-                  users ? _userRow(it, open) : _spaceRow(it),
+                  users
+                      ? _userRow(it, open, context.l10n)
+                      : _spaceRow(it, context.l10n),
               ],
               onTap: (i) =>
                   (users ? _openUser(open) : _openSpace(open))(items[i]),
@@ -1221,12 +1265,12 @@ class SearchPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             header,
-            _filters(),
-            section('users', 'Người', true),
+            _filters(context.l10n),
+            section('users', context.l10n.adminPeople, true),
             _gap,
-            section('families', 'Nhà', false),
+            section('families', context.l10n.adminKindFamily, false),
             _gap,
-            section('clans', 'Dòng họ', false),
+            section('clans', context.l10n.commonClan, false),
           ],
         );
       },
@@ -1301,17 +1345,17 @@ class UserDetailPage extends StatelessWidget {
             final ok = disabled ||
                 await _confirm(
                   context,
-                  title: 'Khoá tài khoản này?',
+                  title: context.l10n.adminLockConfirmTitle,
                   message:
-                      'Người này bị đăng xuất khỏi mọi máy và không đăng nhập lại được cho tới khi mở khoá.',
-                  confirmLabel: 'Khoá',
+                      context.l10n.adminLockConfirmBody,
+                  confirmLabel: context.l10n.adminLock,
                 );
             if (!ok || !context.mounted) return;
             if (await _act(
                 context,
                 () => api.run(
                     'setUserDisabled', {'uid': uid, 'disabled': !disabled}),
-                disabled ? 'Đã mở khoá.' : 'Đã khoá.')) {
+                disabled ? context.l10n.adminUnlocked : context.l10n.adminLockedDone)) {
               reload();
             }
           }
@@ -1319,15 +1363,15 @@ class UserDetailPage extends StatelessWidget {
           Future<void> delete() async {
             final ok = await _confirm(
               context,
-              title: 'Xoá hẳn tài khoản này?',
+              title: context.l10n.adminDeleteConfirmTitle,
               message:
-                  'Người này rời nhà và họ, mất dữ liệu riêng (Két, thiết bị) và tài khoản đăng nhập. Không hoàn tác được.',
-              confirmLabel: 'Xoá',
+                  context.l10n.adminDeleteConfirmBody,
+              confirmLabel: context.l10n.commonDelete,
               danger: true,
             );
             if (!ok || !context.mounted) return;
             if (await _act(context, () => api.run('deleteUser', {'uid': uid}),
-                'Đã xoá tài khoản.')) {
+                context.l10n.adminAccountDeleted)) {
               onDeleted();
             }
           }
@@ -1335,9 +1379,9 @@ class UserDetailPage extends StatelessWidget {
           Future<void> changeUserPlan() async {
             final picked = await _pickPlanDialog(
               context,
-              title: 'Đổi gói tài khoản',
+              title: context.l10n.adminChangeAccountPlan,
               note:
-                  'Gói áp dụng cho tài khoản này; mọi Nhà và Dòng họ mà tài khoản làm quản trị sẽ tự động hưởng gói theo.',
+                  context.l10n.adminAccountPlanNote,
               initialPlan: _s(d['plan']).ifEmpty('free'),
               initialUntil: _s(d['planUntil']),
             );
@@ -1349,7 +1393,7 @@ class UserDetailPage extends StatelessWidget {
                       'plan': picked.plan,
                       'until': picked.until,
                     }),
-                'Đã đổi gói tài khoản và đồng bộ Nhà/Họ quản trị.')) {
+                context.l10n.adminAccountPlanChanged)) {
               reload();
             }
           }
@@ -1363,17 +1407,17 @@ class UserDetailPage extends StatelessWidget {
                         open(SpacePlace(kind, _s(s['id']), _s(s['name'])))),
               ),
               const SizedBox(width: 8),
-              AdminBadge(_levelText(_s(s['level']))),
+              AdminBadge(_levelText(_s(s['level']), context.l10n)),
               if (spPlan.isNotEmpty) ...[
                 const SizedBox(width: 6),
-                _planBadge(spPlan, _s(s['planUntil'])),
+                _planBadge(spPlan, _s(s['planUntil']), context.l10n),
               ],
             ]);
           }
 
           Widget belong(String kind, Object? raw) {
             final s = asMap(raw);
-            if (s.isEmpty) return _muted('Chưa vào');
+            if (s.isEmpty) return _muted(context.l10n.adminNotJoined);
             return belongRow(kind, s);
           }
 
@@ -1386,58 +1430,59 @@ class UserDetailPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _PageHeader(
-                title: _nameOr(u, 'email').ifEmpty('Chưa đặt tên'),
-                subtitle: Text(_s(u['email']).ifEmpty('Không có email'),
+                title: _nameOr(u, 'email').ifEmpty(context.l10n.adminNoName),
+                subtitle: Text(_s(u['email']).ifEmpty(context.l10n.adminNoEmail),
                     style: Theme.of(context).textTheme.bodySmall),
                 badges: [
-                  _planBadge(_s(d['plan']).ifEmpty('free'), _s(d['planUntil'])),
+                  _planBadge(_s(d['plan']).ifEmpty('free'),
+                      _s(d['planUntil']), context.l10n),
                   if (disabled)
-                    const AdminBadge('Đang khoá', tone: AdminTone.danger)
+                    AdminBadge(context.l10n.adminLocked, tone: AdminTone.danger)
                   else
-                    const AdminBadge('Hoạt động', tone: AdminTone.ok),
+                    AdminBadge(context.l10n.adminActive, tone: AdminTone.ok),
                   if (d['sysAdmin'] == true)
-                    const AdminBadge('Quản trị hệ thống'),
+                    AdminBadge(context.l10n.adminSystemAdmin),
                 ],
                 actions: [
                   OutlinedButton(
                     onPressed: changeUserPlan,
-                    child: const Text('Đổi gói tài khoản'),
+                    child: Text(context.l10n.adminChangeAccountPlan),
                   ),
                   if (!isSelf) ...[
                     OutlinedButton(
                       onPressed: toggleLock,
-                      child: Text(disabled ? 'Mở khoá' : 'Khoá tài khoản'),
+                      child: Text(disabled ? context.l10n.adminUnlock : context.l10n.adminLockAccount),
                     ),
                     OutlinedButton(
                       onPressed: () => _act(
                           context,
                           () => api.run('revokeSessions', {'uid': uid}),
-                          'Đã đăng xuất mọi máy.'),
-                      child: const Text('Đăng xuất mọi máy'),
+                          context.l10n.adminSignedOutAllDevices),
+                      child: Text(context.l10n.adminSignOutAllDevices),
                     ),
                     OutlinedButton(
                       style: _dangerOutline,
                       onPressed: delete,
-                      child: const Text('Xoá tài khoản'),
+                      child: Text(context.l10n.accountDelete),
                     ),
                   ],
                 ],
               ),
               if (isSelf)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(bottom: 16),
                   child: Text(
-                      'Đây là tài khoản của bạn: không khoá, không xoá ở đây.',
+                      context.l10n.adminOwnAccountNote,
                       style: TextStyle(color: AdminColors.muted)),
                 ),
               AdminPanel(
-                title: 'Thuộc về',
+                title: context.l10n.adminBelongsTo,
                 padded: true,
                 child: Column(children: [
                   AdminField(
-                    'Nhà',
+                    context.l10n.adminKindFamily,
                     familyList.isEmpty
-                        ? _muted('Chưa vào')
+                        ? _muted(context.l10n.adminNotJoined)
                         : Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -1448,23 +1493,24 @@ class UserDetailPage extends StatelessWidget {
                             ],
                           ),
                   ),
-                  AdminField('Dòng họ', belong('clans', d['clan'])),
+                  AdminField(context.l10n.commonClan, belong('clans', d['clan'])),
                 ]),
               ),
               _gap,
               AdminPanel(
-                title: 'Tài khoản',
+                title: context.l10n.accountTitle,
                 padded: true,
                 child: Column(children: [
                   AdminField(
-                      'Đăng nhập bằng',
+                      context.l10n.adminSignsInWith,
                       Text(_providerText(
-                          u['providers'] as List<dynamic>? ?? const []))),
+                          u['providers'] as List<dynamic>? ?? const [],
+                          context.l10n))),
                   AdminField(
-                      'Tạo lúc', Text(formatAdminTime(_s(u['createdAt'])))),
-                  AdminField('Hoạt động gần nhất',
-                      Text(formatAdminTime(_s(u['lastActiveAt'])))),
-                  AdminField('Mã tài khoản',
+                      context.l10n.adminCreatedAt, Text(formatAdminTime(_s(u['createdAt']), context.l10n))),
+                  AdminField(context.l10n.adminLastActive,
+                      Text(formatAdminTime(_s(u['lastActiveAt']), context.l10n))),
+                  AdminField(context.l10n.adminAccountId,
                       SelectableText(uid, style: adminMonoStyle)),
                 ]),
               ),
@@ -1503,21 +1549,23 @@ Future<({String plan, String until})?> _pickPlanDialog(
               groupValue: plan,
               onChanged: (v) => set(() => plan = v ?? plan),
               child: Column(children: [
-                for (final e in planLabels.entries)
+                for (final key in planKeys)
                   RadioListTile<String>(
-                    value: e.key,
+                    value: key,
                     contentPadding: EdgeInsets.zero,
                     activeColor: AdminColors.ink,
-                    title: Text(e.value),
+                    title: Text(planLabel(key, ctx.l10n)),
                   ),
               ]),
             ),
             if (plan != 'free')
               Row(children: [
                 Expanded(
-                    child: Text(until.isEmpty ? 'Không hạn' : 'Đến $until')),
+                    child: Text(until.isEmpty
+                        ? context.l10n.adminNoEndDate
+                        : context.l10n.adminUntilDate(until))),
                 OutlinedButton(
-                  child: const Text('Chọn ngày'),
+                  child: Text(context.l10n.commonChooseDay),
                   onPressed: () async {
                     final now = DateTime.now();
                     final picked = await showDatePicker(
@@ -1539,10 +1587,10 @@ Future<({String plan, String until})?> _pickPlanDialog(
         actions: [
           OutlinedButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Huỷ')),
+              child: Text(context.l10n.commonCancel)),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Lưu')),
+              child: Text(context.l10n.commonSave)),
         ],
       ),
     ),
@@ -1568,9 +1616,10 @@ class SpaceDetailPage extends StatelessWidget {
       BuildContext context, Map<String, dynamic> d, VoidCallback reload) async {
     final picked = await _pickPlanDialog(
       context,
-      title: 'Đổi gói riêng cho ${_kindText(kind).toLowerCase()}',
-      note:
-          'Mặc định gói ăn theo tài khoản quản trị. Chỉ dùng ở đây khi cần ghi đè riêng cho ${_kindText(kind).toLowerCase()} này.',
+      title: context.l10n
+          .adminSpacePlanTitle(_kindText(kind, context.l10n).toLowerCase()),
+      note: context.l10n
+          .adminSpacePlanNote(_kindText(kind, context.l10n).toLowerCase()),
       initialPlan: _s(d['plan']).ifEmpty('free'),
       initialUntil: _s(d['planUntil']),
     );
@@ -1583,7 +1632,7 @@ class SpaceDetailPage extends StatelessWidget {
               'plan': picked.plan,
               'until': picked.until,
             }),
-        'Đã đổi gói.')) {
+        context.l10n.adminPlanChanged)) {
       reload();
     }
   }
@@ -1592,17 +1641,18 @@ class SpaceDetailPage extends StatelessWidget {
       BuildContext context, Map<String, dynamic> m, VoidCallback reload) async {
     final ok = await _confirm(
       context,
-      title: 'Cho ${_nameOr(m, 'uid')} làm quản trị?',
-      message:
-          'Dùng khi quản trị cũ không còn dùng app. Người này sẽ có toàn quyền trong ${kind == 'families' ? 'nhà' : 'họ'}.',
-      confirmLabel: 'Trao quyền',
+      title: context.l10n.adminGrantAdminTitle(_nameOr(m, 'uid')),
+      message: kind == 'families'
+          ? context.l10n.adminGrantAdminFamilyNote
+          : context.l10n.adminGrantAdminClanNote,
+      confirmLabel: context.l10n.adminGrant,
     );
     if (!ok || !context.mounted) return;
     if (await _act(
         context,
         () =>
             api.run('setSpaceAdmin', {'kind': kind, 'id': id, 'uid': m['uid']}),
-        'Đã trao quyền quản trị.')) {
+        context.l10n.adminAdminGranted)) {
       reload();
     }
   }
@@ -1621,57 +1671,58 @@ class SpaceDetailPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _PageHeader(
-                title: _s(d['name']).ifEmpty(_kindText(kind)),
+                title: _s(d['name']).ifEmpty(_kindText(kind, context.l10n)),
                 subtitle: Text.rich(TextSpan(children: [
                   TextSpan(
-                      text: '${_kindText(kind)}, mã ',
+                      text: context.l10n
+                          .adminKindAndIdPrefix(_kindText(kind, context.l10n)),
                       style: Theme.of(context).textTheme.bodySmall),
                   TextSpan(text: id, style: adminMonoStyle),
                 ])),
                 badges: [
-                  _planBadge(plan, _s(d['planUntil'])),
+                  _planBadge(plan, _s(d['planUntil']), context.l10n),
                   if (plan == 'plus' && planSource == 'account')
-                    const AdminBadge('Theo tài khoản quản trị')
+                    AdminBadge(context.l10n.adminPlanFromAccount)
                   else if (plan == 'plus' && planSource == 'manual')
-                    const AdminBadge('Ghi đè riêng'),
+                    AdminBadge(context.l10n.adminPlanOverride),
                   if (admins == 0)
-                    const AdminBadge('Chưa có quản trị',
+                    AdminBadge(context.l10n.adminNoAdmin,
                         tone: AdminTone.danger),
                 ],
                 actions: [
                   OutlinedButton(
                     onPressed: () => _changePlan(context, d, reload),
-                    child: const Text('Đổi gói'),
+                    child: Text(context.l10n.adminChangePlan),
                   ),
                 ],
               ),
               AdminPanel(
-                title: 'Thành viên (${_count(memberCount)})',
+                title: context.l10n.adminMembersTitle(_count(memberCount)),
                 child: AdminPagedTable(
                   load: (cursor) => api.run('spaceMembers', {
                     'kind': kind,
                     'id': id,
                     if (cursor != null) 'cursor': cursor,
                   }),
-                  columns: const [
-                    AdminColumn('Tên', flex: 3),
-                    AdminColumn('Email', flex: 4, minWidth: 600),
-                    AdminColumn('Vai trò', flex: 2),
+                  columns: [
+                    AdminColumn(context.l10n.adminName, flex: 3),
+                    AdminColumn(context.l10n.adminEmail, flex: 4, minWidth: 600),
+                    AdminColumn(context.l10n.adminRole, flex: 2),
                   ],
-                  empty: 'Chưa có thành viên.',
+                  empty: context.l10n.adminNoMembers,
                   row: (m) => [
                     AdminLink(_nameOr(m, 'uid'),
                         onTap: () =>
                             open(UserPlace(_s(m['uid']), _s(m['name'])))),
                     _muted(_s(m['email'])),
                     m['level'] == 'admin'
-                        ? const AdminBadge('Quản trị', tone: AdminTone.ok)
-                        : _muted(_levelText(_s(m['level']))),
+                        ? AdminBadge(context.l10n.roleAdmin, tone: AdminTone.ok)
+                        : _muted(_levelText(_s(m['level']), context.l10n)),
                   ],
                   trailing: (m) => m['level'] == 'admin'
                       ? null
                       : PopupMenuButton<String>(
-                          tooltip: 'Thêm',
+                          tooltip: context.l10n.commonAdd,
                           padding: EdgeInsets.zero,
                           style: IconButton.styleFrom(
                             minimumSize: const Size(28, 24),
@@ -1681,10 +1732,10 @@ class SpaceDetailPage extends StatelessWidget {
                           icon: const Icon(Icons.more_vert_rounded,
                               size: 18, color: AdminColors.muted),
                           onSelected: (_) => _grantAdmin(context, m, reload),
-                          itemBuilder: (_) => const [
+                          itemBuilder: (_) => [
                             PopupMenuItem(
                                 value: 'admin',
-                                child: Text('Trao quyền quản trị')),
+                                child: Text(context.l10n.adminGrantAdmin)),
                           ],
                         ),
                 ),
@@ -1692,22 +1743,23 @@ class SpaceDetailPage extends StatelessWidget {
               _gap,
               AdminPanel(
                 title: kind == 'families'
-                    ? 'Dòng họ liên quan (${related.length})'
-                    : 'Các nhà trong họ (${related.length})',
+                    ? context.l10n.adminRelatedClans(_count(related.length))
+                    : context.l10n
+                        .adminFamiliesInClan(_count(related.length)),
                 child: AdminTable(
                   columns: [
-                    const AdminColumn('Tên', flex: 3),
+                    AdminColumn(context.l10n.adminName, flex: 3),
                     AdminColumn(
                         kind == 'families'
-                            ? 'Người của nhà này trong họ'
-                            : 'Người của họ trong nhà này',
+                            ? context.l10n.adminFamilyPeopleInClan
+                            : context.l10n.adminClanPeopleInFamily,
                         flex: 3),
                   ],
                   empty: kind == 'families'
-                      ? 'Chưa ai trong nhà này vào dòng họ nào.'
-                      : 'Chưa ai trong họ này vào nhà nào.',
+                      ? context.l10n.adminNoRelatedClans
+                      : context.l10n.adminNoRelatedFamilies,
                   footer: d['relatedCapped'] == true
-                      ? 'Tính trên 5.000 người đầu.'
+                      ? context.l10n.adminRelatedCapped
                       : null,
                   rows: [
                     for (final r in related)
@@ -1715,7 +1767,8 @@ class SpaceDetailPage extends StatelessWidget {
                         AdminLink(_nameOr(r, 'id'),
                             onTap: () => open(SpacePlace(
                                 otherKind, _s(r['id']), _s(r['name'])))),
-                        _muted('${r['count'] ?? 0} người'),
+                        _muted(context.l10n
+                            .commonPeopleCount((r['count'] as num?)?.toInt() ?? 0)),
                       ],
                   ],
                 ),
@@ -1732,22 +1785,25 @@ class AuditPage extends StatelessWidget {
   const AuditPage({super.key, required this.api});
   final AdminApi api;
 
-  static String actionText(String a) => switch (a) {
-        'setConfig' => 'Đổi cấu hình',
-        'disableUser' => 'Khoá tài khoản',
-        'enableUser' => 'Mở khoá tài khoản',
-        'revokeSessions' => 'Đăng xuất mọi máy',
-        'deleteUser' => 'Xoá tài khoản',
-        'setSpaceAdmin' => 'Trao quyền quản trị',
-        'setUserPlan' => 'Đổi gói tài khoản',
-        'setSpacePlan' => 'Đổi gói nhà/họ',
-        'rebuildIndex' => 'Dựng lại dữ liệu tìm kiếm',
-        'setLimits' => 'Đổi giới hạn miễn phí',
-        'setVersionPolicy' => 'Đổi bản tối thiểu',
-        'recountUsage' => 'Đếm lại số đã dùng',
-        'recountAllUsage' => 'Đếm lại số đã dùng (tất cả)',
-        _ => a,
-      };
+  static String actionText(String a, [AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    return switch (a) {
+      'setConfig' => t.adminActionSetConfig,
+      'disableUser' => t.adminLockAccount,
+      'enableUser' => t.adminActionEnableUser,
+      'revokeSessions' => t.adminSignOutAllDevices,
+      'deleteUser' => t.accountDelete,
+      'setSpaceAdmin' => t.adminGrantAdmin,
+      'setUserPlan' => t.adminChangeAccountPlan,
+      'setSpacePlan' => t.adminActionSetSpacePlan,
+      'rebuildIndex' => t.adminActionRebuildIndex,
+      'setLimits' => t.adminActionSetLimits,
+      'setVersionPolicy' => t.adminActionSetVersionPolicy,
+      'recountUsage' => t.adminActionRecountUsage,
+      'recountAllUsage' => t.adminActionRecountAllUsage,
+      _ => a,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1760,8 +1816,8 @@ class AuditPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _PageHeader(
-          title: 'Nhật ký',
-          subtitle: Text('Mọi thao tác ở trang này, mới nhất ở trên.',
+          title: context.l10n.adminAuditLog,
+          subtitle: Text(context.l10n.adminAuditHelp,
               style: Theme.of(context).textTheme.bodySmall),
         ),
         AdminPanel(
@@ -1769,18 +1825,20 @@ class AuditPage extends StatelessWidget {
             load: (cursor) => api.run('auditLog', {
               if (cursor != null) 'cursor': cursor,
             }),
-            columns: const [
-              AdminColumn('Lúc', flex: 2),
-              AdminColumn('Thao tác', flex: 2),
-              AdminColumn('Đối tượng', flex: 3, minWidth: 520),
-              AdminColumn('Chi tiết', flex: 3, minWidth: 760),
+            columns: [
+              AdminColumn(context.l10n.adminWhen, flex: 2),
+              AdminColumn(context.l10n.adminAction, flex: 2),
+              AdminColumn(context.l10n.adminTarget, flex: 3, minWidth: 520),
+              AdminColumn(context.l10n.adminDetail, flex: 3, minWidth: 760),
             ],
-            empty: 'Chưa có thao tác nào.',
+            empty: context.l10n.adminNoActions,
             row: (e) => [
-              _muted(formatAdminTime(DateTime.fromMillisecondsSinceEpoch(
-                      (e['atMs'] as num?)?.toInt() ?? 0)
-                  .toIso8601String())),
-              _cell(actionText(_s(e['action']))),
+              _muted(formatAdminTime(
+                  DateTime.fromMillisecondsSinceEpoch(
+                          (e['atMs'] as num?)?.toInt() ?? 0)
+                      .toIso8601String(),
+                  context.l10n)),
+              _cell(actionText(_s(e['action']), context.l10n)),
               Text(_s(e['target']),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1806,20 +1864,20 @@ class LoginConfigPage extends StatelessWidget {
         builder: (context, d, reload) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _PageHeader(title: 'Đăng nhập'),
+            _PageHeader(title: context.l10n.accountSignIn),
             AdminPanel(
-              title: 'Trang web',
+              title: context.l10n.adminPlatformWeb,
               padded: true,
               child: Row(children: [
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Web chỉ đăng nhập bằng QR',
+                      Text(context.l10n.adminQrOnly,
                           style: TextStyle(fontWeight: FontWeight.w600)),
                       SizedBox(height: 2),
                       Text(
-                        'Bật: trang web chỉ hiện mã QR, quét bằng app để vào. Tắt: web có đăng nhập Google, email như thường.',
+                        context.l10n.adminQrOnlyHelp,
                         style:
                             TextStyle(fontSize: 13, color: AdminColors.muted),
                       ),
@@ -1835,8 +1893,8 @@ class LoginConfigPage extends StatelessWidget {
                       context,
                       () => api.run('setConfig', {'qrLoginOnly': v}),
                       v
-                          ? 'Đã bật chỉ đăng nhập bằng QR.'
-                          : 'Đã tắt chỉ đăng nhập bằng QR.',
+                          ? context.l10n.adminQrOnlyOn
+                          : context.l10n.adminQrOnlyOff,
                     );
                     if (ok) reload();
                   },
@@ -1851,43 +1909,56 @@ class LoginConfigPage extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 /// Tên dễ hiểu cho từng con số giới hạn (khớp `DEFAULT_LIMITS` ở máy chủ).
-const Map<String, Map<String, String>> limitLabels = {
-  'free': {
-    'familyMembers': 'Người dùng mỗi nhà',
-    'familyStorageMb': 'Ảnh mỗi nhà (MB)',
-    'clanMembers': 'Người dùng mỗi họ',
-    'clanPersons': 'Người trên gia phả mỗi họ',
-    'clanStorageMb': 'Ảnh mỗi họ (MB)',
-    'familyGenerations': 'Số đời sơ đồ của nhà',
-  },
-  'plus': {
-    'familyMembers': 'Người dùng mỗi nhà',
-    'familyStorageMb': 'Ảnh mỗi nhà (MB)',
-    'clanMembers': 'Người dùng mỗi họ',
-    'clanPersons': 'Người trên gia phả mỗi họ',
-    'clanStorageMb': 'Ảnh mỗi họ (MB)',
-    'familyGenerations': 'Số đời sơ đồ của nhà',
-  },
-  'account': {
-    'familiesCreated': 'Số nhà được tạo',
-    'clansCreated': 'Số họ được tạo',
-    'vaultDocs': 'Giấy tờ Két',
-    'vaultStorageMb': 'Dung lượng Két (MB)',
-  },
+const Map<String, List<String>> limitKeys = {
+  'free': _spaceLimitKeys,
+  'plus': _spaceLimitKeys,
+  'account': [
+    'familiesCreated',
+    'clansCreated',
+    'vaultDocs',
+    'vaultStorageMb',
+  ],
 };
 
-const Map<String, String> _limitGroupTitles = {
-  'free': 'Nhà, họ miễn phí',
-  'plus': 'Nhà, họ đã bật gói',
-  'account': 'Mỗi tài khoản',
-};
+const _spaceLimitKeys = [
+  'familyMembers',
+  'familyStorageMb',
+  'clanMembers',
+  'clanPersons',
+  'clanStorageMb',
+  'familyGenerations',
+];
+
+String limitLabel(String key, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (key) {
+    'familyMembers' => t.adminLimitFamilyMembers,
+    'familyStorageMb' => t.adminLimitFamilyStorageMb,
+    'clanMembers' => t.adminLimitClanMembers,
+    'clanPersons' => t.adminLimitClanPersons,
+    'clanStorageMb' => t.adminLimitClanStorageMb,
+    'familyGenerations' => t.adminLimitFamilyGenerations,
+    'familiesCreated' => t.adminLimitFamiliesCreated,
+    'clansCreated' => t.adminLimitClansCreated,
+    'vaultDocs' => t.adminLimitVaultDocs,
+    'vaultStorageMb' => t.adminLimitVaultStorageMb,
+    _ => key,
+  };
+}
+
+String _limitGroupTitle(String group, AppLocalizations t) => switch (group) {
+      'free' => t.adminLimitGroupFree,
+      'plus' => t.adminLimitGroupPlus,
+      _ => t.adminLimitGroupAccount,
+    };
 
 /// Kiểm một ô số: số nguyên từ -1 (không giới hạn) trở lên. Sai thì trả câu báo.
-String? limitInputError(String raw) {
+String? limitInputError(String raw, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
   final v = int.tryParse(raw.trim());
-  if (v == null) return 'Nhập số nguyên';
-  if (v < -1) return 'Nhỏ nhất là -1 (không giới hạn)';
-  if (v > 10000000) return 'Số quá lớn';
+  if (v == null) return t.adminEnterWholeNumber;
+  if (v < -1) return t.adminLimitMinError;
+  if (v > 10000000) return t.adminNumberTooBig;
   return null;
 }
 
@@ -1933,9 +2004,9 @@ class _LimitsForm extends StatefulWidget {
 
 class _LimitsFormState extends State<_LimitsForm> {
   late final Map<String, Map<String, TextEditingController>> _ctrl = {
-    for (final g in limitLabels.entries)
+    for (final g in limitKeys.entries)
       g.key: {
-        for (final key in g.value.keys)
+        for (final key in g.value)
           key: TextEditingController(
               text: '${widget.limits[g.key]?[key] ?? widget.defaults[g.key]?[key] ?? ''}'),
       },
@@ -1973,7 +2044,7 @@ class _LimitsFormState extends State<_LimitsForm> {
     final ok = await _act(
       context,
       () => widget.api.run('setLimits', {'limits': limits}),
-      'Đã lưu. Số mới có hiệu lực ngay.',
+      context.l10n.adminLimitsSaved,
     );
     if (!mounted) return;
     setState(() => _saving = false);
@@ -1992,24 +2063,24 @@ class _LimitsFormState extends State<_LimitsForm> {
         final r = await widget.api
             .run('recountAllUsage', {'stage': stage, 'cursor': cursor});
         if (r['done'] == true) {
-          if (mounted) setState(() => _countNote = 'Đã đếm lại xong.');
+          if (mounted) setState(() => _countNote = context.l10n.adminRecountDone);
           break;
         }
         stage = r['stage'] as String? ?? stage;
         cursor = r['cursor'] as String? ?? '';
         if (mounted) {
-          setState(() => _countNote = 'Đang đếm ${switch (stage) {
-                'families' => 'nhà',
-                'clans' => 'dòng họ',
-                _ => 'tài khoản',
-              }}…');
+          setState(() => _countNote = switch (stage) {
+                'families' => context.l10n.adminCountingFamilies,
+                'clans' => context.l10n.adminCountingClans,
+                _ => context.l10n.adminCountingAccounts,
+              });
         }
       }
     } on AdminFailure catch (e) {
       if (mounted) setState(() => _countNote = e.messageVi);
     } catch (_) {
       if (mounted) {
-        setState(() => _countNote = 'Mất kết nối giữa chừng. Bấm đếm lại.');
+        setState(() => _countNote = context.l10n.adminRecountLost);
       }
     } finally {
       if (mounted) setState(() => _counting = false);
@@ -2019,7 +2090,8 @@ class _LimitsFormState extends State<_LimitsForm> {
   Widget _row(String group, String key, String label) {
     final c = _ctrl[group]![key]!;
     final def = widget.defaults[group]?[key];
-    final err = _showErrors ? limitInputError(c.text) : null;
+    final t = context.l10n;
+    final err = _showErrors ? limitInputError(c.text, t) : null;
     return AdminField(
       label,
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2040,8 +2112,8 @@ class _LimitsFormState extends State<_LimitsForm> {
           child: Padding(
             padding: const EdgeInsets.only(top: 8),
             child: _muted(key == 'familyGenerations'
-                ? 'Mặc định ${def ?? '-'} · app chưa dùng số này'
-                : 'Mặc định ${def ?? '-'}'),
+                ? t.adminLimitDefaultUnused('${def ?? '-'}')
+                : t.adminLimitDefault('${def ?? '-'}')),
           ),
         ),
       ]),
@@ -2053,37 +2125,38 @@ class _LimitsFormState extends State<_LimitsForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _PageHeader(
-            title: 'Giới hạn miễn phí',
+            title: context.l10n.adminFreeLimits,
             subtitle: Text(
-              'Đổi số rồi bấm Lưu, có hiệu lực ngay, không cần cập nhật app. -1 là không giới hạn.',
+              context.l10n.adminLimitsHelp,
               style: Theme.of(context).textTheme.bodySmall,
             ),
             actions: [
               FilledButton(
                 key: const ValueKey('limits_save'),
                 onPressed: _saving ? null : _save,
-                child: Text(_saving ? 'Đang lưu…' : 'Lưu'),
+                child: Text(_saving ? context.l10n.adminSaving : context.l10n.commonSave),
               ),
             ],
           ),
-          for (final g in limitLabels.entries) ...[
+          for (final g in limitKeys.entries) ...[
             AdminPanel(
-              title: _limitGroupTitles[g.key],
+              title: _limitGroupTitle(g.key, context.l10n),
               padded: true,
               child: Column(children: [
-                for (final e in g.value.entries) _row(g.key, e.key, e.value),
+                for (final key in g.value)
+                  _row(g.key, key, limitLabel(key, context.l10n)),
               ]),
             ),
             _gap,
           ],
           AdminPanel(
-            title: 'Số đã dùng',
+            title: context.l10n.adminUsage,
             padded: true,
             child: Row(children: [
               Expanded(
                 child: Text(
                   _countNote ??
-                      'Máy chủ tự đếm khi có thay đổi. Đếm lại khi mới bật giới hạn hoặc thấy số lệch.',
+                      context.l10n.adminUsageHelp,
                   style:
                       const TextStyle(fontSize: 13, color: AdminColors.muted),
                 ),
@@ -2091,7 +2164,7 @@ class _LimitsFormState extends State<_LimitsForm> {
               const SizedBox(width: 12),
               OutlinedButton(
                 onPressed: _counting ? null : _recountAll,
-                child: Text(_counting ? 'Đang đếm…' : 'Đếm lại tất cả'),
+                child: Text(_counting ? context.l10n.adminCounting : context.l10n.adminRecountAll),
               ),
             ]),
           ),
@@ -2102,18 +2175,19 @@ class _LimitsFormState extends State<_LimitsForm> {
 // ---------------------------------------------------------------------------
 
 /// Ô số bản tối thiểu: số nguyên từ 0 (0 = không buộc cập nhật).
-String? minBuildInputError(String raw) {
+String? minBuildInputError(String raw, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
   final v = int.tryParse(raw.trim());
-  if (v == null) return 'Nhập số nguyên';
-  if (v < 0) return 'Nhỏ nhất là 0 (không buộc)';
-  if (v > 2100000000) return 'Số quá lớn';
+  if (v == null) return t.adminEnterWholeNumber;
+  if (v < 0) return t.adminMinBuildMinError;
+  if (v > 2100000000) return t.adminNumberTooBig;
   return null;
 }
 
-const Map<UpdatePlatform, String> _platformLabels = {
-  UpdatePlatform.android: 'App Android',
-  UpdatePlatform.web: 'Trang web',
-};
+String _platformLabel(UpdatePlatform p, AppLocalizations t) => switch (p) {
+      UpdatePlatform.android => t.adminPlatformAndroid,
+      UpdatePlatform.web => t.adminPlatformWeb,
+    };
 
 class VersionPage extends StatelessWidget {
   const VersionPage({super.key, required this.api});
@@ -2167,7 +2241,8 @@ class _VersionFormState extends State<_VersionForm> {
   }
 
   Future<void> _save() async {
-    if (!_ctrl.values.every((c) => minBuildInputError(c.text) == null)) {
+    final t = context.l10n;
+    if (!_ctrl.values.every((c) => minBuildInputError(c.text, t) == null)) {
       setState(() => _showErrors = true);
       return;
     }
@@ -2177,21 +2252,20 @@ class _VersionFormState extends State<_VersionForm> {
     final raised = [
       for (final e in next.entries)
         if (e.value > minBuildFor({'minBuild': widget.minBuild}, e.key))
-          _platformLabels[e.key]!,
+          _platformLabel(e.key, t),
     ];
     final web = widget.webBuild;
     final webTooHigh = next[UpdatePlatform.web]! > web;
     if (raised.isNotEmpty) {
       final ok = await _confirm(
         context,
-        title: 'Buộc cập nhật?',
+        title: t.adminForceUpdateTitle,
         message: [
-          'Ai đang dùng bản cũ hơn số mới (${raised.join(', ')}) sẽ không vào được app tới khi cập nhật.',
-          if (webTooHigh)
-            'Trang web mới nhất mới là bản $web: đặt cao hơn thì mọi người dùng web bị chặn.',
-          'Chỉ đặt số Android khi bản đó đã lên Google Play.',
+          t.adminForceUpdateOldBuilds(raised.join(', ')),
+          if (webTooHigh) t.adminForceUpdateWebTooHigh('$web'),
+          t.adminForceUpdateAndroidNote,
         ].join('\n\n'),
-        confirmLabel: 'Lưu',
+        confirmLabel: t.commonSave,
         danger: webTooHigh,
       );
       if (!ok || !mounted) return;
@@ -2202,7 +2276,7 @@ class _VersionFormState extends State<_VersionForm> {
       () => widget.api.run('setVersionPolicy', {
         'minBuild': {for (final e in next.entries) e.key.name: e.value},
       }),
-      'Đã lưu. App đang mở cũng nhận số mới ngay.',
+      t.adminVersionSaved,
     );
     if (!mounted) return;
     setState(() => _saving = false);
@@ -2211,10 +2285,11 @@ class _VersionFormState extends State<_VersionForm> {
 
   Widget _row(UpdatePlatform p) {
     final c = _ctrl[p]!;
-    final err = _showErrors ? minBuildInputError(c.text) : null;
+    final t = context.l10n;
+    final err = _showErrors ? minBuildInputError(c.text, t) : null;
     final web = widget.webBuild;
     return AdminField(
-      _platformLabels[p]!,
+      _platformLabel(p, t),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(
           width: 140,
@@ -2233,8 +2308,8 @@ class _VersionFormState extends State<_VersionForm> {
           child: Padding(
             padding: const EdgeInsets.only(top: 8),
             child: _muted(p == UpdatePlatform.web
-                ? 'Bản web mới nhất: $web'
-                : 'Bản trên Google Play: xem Play Console'),
+                ? t.adminLatestWebBuild('$web')
+                : t.adminPlayBuildHint),
           ),
         ),
       ]),
@@ -2246,22 +2321,21 @@ class _VersionFormState extends State<_VersionForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _PageHeader(
-            title: 'Phiên bản app',
+            title: context.l10n.adminAppVersion,
             subtitle: Text(
-              'Máy đang chạy bản thấp hơn số này sẽ phải cập nhật mới dùng tiếp. '
-              '0 là không buộc. Số bản là số sau dấu + trong mobile/pubspec.yaml (1.0.0+5 là bản 5).',
+              context.l10n.adminVersionHelp,
               style: Theme.of(context).textTheme.bodySmall,
             ),
             actions: [
               FilledButton(
                 key: const ValueKey('version_save'),
                 onPressed: _saving ? null : _save,
-                child: Text(_saving ? 'Đang lưu…' : 'Lưu'),
+                child: Text(_saving ? context.l10n.adminSaving : context.l10n.commonSave),
               ),
             ],
           ),
           AdminPanel(
-            title: 'Bản tối thiểu',
+            title: context.l10n.adminMinBuild,
             padded: true,
             child: Column(children: [
               for (final p in UpdatePlatform.values) _row(p),
@@ -2320,7 +2394,7 @@ class _IndexPageState extends State<IndexPage> {
       if (mounted) setState(() => _error = e.messageVi);
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Mất kết nối giữa chừng. Bấm Chạy tiếp.');
+        setState(() => _error = context.l10n.adminIndexLost);
       }
     } finally {
       if (mounted) setState(() => _running = false);
@@ -2335,33 +2409,33 @@ class _IndexPageState extends State<IndexPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _PageHeader(
-          title: 'Dữ liệu tìm kiếm',
+          title: context.l10n.adminSearchIndex,
           subtitle: Text(
-            'Bảng riêng để tìm và đếm nhanh. Tự cập nhật khi có thay đổi. Dựng lại khi mới cài, hoặc khi Tổng quan báo lệch.',
+            context.l10n.adminIndexHelp,
             style: Theme.of(context).textTheme.bodySmall,
           ),
           actions: [
             if (paused)
-              FilledButton(onPressed: _run, child: const Text('Chạy tiếp')),
+              FilledButton(onPressed: _run, child: Text(context.l10n.adminContinueRun)),
             OutlinedButton(
               onPressed: _running ? null : () => _run(restart: true),
-              child: const Text('Dựng lại từ đầu'),
+              child: Text(context.l10n.adminRebuildFromStart),
             ),
           ],
         ),
         AdminPanel(
           title: _running
-              ? 'Đang dựng'
+              ? context.l10n.adminBuilding
               : _finished
-                  ? 'Đã xong'
+                  ? context.l10n.adminDone
                   : started
-                      ? 'Đang dừng'
-                      : 'Chưa chạy lần nào trong phiên này',
+                      ? context.l10n.adminPaused
+                      : context.l10n.adminNotRunYet,
           padded: true,
           child: Column(children: [
-            AdminField('Người', Text(_count(_done['users']!))),
-            AdminField('Nhà', Text(_count(_done['families']!))),
-            AdminField('Dòng họ', Text(_count(_done['clans']!))),
+            AdminField(context.l10n.adminPeople, Text(_count(_done['users']!))),
+            AdminField(context.l10n.adminKindFamily, Text(_count(_done['families']!))),
+            AdminField(context.l10n.commonClan, Text(_count(_done['clans']!))),
             if (_running) ...[
               const SizedBox(height: 8),
               const LinearProgressIndicator(minHeight: 3),

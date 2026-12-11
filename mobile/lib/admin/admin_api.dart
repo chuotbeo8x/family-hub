@@ -5,6 +5,8 @@ import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
 
+import '../core/l10n/app_locale.dart';
+
 class AdminFailure implements Exception {
   const AdminFailure(this.messageVi);
   final String messageVi;
@@ -46,19 +48,18 @@ class CloudFunctionsAdminApi implements AdminApi {
       final msg = e.message?.trim() ?? '';
       // Máy chủ trả câu tiếng Việt có dấu cách: dùng luôn.
       final usable = msg.contains(' ') && !msg.startsWith('[');
+      final t = appL10n;
       throw AdminFailure(switch (e.code) {
-        'permission-denied' =>
-          usable ? msg : 'Tài khoản này không phải quản trị hệ thống.',
-        'unauthenticated' => 'Phiên đăng nhập đã hết. Đăng nhập lại.',
-        'not-found' when !usable =>
-          'Máy chủ chưa có hàm quản trị. Deploy functions rồi thử lại.',
-        _ => usable ? msg : 'Máy chủ báo lỗi. Thử lại sau.',
+        'permission-denied' => usable ? msg : t.adminErrorNotAdmin,
+        'unauthenticated' => t.adminErrorSessionExpired,
+        'not-found' when !usable => t.adminErrorNoFunction,
+        _ => usable ? msg : t.adminErrorServer,
       });
     } on TimeoutException {
-      throw const AdminFailure('Máy chủ phản hồi chậm. Thử lại.');
+      throw AdminFailure(appL10n.adminErrorSlow);
     } catch (e) {
       if (e is AdminFailure) rethrow;
-      throw const AdminFailure('Chưa kết nối được máy chủ. Kiểm tra mạng.');
+      throw AdminFailure(appL10n.adminErrorOffline);
     }
   }
 }
