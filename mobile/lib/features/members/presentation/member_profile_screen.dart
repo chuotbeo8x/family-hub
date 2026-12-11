@@ -17,6 +17,7 @@ import '../../inbox/presentation/conversation_screens.dart';
 import '../../notebook/presentation/item_detail_sheets.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../genealogy/data/genealogy_state.dart' show clanTraditionalTitleLabel;
 
 /// Opens the profile of a person (space member, family-tree person…).
 Future<void> openMemberProfile(BuildContext context, String personId) {
@@ -319,7 +320,8 @@ class MemberProfileBody extends StatelessWidget {
                     children: [
                       if ((treeMember?.traditionalTitle ?? '').isNotEmpty)
                         StatusPill(
-                          label: treeMember!.traditionalTitle,
+                          label: clanTraditionalTitleLabel(
+                              treeMember!.traditionalTitle, context.l10n),
                           icon: Icons.workspace_premium_rounded,
                           backgroundColor: AppTheme.tintAmber(context),
                           textColor: AppTheme.onTintAmber(context),

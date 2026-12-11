@@ -48,9 +48,9 @@ extension FamilyHubIdentity on FamilyHubState {
     final m = genealogy.findMember(personId);
     if (m == null) return;
     // Only one Trưởng họ at a time.
-    if (title == 'Trưởng họ') {
+    if (title == kClanHeadTitle) {
       for (final other in genealogy.members) {
-        if (other.id != personId && other.traditionalTitle == 'Trưởng họ') {
+        if (other.id != personId && other.traditionalTitle == kClanHeadTitle) {
           genealogy.updateMember(other.copyWith(traditionalTitle: ''));
         }
       }
@@ -61,7 +61,7 @@ extension FamilyHubIdentity on FamilyHubState {
   /// The clan head by title; falls back to the name typed in clan settings.
   String get clanHeadDisplayName {
     for (final m in genealogy.members) {
-      if (m.traditionalTitle == 'Trưởng họ') return m.name;
+      if (m.traditionalTitle == kClanHeadTitle) return m.name;
     }
     return spaceSettings(AppSpace.clan).clanHeadName;
   }

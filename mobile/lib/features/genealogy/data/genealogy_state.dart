@@ -659,7 +659,7 @@ class GenealogyState extends ChangeNotifier {
       id: 'm4',
       name: 'Nguyễn Khắc Cường',
       relation: 'Bác Cả Trưởng Họ',
-      traditionalTitle: 'Trưởng họ',
+      traditionalTitle: kClanHeadTitle,
       branch: 'Chi 1 (Trưởng)',
       generation: 3,
       birthYear: 1962,
@@ -1676,7 +1676,21 @@ class GenealogyState extends ChangeNotifier {
 }
 
 /// Traditional clan titles (DEC-002), separate from app roles.
-const clanTraditionalTitles = ['Trưởng họ', 'Trưởng chi', 'Hội đồng gia tộc']; // l10n-ignore: saved value
+/// Giá trị lưu của chức danh "Trưởng họ".
+const kClanHeadTitle = 'Trưởng họ'; // l10n-ignore: saved value
+
+const clanTraditionalTitles = [kClanHeadTitle, 'Trưởng chi', 'Hội đồng gia tộc']; // l10n-ignore: saved value
+
+/// Chữ hiện của chức danh trong họ theo ngôn ngữ app; chức danh tự gõ thì giữ nguyên.
+String clanTraditionalTitleLabel(String title, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (title) {
+    kClanHeadTitle => t.clanTitleHead,
+    'Trưởng chi' => t.clanTitleBranchHead, // l10n-ignore: saved value
+    'Hội đồng gia tộc' => t.clanTitleCouncil, // l10n-ignore: saved value
+    _ => title,
+  };
+}
 
 /// Labels for [ClanMember.graveStatus] (DEC-016).
 Map<String, String> get graveStatusLabels => {

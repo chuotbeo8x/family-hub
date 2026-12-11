@@ -58,7 +58,7 @@ class CustomCalendarEvent {
     required this.solarDate,
     required this.lunarLabel,
     this.isClanAnniversary = false,
-    this.branch = 'Gia Đình',
+    this.branch = 'Gia Đình', // l10n-ignore: saved value
     this.note = '',
     this.isEditable = true,
     AppSpace? spaceOwner,
@@ -118,9 +118,12 @@ class CustomCalendarEvent {
     return s == date;
   }
 
-  /// Label for one occurrence: "10/10 âm lịch" for yearly lunar events.
+  /// Label for one occurrence: "10/10 âm lịch" for yearly lunar events, in
+  /// the app's language.
   String lunarLabelOn(SolarDate date) => isLunarYearly
-      ? '$lunarDay/$lunarMonth${lunarLeap ? ' nhuận' : ''} âm lịch'
+      ? (lunarLeap
+          ? appL10n.calendarLunarYearlyLabelLeap('$lunarDay/$lunarMonth')
+          : appL10n.calendarLunarYearlyLabel('$lunarDay/$lunarMonth'))
       : lunarLabel;
 
   CustomCalendarEvent copyWith({
@@ -209,7 +212,7 @@ class CustomCalendarEvent {
       ),
       lunarLabel: j['lunarLabel'] as String,
       isClanAnniversary: isClan,
-      branch: j['branch'] as String? ?? 'Gia Đình',
+      branch: j['branch'] as String? ?? 'Gia Đình', // l10n-ignore: saved value
       note: j['note'] as String? ?? '',
       spaceOwner: parseAppSpace(
         j['spaceOwner'],

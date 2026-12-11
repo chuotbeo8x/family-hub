@@ -22,7 +22,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
-import '../../genealogy/data/genealogy_state.dart' show clanTraditionalTitles;
+import '../../genealogy/data/genealogy_state.dart' show clanTraditionalTitles, clanTraditionalTitleLabel;
 import '../../genealogy/presentation/branch_merge_screen.dart' show RecentMergesSection;
 import '../../hub/presentation/clan_start.dart';
 import '../../members/presentation/member_profile_screen.dart';
@@ -1909,7 +1909,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               if (state.traditionalTitleOf(
                                       m.effectivePersonId)
                                   .isNotEmpty)
-                                state.traditionalTitleOf(m.effectivePersonId),
+                                clanTraditionalTitleLabel(
+                                    state.traditionalTitleOf(m.effectivePersonId),
+                                    context.l10n),
                               status.label,
                               // Skip a role that only repeats the access level
                               // ("Cần chăm sóc" next to "Chăm sóc").
@@ -3879,7 +3881,7 @@ void showSpaceMemberEditor(
                 options: [
                   HubSelectOption(value: '', label: pageCtx.l10n.commonNone),
                   for (final t in clanTraditionalTitles)
-                    HubSelectOption(value: t, label: t),
+                    HubSelectOption(value: t, label: clanTraditionalTitleLabel(t, pageCtx.l10n)),
                 ],
                 onChanged:
                     canAssign ? (v) => setFormState(() => clanTitle = v) : null,

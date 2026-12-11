@@ -4131,5 +4131,17 @@
   "vnTimePartNoon": "noon",
   "vnTimePartAfternoon": "afternoon",
   "vnTimePartEvening": "evening",
-  "vnTimePartNight": "night"
+  "vnTimePartNight": "night",
+  "medPartOfDayMorning": "Morning",
+  "medPartOfDayNoon": "Noon",
+  "medPartOfDayAfternoon": "Afternoon",
+  "medPartOfDayEvening": "Evening",
+  "calendarLunarYearlyLabel": "{date} (lunar)",
+  "calendarLunarYearlyLabelLeap": "{date} (lunar, leap month)",
+  "clanTitleHead": "Clan head",
+  "clanTitleBranchHead": "Branch head",
+  "clanTitleCouncil": "Clan council",
+  "msgRecipientWholeClan": "Whole clan",
+  "msgRecipientGrandparents": "Grandparents",
+  "msgRecipientDescendants": "Children and grandchildren"
 }

@@ -22086,5 +22086,63 @@
   "vnTimePartNight": "đêm",
   "@vnTimePartNight": {
     "description": "Language and Vietnam time (DEC-041)"
+  },
+  "medPartOfDayMorning": "Sáng",
+  "@medPartOfDayMorning": {
+    "description": "Leftover strings (lỗi 10)"
+  },
+  "medPartOfDayNoon": "Trưa",
+  "@medPartOfDayNoon": {
+    "description": "Leftover strings (lỗi 10)"
+  },
+  "medPartOfDayAfternoon": "Chiều",
+  "@medPartOfDayAfternoon": {
+    "description": "Leftover strings (lỗi 10)"
+  },
+  "medPartOfDayEvening": "Tối",
+  "@medPartOfDayEvening": {
+    "description": "Leftover strings (lỗi 10)"
+  },
+  "calendarLunarYearlyLabel": "{date} âm lịch",
+  "@calendarLunarYearlyLabel": {
+    "description": "Leftover strings (lỗi 10)",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarLunarYearlyLabelLeap": "{date} nhuận âm lịch",
+  "@calendarLunarYearlyLabelLeap": {
+    "description": "Leftover strings (lỗi 10)",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clanTitleHead": "Trưởng họ",
+  "@clanTitleHead": {
+    "description": "Leftover strings (lỗi 10)"
+  },
+  "clanTitleBranchHead": "Trưởng chi",
+  "@clanTitleBranchHead": {
+    "description": "Leftover strings (lỗi 10)"
+  },
+  "clanTitleCouncil": "Hội đồng gia tộc",
+  "@clanTitleCouncil": {
+    "description": "Leftover strings (lỗi 10)"
+  },
+  "msgRecipientWholeClan": "Toàn thể Đại Tộc",
+  "@msgRecipientWholeClan": {
+    "description": "Leftover strings (lỗi 10)"
+  },
+  "msgRecipientGrandparents": "Ông Bà",
+  "@msgRecipientGrandparents": {
+    "description": "Leftover strings (lỗi 10)"
+  },
+  "msgRecipientDescendants": "Con cháu",
+  "@msgRecipientDescendants": {
+    "description": "Leftover strings (lỗi 10)"
   }
 }

@@ -415,10 +415,10 @@ extension FamilyHubMessaging on FamilyHubState {
       senderName: actorName,
       recipientName: recipientName ??
           (channel == MessageChannelType.clanBroadcast
-              ? 'Toàn thể Đại Tộc'
+              ? appL10n.msgRecipientWholeClan
               : (channel == MessageChannelType.seniorMailbox
-                  ? 'Ông Bà'
-                  : 'Cả nhà')),
+                  ? appL10n.msgRecipientGrandparents
+                  : appL10n.msgConversationFamily)),
       content: clean,
       createdAtIso: now.toIso8601String(),
       timeLabel: appL10n.notifTimeToday('$hh:$mm'),
@@ -461,7 +461,7 @@ extension FamilyHubMessaging on FamilyHubState {
       channel: MessageChannelType.seniorMailbox,
       senderPersonId: actorId,
       senderName: senderName,
-      recipientName: 'Con cháu',
+      recipientName: appL10n.msgRecipientDescendants,
       content: replyText,
       createdAtIso: now.toIso8601String(),
       timeLabel: appL10n.notifTimeToday('$hh:$mm'),
@@ -473,7 +473,7 @@ extension FamilyHubMessaging on FamilyHubState {
       LoveMessage(
         id: msg.id,
         sender: senderName,
-        recipient: 'Con cháu',
+        recipient: msg.recipientName,
         message: replyText,
         timestampLabel: msg.timeLabel,
       ),
