@@ -34,6 +34,21 @@ extension AppL10nContext on BuildContext {
       Localizations.of<AppLocalizations>(this, AppLocalizations) ?? appL10n;
 }
 
+/// Tên ngắn của thứ trong tuần (T2…CN), [weekday] theo [DateTime] (1 = thứ Hai).
+String weekdayShortName(int weekday, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (weekday) {
+    DateTime.monday => t.commonWeekdayShortMon,
+    DateTime.tuesday => t.commonWeekdayShortTue,
+    DateTime.wednesday => t.commonWeekdayShortWed,
+    DateTime.thursday => t.commonWeekdayShortThu,
+    DateTime.friday => t.commonWeekdayShortFri,
+    DateTime.saturday => t.commonWeekdayShortSat,
+    DateTime.sunday => t.commonWeekdayShortSun,
+    _ => '',
+  };
+}
+
 /// Chữ của app ở nơi không có [BuildContext] (dịch vụ, trạng thái, thông báo
 /// trên máy). Trong màn hình thì dùng `context.l10n`.
 AppLocalizations get appL10n => lookupAppLocalizations(kAppLocale);

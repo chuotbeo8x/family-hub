@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/media/media_pick_helper.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
@@ -25,7 +26,20 @@ import '../../../core/utils/hub_clock.dart';
 // to send a certificate up to the clan's golden board.
 
 int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-String _vnd(FamilyHubState s, int v) => s.maskMoney('${formatVndDigits(v)} đ');
+String _vnd(FamilyHubState s, int v) => s.maskMoney(formatVnd(v));
+
+String _feeRepeatLabel(AppLocalizations t, String repeat) => switch (repeat) {
+      'monthly' => t.eduRepeatMonthly,
+      'term' => t.eduRepeatTerm,
+      _ => t.eduRepeatOnce,
+    };
+
+String _classWhen(AppLocalizations t, ClassSchedule c) {
+  final days = c.daysLabelIn(t);
+  return c.time.isEmpty ? days : t.eduClassWhen(days, c.time);
+}
+
+String _avgText(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
 DateTime _today() {
   final n = hubNow();
   return DateTime(n.year, n.month, n.day);
@@ -160,7 +174,7 @@ class _EducationViewState extends State<EducationView> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: hubButtonLabel('Sửa'),
+                      label: hubButtonLabel(context.l10n.commonEdit),
                       onPressed: onEdit,
                     ),
                   ),
@@ -170,7 +184,7 @@ class _EducationViewState extends State<EducationView> {
                     child: OutlinedButton.icon(
                       style: hubDangerOutlinedStyle(context),
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: hubButtonLabel('Xoá'),
+                      label: hubButtonLabel(context.l10n.commonDelete),
                       onPressed: onDelete,
                     ),
                   ),
@@ -205,19 +219,19 @@ class _EducationViewState extends State<EducationView> {
         title: e.title,
         subtitle: e.studentName,
         lines: [
-          HubDetailLine(Icons.event_outlined, 'Ngày thi', [e.examDate, if (e.time.isNotEmpty) e.time].join(' · ')),
-          if (e.subject.isNotEmpty) HubDetailLine(Icons.menu_book_outlined, 'Môn', e.subject),
-          if (e.result.isNotEmpty) HubDetailLine(Icons.grade_outlined, 'Kết quả', e.result),
+          HubDetailLine(Icons.event_outlined, context.l10n.eduExamDate, [e.examDate, if (e.time.isNotEmpty) e.time].join(' · ')),
+          if (e.subject.isNotEmpty) HubDetailLine(Icons.menu_book_outlined, context.l10n.eduSubject, e.subject),
+          if (e.result.isNotEmpty) HubDetailLine(Icons.grade_outlined, context.l10n.eduResult, e.result),
         ],
         note: e.notes.isEmpty ? null : e.notes,
-        primaryLabel: past ? (e.result.isEmpty ? 'Ghi kết quả' : 'Sửa kết quả') : null,
+        primaryLabel: past ? (e.result.isEmpty ? context.l10n.eduAddResult : context.l10n.eduEditResult) : null,
         primaryIcon: Icons.grade_outlined,
         onPrimary: past ? () => _resultInput(context, e) : null,
         onEdit: () => showExamForm(context, existing: e),
         onDelete: () => deleteWithUndo(
           context,
           state: state,
-          message: 'Đã xoá kỳ thi.',
+          message: context.l10n.eduExamDeleted,
           delete: () => state.removeExamSchedule(e.id),
         ),
       );
@@ -231,13 +245,13 @@ class _EducationViewState extends State<EducationView> {
         icon: Icons.school_outlined,
         accent: AppTheme.accentIndigo,
         title: ev.title,
-        subtitle: 'Việc của trường',
-        lines: [HubDetailLine(Icons.event_outlined, 'Ngày', ev.solarDate.formatted)],
+        subtitle: context.l10n.eduSchoolEvent,
+        lines: [HubDetailLine(Icons.event_outlined, context.l10n.commonDate, ev.solarDate.formatted)],
         note: ev.note.isEmpty ? null : ev.note,
         onDelete: () => deleteWithUndo(
           context,
           state: state,
-          message: 'Đã xoá.',
+          message: context.l10n.commonDeleted,
           delete: () => state.removeCustomEvent(ev.id),
         ),
       );
@@ -253,16 +267,16 @@ class _EducationViewState extends State<EducationView> {
         title: c.subject,
         subtitle: c.personName,
         lines: [
-          HubDetailLine(Icons.event_repeat_outlined, 'Lịch', '${c.daysLabel}${c.time.isEmpty ? '' : ' lúc ${c.time}'}'),
-          if (c.place.isNotEmpty) HubDetailLine(Icons.place_outlined, 'Nơi học', c.place),
-          if (c.driver.isNotEmpty) HubDetailLine(Icons.directions_car_outlined, 'Đưa đón', c.driver),
-          if (c.monthlyFee > 0) HubDetailLine(Icons.payments_outlined, 'Học phí', '${_vnd(state, c.monthlyFee)}/tháng'),
+          HubDetailLine(Icons.event_repeat_outlined, context.l10n.eduSchedule, _classWhen(context.l10n, c)),
+          if (c.place.isNotEmpty) HubDetailLine(Icons.place_outlined, context.l10n.eduPlace, c.place),
+          if (c.driver.isNotEmpty) HubDetailLine(Icons.directions_car_outlined, context.l10n.eduDriver, c.driver),
+          if (c.monthlyFee > 0) HubDetailLine(Icons.payments_outlined, context.l10n.eduFee, context.l10n.eduPerMonth(_vnd(state, c.monthlyFee))),
         ],
         onEdit: () => showClassForm(context, existing: c),
         onDelete: () => deleteWithUndo(
           context,
           state: state,
-          message: 'Đã xoá lịch học.',
+          message: context.l10n.eduClassDeleted,
           delete: () => state.removeClassSchedule(c.id),
         ),
       );
@@ -278,15 +292,15 @@ class _EducationViewState extends State<EducationView> {
         title: f.title,
         subtitle: state.spaceMemberNameById(f.personId),
         lines: [
-          HubDetailLine(Icons.payments_outlined, 'Số tiền', _vnd(state, f.amount)),
-          HubDetailLine(Icons.event_outlined, f.paid ? 'Đã đóng' : 'Hạn đóng', f.dueDate),
+          HubDetailLine(Icons.payments_outlined, context.l10n.commonAmount, _vnd(state, f.amount)),
+          HubDetailLine(Icons.event_outlined, f.paid ? context.l10n.commonPaid : context.l10n.eduDueDate, f.dueDate),
           HubDetailLine(
             Icons.event_repeat_outlined,
-            'Lặp lại',
-            f.repeat == 'monthly' ? 'Hằng tháng' : f.repeat == 'term' ? 'Mỗi học kỳ' : 'Một lần',
+            context.l10n.eduRepeat,
+            _feeRepeatLabel(context.l10n, f.repeat),
           ),
         ],
-        primaryLabel: f.paid ? null : 'Đã đóng, ghi vào Thu chi',
+        primaryLabel: f.paid ? null : context.l10n.eduPaidToMoney,
         primaryIcon: Icons.check_rounded,
         onPrimary: f.paid
             ? null
@@ -294,7 +308,7 @@ class _EducationViewState extends State<EducationView> {
                 state.paySchoolFee(f.id);
                 showHubSnackBar(
                   context,
-                  'Đã ghi ${f.title} vào Thu chi.',
+                  context.l10n.eduAddedToMoney(f.title),
                   icon: Icons.check_rounded,
                   onUndo: () => state.undoSchoolFee(f.id),
                 );
@@ -303,7 +317,7 @@ class _EducationViewState extends State<EducationView> {
         onDelete: () => deleteWithUndo(
           context,
           state: state,
-          message: 'Đã xoá khoản đóng.',
+          message: context.l10n.eduFeeDeleted,
           delete: () => state.removeSchoolFee(f.id),
         ),
       );
@@ -336,9 +350,9 @@ class _EducationViewState extends State<EducationView> {
       return HubEmptyState(
         icon: Icons.school_outlined,
         color: AppTheme.primaryEmerald,
-        title: 'Chưa có dữ liệu học tập',
-        subtitle: 'Thêm lịch thi, lịch học thêm hoặc học phí để theo dõi.',
-        actionLabel: 'Thêm',
+        title: context.l10n.eduEmptyTitle,
+        subtitle: context.l10n.eduEmptySubtitle,
+        actionLabel: context.l10n.commonAdd,
         onAction: () => _addMenu(context, _child),
       );
     }
@@ -360,8 +374,8 @@ class _EducationViewState extends State<EducationView> {
         ],
         if (focusMember != null) ...[
           SectionHeader(
-            title: 'Hồ sơ & tiến độ · ${focusMember.name}',
-            actionLabel: '+ Học kỳ',
+            title: context.l10n.eduProfileProgress(focusMember.name),
+            actionLabel: context.l10n.eduAddTerm,
             onAction: () => showTermResultForm(context, personId: focusMember.id),
           ),
           HubGap.xs,
@@ -372,17 +386,17 @@ class _EducationViewState extends State<EducationView> {
           ],
           HubGap.sm,
           if (focusResults.isEmpty)
-            Text('Chưa ghi kết quả học kỳ nào.', style: HubText.bodySmall(context))
+            Text(context.l10n.eduNoTermResults, style: HubText.bodySmall(context))
           else
             HubListGroup(children: [
               for (final r in focusResults.reversed)
                 HubListRow(
                   icon: Icons.assignment_turned_in_outlined,
                   iconColor: AppTheme.primaryEmerald,
-                  title: '${r.term} · ${r.schoolYear}',
+                  title: '${termNameLabel(r.term, context.l10n)} · ${r.schoolYear}',
                   subtitle: [
-                    if (r.average > 0) 'Trung bình ${r.average.toStringAsFixed(1).replaceAll('.', ',')}',
-                    if (r.rating.isNotEmpty) r.rating,
+                    if (r.average > 0) context.l10n.eduAverageValue(_avgText(r.average)),
+                    if (r.rating.isNotEmpty) termRatingLabel(r.rating, context.l10n),
                   ].join(' · '),
                   meta: r.note.isEmpty ? null : r.note,
                   onTap: () => _resultDetail(context, r, focusMember),
@@ -445,7 +459,7 @@ class _EducationViewState extends State<EducationView> {
           floatingActionButton: showFab
               ? FloatingActionButton.extended(
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Thêm'),
+                  label: Text(context.l10n.commonAdd),
                   onPressed: () => _addMenu(context, _child),
                 )
               : null,
@@ -464,7 +478,7 @@ class _EducationViewState extends State<EducationView> {
                     width: double.infinity,
                     child: FilledButton.icon(
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: hubButtonLabel('Thêm'),
+                      label: hubButtonLabel(listCtx.l10n.commonAdd),
                       onPressed: () => _addMenu(listCtx, _child),
                     ),
                   ),
@@ -472,10 +486,10 @@ class _EducationViewState extends State<EducationView> {
                 ],
                 if (kids.length > 1)
                   HubChoiceChips<String>(
-                    label: 'Con',
+                    label: context.l10n.eduChild,
                     value: _child,
                     options: [
-                      const HubSelectOption(value: '', label: 'Tất cả'),
+                      HubSelectOption(value: '', label: context.l10n.commonAll),
                       for (final k in kids) HubSelectOption(value: k.id, label: _shortName(k.name)),
                     ],
                     onChanged: (v) => setState(() => _child = v),
@@ -486,7 +500,7 @@ class _EducationViewState extends State<EducationView> {
                 ],
                 if (upcomingExams.isNotEmpty || events.isNotEmpty) ...[
                   HubGap.md,
-                  const SectionHeader(title: 'Sắp tới'),
+                  SectionHeader(title: listCtx.l10n.eduUpcoming),
                   HubGap.xs,
                   HubListGroup(children: [
                     for (final e in upcomingExams)
@@ -499,7 +513,7 @@ class _EducationViewState extends State<EducationView> {
                           if (e.time.isNotEmpty) e.time,
                           if (e.subject.isNotEmpty) e.subject,
                         ].join(' · '),
-                        meta: _leftLabel(examDay(e).difference(today).inDays),
+                        meta: _leftLabel(listCtx.l10n, examDay(e).difference(today).inDays),
                         highlight: split && effectiveKey == 'exam:${e.id}'
                             ? HubColors.accent(listCtx, AppTheme.primaryEmerald)
                             : null,
@@ -513,7 +527,7 @@ class _EducationViewState extends State<EducationView> {
                         iconColor: _soonColor(listCtx, ev.solarDate.toDateTime().difference(today).inDays),
                         title: ev.title,
                         subtitle: [ev.solarDate.formatted, if (ev.note.isNotEmpty) ev.note].join(' · '),
-                        meta: _leftLabel(ev.solarDate.toDateTime().difference(today).inDays),
+                        meta: _leftLabel(listCtx.l10n, ev.solarDate.toDateTime().difference(today).inDays),
                         highlight: split && effectiveKey == 'event:${ev.id}'
                             ? HubColors.accent(listCtx, AppTheme.accentIndigo)
                             : null,
@@ -524,10 +538,10 @@ class _EducationViewState extends State<EducationView> {
                   ]),
                 ],
                 HubGap.md,
-                const SectionHeader(title: 'Học thêm và đưa đón'),
+                SectionHeader(title: listCtx.l10n.eduClassesTitle),
                 HubGap.xs,
                 if (classes.isEmpty)
-                  Text('Chưa có lịch học thêm.', style: HubText.bodySmall(listCtx))
+                  Text(listCtx.l10n.eduNoClasses, style: HubText.bodySmall(listCtx))
                 else
                   HubListGroup(children: [
                     for (final c in classes)
@@ -536,13 +550,13 @@ class _EducationViewState extends State<EducationView> {
                         iconColor: AppTheme.accentIndigo,
                         title: '${c.subject}${_child.isEmpty ? ' · ${c.personName}' : ''}',
                         subtitle: [
-                          c.daysLabel,
+                          c.daysLabelIn(listCtx.l10n),
                           if (c.time.isNotEmpty) c.time,
                           if (c.place.isNotEmpty) c.place,
                         ].join(' · '),
                         meta: [
-                          if (c.driver.isNotEmpty) 'Đưa đón: ${c.driver}',
-                          if (c.monthlyFee > 0) '${_vnd(state, c.monthlyFee)}/tháng',
+                          if (c.driver.isNotEmpty) listCtx.l10n.eduDriverLine(c.driver),
+                          if (c.monthlyFee > 0) listCtx.l10n.eduPerMonth(_vnd(state, c.monthlyFee)),
                         ].join(' · '),
                         highlight: split && effectiveKey == 'class:${c.id}'
                             ? HubColors.accent(listCtx, AppTheme.accentIndigo)
@@ -554,7 +568,7 @@ class _EducationViewState extends State<EducationView> {
                   ]),
                 if (fees.isNotEmpty) ...[
                   HubGap.md,
-                  const SectionHeader(title: 'Học phí và khoản đóng'),
+                  SectionHeader(title: listCtx.l10n.eduFeesTitle),
                   HubGap.xs,
                   HubListGroup(children: [
                     for (final f in fees)
@@ -569,18 +583,22 @@ class _EducationViewState extends State<EducationView> {
                                   ? HubColors.danger(listCtx).fg
                                   : (left != null && left <= 5 ? HubColors.warning(listCtx).fg : AppTheme.muted(listCtx))),
                           title: '${f.title}${_child.isEmpty ? ' · ${state.spaceMemberNameById(f.personId)}' : ''}',
-                          subtitle: '${_vnd(state, f.amount)} · ${f.paid ? 'đã đóng' : 'hạn ${f.dueDate}'}'
-                              '${f.repeat == 'monthly' ? ' · hằng tháng' : f.repeat == 'term' ? ' · mỗi kỳ' : ''}',
+                          subtitle: [
+                            _vnd(state, f.amount),
+                            f.paid ? listCtx.l10n.eduFeePaidPart : listCtx.l10n.eduFeeDuePart(f.dueDate),
+                            if (f.repeat == 'monthly') listCtx.l10n.eduRepeatMonthlyShort,
+                            if (f.repeat == 'term') listCtx.l10n.eduRepeatTermShort,
+                          ].join(' · '),
                           highlight: split && effectiveKey == 'fee:${f.id}'
                               ? HubColors.accent(listCtx, AppTheme.primaryEmerald)
                               : null,
                           trailing: f.paid
                               ? null
                               : HubRowAction(
-                                  label: 'Đã đóng',
+                                  label: listCtx.l10n.commonPaid,
                                   onPressed: () {
                                     state.paySchoolFee(f.id);
-                                    showHubSnackBar(listCtx, 'Đã ghi ${f.title} vào Thu chi.',
+                                    showHubSnackBar(listCtx, listCtx.l10n.eduAddedToMoney(f.title),
                                         icon: Icons.check_rounded, onUndo: () => state.undoSchoolFee(f.id));
                                   },
                                 ),
@@ -594,13 +612,13 @@ class _EducationViewState extends State<EducationView> {
                 if (!split && childMember != null) ...[
                   HubGap.md,
                   SectionHeader(
-                    title: 'Kết quả học tập',
-                    actionLabel: '+ Học kỳ',
+                    title: listCtx.l10n.eduResultsTitle,
+                    actionLabel: context.l10n.eduAddTerm,
                     onAction: () => showTermResultForm(listCtx, personId: _child),
                   ),
                   HubGap.xs,
                   if (results.isEmpty)
-                    Text('Chưa ghi kết quả học kỳ nào.', style: HubText.bodySmall(listCtx))
+                    Text(listCtx.l10n.eduNoTermResults, style: HubText.bodySmall(listCtx))
                   else ...[
                     if (results.where((r) => r.average > 0).length >= 2) ...[
                       _ProgressChart(results: results.where((r) => r.average > 0).toList()),
@@ -611,10 +629,10 @@ class _EducationViewState extends State<EducationView> {
                         HubListRow(
                           icon: Icons.assignment_turned_in_outlined,
                           iconColor: AppTheme.primaryEmerald,
-                          title: '${r.term} · ${r.schoolYear}',
+                          title: '${termNameLabel(r.term, context.l10n)} · ${r.schoolYear}',
                           subtitle: [
-                            if (r.average > 0) 'Trung bình ${r.average.toStringAsFixed(1).replaceAll('.', ',')}',
-                            if (r.rating.isNotEmpty) r.rating,
+                            if (r.average > 0) context.l10n.eduAverageValue(_avgText(r.average)),
+                            if (r.rating.isNotEmpty) termRatingLabel(r.rating, context.l10n),
                           ].join(' · '),
                           meta: r.note.isEmpty ? null : r.note,
                           onTap: () => _resultDetail(listCtx, r, childMember),
@@ -624,7 +642,7 @@ class _EducationViewState extends State<EducationView> {
                 ],
                 if (pastExams.isNotEmpty) ...[
                   HubGap.md,
-                  const SectionHeader(title: 'Đã thi'),
+                  SectionHeader(title: listCtx.l10n.eduExamsDone),
                   HubGap.xs,
                   HubPaged<ExamSchedule>(
                     items: pastExams,
@@ -635,12 +653,12 @@ class _EducationViewState extends State<EducationView> {
                           iconColor: AppTheme.muted(context),
                           title: '${e.title}${_child.isEmpty ? ' · ${e.studentName}' : ''}',
                           subtitle: [e.examDate, if (e.subject.isNotEmpty) e.subject].join(' · '),
-                          meta: e.result.isEmpty ? null : 'Kết quả: ${e.result}',
+                          meta: e.result.isEmpty ? null : listCtx.l10n.eduResultLine(e.result),
                           highlight: split && effectiveKey == 'exam:${e.id}'
                               ? HubColors.accent(context, AppTheme.primaryEmerald)
                               : null,
                           trailing: e.result.isEmpty
-                              ? HubRowAction(label: 'Ghi kết quả', onPressed: () => _resultInput(context, e))
+                              ? HubRowAction(label: listCtx.l10n.eduAddResult, onPressed: () => _resultInput(context, e))
                               : null,
                           onTap: split
                               ? () => setState(() => _selectedKey = 'exam:${e.id}')
@@ -657,13 +675,13 @@ class _EducationViewState extends State<EducationView> {
                       icon: Icons.emoji_events_outlined,
                       iconColor: AppTheme.primaryAmber,
                       title: childMember == null
-                          ? 'Bảng vàng khuyến học dòng họ'
-                          : 'Thành tích của ${childMember.name} trên Bảng vàng dòng họ (${awards.length})',
+                          ? listCtx.l10n.eduClanBoard
+                          : listCtx.l10n.eduChildOnBoard(childMember.name, awards.length),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => Navigator.of(listCtx).push(HubPageRoute<void>(
                         builder: (_) => Scaffold(
                           backgroundColor: AppTheme.canvasColor(listCtx),
-                          appBar: AppBar(title: const Text('Khuyến học dòng họ')),
+                          appBar: AppBar(title: Text(listCtx.l10n.eduClanAwards)),
                           body: const ScholarshipView(),
                         ),
                       )),
@@ -705,7 +723,8 @@ String _shortName(String full) {
 Color _soonColor(BuildContext context, int days) =>
     days <= 3 ? HubColors.warning(context).fg : HubColors.success(context).fg;
 
-String _leftLabel(int days) => days == 0 ? 'Hôm nay' : days == 1 ? 'Ngày mai' : 'Còn $days ngày';
+String _leftLabel(AppLocalizations t, int days) =>
+    days == 0 ? t.commonToday : days == 1 ? t.commonTomorrow : t.commonDaysLeft(days);
 
 // ===========================================================================
 // PIECES
@@ -733,24 +752,27 @@ class _ProfileCard extends StatelessWidget {
                 Text(member.name, style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
                 Text(
                   p == null || (p.school.isEmpty && p.className.isEmpty)
-                      ? 'Chạm để thêm trường, lớp, cô chủ nhiệm'
-                      : [if (p.className.isNotEmpty) 'Lớp ${p.className}', if (p.school.isNotEmpty) p.school].join(' · '),
+                      ? context.l10n.eduProfileHint
+                      : [
+                          if (p.className.isNotEmpty) context.l10n.eduClassLine(p.className),
+                          if (p.school.isNotEmpty) p.school,
+                        ].join(' · '),
                   style: HubText.bodySmall(context),
                 ),
                 if (p != null && p.teacherName.isNotEmpty)
-                  Text('Chủ nhiệm: ${p.teacherName}', style: HubText.caption(context)),
+                  Text(context.l10n.eduTeacherLine(p.teacherName), style: HubText.caption(context)),
               ],
             ),
           ),
           if (p != null && p.groupLink.isNotEmpty)
             IconButton(
-              tooltip: 'Mở nhóm lớp',
+              tooltip: context.l10n.eduOpenClassGroup,
               icon: const Icon(Icons.forum_outlined),
               onPressed: () => launchUrl(Uri.parse(p.groupLink), mode: LaunchMode.externalApplication),
             ),
           if (p != null && p.teacherPhone.isNotEmpty)
             IconButton(
-              tooltip: 'Gọi cô chủ nhiệm',
+              tooltip: context.l10n.eduCallTeacher,
               icon: const Icon(Icons.call_rounded),
               color: AppTheme.accentText(context, AppTheme.primaryEmerald),
               onPressed: () {
@@ -758,7 +780,7 @@ class _ProfileCard extends StatelessWidget {
                   showHubSnackBar(
                     context,
                     PlatformCapabilities.directCallPhoneNotice(
-                      'cô chủ nhiệm',
+                      context.l10n.eduTeacherWho,
                       p.teacherPhone,
                     ),
                     icon: Icons.call_rounded,
@@ -796,7 +818,7 @@ class _ProgressChart extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Text(r.average.toStringAsFixed(1).replaceAll('.', ','),
+                      Text(_avgText(r.average),
                           style: HubText.caption(context).copyWith(fontWeight: FontWeight.w700)),
                       HubGap.xxs,
                       Container(
@@ -810,7 +832,7 @@ class _ProgressChart extends StatelessWidget {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          '${r.term == 'Cả năm' ? 'CN' : r.term == 'Học kỳ I' ? 'HK1' : 'HK2'} ${r.schoolYear.substring(2, 4)}',
+                          '${termShortLabel(r.term, context.l10n)} ${r.schoolYear.substring(2, 4)}',
                           style: HubText.caption(context),
                         ),
                       ),
@@ -838,19 +860,19 @@ void _examDetail(BuildContext context, ExamSchedule e) {
     title: e.title,
     subtitle: e.studentName,
     lines: [
-      HubDetailLine(Icons.event_outlined, 'Ngày thi', [e.examDate, if (e.time.isNotEmpty) e.time].join(' · ')),
-      if (e.subject.isNotEmpty) HubDetailLine(Icons.menu_book_outlined, 'Môn', e.subject),
-      if (e.result.isNotEmpty) HubDetailLine(Icons.grade_outlined, 'Kết quả', e.result),
+      HubDetailLine(Icons.event_outlined, context.l10n.eduExamDate, [e.examDate, if (e.time.isNotEmpty) e.time].join(' · ')),
+      if (e.subject.isNotEmpty) HubDetailLine(Icons.menu_book_outlined, context.l10n.eduSubject, e.subject),
+      if (e.result.isNotEmpty) HubDetailLine(Icons.grade_outlined, context.l10n.eduResult, e.result),
     ],
     note: e.notes.isEmpty ? null : e.notes,
     primaryLabel: (FamilyHubState.parseDdMmYyyy(e.examDate) ?? DateTime(2100)).isAfter(_today())
         ? null
-        : (e.result.isEmpty ? 'Ghi kết quả' : 'Sửa kết quả'),
+        : (e.result.isEmpty ? context.l10n.eduAddResult : context.l10n.eduEditResult),
     primaryIcon: Icons.grade_outlined,
     onPrimary: () => _resultInput(context, e),
     onEdit: () => showExamForm(context, existing: e),
     onDelete: () => deleteWithUndo(context,
-        state: state, message: 'Đã xoá kỳ thi.', delete: () => state.removeExamSchedule(e.id)),
+        state: state, message: context.l10n.eduExamDeleted, delete: () => state.removeExamSchedule(e.id)),
   );
 }
 
@@ -860,16 +882,16 @@ Future<void> _resultInput(BuildContext context, ExamSchedule e) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text('Kết quả ${e.title}'),
+      title: Text(ctx.l10n.eduResultOf(e.title)),
       content: TextField(
         controller: ctrl,
         autofocus: true,
         textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(hintText: 'Điểm hoặc nhận xét'),
+        decoration: InputDecoration(hintText: ctx.l10n.eduScoreHint),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Huỷ')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Lưu')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l10n.commonCancel)),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.l10n.commonSave)),
       ],
     ),
   );
@@ -883,11 +905,11 @@ void _eventDetail(BuildContext context, CustomCalendarEvent ev) {
     icon: Icons.school_outlined,
     accent: AppTheme.accentIndigo,
     title: ev.title,
-    subtitle: 'Việc của trường',
-    lines: [HubDetailLine(Icons.event_outlined, 'Ngày', ev.solarDate.formatted)],
+    subtitle: context.l10n.eduSchoolEvent,
+    lines: [HubDetailLine(Icons.event_outlined, context.l10n.commonDate, ev.solarDate.formatted)],
     note: ev.note.isEmpty ? null : ev.note,
     onDelete: () => deleteWithUndo(context,
-        state: state, message: 'Đã xoá.', delete: () => state.removeCustomEvent(ev.id)),
+        state: state, message: context.l10n.commonDeleted, delete: () => state.removeCustomEvent(ev.id)),
   );
 }
 
@@ -900,14 +922,14 @@ void _classDetail(BuildContext context, ClassSchedule c) {
     title: c.subject,
     subtitle: c.personName,
     lines: [
-      HubDetailLine(Icons.event_repeat_outlined, 'Lịch', '${c.daysLabel}${c.time.isEmpty ? '' : ' lúc ${c.time}'}'),
-      if (c.place.isNotEmpty) HubDetailLine(Icons.place_outlined, 'Nơi học', c.place),
-      if (c.driver.isNotEmpty) HubDetailLine(Icons.directions_car_outlined, 'Đưa đón', c.driver),
-      if (c.monthlyFee > 0) HubDetailLine(Icons.payments_outlined, 'Học phí', '${_vnd(state, c.monthlyFee)}/tháng'),
+      HubDetailLine(Icons.event_repeat_outlined, context.l10n.eduSchedule, _classWhen(context.l10n, c)),
+      if (c.place.isNotEmpty) HubDetailLine(Icons.place_outlined, context.l10n.eduPlace, c.place),
+      if (c.driver.isNotEmpty) HubDetailLine(Icons.directions_car_outlined, context.l10n.eduDriver, c.driver),
+      if (c.monthlyFee > 0) HubDetailLine(Icons.payments_outlined, context.l10n.eduFee, context.l10n.eduPerMonth(_vnd(state, c.monthlyFee))),
     ],
     onEdit: () => showClassForm(context, existing: c),
     onDelete: () => deleteWithUndo(context,
-        state: state, message: 'Đã xoá lịch học.', delete: () => state.removeClassSchedule(c.id)),
+        state: state, message: context.l10n.eduClassDeleted, delete: () => state.removeClassSchedule(c.id)),
   );
 }
 
@@ -920,21 +942,20 @@ void _feeDetail(BuildContext context, SchoolFee f) {
     title: f.title,
     subtitle: state.spaceMemberNameById(f.personId),
     lines: [
-      HubDetailLine(Icons.payments_outlined, 'Số tiền', _vnd(state, f.amount)),
-      HubDetailLine(Icons.event_outlined, f.paid ? 'Đã đóng' : 'Hạn đóng', f.dueDate),
-      HubDetailLine(Icons.event_repeat_outlined, 'Lặp lại',
-          f.repeat == 'monthly' ? 'Hằng tháng' : f.repeat == 'term' ? 'Mỗi học kỳ' : 'Một lần'),
+      HubDetailLine(Icons.payments_outlined, context.l10n.commonAmount, _vnd(state, f.amount)),
+      HubDetailLine(Icons.event_outlined, f.paid ? context.l10n.commonPaid : context.l10n.eduDueDate, f.dueDate),
+      HubDetailLine(Icons.event_repeat_outlined, context.l10n.eduRepeat, _feeRepeatLabel(context.l10n, f.repeat)),
     ],
-    primaryLabel: f.paid ? null : 'Đã đóng, ghi vào Thu chi',
+    primaryLabel: f.paid ? null : context.l10n.eduPaidToMoney,
     primaryIcon: Icons.check_rounded,
     onPrimary: () {
       state.paySchoolFee(f.id);
-      showHubSnackBar(context, 'Đã ghi ${f.title} vào Thu chi.',
+      showHubSnackBar(context, context.l10n.eduAddedToMoney(f.title),
           icon: Icons.check_rounded, onUndo: () => state.undoSchoolFee(f.id));
     },
     onEdit: () => showFeeForm(context, existing: f),
     onDelete: () => deleteWithUndo(context,
-        state: state, message: 'Đã xoá khoản đóng.', delete: () => state.removeSchoolFee(f.id)),
+        state: state, message: context.l10n.eduFeeDeleted, delete: () => state.removeSchoolFee(f.id)),
   );
 }
 
@@ -947,22 +968,24 @@ void _resultDetail(BuildContext context, TermResult r, SpaceMember child) {
     context,
     icon: Icons.assignment_turned_in_outlined,
     accent: AppTheme.primaryEmerald,
-    title: '${r.term} · ${r.schoolYear}',
+    title: '${termNameLabel(r.term, context.l10n)} · ${r.schoolYear}',
     subtitle: child.name,
     lines: [
       if (r.average > 0)
-        HubDetailLine(Icons.grade_outlined, 'Trung bình', r.average.toStringAsFixed(1).replaceAll('.', ',')),
-      if (r.rating.isNotEmpty) HubDetailLine(Icons.workspace_premium_outlined, 'Xếp loại', r.rating),
-      if (r.photoPath != null) const HubDetailLine(Icons.image_outlined, 'Học bạ, giấy khen', 'Có ảnh'),
+        HubDetailLine(Icons.grade_outlined, context.l10n.eduAverage, _avgText(r.average)),
+      if (r.rating.isNotEmpty)
+        HubDetailLine(Icons.workspace_premium_outlined, context.l10n.eduRating, termRatingLabel(r.rating, context.l10n)),
+      if (r.photoPath != null)
+        HubDetailLine(Icons.image_outlined, context.l10n.eduReportPhoto, context.l10n.commonHasPhoto),
     ],
     note: r.note.isEmpty ? null : r.note,
-    primaryLabel: canSend ? 'Gửi lên Bảng vàng dòng họ' : null,
+    primaryLabel: canSend ? context.l10n.eduSendToBoard : null,
     primaryIcon: Icons.emoji_events_outlined,
     onPrimary: () => showScholarshipSubmitForm(context,
         personId: child.effectivePersonId,
         personName: child.name,
         photoPath: r.photoPath),
-    secondaryLabel: r.photoPath == null ? null : 'Xem ảnh',
+    secondaryLabel: r.photoPath == null ? null : context.l10n.commonViewPhoto,
     secondaryIcon: Icons.image_outlined,
     onSecondary: r.photoPath == null
         ? null
@@ -972,16 +995,16 @@ void _resultDetail(BuildContext context, TermResult r, SpaceMember child) {
                 child: HubRemoteImage(
                   pathOrRef: r.photoPath,
                   fit: BoxFit.contain,
-                  fallback: const Padding(
-                    padding: EdgeInsets.all(HubSpacing.lg),
-                    child: Text('Không mở được ảnh.'),
+                  fallback: Padding(
+                    padding: const EdgeInsets.all(HubSpacing.lg),
+                    child: Text(context.l10n.commonCannotOpenImage),
                   ),
                 ),
               ),
             ),
     onEdit: () => showTermResultForm(context, personId: r.personId, existing: r),
     onDelete: () => deleteWithUndo(context,
-        state: state, message: 'Đã xoá kết quả.', delete: () => state.removeTermResult(r.id)),
+        state: state, message: context.l10n.eduResultDeleted, delete: () => state.removeTermResult(r.id)),
   );
 }
 
@@ -992,15 +1015,19 @@ void _resultDetail(BuildContext context, TermResult r, SpaceMember child) {
 Future<void> _addMenu(BuildContext context, String child) async {
   final pick = await showHubSelectSheet<String>(
     context: context,
-    title: 'Thêm',
+    title: context.l10n.commonAdd,
     selectedValue: null,
     searchable: false,
-    options: const [
-      HubSelectOption(value: 'exam', label: 'Kỳ thi', icon: Icons.edit_note_rounded),
-      HubSelectOption(value: 'class', label: 'Lịch học thêm', icon: Icons.menu_book_outlined),
-      HubSelectOption(value: 'fee', label: 'Học phí, khoản đóng', icon: Icons.payments_outlined),
-      HubSelectOption(value: 'event', label: 'Việc của trường', subtitle: 'Họp phụ huynh, nộp giấy tờ, nghỉ học…', icon: Icons.school_outlined),
-      HubSelectOption(value: 'result', label: 'Kết quả học kỳ', icon: Icons.assignment_turned_in_outlined),
+    options: [
+      HubSelectOption(value: 'exam', label: context.l10n.eduExam, icon: Icons.edit_note_rounded),
+      HubSelectOption(value: 'class', label: context.l10n.eduExtraClass, icon: Icons.menu_book_outlined),
+      HubSelectOption(value: 'fee', label: context.l10n.eduFeeOrPayment, icon: Icons.payments_outlined),
+      HubSelectOption(
+          value: 'event',
+          label: context.l10n.eduSchoolEvent,
+          subtitle: context.l10n.eduSchoolEventHint,
+          icon: Icons.school_outlined),
+      HubSelectOption(value: 'result', label: context.l10n.eduTermResult, icon: Icons.assignment_turned_in_outlined),
     ],
   );
   if (pick?.value == null || !context.mounted) return;
@@ -1018,12 +1045,12 @@ Future<void> _addMenu(BuildContext context, String child) async {
   }
 }
 
-Widget _childPicker(FamilyHubState state, List<String> ids, String fallback, StateSetter setForm,
+Widget _childPicker(BuildContext context, FamilyHubState state, List<String> ids, String fallback, StateSetter setForm,
         void Function(List<String> ids, String name) onPicked) =>
     HubMemberPicker(
       state: state,
       space: AppSpace.family,
-      label: 'Con nào',
+      label: context.l10n.eduWhichChild,
       includeClanRelatives: false,
       selectedIds: ids,
       fallbackSelectedText: fallback,
@@ -1043,7 +1070,7 @@ Future<void> showStudentProfileForm(BuildContext context, {required SpaceMember 
   final link = TextEditingController(text: p?.groupLink ?? '');
   return openFullScreenForm(
     context: context,
-    title: 'Hồ sơ học tập',
+    title: context.l10n.eduProfileTitle,
     onSave: (_, __) {
       state.saveStudentProfile(StudentProfile(
         personId: member.id,
@@ -1059,23 +1086,23 @@ Future<void> showStudentProfileForm(BuildContext context, {required SpaceMember 
       HubFormSection(
         title: member.name,
         children: [
-          TextField(controller: school, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Trường')),
+          TextField(controller: school, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: ctx.l10n.eduSchool)),
           HubGap.sm,
-          TextField(controller: cls, decoration: const InputDecoration(labelText: 'Lớp')),
+          TextField(controller: cls, decoration: InputDecoration(labelText: ctx.l10n.eduClass)),
         ],
       ),
       HubGap.md,
       HubFormSection(
-        title: 'Cô, thầy chủ nhiệm',
+        title: ctx.l10n.eduTeacherTitle,
         children: [
-          TextField(controller: teacher, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Tên')),
+          TextField(controller: teacher, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: ctx.l10n.commonName)),
           HubGap.sm,
-          TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Số điện thoại')),
+          TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: ctx.l10n.commonPhoneNumber)),
           HubGap.sm,
           TextField(
             controller: link,
             keyboardType: TextInputType.url,
-            decoration: const InputDecoration(labelText: 'Link nhóm lớp (Zalo…)'),
+            decoration: InputDecoration(labelText: ctx.l10n.eduGroupLink),
           ),
         ],
       ),
@@ -1094,10 +1121,10 @@ Future<void> showExamForm(BuildContext context, {ExamSchedule? existing, String 
   var time = existing?.time ?? '';
   return openFullScreenForm(
     context: context,
-    title: existing == null ? 'Thêm kỳ thi' : 'Sửa kỳ thi',
+    title: existing == null ? context.l10n.eduAddExam : context.l10n.eduEditExam,
     onSave: (pageCtx, _) {
       if (ids.isEmpty || title.text.trim().isEmpty || date.isEmpty) {
-        showHubSnackBar(pageCtx, 'Chọn con, ghi tên kỳ thi và ngày thi.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.eduExamNeeds);
         return false;
       }
       final e = (existing ??
@@ -1126,22 +1153,22 @@ Future<void> showExamForm(BuildContext context, {ExamSchedule? existing, String 
     },
     builder: (ctx, setForm) => [
       HubFormSection(
-        title: 'Kỳ thi',
+        title: ctx.l10n.eduExam,
         children: [
-          _childPicker(state, ids, name, setForm, (i, n) {
+          _childPicker(ctx, state, ids, name, setForm, (i, n) {
             ids = i;
             name = n;
           }),
           HubGap.sm,
-          TextField(controller: title, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Tên kỳ thi (thi học kỳ I, thi vào 10…)')),
+          TextField(controller: title, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: ctx.l10n.eduExamName)),
           HubGap.sm,
-          TextField(controller: subject, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Môn')),
+          TextField(controller: subject, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: ctx.l10n.eduSubject)),
           HubGap.sm,
-          HubDatePickerField(label: 'Ngày thi', value: date, onChanged: (x) => setForm(() => date = x)),
+          HubDatePickerField(label: ctx.l10n.eduExamDate, value: date, onChanged: (x) => setForm(() => date = x)),
           HubGap.sm,
-          HubTimePickerField(label: 'Giờ thi', value: time, allowClear: true, onChanged: (x) => setForm(() => time = x)),
+          HubTimePickerField(label: ctx.l10n.eduExamTime, value: time, allowClear: true, onChanged: (x) => setForm(() => time = x)),
           HubGap.sm,
-          TextField(controller: notes, minLines: 2, maxLines: 4, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Ghi chú ôn tập', alignLabelWithHint: true)),
+          TextField(controller: notes, minLines: 2, maxLines: 4, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: ctx.l10n.eduStudyNotes, alignLabelWithHint: true)),
         ],
       ),
     ],
@@ -1161,10 +1188,10 @@ Future<void> showClassForm(BuildContext context, {ClassSchedule? existing, Strin
   var time = existing?.time ?? '';
   return openFullScreenForm(
     context: context,
-    title: existing == null ? 'Thêm lịch học thêm' : 'Sửa lịch học',
+    title: existing == null ? context.l10n.eduAddClass : context.l10n.eduEditClass,
     onSave: (pageCtx, _) {
       if (ids.isEmpty || subject.text.trim().isEmpty || days.isEmpty) {
-        showHubSnackBar(pageCtx, 'Chọn con, ghi môn và chọn ngày học.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.eduClassNeeds);
         return false;
       }
       state.saveClassSchedule(ClassSchedule(
@@ -1183,24 +1210,24 @@ Future<void> showClassForm(BuildContext context, {ClassSchedule? existing, Strin
     },
     builder: (ctx, setForm) => [
       HubFormSection(
-        title: 'Lịch học',
+        title: ctx.l10n.eduClassSection,
         children: [
-          _childPicker(state, ids, name, setForm, (i, n) {
+          _childPicker(ctx, state, ids, name, setForm, (i, n) {
             ids = i;
             name = n;
           }),
           HubGap.sm,
-          TextField(controller: subject, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Môn (tiếng Anh, bơi, piano…)')),
+          TextField(controller: subject, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: ctx.l10n.eduClassSubject)),
           HubGap.sm,
-          Text('Học vào', style: HubText.label(ctx)),
+          Text(ctx.l10n.eduClassDays, style: HubText.label(ctx)),
           HubGap.xxs,
           Wrap(
             spacing: HubSpacing.xs,
             runSpacing: HubSpacing.xs,
             children: [
-              for (final (d, l) in [(1, 'T2'), (2, 'T3'), (3, 'T4'), (4, 'T5'), (5, 'T6'), (6, 'T7'), (7, 'CN')])
+              for (var d = DateTime.monday; d <= DateTime.sunday; d++)
                 FilterChip(
-                  label: Text(l),
+                  label: Text(weekdayShortName(d, ctx.l10n)),
                   selected: days.contains(d),
                   showCheckmark: false,
                   onSelected: (on) => setForm(() => on ? days.add(d) : days.remove(d)),
@@ -1208,20 +1235,20 @@ Future<void> showClassForm(BuildContext context, {ClassSchedule? existing, Strin
             ],
           ),
           HubGap.sm,
-          HubTimePickerField(label: 'Giờ học', value: time, allowClear: true, onChanged: (x) => setForm(() => time = x)),
+          HubTimePickerField(label: ctx.l10n.eduClassTime, value: time, allowClear: true, onChanged: (x) => setForm(() => time = x)),
           HubGap.sm,
-          TextField(controller: place, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Nơi học')),
+          TextField(controller: place, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: ctx.l10n.eduPlace)),
         ],
       ),
       HubGap.md,
       HubFormSection(
-        title: 'Đưa đón và học phí',
+        title: ctx.l10n.eduDriverFeeTitle,
         children: [
           HubMemberPicker(
             state: state,
             space: AppSpace.family,
-            label: 'Ai đưa đón',
-            helperText: 'Người này được nhắc vào ngày học.',
+            label: ctx.l10n.eduWhoDrives,
+            helperText: ctx.l10n.eduDriverHelper,
             includeClanRelatives: false,
             allowClear: true,
             selectedIds: driverIds,
@@ -1232,7 +1259,7 @@ Future<void> showClassForm(BuildContext context, {ClassSchedule? existing, Strin
             }),
           ),
           HubGap.sm,
-          TextField(controller: fee, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Học phí mỗi tháng', suffixText: 'đ')),
+          TextField(controller: fee, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: ctx.l10n.eduMonthlyFee, suffixText: vndSign)),
         ],
       ),
     ],
@@ -1249,10 +1276,10 @@ Future<void> showFeeForm(BuildContext context, {SchoolFee? existing, String pers
   var repeat = existing?.repeat ?? 'once';
   return openFullScreenForm(
     context: context,
-    title: existing == null ? 'Thêm khoản đóng' : 'Sửa khoản đóng',
+    title: existing == null ? context.l10n.eduAddFee : context.l10n.eduEditFee,
     onSave: (pageCtx, _) {
       if (ids.isEmpty || title.text.trim().isEmpty || _digits(amount.text) <= 0 || due.isEmpty) {
-        showHubSnackBar(pageCtx, 'Chọn con, ghi tên khoản, số tiền và hạn đóng.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.eduFeeNeeds);
         return false;
       }
       state.saveSchoolFee(SchoolFee(
@@ -1268,26 +1295,25 @@ Future<void> showFeeForm(BuildContext context, {SchoolFee? existing, String pers
     },
     builder: (ctx, setForm) => [
       HubFormSection(
-        title: 'Khoản đóng',
+        title: ctx.l10n.eduFeeSection,
         children: [
-          _childPicker(state, ids, name, setForm, (i, n) {
+          _childPicker(ctx, state, ids, name, setForm, (i, n) {
             ids = i;
             name = n;
           }),
           HubGap.sm,
-          TextField(controller: title, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Khoản gì (học phí, quỹ lớp, bán trú…)')),
+          TextField(controller: title, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: ctx.l10n.eduFeeName)),
           HubGap.sm,
-          TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Số tiền', suffixText: 'đ')),
+          TextField(controller: amount, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: ctx.l10n.commonAmount, suffixText: vndSign)),
           HubGap.sm,
-          HubDatePickerField(label: 'Hạn đóng', value: due, onChanged: (x) => setForm(() => due = x)),
+          HubDatePickerField(label: ctx.l10n.eduDueDate, value: due, onChanged: (x) => setForm(() => due = x)),
           HubGap.sm,
           HubChoiceChips<String>(
-            label: 'Lặp lại',
+            label: ctx.l10n.eduRepeat,
             value: repeat,
-            options: const [
-              HubSelectOption(value: 'once', label: 'Một lần'),
-              HubSelectOption(value: 'monthly', label: 'Hằng tháng'),
-              HubSelectOption(value: 'term', label: 'Mỗi học kỳ'),
+            options: [
+              for (final r in const ['once', 'monthly', 'term'])
+                HubSelectOption(value: r, label: _feeRepeatLabel(ctx.l10n, r)),
             ],
             onChanged: (x) => setForm(() => repeat = x),
           ),
@@ -1304,11 +1330,11 @@ Future<void> showSchoolEventForm(BuildContext context) {
   var date = '';
   return openFullScreenForm(
     context: context,
-    title: 'Việc của trường',
+    title: context.l10n.eduSchoolEvent,
     onSave: (pageCtx, _) {
       final d = FamilyHubState.parseDdMmYyyy(date);
       if (title.text.trim().isEmpty || d == null) {
-        showHubSnackBar(pageCtx, 'Ghi việc gì và ngày nào.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.eduEventNeeds);
         return false;
       }
       final solar = SolarDate(day: d.day, month: d.month, year: d.year);
@@ -1326,13 +1352,13 @@ Future<void> showSchoolEventForm(BuildContext context) {
     },
     builder: (ctx, setForm) => [
       HubFormSection(
-        title: 'Việc',
+        title: ctx.l10n.eduEventSection,
         children: [
-          TextField(controller: title, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Việc gì (họp phụ huynh, nộp giấy tờ…)')),
+          TextField(controller: title, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: ctx.l10n.eduEventName)),
           HubGap.sm,
-          HubDatePickerField(label: 'Ngày', value: date, onChanged: (x) => setForm(() => date = x)),
+          HubDatePickerField(label: ctx.l10n.commonDate, value: date, onChanged: (x) => setForm(() => date = x)),
           HubGap.sm,
-          TextField(controller: note, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Ghi chú (giờ, mang gì…)')),
+          TextField(controller: note, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: ctx.l10n.eduEventNote)),
         ],
       ),
     ],
@@ -1352,15 +1378,15 @@ Future<void> showTermResultForm(BuildContext context, {String personId = '', Ter
   var term = existing?.term ?? termNames.first;
   var rating = existing?.rating ?? '';
   final avg = TextEditingController(
-      text: (existing?.average ?? 0) > 0 ? existing!.average.toStringAsFixed(1).replaceAll('.', ',') : '');
+      text: (existing?.average ?? 0) > 0 ? _avgText(existing!.average) : '');
   final note = TextEditingController(text: existing?.note ?? '');
   String? photo = existing?.photoPath;
   return openFullScreenForm(
     context: context,
-    title: existing == null ? 'Kết quả học kỳ' : 'Sửa kết quả',
+    title: existing == null ? context.l10n.eduTermResult : context.l10n.eduEditResult,
     onSave: (pageCtx, _) {
       if (ids.isEmpty) {
-        showHubSnackBar(pageCtx, 'Chọn con.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.eduPickChild);
         return false;
       }
       final a = double.tryParse(avg.text.trim().replaceAll(',', '.')) ?? 0;
@@ -1375,22 +1401,22 @@ Future<void> showTermResultForm(BuildContext context, {String personId = '', Ter
         photoPath: photo,
       ));
       if (!saved) {
-        showHubSnackBar(pageCtx, 'Đã có kết quả $term năm $year. Mở kết quả đó để sửa.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.eduResultExists(termNameLabel(term, pageCtx.l10n), year));
         return false;
       }
       return true;
     },
     builder: (ctx, setForm) => [
       HubFormSection(
-        title: 'Học kỳ',
+        title: ctx.l10n.eduTermSection,
         children: [
-          _childPicker(state, ids, name, setForm, (i, n) {
+          _childPicker(ctx, state, ids, name, setForm, (i, n) {
             ids = i;
             name = n;
           }),
           HubGap.sm,
           HubSelectField<String>(
-            label: 'Năm học',
+            label: ctx.l10n.commonSchoolYear,
             value: year,
             searchable: false,
             options: [for (final y in years) HubSelectOption(value: y, label: y)],
@@ -1398,27 +1424,27 @@ Future<void> showTermResultForm(BuildContext context, {String personId = '', Ter
           ),
           HubGap.sm,
           HubChoiceChips<String>(
-            label: 'Kỳ',
+            label: ctx.l10n.eduTerm,
             value: term,
-            options: [for (final t in termNames) HubSelectOption(value: t, label: t)],
+            options: [for (final t in termNames) HubSelectOption(value: t, label: termNameLabel(t, ctx.l10n))],
             onChanged: (x) => setForm(() => term = x),
           ),
           HubGap.sm,
-          TextField(controller: avg, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Điểm trung bình (thang 10)')),
+          TextField(controller: avg, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: ctx.l10n.eduAverageField)),
           HubGap.sm,
           HubChoiceChips<String>(
-            label: 'Xếp loại',
+            label: ctx.l10n.eduRating,
             value: rating,
-            options: [for (final r in termRatings) HubSelectOption(value: r, label: r)],
+            options: [for (final r in termRatings) HubSelectOption(value: r, label: termRatingLabel(r, ctx.l10n))],
             onChanged: (x) => setForm(() => rating = x),
           ),
           HubGap.sm,
-          TextField(controller: note, minLines: 2, maxLines: 4, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Ghi chú (điểm từng môn, nhận xét của cô…)', alignLabelWithHint: true)),
+          TextField(controller: note, minLines: 2, maxLines: 4, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: ctx.l10n.eduResultNote, alignLabelWithHint: true)),
         ],
       ),
       HubGap.md,
       HubFormSection(
-        title: 'Ảnh học bạ, giấy khen',
+        title: ctx.l10n.eduReportPhotoTitle,
         children: [
           if (photo != null) ...[
             HubRemoteImage(
@@ -1428,13 +1454,13 @@ Future<void> showTermResultForm(BuildContext context, {String personId = '', Ter
               borderRadius: HubRadius.mdAll,
               fallback: const SizedBox(height: 40),
             ),
-            TextButton(onPressed: () => setForm(() => photo = null), child: const Text('Bỏ ảnh')),
+            TextButton(onPressed: () => setForm(() => photo = null), child: Text(ctx.l10n.commonRemovePhoto)),
           ],
           Row(children: [
             Expanded(
               child: OutlinedButton.icon(
                 icon: const Icon(Icons.photo_camera_outlined),
-                label: const Text('Chụp'),
+                label: Text(ctx.l10n.commonTakePhoto),
                 onPressed: () async {
                   final ref = await MediaPickHelper.pickAndStageImage(
                     ctx,
@@ -1454,7 +1480,7 @@ Future<void> showTermResultForm(BuildContext context, {String personId = '', Ter
             Expanded(
               child: OutlinedButton.icon(
                 icon: const Icon(Icons.photo_library_outlined),
-                label: const Text('Chọn ảnh'),
+                label: Text(ctx.l10n.commonChoosePhoto),
                 onPressed: () async {
                   final ref = await MediaPickHelper.pickAndStageImage(
                     ctx,

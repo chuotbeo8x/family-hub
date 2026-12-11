@@ -569,15 +569,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
           const SizedBox(height: HubSpacing.sm),
 
           // Weekday headers
-          const Row(
+          Row(
             children: [
-              _WeekdayLabel('T2'),
-              _WeekdayLabel('T3'),
-              _WeekdayLabel('T4'),
-              _WeekdayLabel('T5'),
-              _WeekdayLabel('T6'),
-              _WeekdayLabel('T7', isWeekend: true),
-              _WeekdayLabel('CN', isWeekend: true),
+              for (var d = DateTime.monday; d <= DateTime.sunday; d++)
+                _WeekdayLabel(weekdayShortName(d, context.l10n), isWeekend: d >= DateTime.saturday),
             ],
           ),
           const SizedBox(height: HubSpacing.xs),

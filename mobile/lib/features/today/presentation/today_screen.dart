@@ -1539,11 +1539,11 @@ class _TodayScreenState extends State<TodayScreen> {
                       onPressed: () => state.toggleTaskCompleted(u.id),
                     ),
                   'bill' => HubRowAction(
-                      label: context.l10n.todayMarkPaid,
+                      label: context.l10n.commonPaid,
                       onPressed: () => state.toggleRecurringBillPaid(u.id),
                     ),
                   'fee' => HubRowAction(
-                      label: context.l10n.todayMarkPaid,
+                      label: context.l10n.commonPaid,
                       onPressed: () => state.paySchoolFee(u.id),
                     ),
                   _ => const Icon(Icons.chevron_right_rounded),

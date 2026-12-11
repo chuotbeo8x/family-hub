@@ -305,10 +305,11 @@ class ClassSchedule {
 
   bool occursOn(DateTime d) => weekdays.contains(d.weekday);
 
-  String get daysLabel {
-    const names = {1: 'T2', 2: 'T3', 3: 'T4', 4: 'T5', 5: 'T6', 6: 'T7', 7: 'CN'};
+  String get daysLabel => daysLabelIn();
+
+  String daysLabelIn([AppLocalizations? l10n]) {
     final s = [...weekdays]..sort();
-    return s.map((d) => names[d]).join(', ');
+    return s.map((d) => weekdayShortName(d, l10n)).join(', ');
   }
 
   Map<String, dynamic> toJson() => {
@@ -377,8 +378,43 @@ class StudentProfile {
 }
 
 /// Ratings on the school report (Thông tư 22).
-const termRatings = ['Tốt', 'Khá', 'Đạt', 'Chưa đạt'];
-const termNames = ['Học kỳ I', 'Học kỳ II', 'Cả năm'];
+/// Saved as these Vietnamese words; show them with [termRatingLabel].
+const termRatings = ['Tốt', 'Khá', 'Đạt', 'Chưa đạt']; // l10n-ignore: saved values
+/// Saved as these Vietnamese words; show them with [termNameLabel].
+const termNames = ['Học kỳ I', 'Học kỳ II', 'Cả năm']; // l10n-ignore: saved values
+
+/// Name of a saved term ([termNames]); an unknown value is shown as is.
+String termNameLabel(String term, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (termNames.indexOf(term)) {
+    0 => t.eduTermOne,
+    1 => t.eduTermTwo,
+    2 => t.eduTermYear,
+    _ => term,
+  };
+}
+
+/// Short name of a saved term for the progress chart.
+String termShortLabel(String term, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (termNames.indexOf(term)) {
+    0 => t.eduTermShortOne,
+    2 => t.eduTermShortYear,
+    _ => t.eduTermShortTwo,
+  };
+}
+
+/// Name of a saved rating ([termRatings]); an unknown value is shown as is.
+String termRatingLabel(String rating, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (termRatings.indexOf(rating)) {
+    0 => t.eduRatingGood,
+    1 => t.eduRatingFair,
+    2 => t.eduRatingPass,
+    3 => t.eduRatingNotYet,
+    _ => rating,
+  };
+}
 
 /// A term's result: average, rating, a note, the report card photo.
 class TermResult {
