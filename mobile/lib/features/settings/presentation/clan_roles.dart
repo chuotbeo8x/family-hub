@@ -165,7 +165,7 @@ Future<void> showClanDutySheet(BuildContext context, FamilyHubState state, ClanD
               ),
               const SizedBox(height: HubSpacing.sm),
               Text(
-                ctx.l10n.settingsDutyAllows(d.rights),
+                ctx.l10n.settingsDutyAllows(d.rightsIn(ctx.l10n)),
                 style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.ink(ctx)),
               ),
               const SizedBox(height: HubSpacing.md),
@@ -340,7 +340,7 @@ Future<void> showWhoCanDoWhat(BuildContext context) {
           block(l.icon, l.color, l.labelFor(AppSpace.clan, ctx.l10n), l.descriptionFor(AppSpace.clan, ctx.l10n)),
         head(ctx.l10n.settingsDuties),
         for (final d in ClanDuty.values)
-          block(d.icon, AppTheme.primaryEmerald, d.label, d.rights),
+          block(d.icon, AppTheme.primaryEmerald, d.labelIn(ctx.l10n), d.rightsIn(ctx.l10n)),
         const SizedBox(height: HubSpacing.xs),
         Text(
           ctx.l10n.settingsWhoCanDoWhatFooter,

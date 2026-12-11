@@ -64,24 +64,24 @@ class MedicalVisit {
 /// Childhood shots by age in months (Tiêm chủng mở rộng and common
 /// services), for reference: the health station has the final say.
 const childVaccineSchedule = <({String name, int months})>[
-  (name: 'Viêm gan B sơ sinh', months: 0),
+  (name: 'Viêm gan B sơ sinh', months: 0), // l10n-ignore: saved value
   (name: 'Lao (BCG)', months: 1),
-  (name: '6 trong 1 – mũi 1', months: 2),
-  (name: 'Bại liệt uống – lần 1', months: 2),
-  (name: 'Phế cầu – mũi 1', months: 2),
-  (name: '6 trong 1 – mũi 2', months: 3),
-  (name: 'Bại liệt uống – lần 2', months: 3),
-  (name: '6 trong 1 – mũi 3', months: 4),
-  (name: 'Bại liệt uống – lần 3', months: 4),
-  (name: 'Bại liệt tiêm (IPV)', months: 5),
-  (name: 'Cúm – mũi 1', months: 6),
-  (name: 'Sởi', months: 9),
-  (name: 'Viêm não Nhật Bản – mũi 1', months: 12),
-  (name: 'Viêm não Nhật Bản – mũi 2', months: 13),
-  (name: 'Thuỷ đậu', months: 12),
-  (name: 'Sởi – Rubella', months: 18),
-  (name: 'Bạch hầu – Ho gà – Uốn ván nhắc lại', months: 18),
-  (name: 'Viêm não Nhật Bản – mũi 3', months: 24),
+  (name: '6 trong 1 – mũi 1', months: 2), // l10n-ignore: saved value
+  (name: 'Bại liệt uống – lần 1', months: 2), // l10n-ignore: saved value
+  (name: 'Phế cầu – mũi 1', months: 2), // l10n-ignore: saved value
+  (name: '6 trong 1 – mũi 2', months: 3), // l10n-ignore: saved value
+  (name: 'Bại liệt uống – lần 2', months: 3), // l10n-ignore: saved value
+  (name: '6 trong 1 – mũi 3', months: 4), // l10n-ignore: saved value
+  (name: 'Bại liệt uống – lần 3', months: 4), // l10n-ignore: saved value
+  (name: 'Bại liệt tiêm (IPV)', months: 5), // l10n-ignore: saved value
+  (name: 'Cúm – mũi 1', months: 6), // l10n-ignore: saved value
+  (name: 'Sởi', months: 9), // l10n-ignore: saved value
+  (name: 'Viêm não Nhật Bản – mũi 1', months: 12), // l10n-ignore: saved value
+  (name: 'Viêm não Nhật Bản – mũi 2', months: 13), // l10n-ignore: saved value
+  (name: 'Thuỷ đậu', months: 12), // l10n-ignore: saved value
+  (name: 'Sởi – Rubella', months: 18), // l10n-ignore: saved value
+  (name: 'Bạch hầu – Ho gà – Uốn ván nhắc lại', months: 18), // l10n-ignore: saved value
+  (name: 'Viêm não Nhật Bản – mũi 3', months: 24), // l10n-ignore: saved value
 ];
 
 /// One ticked dose: the medicine log ("nhật ký uống thuốc").
@@ -254,18 +254,22 @@ class VitalReading {
 /// Why a reading is out of range, or null when it is fine.
 /// Huyết áp ≥ 140/90 cao, < 90/60 thấp; đường huyết ≥ 7.0 cao, < 3.9 thấp;
 /// cân nặng đổi từ 3 kg so với lần trước.
-String? vitalWarning(VitalReading r, {VitalReading? previous}) {
+String? vitalWarning(VitalReading r,
+    {VitalReading? previous, AppLocalizations? l10n}) {
+  final t = l10n ?? appL10n;
   switch (r.kind) {
     case 'bp':
       final dia = r.value2 ?? 0;
-      if (r.value >= 140 || dia >= 90) return 'Huyết áp cao';
-      if (r.value < 90 || (dia > 0 && dia < 60)) return 'Huyết áp thấp';
+      if (r.value >= 140 || dia >= 90) return t.vitalWarnHighBp;
+      if (r.value < 90 || (dia > 0 && dia < 60)) return t.vitalWarnLowBp;
     case 'sugar':
-      if (r.value >= 7.0) return 'Đường huyết cao';
-      if (r.value < 3.9) return 'Đường huyết thấp';
+      if (r.value >= 7.0) return t.vitalWarnHighSugar;
+      if (r.value < 3.9) return t.vitalWarnLowSugar;
     case 'weight':
       if (previous != null && (r.value - previous.value).abs() >= 3) {
-        return r.value > previous.value ? 'Tăng cân nhanh' : 'Sụt cân nhanh';
+        return r.value > previous.value
+            ? t.vitalWarnWeightUp
+            : t.vitalWarnWeightDown;
       }
   }
   return null;
@@ -550,7 +554,7 @@ class SchoolFee {
 
 /// Branch name that marks a calendar event as a school one (họp phụ
 /// huynh, nộp giấy tờ, ngày nghỉ…).
-const schoolEventBranch = 'Trường học';
+const schoolEventBranch = 'Trường học'; // l10n-ignore: saved value
 
 /// A service done on a vehicle at an odometer reading (DEC-014).
 class MaintenanceLog {
@@ -668,12 +672,12 @@ const vehicleKinds = <VehicleKind>[
     isCar: true,
     needsPlate: true,
     services: {
-      'Thay dầu': (km: 5000, months: 6),
-      'Bảo dưỡng định kỳ': (km: 10000, months: 12),
-      'Thay lọc gió': (km: 10000, months: 12),
-      'Thay má phanh': (km: 20000, months: 24),
-      'Thay dầu phanh': (km: 40000, months: 24),
-      'Thay lốp': (km: 40000, months: 48),
+      'Thay dầu': (km: 5000, months: 6), // l10n-ignore: saved value
+      'Bảo dưỡng định kỳ': (km: 10000, months: 12), // l10n-ignore: saved value
+      'Thay lọc gió': (km: 10000, months: 12), // l10n-ignore: saved value
+      'Thay má phanh': (km: 20000, months: 24), // l10n-ignore: saved value
+      'Thay dầu phanh': (km: 40000, months: 24), // l10n-ignore: saved value
+      'Thay lốp': (km: 40000, months: 48), // l10n-ignore: saved value
     },
   ),
   VehicleKind(
@@ -682,12 +686,12 @@ const vehicleKinds = <VehicleKind>[
     isCar: true,
     needsPlate: true,
     services: {
-      'Kiểm tra pin và hệ thống điện': (km: 12000, months: 12),
-      'Bảo dưỡng định kỳ': (km: 12000, months: 12),
-      'Thay lọc gió điều hoà': (km: 12000, months: 12),
-      'Thay má phanh': (km: 30000, months: 24),
-      'Thay dầu phanh': (km: 40000, months: 24),
-      'Thay lốp': (km: 40000, months: 48),
+      'Kiểm tra pin và hệ thống điện': (km: 12000, months: 12), // l10n-ignore: saved value
+      'Bảo dưỡng định kỳ': (km: 12000, months: 12), // l10n-ignore: saved value
+      'Thay lọc gió điều hoà': (km: 12000, months: 12), // l10n-ignore: saved value
+      'Thay má phanh': (km: 30000, months: 24), // l10n-ignore: saved value
+      'Thay dầu phanh': (km: 40000, months: 24), // l10n-ignore: saved value
+      'Thay lốp': (km: 40000, months: 48), // l10n-ignore: saved value
     },
   ),
   VehicleKind(
@@ -696,10 +700,10 @@ const vehicleKinds = <VehicleKind>[
     isCar: false,
     needsPlate: true,
     services: {
-      'Thay dầu': (km: 2000, months: 3),
-      'Bảo dưỡng định kỳ': (km: 5000, months: 6),
-      'Thay má phanh': (km: 10000, months: 12),
-      'Thay lốp': (km: 20000, months: 36),
+      'Thay dầu': (km: 2000, months: 3), // l10n-ignore: saved value
+      'Bảo dưỡng định kỳ': (km: 5000, months: 6), // l10n-ignore: saved value
+      'Thay má phanh': (km: 10000, months: 12), // l10n-ignore: saved value
+      'Thay lốp': (km: 20000, months: 36), // l10n-ignore: saved value
     },
   ),
   VehicleKind(
@@ -708,10 +712,10 @@ const vehicleKinds = <VehicleKind>[
     isCar: false,
     needsPlate: true,
     services: {
-      'Kiểm tra pin và hệ thống điện': (km: 5000, months: 6),
-      'Bảo dưỡng định kỳ': (km: 5000, months: 6),
-      'Thay má phanh': (km: 8000, months: 12),
-      'Thay lốp': (km: 15000, months: 36),
+      'Kiểm tra pin và hệ thống điện': (km: 5000, months: 6), // l10n-ignore: saved value
+      'Bảo dưỡng định kỳ': (km: 5000, months: 6), // l10n-ignore: saved value
+      'Thay má phanh': (km: 8000, months: 12), // l10n-ignore: saved value
+      'Thay lốp': (km: 15000, months: 36), // l10n-ignore: saved value
     },
   ),
   VehicleKind(
@@ -720,9 +724,9 @@ const vehicleKinds = <VehicleKind>[
     isCar: false,
     needsPlate: false,
     services: {
-      'Kiểm tra pin': (km: 0, months: 6),
-      'Bảo dưỡng định kỳ': (km: 0, months: 6),
-      'Thay lốp': (km: 0, months: 24),
+      'Kiểm tra pin': (km: 0, months: 6), // l10n-ignore: saved value
+      'Bảo dưỡng định kỳ': (km: 0, months: 6), // l10n-ignore: saved value
+      'Thay lốp': (km: 0, months: 24), // l10n-ignore: saved value
     },
   ),
 ];
@@ -754,21 +758,21 @@ String vehicleServiceLabel(String kind, [AppLocalizations? l10n]) {
 }
 
 /// Log entries that are not services with a "next one".
-const vehicleOtherLogKinds = {'Đăng kiểm', 'Sửa chữa', 'Sạc điện', 'Thuê pin'};
+const vehicleOtherLogKinds = {'Đăng kiểm', 'Sửa chữa', 'Sạc điện', 'Thuê pin'}; // l10n-ignore: saved value
 
 /// Finance category for everything spent on vehicles.
-const vehicleExpenseCategory = 'Xe cộ';
+const vehicleExpenseCategory = 'Xe cộ'; // l10n-ignore: saved value
 
 /// Remind of a date-based service this many days ahead.
 const maintenanceSoonDays = 14;
 
 /// Common services and how far apart they are, in km (older callers).
 const maintenanceKinds = <String, int>{
-  'Thay dầu': 3000,
-  'Thay lọc gió': 10000,
-  'Thay lốp': 40000,
-  'Bảo dưỡng định kỳ': 5000,
-  'Thay má phanh': 20000,
+  'Thay dầu': 3000, // l10n-ignore: saved value
+  'Thay lọc gió': 10000, // l10n-ignore: saved value
+  'Thay lốp': 40000, // l10n-ignore: saved value
+  'Bảo dưỡng định kỳ': 5000, // l10n-ignore: saved value
+  'Thay má phanh': 20000, // l10n-ignore: saved value
 };
 
 /// Remind when the next service is this close.
@@ -1170,11 +1174,11 @@ class ScholarshipSubmission {
 
 /// Kinds of papers whose expiry is reminded (DEC-014).
 const expiringDocTypes = [
-  'Hộ chiếu',
+  'Hộ chiếu', // l10n-ignore: saved value
   'CCCD',
-  'Bằng lái',
-  'Bảo hiểm',
-  'Hợp đồng thuê nhà',
+  'Bằng lái', // l10n-ignore: saved value
+  'Bảo hiểm', // l10n-ignore: saved value
+  'Hợp đồng thuê nhà', // l10n-ignore: saved value
 ];
 
 /// Reminder points before a paper expires, in days.

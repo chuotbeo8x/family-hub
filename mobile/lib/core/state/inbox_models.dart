@@ -157,7 +157,7 @@ class HubNotification {
         title: j['title'] as String? ?? '',
         body: j['body'] as String? ?? '',
         createdAtIso: j['createdAtIso'] as String? ?? '',
-        timeLabel: j['timeLabel'] as String? ?? 'Vừa xong',
+        timeLabel: j['timeLabel'] as String? ?? 'Vừa xong', // l10n-ignore: changes with app_state
         isRead: j['isRead'] as bool? ?? false,
         actionType: NotificationActionType.values.firstWhere(
           (a) => a.name == j['actionType'],
@@ -214,7 +214,7 @@ class FamilyMessage {
     required this.channel,
     required this.senderPersonId,
     required this.senderName,
-    this.recipientName = 'Cả nhà',
+    this.recipientName = 'Cả nhà', // l10n-ignore: saved default name
     required this.content,
     required this.createdAtIso,
     required this.timeLabel,
@@ -315,10 +315,10 @@ class FamilyMessage {
       ),
       senderPersonId: j['senderPersonId'] as String? ?? '',
       senderName: j['senderName'] as String? ?? '',
-      recipientName: j['recipientName'] as String? ?? 'Cả nhà',
+      recipientName: j['recipientName'] as String? ?? 'Cả nhà', // l10n-ignore: saved default name
       content: j['content'] as String? ?? '',
       createdAtIso: j['createdAtIso'] as String? ?? '',
-      timeLabel: j['timeLabel'] as String? ?? 'Vừa xong',
+      timeLabel: j['timeLabel'] as String? ?? 'Vừa xong', // l10n-ignore: changes with app_state
       isPinned: j['isPinned'] as bool? ?? false,
       readByPersonIds: (j['readByPersonIds'] as List<dynamic>?)
               ?.map((e) => e.toString())
@@ -538,9 +538,9 @@ InvitationKind invitationKindFor(String title) {
   bool has(List<String> words) => words.any((w) =>
       RegExp('(^|[^\\p{L}])${RegExp.escape(w)}(\$|[^\\p{L}])', unicode: true)
           .hasMatch(t));
-  if (has(['họp', 'tảo mộ', 'thanh minh', 'hội nghị'])) return InvitationKind.meeting;
-  if (has(['giỗ', 'cỗ', 'tiệc', 'cưới', 'ăn hỏi', 'đầy tháng', 'thôi nôi', 'thọ',
-    'tết', 'liên hoan', 'cơm', 'tân gia', 'sinh nhật', 'nhậu', 'lẩu'])) {
+  if (has(['họp', 'tảo mộ', 'thanh minh', 'hội nghị'])) return InvitationKind.meeting; // l10n-ignore: typed input
+  if (has(['giỗ', 'cỗ', 'tiệc', 'cưới', 'ăn hỏi', 'đầy tháng', 'thôi nôi', 'thọ', // l10n-ignore: typed input
+    'tết', 'liên hoan', 'cơm', 'tân gia', 'sinh nhật', 'nhậu', 'lẩu'])) { // l10n-ignore: typed input
     return InvitationKind.meal;
   }
   return InvitationKind.other;
@@ -548,12 +548,12 @@ InvitationKind invitationKindFor(String title) {
 
 /// The event has a rite (cúng, lễ gia tiên), so a văn khấn fits it.
 bool isRitualTitle(String title) {
-  final t = ' ${title.toLowerCase().replaceAll('lễ hội', '')} ';
+  final t = ' ${title.toLowerCase().replaceAll('lễ hội', '')} '; // l10n-ignore: typed input
   return [
-    'giỗ', 'cúng', 'lễ', 'rằm', 'mùng 1', 'mồng 1', 'mùng một', 'mồng một',
-    'tảo mộ', 'thanh minh', 'tất niên', 'giao thừa', 'ông công', 'ông táo',
-    'động thổ', 'nhập trạch', 'tân gia', 'khai trương', 'đầy tháng', 'thôi nôi',
-    'đầy năm', 'cưới', 'ăn hỏi', 'dạm ngõ', 'mừng thọ', 'thượng thọ', 'cầu an',
+    'giỗ', 'cúng', 'lễ', 'rằm', 'mùng 1', 'mồng 1', 'mùng một', 'mồng một', // l10n-ignore: typed input
+    'tảo mộ', 'thanh minh', 'tất niên', 'giao thừa', 'ông công', 'ông táo', // l10n-ignore: typed input
+    'động thổ', 'nhập trạch', 'tân gia', 'khai trương', 'đầy tháng', 'thôi nôi', // l10n-ignore: typed input
+    'đầy năm', 'cưới', 'ăn hỏi', 'dạm ngõ', 'mừng thọ', 'thượng thọ', 'cầu an', // l10n-ignore: typed input
     'vu lan',
   ].any((w) => RegExp('(^|[^\\p{L}\\d])${RegExp.escape(w)}(\$|[^\\p{L}\\d])', unicode: true)
       .hasMatch(t));

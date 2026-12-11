@@ -1,3 +1,4 @@
+import '../l10n/app_locale.dart';
 import 'settings_models.dart';
 
 /// Authentication provider backing a user's session.
@@ -14,17 +15,17 @@ extension AuthProviderTypeX on AuthProviderType {
   String get label {
     switch (this) {
       case AuthProviderType.localGuest:
-        return 'Chỉ trên máy này';
+        return appL10n.settingsOnlyThisDevice;
       case AuthProviderType.phoneOtp:
-        return 'Số điện thoại';
+        return appL10n.commonPhoneNumber;
       case AuthProviderType.google:
-        return 'Tài khoản Google';
+        return appL10n.authProviderGoogle;
       case AuthProviderType.email:
         return 'Email';
       case AuthProviderType.apple:
-        return 'Tài khoản Apple';
+        return appL10n.authProviderApple;
       case AuthProviderType.seniorQr:
-        return 'Máy ông bà (ghép mã)';
+        return appL10n.authProviderSeniorQr;
     }
   }
 }
@@ -41,26 +42,26 @@ extension PersonLifecycleStatusX on PersonLifecycleStatus {
   String get label {
     switch (this) {
       case PersonLifecycleStatus.claimed:
-        return 'Đã liên kết';
+        return appL10n.personStatusClaimed;
       case PersonLifecycleStatus.invited:
-        return 'Đang mời';
+        return appL10n.personStatusInvited;
       case PersonLifecycleStatus.managed:
-        return 'Quản lý hộ';
+        return appL10n.identityManaged;
       case PersonLifecycleStatus.deceased:
-        return 'Đã khuất';
+        return appL10n.commonPassedAway;
     }
   }
 
   String get description {
     switch (this) {
       case PersonLifecycleStatus.claimed:
-        return 'Đang dùng ứng dụng';
+        return appL10n.personStatusClaimedDesc;
       case PersonLifecycleStatus.invited:
-        return 'Đã gửi mã, chờ người thân nhận';
+        return appL10n.personStatusInvitedDesc;
       case PersonLifecycleStatus.managed:
-        return 'Gia đình ghi hộ (trẻ nhỏ, ông bà chưa dùng)';
+        return appL10n.personStatusManagedDesc;
       case PersonLifecycleStatus.deceased:
-        return 'Người đã khuất';
+        return appL10n.personStatusDeceasedDesc;
     }
   }
 }
@@ -75,11 +76,11 @@ extension PersonGenderX on PersonGender {
   String get label {
     switch (this) {
       case PersonGender.male:
-        return 'Nam';
+        return appL10n.commonMale;
       case PersonGender.female:
-        return 'Nữ';
+        return appL10n.commonFemale;
       case PersonGender.other:
-        return 'Khác';
+        return appL10n.commonOther;
     }
   }
 }
@@ -169,7 +170,7 @@ class AuthAccount {
     this.provider = AuthProviderType.localGuest,
     this.phone = '0987.654.321',
     this.email = 'hung.nguyen@familyhub.vn',
-    this.displayName = 'Nguyễn Hùng',
+    this.displayName = 'Nguyễn Hùng', // l10n-ignore: saved default name
     this.isVerified = false,
     this.claimedPersonId = 'm5',
     this.onboardingCompleted = true,
@@ -488,16 +489,6 @@ class SpaceInvite {
   }
 
   String get deepLink => 'familyhub://invite?code=$code';
-
-  String get shareMessage {
-    if (isSeniorPairing) {
-      return 'Mã ghép máy cho ${targetPersonName ?? "ông bà"} vào $spaceName trên Gia Ký: $code. Mở Gia Ký, chọn "Máy của ông bà" rồi nhập mã.';
-    }
-    if (isDirectInvite) {
-      return '$createdByName mời $targetPersonName vào "$spaceName" trên Gia Ký. Tải app và nhập mã mời: $code ($deepLink)';
-    }
-    return '$createdByName mời bạn vào "$spaceName" trên Gia Ký. Mở app và nhập mã mời: $code ($deepLink)';
-  }
 
   SpaceInvite copyWith({
     int? usedCount,

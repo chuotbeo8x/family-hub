@@ -113,7 +113,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
         const SizedBox(width: HubSpacing.xs),
       ],
       StatusPill(
-        label: item.sourceType.label,
+        label: item.sourceType.labelIn(context.l10n),
         backgroundColor: item.sourceType.color.withValues(alpha: 0.14),
         textColor: item.sourceType.color,
       ),
