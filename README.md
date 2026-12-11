@@ -46,6 +46,8 @@ cd mobile
 flutter pub get
 flutter test
 
+# Bản release cần khoá upload ở android/key.properties (docs/phat-hanh-google-play.md).
+# Chỉ cần APK cài thử ký khoá dev thì đặt trước: export GIAKY_DEV_SIGNING=1
 # APK nhẹ cho Android, mỗi file cho một loại chip (~20–33 MB thay vì bản gộp)
 flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols
 # Bản riêng cho điện thoại Android 64-bit phổ thông (arm64-v8a)
@@ -116,7 +118,7 @@ flutter test
 flutter analyze --no-fatal-infos lib
 flutter test --dart-define=COMPARE_390=true test/ui_audit/wide_layout_screenshots_test.dart
 flutter build web --release
-flutter build apk --release --split-per-abi --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols
+GIAKY_DEV_SIGNING=1 flutter build apk --release --split-per-abi --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols
 ```
 
 Số liệu kiểm thử mới nhất toàn dự án (tính đến nhánh `claude/bo-cuc-man-rong`, tách từ `main` sau khi `claude/tinh-thanh-34` đã merge tại `b8adc41`; chưa tự gộp `main`, chờ người dùng duyệt):

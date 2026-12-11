@@ -52,6 +52,7 @@ Một vấn đề — một cách giải. Trước khi viết mới, xem bảng 
 | Chia một số tiền cho nhiều người | `splitAmounts` (bước tròn chọn theo tổng và phần nhỏ nhất, phần dư rải mỗi người một bước); không tự chia rồi cộng dồn phần lẻ cho một người | `mobile/lib/core/state/tools_models.dart` |
 | Mã PIN hoặc mã bí mật ngắn người dùng gõ để mở khoá | Băm bằng PBKDF2 có muối ngẫu nhiên (`VaultCryptoService.hashPin`), so khớp kiểu không lộ thời gian; khoá nhập sai bằng `PinGuard` (5 lần miễn phí, rồi 30 giây gấp đôi tới 15 phút), lưu bộ đếm ở chỗ chỉ thuộc máy này; màn hình hỏi `appPinLockMessage` trước và sau khi thử | `mobile/lib/core/security/pin_guard.dart`, `mobile/lib/core/widgets/app_pin_lock_message.dart` |
 | Thành viên tự ghi khoản đóng góp | Luật chỉ nhận khoản của chính mình (`personId` = hồ sơ của mình), số tiền nguyên dương, chưa xác nhận, không phải bút toán huỷ; `clanCanWriteItem` trong app làm y hệt | `firebase/firestore.rules` (`memberContributionValid`), `mobile/lib/core/sync/clan_permissions.dart` |
+| Ký bản release Android | Khoá upload qua `android/key.properties`; không có thì build release dừng (`gradle.taskGraph.whenReady`), khoá dev chỉ dùng khi bật `GIAKY_DEV_SIGNING=1` cho bản cài thử | `mobile/android/app/build.gradle.kts`, `.github/workflows/build-apk.yml` |
 
 ## Thuật ngữ (đã chốt 29/11/2026)
 
