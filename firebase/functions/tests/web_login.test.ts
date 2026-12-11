@@ -3,6 +3,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, test } from 'vitest';
 import {
   WEB_LOGIN_CLAIM_MS,
+  WEB_LOGIN_START_LIMIT,
   WEB_LOGIN_TTL_MS,
   describeDevice,
   handleApproveWebLogin,
@@ -144,6 +145,27 @@ describe('Đăng nhập web bằng QR', () => {
       nowMs: 3,
     });
     expect(claim.token).toBe('token-for-u1');
+  });
+
+  test('tạo mã QR quá nhiều lần từ một máy thì bị chặn, máy khác vẫn tạo được', async () => {
+    const now = 5_000_000;
+    const key = 'webLoginStart_testA';
+    for (let i = 0; i < WEB_LOGIN_START_LIMIT.max; i++) {
+      await handleStartWebLogin({ db, userAgent: '', nowMs: now + i, rateKey: key });
+    }
+    await expect(
+      handleStartWebLogin({ db, userAgent: '', nowMs: now + 100, rateKey: key }),
+    ).rejects.toMatchObject({ code: 'resource-exhausted' });
+    // Máy khác, hoặc không biết địa chỉ, vẫn tạo được.
+    await handleStartWebLogin({ db, userAgent: '', nowMs: now + 100, rateKey: 'webLoginStart_testB' });
+    await handleStartWebLogin({ db, userAgent: '', nowMs: now + 100 });
+    // Qua khung giờ thì tạo lại được.
+    await handleStartWebLogin({
+      db,
+      userAgent: '',
+      nowMs: now + WEB_LOGIN_START_LIMIT.windowMs + 1,
+      rateKey: key,
+    });
   });
 
   test('mã rác thì báo không có', async () => {

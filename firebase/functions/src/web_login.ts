@@ -14,6 +14,7 @@ import { ensureDefaultApp } from './firebase_app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { callerRateKey, takeRateSlot, type RateWindow } from './rate_limit';
 
 /** QR sống bao lâu nếu chưa ai quét. */
 export const WEB_LOGIN_TTL_MS = 2 * 60 * 1000;
@@ -21,6 +22,17 @@ export const WEB_LOGIN_TTL_MS = 2 * 60 * 1000;
 export const WEB_LOGIN_CLAIM_MS = 60 * 1000;
 
 const COLLECTION = 'webLogins';
+
+/**
+ * Hàm tạo QR gọi được khi chưa đăng nhập, nên mỗi máy chỉ tạo được bấy
+ * nhiêu QR trong 10 phút. Trang web làm mới QR 2 phút một lần, nên để
+ * trang mở cả 10 phút cũng chỉ tốn khoảng 5 lượt.
+ */
+export const WEB_LOGIN_START_LIMIT: RateWindow = {
+  max: 20,
+  windowMs: 10 * 60 * 1000,
+  message: 'Tạo mã QR quá nhiều lần. Thử lại sau ít phút.',
+};
 
 export interface TokenMinter {
   createCustomToken(uid: string, claims?: Record<string, unknown>): Promise<string>;
@@ -106,9 +118,12 @@ export function describeDevice(userAgent: string): string {
 export async function handleStartWebLogin(args: {
   db: Firestore;
   userAgent: string;
+  /** Khoá đếm theo máy gọi (xem callerRateKey); rỗng thì không giới hạn. */
+  rateKey?: string;
   nowMs?: number;
 }): Promise<StartWebLoginResult> {
   const now = args.nowMs ?? Date.now();
+  await takeRateSlot(args.db, args.rateKey ?? '', WEB_LOGIN_START_LIMIT, now);
   const id = randomBytes(18).toString('base64url');
   const secret = randomBytes(32).toString('base64url');
   const expiresAtMs = now + WEB_LOGIN_TTL_MS;
@@ -233,6 +248,7 @@ export const startWebLogin = onCall<unknown, Promise<StartWebLoginResult>>(
     return handleStartWebLogin({
       db: getFirestore(),
       userAgent: typeof ua === 'string' ? ua : '',
+      rateKey: callerRateKey('webLoginStart', request.rawRequest),
     });
   },
 );

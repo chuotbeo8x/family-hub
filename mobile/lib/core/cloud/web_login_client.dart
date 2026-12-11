@@ -112,6 +112,7 @@ class CloudFunctionsWebLoginClient implements WebLoginClient {
     } on FirebaseFunctionsException catch (e) {
       throw WebLoginFailure(switch (e.code) {
         'unauthenticated' => appL10n.webLoginSignInAgain,
+        'resource-exhausted' => appL10n.webLoginTooMany,
         'not-found' ||
         'unimplemented' =>
           appL10n.webLoginNotReady,

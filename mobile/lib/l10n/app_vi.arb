@@ -17496,6 +17496,10 @@
   "@webLoginNotReady": {
     "description": "Cloud or sign-in error"
   },
+  "webLoginTooMany": "Bạn đã tạo mã QR nhiều lần. Đợi vài phút rồi thử lại.",
+  "@webLoginTooMany": {
+    "description": "Trang đăng nhập web: máy này tạo mã QR quá nhiều lần trong 10 phút."
+  },
   "webLoginSlow": "Mạng chậm quá. Thử lại.",
   "@webLoginSlow": {
     "description": "Cloud or sign-in error"

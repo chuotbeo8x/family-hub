@@ -579,6 +579,18 @@ describe('Mã mời', () => {
     );
   });
 
+  it('mã mời có giới hạn: tối đa 50 lượt và hạn tối đa 30 ngày', async () => {
+    const mk = (opts: { expiresAtMs?: number; maxUses?: number }) => ({
+      ...invite('F1', opts),
+      createdBy: 'admin',
+      presetLevel: 'member',
+      ...stamp(),
+    });
+    await assertSucceeds(setDoc(doc(db('admin'), 'invites/CAP50'), mk({ maxUses: 50, expiresAtMs: Date.now() + 29 * DAY })));
+    await assertFails(setDoc(doc(db('admin'), 'invites/CAP51'), mk({ maxUses: 51 })));
+    await assertFails(setDoc(doc(db('admin'), 'invites/CAP31D'), mk({ expiresAtMs: Date.now() + 31 * DAY })));
+  });
+
   it('mã mới phải có uses = 0', async () => {
     const data = { ...invite('F1', { uses: 5 }), createdBy: 'admin', ...stamp() };
     await assertFails(setDoc(doc(db('admin'), 'invites/NEW4'), data));
