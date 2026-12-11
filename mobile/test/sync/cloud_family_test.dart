@@ -453,6 +453,49 @@ void main() {
       expect(b.state.isCloudBound, isFalse);
     });
 
+    test(
+        'Mã ghép máy ông bà: luôn một lượt, hạn tối đa 24 giờ, mã còn hạn hơn '
+        '24 giờ coi là hết hạn (B-002)', () async {
+      final fid = await a.cloud.createFamily(a.user);
+      final code = await a.cloud.createInviteCode(
+        ttl: const Duration(days: 7),
+        maxUses: 5,
+        presetLevel: 'senior',
+        targetName: 'Bà Nội',
+      );
+      final invite = await a.remote.getDoc('invites', code);
+      expect(invite!['maxUses'], 1);
+      expect(invite['expiresAtMs'],
+          clock.now.add(seniorInviteMaxTtl).millisecondsSinceEpoch);
+
+      final redeem = MemoryInviteRedeemClient(
+        remote: b.remote,
+        now: clock.call,
+        deviceId: 'B',
+      );
+      final first = await redeem.redeemSeniorInvite(code: code);
+      expect(first.status, SeniorInviteStatus.joined);
+      final second = await redeem.redeemSeniorInvite(code: code);
+      expect(second.status, SeniorInviteStatus.used);
+
+      // Mã cũ ghi hạn 7 ngày (tạo trước khi siết) không dùng được nữa.
+      final longExpiry = clock.now.add(const Duration(days: 7)).toUtc();
+      await a.remote.apply([
+        UpsertOp('invites', 'SENOLD', {
+          'familyId': fid,
+          'createdBy': 'uid_A',
+          'expiresAt': longExpiry.toIso8601String(),
+          'expiresAtMs': longExpiry.millisecondsSinceEpoch,
+          'maxUses': 1,
+          'uses': 0,
+          'presetLevel': 'senior',
+        }),
+      ], deviceId: 'A');
+      final old = await redeem.redeemSeniorInvite(code: 'SENOLD');
+      expect(old.status, SeniorInviteStatus.expired);
+      expect((await a.remote.getDoc('invites', 'SENOLD'))!['uses'], 0);
+    });
+
     test('Mã maxUses 1 dùng lần hai: used', () async {
       await a.cloud.createFamily(a.user);
       final code = await a.cloud.createInviteCode(maxUses: 1);
@@ -599,6 +642,21 @@ void main() {
           code: 'failed-precondition',
         ),
         'failed-precondition',
+      );
+
+      // Nhập sai mã ghép máy ông bà quá nhiều lần (B-002).
+      final limited = CloudFunctionsInviteClient(
+        caller: (_, __) => Future.error(
+          _FakeFunctionsException(message: 'x', code: 'resource-exhausted'),
+        ),
+      );
+      await expectLater(
+        limited.redeemSeniorInvite(code: 'ABCDEF'),
+        throwsA(
+          isA<InviteCallFailureException>()
+              .having((e) => e.code, 'code', 'resource-exhausted')
+              .having((e) => e.messageVi, 'messageVi', isNotEmpty),
+        ),
       );
     });
   });

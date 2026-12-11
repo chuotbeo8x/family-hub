@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_functions/cloud_functions.dart';
 
 import '../auth/auth_service.dart';
+import '../l10n/app_locale.dart';
 import '../sync/remote_store.dart';
 
 enum JoinResult { joined, notFound, expired, used, alreadyMember }
@@ -212,6 +213,12 @@ class CloudFunctionsInviteClient implements InviteRedeemClient {
       case 'unauthenticated':
         return InviteCallFailureException(
           'Bạn cần đăng nhập lại rồi thử lại.',
+          code: e.code,
+        );
+      case 'resource-exhausted':
+        // Nhập sai mã ghép máy ông bà quá nhiều lần (B-002).
+        return InviteCallFailureException(
+          appL10n.seniorInviteTooManyTries,
           code: e.code,
         );
       case 'invalid-argument':
@@ -737,13 +744,17 @@ class MemoryInviteRedeemClient implements InviteRedeemClient {
       );
     }
     final expiresAt = _parseExpiry(invite);
-    if (expiresAt == null || !expiresAt.isAfter(_now())) {
+    // Giống máy chủ (B-002): mã còn hạn hơn 24 giờ coi là hết hạn, và mã chỉ
+    // dùng một lần.
+    if (expiresAt == null ||
+        !expiresAt.isAfter(_now()) ||
+        expiresAt.difference(_now()) > const Duration(hours: 24)) {
       return const SeniorInviteRedeemResponse(
           status: SeniorInviteStatus.expired);
     }
     final uses = invite['uses'];
     final maxUses = invite['maxUses'];
-    if (uses is! num || maxUses is! num || uses >= maxUses) {
+    if (uses is! num || maxUses is! num || uses != 0 || maxUses <= 0) {
       return const SeniorInviteRedeemResponse(status: SeniorInviteStatus.used);
     }
 
