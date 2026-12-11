@@ -13,6 +13,7 @@ import '../media/media_upload_queue.dart';
 import '../media/memory_storage_backend.dart';
 import '../notifications/local_alarm_service.dart';
 import '../platform/platform_capabilities.dart';
+import '../security/pin_guard.dart';
 import '../security/vault_crypto_service.dart';
 import '../security/vault_key_storage.dart';
 import '../services/location_weather_service.dart';
@@ -777,6 +778,10 @@ class LoanRecord {
   /// Day of the month the installment is due, 0 = not set.
   final int dueDay;
 
+  /// Part of the installment paid in [paidMonth] that went to the principal
+  /// (the rest was interest). Used to undo the installment exactly.
+  final int paidPrincipal;
+
   const LoanRecord({
     required this.id,
     required this.title,
@@ -791,6 +796,7 @@ class LoanRecord {
     this.direction = 'borrow',
     this.interestRate = 0,
     this.dueDay = 0,
+    this.paidPrincipal = 0,
     this.spaceOwner = AppSpace.family,
   }) : _seedPaid = paidThisMonth;
 
@@ -810,6 +816,18 @@ class LoanRecord {
   /// Interest of one month on what is left.
   int get monthInterest => (remainingAmount * interestRate / 100 / 12).round();
 
+  /// How one installment of [payment] splits: interest first (on what is
+  /// left), the rest off the principal, never more than what is left.
+  ({int interest, int principal}) splitPayment(int payment) {
+    final interest = monthInterest;
+    if (payment <= interest) return (interest: payment, principal: 0);
+    final principal = payment - interest;
+    return (
+      interest: interest,
+      principal: principal < remainingAmount ? principal : remainingAmount,
+    );
+  }
+
   LoanRecord copyWith({
     String? title,
     String? lender,
@@ -822,6 +840,7 @@ class LoanRecord {
     String? direction,
     double? interestRate,
     int? dueDay,
+    int? paidPrincipal,
     AppSpace? spaceOwner,
   }) =>
       LoanRecord(
@@ -837,6 +856,7 @@ class LoanRecord {
         direction: direction ?? this.direction,
         interestRate: interestRate ?? this.interestRate,
         dueDay: dueDay ?? this.dueDay,
+        paidPrincipal: paidPrincipal ?? this.paidPrincipal,
         spaceOwner: spaceOwner ?? this.spaceOwner,
       );
 
@@ -853,6 +873,7 @@ class LoanRecord {
         if (direction != 'borrow') 'direction': direction,
         if (interestRate > 0) 'interestRate': interestRate,
         if (dueDay > 0) 'dueDay': dueDay,
+        if (paidPrincipal > 0) 'paidPrincipal': paidPrincipal,
         'spaceOwner': spaceOwner.name,
       };
 
@@ -869,6 +890,7 @@ class LoanRecord {
         direction: j['direction'] as String? ?? 'borrow',
         interestRate: (j['interestRate'] as num?)?.toDouble() ?? 0,
         dueDay: (j['dueDay'] as num?)?.toInt() ?? 0,
+        paidPrincipal: (j['paidPrincipal'] as num?)?.toInt() ?? 0,
         spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
       );
 }
@@ -8699,14 +8721,47 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   bool get needsInitialPinSetup => !_appSettings.vaultPinInitialized;
 
-  bool verifyAppPin(String input) =>
-      cryptoService.verifyPin(input, _appSettings.vaultPin);
+  /// Thời gian còn phải chờ trước khi được nhập PIN ứng dụng lại.
+  Duration get appPinLockRemaining =>
+      PinGuard.remaining(_appSettings.pinLockedUntil, hubNow());
+
+  /// Kiểm tra PIN ứng dụng. Khi đang khoá do nhập sai nhiều lần thì luôn trả
+  /// `false` và không tính thêm lần sai. Sai thì tăng bộ đếm (lưu trên máy
+  /// này, giữ qua lần mở lại app); đúng thì xoá bộ đếm và băm lại PIN kiểu cũ.
+  bool verifyAppPin(String input) {
+    if (appPinLockRemaining > Duration.zero) return false;
+    final stored = _appSettings.vaultPin;
+    if (cryptoService.verifyPin(input, stored)) {
+      final rehash = cryptoService.pinNeedsRehash(stored);
+      if (rehash ||
+          _appSettings.pinFailedCount != 0 ||
+          _appSettings.pinLockedUntil.isNotEmpty) {
+        _appSettings = _appSettings.copyWith(
+          vaultPin: rehash ? cryptoService.hashPin(input) : stored,
+          pinFailedCount: 0,
+          pinLockedUntil: '',
+        );
+        _commit();
+      }
+      return true;
+    }
+    if (input.trim().isEmpty || stored.isEmpty) return false;
+    final failed = _appSettings.pinFailedCount + 1;
+    _appSettings = _appSettings.copyWith(
+      pinFailedCount: failed,
+      pinLockedUntil: PinGuard.lockedUntilAfterFailure(failed, hubNow()),
+    );
+    _commit();
+    return false;
+  }
 
   void updateAppPin(String newRawPin) {
     final hashed = cryptoService.hashPin(newRawPin);
     _appSettings = _appSettings.copyWith(
       vaultPin: hashed,
       vaultPinInitialized: true,
+      pinFailedCount: 0,
+      pinLockedUntil: '',
     );
     _commit();
   }
@@ -13137,11 +13192,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         'loan_exp_${current.id}_${at.year}${at.month.toString().padLeft(2, '0')}';
     if (!current.paidIn(at)) {
       final want = amount ?? current.monthlyPayment;
-      final pay =
-          want < current.remainingAmount ? want : current.remainingAmount;
+      // Only the part above the month's interest lowers the balance.
+      final split = current.splitPayment(want);
+      final pay = split.interest + split.principal;
       _loans[idx] = current.copyWith(
         paidMonth: key,
-        remainingAmount: current.remainingAmount - pay,
+        remainingAmount: current.remainingAmount - split.principal,
+        paidPrincipal: split.principal,
       );
       _expenses.removeWhere((e) => e.id == expenseId);
       // Lent money coming back is income; a borrowed installment is spending.
@@ -13165,11 +13222,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       );
     } else {
       final logged = _expenses.where((e) => e.id == expenseId).toList();
-      final back =
-          logged.isEmpty ? current.monthlyPayment : logged.first.amount;
+      final back = current.paidPrincipal > 0 || current.interestRate > 0
+          ? current.paidPrincipal
+          : (logged.isEmpty ? current.monthlyPayment : logged.first.amount);
       _loans[idx] = current.copyWith(
         paidMonth: '',
         remainingAmount: current.remainingAmount + back,
+        paidPrincipal: 0,
       );
       _expenses.removeWhere((e) => e.id == expenseId);
     }

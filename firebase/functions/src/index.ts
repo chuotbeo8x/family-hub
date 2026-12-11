@@ -7,6 +7,7 @@ export * from './invites';
 export * from './sos';
 export * from './events';
 export * from './daily_reminders';
+export * from './pending_pushes';
 export * from './media_cleanup';
 export * from './membership';
 export * from './clan_members';

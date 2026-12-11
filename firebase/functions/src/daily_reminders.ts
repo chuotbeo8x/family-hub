@@ -22,6 +22,13 @@ import {
   toVnDateComponents,
   type SolarDateParts,
 } from './lunar';
+import {
+  isAnniversaryInScopeFor,
+  parseAnniversaryScope,
+  treePersonFromDoc,
+  type TreePerson,
+} from './anniversary_scope';
+import { DEFAULT_LANG, t } from './messages';
 
 const REGION = 'asia-southeast1';
 const CHANNEL_REMINDERS = 'family_hub_reminders';
@@ -202,6 +209,8 @@ interface ReminderCandidate {
   body: string;
   categoryKey: 'notifyAnniversary' | 'notifyBillsAndVehicles';
   data: Record<string, string>;
+  /** Giỗ của người trên cây họ: chỉ nhắc tài khoản có người này trong phạm vi. */
+  clanPersonId?: string;
 }
 
 export interface DailyRemindersResult {
@@ -256,6 +265,28 @@ export async function runDailyRemindersForDate(
     ),
   ]);
 
+  const settingsCache = new Map<string, Record<string, unknown>>();
+  const getSpaceSettings = async (
+    space: 'family' | 'clan',
+    spaceId: string,
+  ): Promise<Record<string, unknown>> => {
+    const cacheKey = `${space}:${spaceId}`;
+    const cached = settingsCache.get(cacheKey);
+    if (cached !== undefined) return cached;
+    const root = space === 'clan' ? 'clans' : 'families';
+    const snap = await db.doc(`${root}/${spaceId}/spaceSettings/value`).get();
+    const raw = (snap.exists ? snap.data() ?? {} : {}) as Record<
+      string,
+      unknown
+    >;
+    const unwrapped =
+      raw.value && typeof raw.value === 'object'
+        ? (raw.value as Record<string, unknown>)
+        : raw;
+    settingsCache.set(cacheKey, unwrapped);
+    return unwrapped;
+  };
+
   const remindDaysCache = new Map<string, number>();
   const getRemindDaysBefore = async (
     space: 'family' | 'clan',
@@ -265,15 +296,9 @@ export async function runDailyRemindersForDate(
     const cached = remindDaysCache.get(cacheKey);
     if (cached !== undefined) return cached;
 
-    const root = space === 'clan' ? 'clans' : 'families';
-    const snap = await db.doc(`${root}/${spaceId}/spaceSettings/value`).get();
+    const unwrapped = await getSpaceSettings(space, spaceId);
     let days = DEFAULT_ANNIVERSARY_REMIND_DAYS;
-    if (snap.exists) {
-      const raw = (snap.data() ?? {}) as Record<string, unknown>;
-      const unwrapped =
-        raw.value && typeof raw.value === 'object'
-          ? (raw.value as Record<string, unknown>)
-          : raw;
+    {
       const val = unwrapped.anniversaryRemindDaysBefore;
       if (
         typeof val === 'number' &&
@@ -289,6 +314,7 @@ export async function runDailyRemindersForDate(
   };
 
   const memberUidsCache = new Map<string, string[]>();
+  const memberPersonCache = new Map<string, Map<string, string>>();
   const getMemberUids = async (
     space: 'family' | 'clan',
     spaceId: string,
@@ -301,15 +327,54 @@ export async function runDailyRemindersForDate(
     const snap = await db.collection(`${root}/${spaceId}/members`).get();
     const uids: string[] = [];
     const seen = new Set<string>();
+    const persons = new Map<string, string>();
     for (const m of snap.docs) {
       const uid = m.id.trim();
       if (uid.length > 0 && !seen.has(uid)) {
         seen.add(uid);
         uids.push(uid);
+        const pid = cleanText((m.data() ?? {}).personId);
+        if (pid.length > 0) persons.set(uid, pid);
       }
     }
     memberUidsCache.set(cacheKey, uids);
+    memberPersonCache.set(cacheKey, persons);
     return uids;
+  };
+
+  // Cây họ chỉ đọc khi cần lọc theo phạm vi (phạm vi 1–2 và có tài khoản
+  // đã gắn với người trên cây), mỗi họ một lần.
+  const treeCache = new Map<string, Map<string, TreePerson>>();
+  const getClanTree = async (cid: string): Promise<Map<string, TreePerson>> => {
+    const cached = treeCache.get(cid);
+    if (cached !== undefined) return cached;
+    const snap = await db.collection(`clans/${cid}/clanPersons`).get();
+    const tree = new Map<string, TreePerson>();
+    for (const d of snap.docs) {
+      tree.set(
+        d.id,
+        treePersonFromDoc(d.id, (d.data() ?? {}) as Record<string, unknown>),
+      );
+    }
+    treeCache.set(cid, tree);
+    return tree;
+  };
+
+  const uidsInAnniversaryScope = async (
+    cid: string,
+    personId: string,
+    uids: string[],
+  ): Promise<string[]> => {
+    const scope = parseAnniversaryScope(
+      (await getSpaceSettings('clan', cid)).anniversaryScope,
+    );
+    if (scope >= 3) return uids;
+    const persons = memberPersonCache.get(`clan:${cid}`) ?? new Map();
+    if (!uids.some((u) => persons.has(u))) return uids;
+    const tree = await getClanTree(cid);
+    return uids.filter((u) =>
+      isAnniversaryInScopeFor(scope, personId, persons.get(u) ?? null, tree),
+    );
   };
 
   const candidates: ReminderCandidate[] = [];
@@ -352,19 +417,27 @@ export async function runDailyRemindersForDate(
 
     const occSolar = addDaysToSolar(refSolar, daysUntil);
     const solarStr = formatSolarDdMmYyyy(occSolar);
+    const lang = DEFAULT_LANG;
     const personName =
-      cleanText(data.name) || cleanText(data.fullName) || 'Người thân';
+      cleanText(data.name) ||
+      cleanText(data.fullName) ||
+      t('commonFamilyMember', {}, lang);
     const relation = cleanText(data.relation);
     const who = relation ? `${relation} ${personName}` : personName;
+    const lunarDate = `${String(lunarDay).padStart(2, '0')}/${String(lunarMonth).padStart(2, '0')}`;
     const lunarLabel =
       cleanText(data.deathAnniversaryLunar) ||
-      `${String(lunarDay).padStart(2, '0')}/${String(lunarMonth).padStart(2, '0')}${isLeap ? ' nhuận' : ''} âm lịch`;
+      t(isLeap ? 'reminderLunarDateLeap' : 'reminderLunarDate', { date: lunarDate }, lang);
 
     const title =
       daysUntil === 0
-        ? `Hôm nay giỗ ${who}`
-        : `Còn ${daysUntil} ngày tới giỗ ${who}`;
-    const body = `${lunarLabel} · Dương lịch ${solarStr}`;
+        ? t('reminderAnnivTodayTitle', { who }, lang)
+        : t('reminderAnnivSoonTitle', { days: daysUntil, who }, lang);
+    const body = t(
+      'reminderAnnivBody',
+      { lunar: lunarLabel, solar: solarStr },
+      lang,
+    );
 
     candidates.push({
       space: 'clan',
@@ -373,6 +446,7 @@ export async function runDailyRemindersForDate(
       title,
       body,
       categoryKey: 'notifyAnniversary',
+      clanPersonId: personId,
       data: {
         type: 'anniversary',
         space: 'clan',
@@ -442,17 +516,23 @@ export async function runDailyRemindersForDate(
 
     const occSolar = addDaysToSolar(refSolar, daysUntil);
     const solarStr = formatSolarDdMmYyyy(occSolar);
-    const eventTitle = cleanText(data.title) || 'Sự kiện âm lịch';
+    const lang = DEFAULT_LANG;
+    const eventTitle =
+      cleanText(data.title) || t('reminderEventDefaultTitle', {}, lang);
     const lunarLabel =
       cleanText(data.lunarLabel) ||
-      `${lunarDay}/${lunarMonth}${lunarLeap ? ' nhuận' : ''} âm lịch`;
+      t(
+        lunarLeap ? 'reminderLunarDateLeap' : 'reminderLunarDate',
+        { date: `${lunarDay}/${lunarMonth}` },
+        lang,
+      );
     const place = cleanText(data.place);
 
     const title =
       daysUntil === 0
-        ? `Hôm nay: ${eventTitle}`
-        : `Còn ${daysUntil} ngày tới: ${eventTitle}`;
-    const body = [lunarLabel, `Dương lịch ${solarStr}`, place]
+        ? t('reminderEventTodayTitle', { title: eventTitle }, lang)
+        : t('reminderEventSoonTitle', { days: daysUntil, title: eventTitle }, lang);
+    const body = [lunarLabel, t('reminderSolarDate', { date: solarStr }, lang), place]
       .filter((s) => s.length > 0)
       .join(' · ');
 
@@ -492,19 +572,29 @@ export async function runDailyRemindersForDate(
 
     const kind = cleanText(data.kind).toLowerCase() || 'car';
     const isCar = kind === 'car' || kind === 'ecar';
-    const vehicleName = cleanText(data.name) || 'Xe gia đình';
+    const lang = DEFAULT_LANG;
+    const vehicleName =
+      cleanText(data.name) || t('reminderVehicleDefaultName', {}, lang);
     const plate = cleanText(data.plate);
 
     const fields: Array<{ kindKey: string; label: string; raw: unknown }> = [];
     if (isCar) {
       fields.push(
-        { kindKey: 'inspection', label: 'Đăng kiểm', raw: data.inspectionDue },
-        { kindKey: 'roadFee', label: 'Phí đường bộ', raw: data.roadFeeDue },
+        {
+          kindKey: 'inspection',
+          label: t('reminderVehicleInspection', {}, lang),
+          raw: data.inspectionDue,
+        },
+        {
+          kindKey: 'roadFee',
+          label: t('reminderVehicleRoadFee', {}, lang),
+          raw: data.roadFeeDue,
+        },
       );
     }
     fields.push({
       kindKey: 'insurance',
-      label: 'Bảo hiểm',
+      label: t('reminderVehicleInsurance', {}, lang),
       raw: data.insuranceDue,
     });
 
@@ -515,8 +605,14 @@ export async function runDailyRemindersForDate(
       if (!VEHICLE_REMIND_DAYS.has(daysLeft)) continue;
 
       const dueStr = formatSolarDdMmYyyy(due);
-      const title = `${f.label} xe sắp hết hạn: ${vehicleName}`;
-      const body = `Còn ${daysLeft} ngày (hạn ${dueStr})${plate ? ` · Biển số ${plate}` : ''}`;
+      const title = t(
+        'reminderVehicleTitle',
+        { label: f.label, name: vehicleName },
+        lang,
+      );
+      const body =
+        t('reminderVehicleBody', { days: daysLeft, due: dueStr }, lang) +
+        (plate ? t('reminderVehiclePlate', { plate }, lang) : '');
 
       candidates.push({
         space: 'family',
@@ -541,7 +637,10 @@ export async function runDailyRemindersForDate(
   let skippedDuplicates = 0;
 
   for (const c of candidates) {
-    const uids = await getMemberUids(c.space, c.spaceId);
+    let uids = await getMemberUids(c.space, c.spaceId);
+    if (c.clanPersonId !== undefined) {
+      uids = await uidsInAnniversaryScope(c.spaceId, c.clanPersonId, uids);
+    }
     if (uids.length === 0) continue;
 
     const root = c.space === 'family' ? 'families' : 'clans';
@@ -572,17 +671,18 @@ export async function runDailyRemindersForDate(
         isEmergency: false,
         nowDate: now,
         data: c.data,
+        deferIfQuiet: true,
       });
     } catch (err) {
       await markerRef.delete().catch(() => {});
       throw err;
     }
 
-    if (pushRes.attemptedTokens === 0) {
+    if (pushRes.attemptedTokens === 0 && (pushRes.deferredTokens ?? 0) === 0) {
       await markerRef.delete().catch(() => {});
       continue;
     }
-    if (pushRes.successCount > 0) {
+    if (pushRes.successCount > 0 || (pushRes.deferredTokens ?? 0) > 0) {
       sent += 1;
     }
   }

@@ -708,10 +708,10 @@ void main() {
       expect(hourlyTask.isCompletedAt(DateTime(2026, 11, 23, 12, 10)), isFalse);
     });
 
-    test('hashes App PIN with salted SHA-256 and enforces Method A session auto-lock', () {
+    test('hashes App PIN with PBKDF2 and enforces Method A session auto-lock', () {
       final crypto = VaultCryptoService();
       final hashed = crypto.hashPin('2468');
-      expect(hashed, startsWith('sha256:'));
+      expect(hashed, startsWith('pbkdf2:'));
       expect(crypto.verifyPin('2468', hashed), isTrue);
       expect(crypto.verifyPin('9999', hashed), isFalse);
 

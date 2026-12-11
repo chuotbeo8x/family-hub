@@ -5,6 +5,7 @@ import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import type { MessagingLike } from '../src/fcm';
 import * as functionsIndex from '../src/index';
 import { runDailyRemindersForDate } from '../src/daily_reminders';
+import { runDuePendingPushes } from '../src/pending_pushes';
 
 const PROJECT_ID = 'demo-familyhub';
 
@@ -788,5 +789,95 @@ describe('Cloud Functions daily_reminders.ts', () => {
     const p5 = messaging.sent.find((m) => m.data?.targetId === 'p5');
     expect(p5?.tokens).toEqual(['tok8']);
     expect(p5?.notification?.title).toContain('Còn 5 ngày');
+  });
+  test('phạm vi nhắc giỗ 1: chỉ nhắc tài khoản có người mất trong nhánh trực hệ', async () => {
+    // 25/10/2026 Âm = 03/12/2026 Dương.
+    await db.doc('clans/C5/spaceSettings/value').set({
+      value: { anniversaryRemindDaysBefore: 0, anniversaryScope: 1 },
+    });
+    const person = (id: string, parentId: string | null, generation: number, branch: string, extra = {}) =>
+      db.doc(`clans/C5/clanPersons/${id}`).set({ id, parentId, generation, branch, isAlive: true, ...extra });
+    await person('to', null, 1, '');
+    await person('ong', 'to', 2, 'A');
+    await person('ong2', 'to', 2, 'B');
+    await person('toi', 'ong', 3, 'A');
+    await person('bac', 'ong2', 3, 'B', {
+      name: 'Bác Hai', isAlive: false, deathLunarDay: 25, deathLunarMonth: 10,
+    });
+    await person('con_bac', 'bac', 4, 'B');
+    const member = async (uid: string, personId: string | null, token: string) => {
+      await db.doc(`clans/C5/members/${uid}`).set(
+        personId ? { personId, level: 'member' } : { level: 'member' },
+      );
+      await db.doc(`users/${uid}/devices/d1`).set({
+        fcmToken: token, platform: 'android', notifyAnniversary: true,
+      });
+    };
+    await member('u_toi', 'toi', 'tok_toi');
+    await member('u_con', 'con_bac', 'tok_con');
+    await member('u_chua_gan', null, 'tok_chua_gan');
+
+    const messaging = new FakeMessaging();
+    const res = await runDailyRemindersForDate(
+      db, messaging, new Date('2026-12-03T00:30:00.000Z'),
+    );
+    expect(res.sent).toBe(1);
+    expect(messaging.sent).toHaveLength(1);
+    expect([...messaging.sent[0].tokens].sort()).toEqual(['tok_chua_gan', 'tok_con']);
+
+    // Đổi sang cả họ thì người khác chi cũng được nhắc.
+    await db.doc('clans/C5/spaceSettings/value').set({
+      value: { anniversaryRemindDaysBefore: 0, anniversaryScope: 3 },
+    });
+    await db.recursiveDelete(db.collection('clans/C5/sentReminders'));
+    const all = new FakeMessaging();
+    await runDailyRemindersForDate(db, all, new Date('2026-12-03T00:30:00.000Z'));
+    expect([...all.sent[0].tokens].sort()).toEqual(['tok_chua_gan', 'tok_con', 'tok_toi']);
+  });
+
+  test('máy ở nước khác đang giờ yên lặng thì hẹn nhắc lúc hết giờ yên lặng, không bỏ', async () => {
+    await db.doc('clans/C6/spaceSettings/value').set({
+      value: { anniversaryRemindDaysBefore: 0, anniversaryScope: 3 },
+    });
+    await db.doc('clans/C6/clanPersons/p1').set({
+      name: 'Cụ Ba', isAlive: false, deathLunarDay: 25, deathLunarMonth: 10,
+    });
+    await db.doc('clans/C6/members/u_vn').set({ level: 'member' });
+    await db.doc('users/u_vn/devices/d1').set({
+      fcmToken: 'tok_vn', platform: 'android', notifyAnniversary: true,
+      quietHoursEnabled: true, quietStart: '22:00', quietEnd: '06:30',
+      timezoneOffsetMinutes: 420,
+    });
+    await db.doc('clans/C6/members/u_de').set({ level: 'member' });
+    await db.doc('users/u_de/devices/d1').set({
+      fcmToken: 'tok_de', platform: 'android', notifyAnniversary: true,
+      quietHoursEnabled: true, quietStart: '22:00', quietEnd: '06:30',
+      timezoneOffsetMinutes: 60,
+    });
+
+    const now = new FakeMessaging();
+    const res = await runDailyRemindersForDate(
+      db, now, new Date('2026-12-03T00:30:00.000Z'),
+    );
+    expect(res.sent).toBe(1);
+    expect(now.sent.flatMap((m) => m.tokens)).toEqual(['tok_vn']);
+    const pending = await db.collection('users/u_de/pendingPushes').get();
+    expect(pending.size).toBe(1);
+    expect(pending.docs[0].get('dueAt').toDate().toISOString()).toBe(
+      '2026-12-03T05:31:00.000Z',
+    );
+
+    const early = new FakeMessaging();
+    const r1 = await runDuePendingPushes(db, early, new Date('2026-12-03T05:00:00.000Z'));
+    expect(r1.sent).toBe(0);
+    expect(early.sent).toHaveLength(0);
+
+    const later = new FakeMessaging();
+    const r2 = await runDuePendingPushes(db, later, new Date('2026-12-03T05:31:00.000Z'));
+    expect(r2.sent).toBe(1);
+    expect(later.sent[0].tokens).toEqual(['tok_de']);
+    expect(later.sent[0].notification?.title).toContain('Cụ Ba');
+    expect(later.sent[0].data?.clanId).toBe('C6');
+    expect((await db.collection('users/u_de/pendingPushes').get()).size).toBe(0);
   });
 });

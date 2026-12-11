@@ -27,5 +27,8 @@
   "syncDeletedElsewhereMessage": "\"{name}\" was deleted on another device while you were editing it. Keep it or delete it here too?",
   "syncDeletedElsewhereMessageNoName": "An item was deleted on another device while you were editing it. Keep it or delete it here too?",
   "syncKeepItem": "Keep it",
-  "syncDeleteToo": "Delete too"
+  "syncDeleteToo": "Delete too",
+  "anniversaryVietnamTimeNote": "Anniversary dates follow Vietnam time.",
+  "appPinLockedSeconds": "Too many wrong PIN attempts. Try again in {seconds} seconds.",
+  "appPinLockedMinutes": "Too many wrong PIN attempts. Try again in {minutes} minutes."
 }
