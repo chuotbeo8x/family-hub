@@ -1,6 +1,10 @@
 # Đặc tả: Quỹ họ, ảnh tóm tắt để gửi nhóm
 
-- Trạng thái: **đã duyệt** (11/12/2026), đang làm
+- Trạng thái: **đã làm** (11/12/2026). Chỉ sửa app, không cần deploy máy chủ.
+- Khác đặc tả khi làm:
+  - App chưa lưu ngày đóng sổ, nên ảnh chỉ ghi "Đã đóng sổ" (không có ngày). Muốn có ngày thì phải lưu thêm, để sau.
+  - Dòng đầu ảnh ghi đúng tên họ như trong app (ví dụ "Họ Nguyễn"), không thêm chữ "Họ" lần nữa.
+  - Câu xác nhận viết là "Thủ quỹ đã xác nhận {số}/{số} khoản thu" cho dễ đọc.
 - Ngày: 11/12/2026
 - Hướng đã chọn: **cách A, làm bản nhỏ để thử** (DEC-040). Tài liệu tìm hiểu: Claude Doc "Gia Ký: tìm hiểu 5 hướng nâng cấp còn lại (Đợt 5)".
 - Công sức: **Nhỏ**
