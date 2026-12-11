@@ -2042,8 +2042,8 @@
       }
     }
   },
-  "financeLogButton": "Ghi",
-  "@financeLogButton": {
+  "commonLog": "Ghi",
+  "@commonLog": {
     "description": "Nút ghi khoản."
   },
   "financeRoutesToFamily": "Ghi vào Quỹ chung",
@@ -8476,8 +8476,8 @@
   "@notifActionPaid": {
     "description": "Notification button"
   },
-  "notifActionDone": "Xong",
-  "@notifActionDone": {
+  "commonDone": "Xong",
+  "@commonDone": {
     "description": "Notification button"
   },
   "notifActionRsvp": "Đi dự",
@@ -10726,5 +10726,570 @@
   "eduReportPhotoTitle": "Ảnh học bạ, giấy khen",
   "@eduReportPhotoTitle": {
     "description": "Study (Học tập) screens"
+  },
+  "commonDaysOverdue": "{count, plural, other{Quá {count} ngày}}",
+  "@commonDaysOverdue": {
+    "description": "Days past a due date",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vehicleAdd": "Thêm xe",
+  "@vehicleAdd": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleEdit": "Sửa xe",
+  "@vehicleEdit": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleListTitle": "Phương tiện ({count})",
+  "@vehicleListTitle": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vehicleEmptyTitle": "Chưa có xe nào",
+  "@vehicleEmptyTitle": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleEmptyHint": "Thêm xe để được nhắc đăng kiểm, bảo hiểm, bảo dưỡng và tiền thuê pin.",
+  "@vehicleEmptyHint": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleDriverLine": "Người lái: {name}",
+  "@vehicleDriverLine": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleDueTitle": "Sắp đến hạn ({count})",
+  "@vehicleDueTitle": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vehicleLogAction": "Ghi lại",
+  "@vehicleLogAction": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleNotSet": "Chưa nhập",
+  "@vehicleNotSet": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleNoDriver": "Chưa chọn người lái",
+  "@vehicleNoDriver": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleDriven": "Đã đi {km} km",
+  "@vehicleDriven": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleNoOdometer": "Chưa nhập số km",
+  "@vehicleNoOdometer": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleUpdate": "Cập nhật",
+  "@vehicleUpdate": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleYearCost": "Chi phí năm {year}",
+  "@vehicleYearCost": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleYearCostHint": "Bảo dưỡng, sửa chữa, đăng kiểm",
+  "@vehicleYearCostHint": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleYearCostHintElectric": "Bảo dưỡng, sửa chữa, đăng kiểm, sạc, thuê pin",
+  "@vehicleYearCostHintElectric": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehiclePapers": "Hạn giấy tờ",
+  "@vehiclePapers": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleInspection": "Đăng kiểm",
+  "@vehicleInspection": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleInspectionDoneAction": "Đã đi",
+  "@vehicleInspectionDoneAction": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleRoadFee": "Phí đường bộ",
+  "@vehicleRoadFee": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleInsurance": "Bảo hiểm",
+  "@vehicleInsurance": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleBattery": "Pin",
+  "@vehicleBattery": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleBatteryRentLine": "Thuê pin {amount}/tháng",
+  "@vehicleBatteryRentLine": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleRentDueLine": "Hạn đóng {date} (ngày {day} hằng tháng)",
+  "@vehicleRentDueLine": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleBatteryWarranty": "Bảo hành pin",
+  "@vehicleBatteryWarranty": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleBatteryWarrantyKm": "Bảo hành pin tới {km} km",
+  "@vehicleBatteryWarrantyKm": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "vehiclePassed": "Đã quá",
+  "@vehiclePassed": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleKmLeft": "Còn {km} km",
+  "@vehicleKmLeft": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleBatteryHealthUnset": "Tình trạng pin: chưa ghi",
+  "@vehicleBatteryHealthUnset": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleBatteryHealthLine": "Tình trạng pin {percent}%",
+  "@vehicleBatteryHealthLine": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleRecordedOn": "Ghi ngày {date}",
+  "@vehicleRecordedOn": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleCheckBattery": "Nên kiểm tra thay pin",
+  "@vehicleCheckBattery": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleNextService": "Bảo dưỡng lần tới",
+  "@vehicleNextService": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleNextAtKm": "Mốc {km} km",
+  "@vehicleNextAtKm": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleNextAtKmOrDate": "Mốc {km} km hoặc {date}",
+  "@vehicleNextAtKmOrDate": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "km": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleLogTitle": "Nhật ký ({count})",
+  "@vehicleLogTitle": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vehicleLogEmpty": "Chưa ghi lần nào.",
+  "@vehicleLogEmpty": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleAtKm": "Ở mốc",
+  "@vehicleAtKm": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleNextTime": "Lần tới",
+  "@vehicleNextTime": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleOrDate": "Hoặc ngày",
+  "@vehicleOrDate": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleCost": "Chi phí",
+  "@vehicleCost": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleRemoveFromLog": "Xoá khỏi nhật ký",
+  "@vehicleRemoveFromLog": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleOdometerTitle": "Số km trên đồng hồ",
+  "@vehicleOdometerTitle": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleOdometerCheckTitle": "Số km có đúng không?",
+  "@vehicleOdometerCheckTitle": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleSaveAnyway": "Vẫn lưu",
+  "@vehicleSaveAnyway": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleBatteryHealth": "Tình trạng pin",
+  "@vehicleBatteryHealth": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleBatteryHealthHint": "Xem trên màn hình xe hoặc phiếu kiểm tra của hãng.",
+  "@vehicleBatteryHealthHint": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleRentPaidTitle": "Đã đóng tiền thuê pin",
+  "@vehicleRentPaidTitle": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleRentPaidFor": "{amount} cho {name}.",
+  "@vehicleRentPaidFor": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleRentPaidForMonth": "{amount} cho {name}, tháng {month}.",
+  "@vehicleRentPaidForMonth": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleLogToMoney": "Ghi vào Thu chi",
+  "@vehicleLogToMoney": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleRentLogged": "Đã ghi tiền thuê pin tháng {month}.",
+  "@vehicleRentLogged": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleDelete": "Xoá xe này",
+  "@vehicleDelete": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleNeedKindAndName": "Chọn loại xe và nhập tên xe.",
+  "@vehicleNeedKindAndName": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleNeedPlate": "Nhập biển số.",
+  "@vehicleNeedPlate": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehiclePlateTaken": "Biển số này đã có ở xe \"{name}\".",
+  "@vehiclePlateTaken": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleNeedRent": "Nhập tiền thuê pin mỗi tháng.",
+  "@vehicleNeedRent": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleSection": "Xe",
+  "@vehicleSection": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleKind": "Loại xe",
+  "@vehicleKind": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleName": "Tên xe",
+  "@vehicleName": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehiclePlateOptional": "Biển số (nếu có)",
+  "@vehiclePlateOptional": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehiclePlate": "Biển số",
+  "@vehiclePlate": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleMainDriver": "Người lái chính",
+  "@vehicleMainDriver": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleOdometerField": "Số km đã đi",
+  "@vehicleOdometerField": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleInspectionDue": "Hạn đăng kiểm",
+  "@vehicleInspectionDue": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleRoadFeeDue": "Hạn phí đường bộ",
+  "@vehicleRoadFeeDue": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleInsuranceDue": "Hạn bảo hiểm",
+  "@vehicleInsuranceDue": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleRentsBattery": "Thuê pin",
+  "@vehicleRentsBattery": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleRentsBatteryHint": "Trả tiền thuê pin hằng tháng cho hãng",
+  "@vehicleRentsBatteryHint": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleRentPerMonth": "Tiền thuê mỗi tháng",
+  "@vehicleRentPerMonth": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleRentDay": "Đóng vào ngày",
+  "@vehicleRentDay": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleWarrantyUntil": "Bảo hành pin tới ngày",
+  "@vehicleWarrantyUntil": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleWarrantyKmField": "Hoặc tới số km",
+  "@vehicleWarrantyKmField": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleWarrantyHint": "Hết bảo hành khi tới ngày hoặc số km, cái nào đến trước.",
+  "@vehicleWarrantyHint": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleNoteHint": "Gara quen, lưu ý khi bảo dưỡng",
+  "@vehicleNoteHint": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleWhatJob": "Việc gì",
+  "@vehicleWhatJob": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleNeedChargeCost": "Nhập số tiền sạc.",
+  "@vehicleNeedChargeCost": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleNeedKmAtService": "Nhập số km lúc làm, để biết lần tới.",
+  "@vehicleNeedKmAtService": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleNextMustBeHigher": "Mốc lần tới phải lớn hơn số km lúc làm.",
+  "@vehicleNextMustBeHigher": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleKmAtService": "Số km lúc làm",
+  "@vehicleKmAtService": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleNextKmField": "Lần tới ở km",
+  "@vehicleNextKmField": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleNextAuto": "Để trống: tự đặt {km} km",
+  "@vehicleNextAuto": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleNextAutoOrMonths": "{count, plural, other{Để trống: tự đặt {km} km hoặc sau {count} tháng}}",
+  "@vehicleNextAutoOrMonths": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "km": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vehicleNextInMonths": "{count, plural, other{Lần tới: sau {count} tháng.}}",
+  "@vehicleNextInMonths": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vehicleToCategory": "Vào mục \"{category}\"",
+  "@vehicleToCategory": {
+    "description": "Vehicles (Xe) screens",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleLogNoteHint": "Ghi chú (làm ở đâu…)",
+  "@vehicleLogNoteHint": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleInspectionDoneTitle": "Đã đi đăng kiểm",
+  "@vehicleInspectionDoneTitle": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleNeedNewInspection": "Chọn hạn đăng kiểm mới (ghi trên tem).",
+  "@vehicleNeedNewInspection": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleNewInspectionDue": "Hạn đăng kiểm mới",
+  "@vehicleNewInspectionDue": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleInspectionFee": "Phí đăng kiểm",
+  "@vehicleInspectionFee": {
+    "description": "Vehicles (Xe) screens"
+  },
+  "vehicleKindCar": "Ô tô xăng, dầu",
+  "@vehicleKindCar": {
+    "description": "Vehicle type"
+  },
+  "vehicleKindEcar": "Ô tô điện",
+  "@vehicleKindEcar": {
+    "description": "Vehicle type"
+  },
+  "vehicleKindMoto": "Xe máy xăng",
+  "@vehicleKindMoto": {
+    "description": "Vehicle type"
+  },
+  "vehicleKindEmoto": "Xe máy điện",
+  "@vehicleKindEmoto": {
+    "description": "Vehicle type"
+  },
+  "vehicleKindEbike": "Xe đạp điện",
+  "@vehicleKindEbike": {
+    "description": "Vehicle type"
+  },
+  "vehicleSvcOilChange": "Thay dầu",
+  "@vehicleSvcOilChange": {
+    "description": "Vehicle service"
+  },
+  "vehicleSvcRoutine": "Bảo dưỡng định kỳ",
+  "@vehicleSvcRoutine": {
+    "description": "Vehicle service"
+  },
+  "vehicleSvcAirFilter": "Thay lọc gió",
+  "@vehicleSvcAirFilter": {
+    "description": "Vehicle service"
+  },
+  "vehicleSvcBrakePads": "Thay má phanh",
+  "@vehicleSvcBrakePads": {
+    "description": "Vehicle service"
+  },
+  "vehicleSvcBrakeFluid": "Thay dầu phanh",
+  "@vehicleSvcBrakeFluid": {
+    "description": "Vehicle service"
+  },
+  "vehicleSvcTyres": "Thay lốp",
+  "@vehicleSvcTyres": {
+    "description": "Vehicle service"
+  },
+  "vehicleSvcBatteryAndElectrics": "Kiểm tra pin và hệ thống điện",
+  "@vehicleSvcBatteryAndElectrics": {
+    "description": "Vehicle service"
+  },
+  "vehicleSvcCabinFilter": "Thay lọc gió điều hoà",
+  "@vehicleSvcCabinFilter": {
+    "description": "Vehicle service"
+  },
+  "vehicleSvcBatteryCheck": "Kiểm tra pin",
+  "@vehicleSvcBatteryCheck": {
+    "description": "Vehicle service"
+  },
+  "vehicleLogRepair": "Sửa chữa",
+  "@vehicleLogRepair": {
+    "description": "Vehicle log entry"
+  },
+  "vehicleLogCharge": "Sạc điện",
+  "@vehicleLogCharge": {
+    "description": "Vehicle log entry"
+  },
+  "vehicleLogBatteryRent": "Thuê pin",
+  "@vehicleLogBatteryRent": {
+    "description": "Vehicle log entry"
   }
 }
