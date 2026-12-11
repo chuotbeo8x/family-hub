@@ -8,15 +8,6 @@ extension FamilyHubMedicine on FamilyHubState {
     return _medicineDoses.where((d) => d.spaceOwner == target).toList();
   }
 
-  DateTime _timeFromLabel(String label) {
-    final now = hubNow();
-    final parts = label.split(':');
-    final h = int.tryParse(parts[0]) ?? 8;
-    final m = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
-    return DateTime(
-        now.year, now.month, now.day, h.clamp(0, 23), m.clamp(0, 59));
-  }
-
   Future<void> _scheduleInitialAlarms() async {
     if (isExploreMode || !_appSettings.notifyMedicine) return;
     for (final dose in List<MedicineDose>.from(_medicineDoses)) {
