@@ -11,7 +11,11 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/utils/hub_clock.dart';
+
+/// Filter value for every category; not shown, so it stays as it is.
+const _kAllCategories = 'Tất cả'; // l10n-ignore: filter value
 
 /// Module "Nếp Nhà" — Kho bài viết văn cúng, gia phong, kinh nghiệm & ký ức lưu truyền.
 class HeritageModuleView extends StatefulWidget {
@@ -71,7 +75,7 @@ class HeritageModuleView extends StatefulWidget {
         : state.actingDisplayName;
     final summaryCtrl = TextEditingController(text: existing?.summary ?? '');
     final contentCtrl = TextEditingController(text: existing?.content ?? '');
-    String category = existing?.category ?? 'Văn cúng';
+    String category = existing?.category ?? 'Văn cúng'; // l10n-ignore: saved value
     // Photos in order (an old book's pages, several pictures).
     final photos = <String>[...?existing?.photos];
     // Which occasions this văn khấn is read at (assigned here, never guessed).
@@ -80,36 +84,34 @@ class HeritageModuleView extends StatefulWidget {
     List<Widget> metaFields(BuildContext pageCtx, StateSetter setFormState) => [
             const SizedBox(height: HubSpacing.sm),
             HubChoiceChips<String>(
-              label: 'Chuyên mục',
+              label: pageCtx.l10n.heritageCategory,
               value: category,
-              options: const [
-                HubSelectOption(value: 'Văn cúng', label: 'Văn cúng'),
-                HubSelectOption(value: 'Gia phong', label: 'Gia phong'),
-                HubSelectOption(value: 'Kinh nghiệm', label: 'Kinh nghiệm'),
-                HubSelectOption(value: 'Ký ức', label: 'Ký ức'),
+              options: [
+                for (final c in kHeritageCategories)
+                  HubSelectOption(value: c, label: heritageCategoryLabel(c, pageCtx.l10n)),
               ],
               onChanged: (v) => setFormState(() => category = v),
             ),
             const SizedBox(height: HubSpacing.sm),
             HubChoiceChips<AppSpace>(
-              label: 'Không gian lưu trữ',
+              label: pageCtx.l10n.vaultStorageSpace,
               value: spaceOwner,
-              options: const [
+              options: [
                 HubSelectOption(
                   value: AppSpace.clan,
-                  label: 'Dòng họ',
+                  label: pageCtx.l10n.commonClan,
                   icon: Icons.account_tree_rounded,
                   color: AppTheme.primaryAmber,
                 ),
                 HubSelectOption(
                   value: AppSpace.family,
-                  label: 'Gia đình',
+                  label: pageCtx.l10n.commonFamily,
                   icon: Icons.home_rounded,
                   color: AppTheme.primaryEmerald,
                 ),
                 HubSelectOption(
                   value: AppSpace.personal,
-                  label: 'Cá nhân',
+                  label: pageCtx.l10n.commonPersonal,
                   icon: Icons.person_rounded,
                   color: AppTheme.accentIndigo,
                 ),
@@ -120,7 +122,7 @@ class HeritageModuleView extends StatefulWidget {
             HubMemberPicker(
               state: state,
               space: spaceOwner,
-              label: 'Người viết',
+              label: pageCtx.l10n.heritageAuthor,
               includeDeceased: true,
               allowClear: true,
               selectedIds: authorIds,
@@ -137,20 +139,20 @@ class HeritageModuleView extends StatefulWidget {
               controller: summaryCtrl,
               minLines: 2,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Tóm tắt ngắn (tuỳ chọn)',
+              decoration: InputDecoration(
+                labelText: pageCtx.l10n.heritageSummary,
                 alignLabelWithHint: true,
               ),
             ),
     ];
     List<Widget> occasionsBlock(BuildContext pageCtx, StateSetter setFormState) => [
-        if (category == 'Văn cúng') ...[
+        if (category == 'Văn cúng') ...[ // l10n-ignore: saved value
           const SizedBox(height: HubSpacing.md),
           HubFormSection(
-            title: 'Dùng cho dịp',
+            title: pageCtx.l10n.heritageOccasions,
             children: [
               Text(
-                'Chọn dịp đọc bài này. Lịch và Hôm nay chỉ hiện nút "Đọc văn khấn" ở các dịp đã gán.',
+                pageCtx.l10n.heritageOccasionsHint,
                 style: HubText.caption(pageCtx),
               ),
               const SizedBox(height: HubSpacing.xs),
@@ -170,9 +172,9 @@ class HeritageModuleView extends StatefulWidget {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.event_note_outlined),
                   title: Text(state.occasionLabel(o)),
-                  subtitle: const Text('Chỉ dịp này'),
+                  subtitle: Text(pageCtx.l10n.heritageThisOccasionOnly),
                   trailing: IconButton(
-                    tooltip: 'Bỏ',
+                    tooltip: pageCtx.l10n.commonRemove,
                     icon: const Icon(Icons.close_rounded),
                     onPressed: () => setFormState(() => occasions.remove(o)),
                   ),
@@ -180,11 +182,11 @@ class HeritageModuleView extends StatefulWidget {
               const SizedBox(height: HubSpacing.xs),
               OutlinedButton.icon(
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('Gán cho một ngày giỗ hoặc sự kiện'),
+                label: Text(pageCtx.l10n.heritageAssignOccasion),
                 onPressed: () async {
                   final pick = await showHubSelectSheet<String>(
                     context: pageCtx,
-                    title: 'Gán cho dịp nào',
+                    title: pageCtx.l10n.heritagePickOccasion,
                     selectedValue: null,
                     searchable: true,
                     options: [
@@ -192,9 +194,9 @@ class HeritageModuleView extends StatefulWidget {
                         if (!m.isAlive && m.deathLunarDay != null)
                           HubSelectOption(
                             value: 'anniv:${m.id}',
-                            label: 'Giỗ ${m.name}',
+                            label: pageCtx.l10n.commonAnniversaryShort(m.name),
                             subtitle: m.deathAnniversaryLunar,
-                            group: 'Ngày giỗ',
+                            group: pageCtx.l10n.heritageAnniversaryGroup,
                             icon: Icons.local_florist_outlined,
                           ),
                       for (final e in state.customEvents)
@@ -202,7 +204,7 @@ class HeritageModuleView extends StatefulWidget {
                           value: 'event:${e.id}',
                           label: e.title,
                           subtitle: e.lunarLabel,
-                          group: 'Sự kiện',
+                          group: pageCtx.l10n.heritageEventGroup,
                           icon: Icons.event_outlined,
                         ),
                     ],
@@ -218,7 +220,7 @@ class HeritageModuleView extends StatefulWidget {
         ],
     ];
     List<Widget> placeholderChips(BuildContext pageCtx) => [
-            Text('Chèn chỗ tự điền khi đọc',
+            Text(pageCtx.l10n.heritageInsertPlaceholder,
                 style: HubText.caption(pageCtx)),
             const SizedBox(height: HubSpacing.xxs),
             Wrap(
@@ -246,14 +248,14 @@ class HeritageModuleView extends StatefulWidget {
     ];
     Widget photosSection(BuildContext pageCtx, StateSetter setFormState) =>
         HubFormSection(
-          title: 'Ảnh minh họa (tuỳ chọn)',
+          title: pageCtx.l10n.heritagePhotosOptional,
           children: [
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.photo_library_outlined, size: 18),
-                    label: hubButtonLabel('Thêm ảnh'),
+                    label: hubButtonLabel(pageCtx.l10n.commonAddPhoto),
                     onPressed: photos.length >= _kMaxPhotos
                         ? null
                         : () async {
@@ -285,7 +287,7 @@ class HeritageModuleView extends StatefulWidget {
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.photo_camera_outlined, size: 18),
-                    label: hubButtonLabel('Chụp ảnh'),
+                    label: hubButtonLabel(pageCtx.l10n.vaultTakePhoto),
                     onPressed: photos.length >= _kMaxPhotos
                         ? null
                         : () async {
@@ -317,7 +319,7 @@ class HeritageModuleView extends StatefulWidget {
             if (photos.isNotEmpty) ...[
               const SizedBox(height: HubSpacing.xs),
               Text(
-                '${photos.length}/$_kMaxPhotos ảnh. Ảnh đầu hiện trước.',
+                pageCtx.l10n.heritagePhotoCount(photos.length, _kMaxPhotos),
                 style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
               ),
               const SizedBox(height: HubSpacing.xs),
@@ -348,7 +350,7 @@ class HeritageModuleView extends StatefulWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                           children: [
                             IconButton(
-                              tooltip: 'Đưa lên trước',
+                              tooltip: pageCtx.l10n.heritageMoveEarlier,
                               style: IconButton.styleFrom(
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 minimumSize: const Size(32, 32),
@@ -361,7 +363,7 @@ class HeritageModuleView extends StatefulWidget {
                                       () => photos.insert(i - 1, photos.removeAt(i))),
                             ),
                             IconButton(
-                              tooltip: 'Bỏ ảnh',
+                              tooltip: pageCtx.l10n.commonRemovePhoto,
                               style: IconButton.styleFrom(
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 minimumSize: const Size(32, 32),
@@ -372,7 +374,7 @@ class HeritageModuleView extends StatefulWidget {
                               onPressed: () => setFormState(() => photos.removeAt(i)),
                             ),
                             IconButton(
-                              tooltip: 'Đưa ra sau',
+                              tooltip: pageCtx.l10n.heritageMoveLater,
                               style: IconButton.styleFrom(
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 minimumSize: const Size(32, 32),
@@ -397,16 +399,16 @@ class HeritageModuleView extends StatefulWidget {
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Viết bài Nếp Nhà mới' : 'Sửa bài viết',
-      saveLabel: 'Lưu bài',
+      title: existing == null ? context.l10n.heritageNewArticle : context.l10n.heritageEditArticle,
+      saveLabel: context.l10n.heritageSaveArticle,
       accentColor: AppTheme.primaryAmberDark,
-      deleteLabel: 'Xoá bài viết này',
+      deleteLabel: context.l10n.heritageDeleteArticle,
       onDelete: (existing == null || !state.canDeleteRecords(spaceOwner) || !state.canEditHeritage(spaceOwner))
           ? null
           : () => state.removeHeritageArticle(existing.id),
       onSave: (pageCtx, setFormState) async {
         if (titleCtrl.text.trim().isEmpty || contentCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập tiêu đề và nội dung bài viết.');
+          showHubSnackBar(pageCtx, pageCtx.l10n.heritageNeedTitleBody);
           return false;
         }
         final now = hubNow();
@@ -430,7 +432,7 @@ class HeritageModuleView extends StatefulWidget {
           targetSpace: spaceOwner,
           photos: photos,
         );
-        final keep = category == 'Văn cúng' ? occasions : const <String>[];
+        final keep = category == 'Văn cúng' ? occasions : const <String>[]; // l10n-ignore: saved value
         if (existing == null) {
           state.addHeritageArticle(HeritageArticle(
             id: articleId,
@@ -470,14 +472,14 @@ class HeritageModuleView extends StatefulWidget {
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Thông tin bài viết',
+          title: pageCtx.l10n.heritageArticleInfo,
           children: [
             TextField(
               controller: titleCtrl,
               minLines: 2,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Tiêu đề bài viết',
+              decoration: InputDecoration(
+                labelText: pageCtx.l10n.heritageArticleTitle,
                 alignLabelWithHint: true,
               ),
             ),
@@ -487,7 +489,7 @@ class HeritageModuleView extends StatefulWidget {
         ...occasionsBlock(pageCtx, setFormState),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Nội dung',
+          title: pageCtx.l10n.heritageContent,
           children: [
             TextField(
               controller: contentCtrl,
@@ -540,8 +542,8 @@ class HeritageModuleView extends StatefulWidget {
                             fontSize: 26,
                             fontWeight: FontWeight.w800,
                           ),
-                          decoration: const InputDecoration(
-                            hintText: 'Tiêu đề bài viết',
+                          decoration: InputDecoration(
+                            hintText: pageCtx.l10n.heritageArticleTitle,
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
@@ -567,8 +569,8 @@ class HeritageModuleView extends StatefulWidget {
                             textAlignVertical: TextAlignVertical.top,
                             keyboardType: TextInputType.multiline,
                             style: const TextStyle(fontSize: 18, height: 1.6),
-                            decoration: const InputDecoration(
-                              hintText: 'Viết nội dung bài ở đây...',
+                            decoration: InputDecoration(
+                              hintText: pageCtx.l10n.heritageContentHint,
                               border: InputBorder.none,
                               enabledBorder: InputBorder.none,
                               focusedBorder: InputBorder.none,
@@ -587,7 +589,7 @@ class HeritageModuleView extends StatefulWidget {
         ],
         side: [
           HubFormSection(
-            title: 'Thông tin bài viết',
+            title: pageCtx.l10n.heritageArticleInfo,
             children: [
               ...metaFields(pageCtx, setFormState).skip(1),
             ],
@@ -673,7 +675,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
   @override
   void initState() {
     super.initState();
-    _categoryFilter = widget.initialCategory ?? 'Tất cả';
+    _categoryFilter = widget.initialCategory ?? _kAllCategories;
   }
 
   @override
@@ -684,13 +686,13 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
 
   Color _catColor(String cat) {
     switch (cat) {
-      case 'Văn cúng':
+      case 'Văn cúng': // l10n-ignore: saved value
         return AppTheme.primaryAmberDark;
-      case 'Gia phong':
+      case 'Gia phong': // l10n-ignore: saved value
         return AppTheme.primaryEmeraldDark;
-      case 'Kinh nghiệm':
+      case 'Kinh nghiệm': // l10n-ignore: saved value
         return AppTheme.accentSky;
-      case 'Ký ức':
+      case 'Ký ức': // l10n-ignore: saved value
         return AppTheme.accentViolet;
       default:
         return AppTheme.primaryAmber;
@@ -709,7 +711,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
         final q = _searchCtrl.text.trim();
 
         final articles = raw.where((a) {
-          if (_categoryFilter != 'Tất cả' && a.category != _categoryFilter) {
+          if (_categoryFilter != _kAllCategories && a.category != _categoryFilter) {
             return false;
           }
           if (q.isNotEmpty) {
@@ -741,7 +743,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
               floatingActionButton: showFab && canEdit
                   ? FloatingActionButton.extended(
                       icon: const Icon(Icons.edit_note_rounded),
-                      label: const Text('Viết bài mới'),
+                      label: Text(context.l10n.heritageWriteNew),
                       onPressed: () =>
                           HeritageModuleView.openArticleEditor(context, state),
                     )
@@ -761,7 +763,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                         width: double.infinity,
                         child: FilledButton.icon(
                           icon: const Icon(Icons.edit_note_rounded, size: 18),
-                          label: hubButtonLabel('Viết bài mới'),
+                          label: hubButtonLabel(context.l10n.heritageWriteNew),
                           onPressed: () =>
                               HeritageModuleView.openArticleEditor(listCtx, state),
                         ),
@@ -772,11 +774,11 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                       controller: _searchCtrl,
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
-                        hintText: 'Tìm bài viết',
+                        hintText: context.l10n.heritageSearch,
                         prefixIcon: const Icon(Icons.search_rounded),
                         suffixIcon: _searchCtrl.text.isNotEmpty
                             ? IconButton(
-                                tooltip: 'Xoá tìm kiếm',
+                                tooltip: context.l10n.heritageClearSearch,
                                 icon: const Icon(Icons.close_rounded, size: 18),
                                 onPressed: () {
                                   _searchCtrl.clear();
@@ -791,17 +793,13 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: [
-                          for (final cat in const [
-                            'Tất cả',
-                            'Văn cúng',
-                            'Gia phong',
-                            'Kinh nghiệm',
-                            'Ký ức',
-                          ])
+                          for (final cat in [_kAllCategories, ...kHeritageCategories])
                             Padding(
                               padding: const EdgeInsets.only(right: HubSpacing.xs),
                               child: ChoiceChip(
-                                label: Text(cat),
+                                label: Text(cat == _kAllCategories
+                                    ? context.l10n.commonAll
+                                    : heritageCategoryLabel(cat, context.l10n)),
                                 selected: _categoryFilter == cat,
                                 onSelected: (_) =>
                                     setState(() => _categoryFilter = cat),
@@ -821,7 +819,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const SectionHeader(title: 'Dịp lễ sắp tới của họ'),
+                              SectionHeader(title: context.l10n.heritageUpcomingOccasions),
                               const SizedBox(height: HubSpacing.xs),
                               HubListGroup(children: [
                                 for (final o in occ.take(4))
@@ -832,11 +830,11 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                                     subtitle: [
                                       '${o.item.date.day}/${o.item.date.month}${o.item.lunarLabel != null ? ' (${o.item.lunarLabel})' : ''}',
                                       o.keepers.isEmpty
-                                          ? 'Ban lễ nghi: chưa giao'
-                                          : 'Lo lễ: ${o.keepers}',
+                                          ? context.l10n.heritageRitesUnassigned
+                                          : context.l10n.heritageKeepers(o.keepers),
                                       o.prayer == null
-                                          ? 'chưa gán văn khấn'
-                                          : 'văn khấn: ${o.prayer!.title}',
+                                          ? context.l10n.heritageNoPrayer
+                                          : context.l10n.heritagePrayerLine(o.prayer!.title),
                                     ].join(' · '),
                                     trailing: o.prayer == null
                                         ? null
@@ -846,7 +844,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                                         : () {
                                             if (split) {
                                               setState(() {
-                                                _categoryFilter = 'Tất cả';
+                                                _categoryFilter = _kAllCategories;
                                                 _searchCtrl.clear();
                                                 _selectedArticleId = o.prayer!.id;
                                               });
@@ -869,7 +867,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                       SoftSurfaceCard(
                         padding: const EdgeInsets.all(20),
                         child: Text(
-                          'Chưa có bài viết.',
+                          context.l10n.heritageNoArticlesShort,
                           style: TextStyle(color: AppTheme.muted(listCtx)),
                         ),
                       )
@@ -907,7 +905,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                                 Row(
                                   children: [
                                     StatusPill(
-                                      label: art.category,
+                                      label: heritageCategoryLabel(art.category, context.l10n),
                                       backgroundColor: c.withValues(alpha: 0.14),
                                       textColor: c,
                                       fontSize: HubFontSize.caption,
@@ -924,7 +922,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                                           color: AppTheme.muted(listCtx)),
                                       const SizedBox(width: 2),
                                       Text(
-                                        '${art.photos.length} ảnh',
+                                        context.l10n.heritagePhotos(art.photos.length),
                                         style: TextStyle(
                                           fontSize: HubFontSize.caption,
                                           color: AppTheme.muted(listCtx),
@@ -968,7 +966,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                                 if (authorName.isNotEmpty) ...[
                                   const SizedBox(height: HubSpacing.xs),
                                   Text(
-                                    'Biên soạn: $authorName',
+                                    context.l10n.heritageAuthorLine(authorName),
                                     style: TextStyle(
                                       fontSize: HubFontSize.caption,
                                       fontWeight: FontWeight.w600,
@@ -988,11 +986,11 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                         ? HubEmptyState(
                             icon: Icons.auto_stories_rounded,
                             color: AppTheme.primaryAmberDark,
-                            title: 'Chưa có bài viết nào',
+                            title: context.l10n.heritageNoArticles,
                             subtitle: canEdit
-                                ? 'Viết bài mới hoặc thay đổi bộ lọc để xem nội dung.'
-                                : 'Thử thay đổi từ khoá tìm kiếm hoặc chuyên mục.',
-                            actionLabel: canEdit ? 'Viết bài mới' : null,
+                                ? context.l10n.heritageNoArticlesHint
+                                : context.l10n.heritageNoMatchHint,
+                            actionLabel: canEdit ? context.l10n.heritageWriteNew : null,
                             onAction: canEdit
                                 ? () => HeritageModuleView.openArticleEditor(
                                     context, state)
@@ -1046,7 +1044,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
         .toList();
     // Prayer mode (DEC-015): the screen stays on while reading aloud.
     _isPrayer = found.isNotEmpty &&
-        (found.first.category == 'Văn cúng' ||
+        (found.first.category == 'Văn cúng' || // l10n-ignore: saved value
             hasPrayerPlaceholders(found.first.content));
     if (_isPrayer) NativeActionsService.keepScreenOn(true);
   }
@@ -1067,8 +1065,8 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
             .toList();
         if (found.isEmpty) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Nếp nhà')),
-            body: const Center(child: Text('Bài viết đã được xoá.')),
+            appBar: AppBar(title: Text(context.l10n.notebookModuleHeritage)),
+            body: Center(child: Text(context.l10n.heritageArticleGone)),
           );
         }
         final article = found.first;
@@ -1091,7 +1089,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                             value: _fontSize,
                             min: 14,
                             max: 34,
-                            label: 'Cỡ chữ',
+                            label: context.l10n.heritageFontSize,
                             onChanged: (v) => setState(() => _fontSize = v),
                           ),
                         ),
@@ -1102,10 +1100,10 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                 ),
           appBar: AppBar(
             leading: hubDetailLeading(context),
-            title: Text(article.category),
+            title: Text(heritageCategoryLabel(article.category, context.l10n)),
             actions: [
               IconButton(
-                tooltip: 'Giảm cỡ chữ',
+                tooltip: context.l10n.heritageSmallerText,
                 icon: const Text('A-',
                     style:
                         TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.body)),
@@ -1113,7 +1111,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                     () => _fontSize = (_fontSize - 1.5).clamp(14.0, 34.0)),
               ),
               IconButton(
-                tooltip: 'Tăng cỡ chữ',
+                tooltip: context.l10n.heritageLargerText,
                 icon: const Text('A+',
                     style:
                         TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.body)),
@@ -1122,7 +1120,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
               ),
               if (canEdit)
                 IconButton(
-                  tooltip: article.pinned ? 'Bỏ ghim' : 'Ghim lên đầu',
+                  tooltip: article.pinned ? context.l10n.heritageUnpin : context.l10n.heritagePinTop,
                   icon: Icon(
                     article.pinned
                         ? Icons.push_pin_rounded
@@ -1133,7 +1131,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                 ),
               if (canEdit)
                 IconButton(
-                  tooltip: 'Sửa',
+                  tooltip: context.l10n.commonEdit,
                   icon: const Icon(Icons.edit_outlined),
                   onPressed: () => HeritageModuleView.openArticleEditor(
                     context,
@@ -1202,7 +1200,7 @@ class _HeritageArticleReaderBodyState extends State<HeritageArticleReaderBody> {
             .where((a) => a.id == widget.articleId)
             .toList();
         if (found.isEmpty) {
-          return const Center(child: Text('Bài viết đã được xoá.'));
+          return Center(child: Text(context.l10n.heritageArticleGone));
         }
         final article = found.first;
         final authorName =
@@ -1226,14 +1224,14 @@ class _HeritageArticleReaderBodyState extends State<HeritageArticleReaderBody> {
                 children: [
                   StatusPill(
                     label:
-                        '${article.category} • ${article.spaceOwner.shortLabel}',
+                        '${heritageCategoryLabel(article.category, context.l10n)} • ${article.spaceOwner.shortLabel}',
                     backgroundColor: HubColors.warning(context).tint,
                     textColor: HubColors.warning(context).onTint,
                     fontSize: HubFontSize.caption,
                   ),
                   const Spacer(),
                   IconButton(
-                    tooltip: 'Giảm cỡ chữ',
+                    tooltip: context.l10n.heritageSmallerText,
                     icon: const Text('A-',
                         style: TextStyle(
                             fontWeight: FontWeight.w700,
@@ -1242,7 +1240,7 @@ class _HeritageArticleReaderBodyState extends State<HeritageArticleReaderBody> {
                         (_localFontSize - 1.5).clamp(14.0, 34.0)),
                   ),
                   IconButton(
-                    tooltip: 'Tăng cỡ chữ',
+                    tooltip: context.l10n.heritageLargerText,
                     icon: const Text('A+',
                         style: TextStyle(
                             fontWeight: FontWeight.w700,
@@ -1252,7 +1250,7 @@ class _HeritageArticleReaderBodyState extends State<HeritageArticleReaderBody> {
                   ),
                   if (canEdit)
                     IconButton(
-                      tooltip: article.pinned ? 'Bỏ ghim' : 'Ghim lên đầu',
+                      tooltip: article.pinned ? context.l10n.heritageUnpin : context.l10n.heritagePinTop,
                       icon: Icon(
                         article.pinned
                             ? Icons.push_pin_rounded
@@ -1263,7 +1261,7 @@ class _HeritageArticleReaderBodyState extends State<HeritageArticleReaderBody> {
                     ),
                   if (canEdit)
                     IconButton(
-                      tooltip: 'Sửa',
+                      tooltip: context.l10n.commonEdit,
                       icon: const Icon(Icons.edit_outlined),
                       onPressed: () => HeritageModuleView.openArticleEditor(
                         context,
@@ -1275,7 +1273,7 @@ class _HeritageArticleReaderBodyState extends State<HeritageArticleReaderBody> {
               )
             else
               StatusPill(
-                label: '${article.category} • ${article.spaceOwner.shortLabel}',
+                label: '${heritageCategoryLabel(article.category, context.l10n)} • ${article.spaceOwner.shortLabel}',
                 backgroundColor: HubColors.warning(context).tint,
                 textColor: HubColors.warning(context).onTint,
                 fontSize: HubFontSize.caption,
@@ -1293,8 +1291,8 @@ class _HeritageArticleReaderBodyState extends State<HeritageArticleReaderBody> {
             ),
             const SizedBox(height: HubSpacing.xs),
             Text(
-              '${authorName.isNotEmpty ? "$authorName • " : ""}Cập nhật ${article.updatedAt}'
-              '${article.editedBy.isNotEmpty && article.editedBy != authorName ? ' bởi ${article.editedBy}' : ''}',
+              '${authorName.isNotEmpty ? '$authorName • ' : ''}'
+              '${article.editedBy.isNotEmpty && article.editedBy != authorName ? context.l10n.heritageUpdatedBy(article.updatedAt, article.editedBy) : context.l10n.heritageUpdated(article.updatedAt)}',
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 color: AppTheme.muted(context),
@@ -1352,7 +1350,7 @@ class _HeritageArticleReaderBodyState extends State<HeritageArticleReaderBody> {
                       minimumSize: const Size(0, 48),
                     ),
                     icon: const Icon(Icons.copy_rounded, size: 18),
-                    label: hubButtonLabel('Sao chép'),
+                    label: hubButtonLabel(context.l10n.commonCopy),
                     onPressed: () async {
                       await Clipboard.setData(
                         ClipboardData(
@@ -1360,7 +1358,7 @@ class _HeritageArticleReaderBodyState extends State<HeritageArticleReaderBody> {
                         ),
                       );
                       if (!context.mounted) return;
-                      showHubSnackBar(context, 'Đã sao chép nội dung bài viết.');
+                      showHubSnackBar(context, context.l10n.heritageCopied);
                     },
                   ),
                 ),
@@ -1371,7 +1369,7 @@ class _HeritageArticleReaderBodyState extends State<HeritageArticleReaderBody> {
                       minimumSize: const Size(0, 48),
                     ),
                     icon: const Icon(Icons.share_rounded, size: 18),
-                    label: hubButtonLabel('Chia sẻ'),
+                    label: hubButtonLabel(context.l10n.commonShare),
                     onPressed: () => NativeActionsService.shareTextContent(
                       subject: article.title,
                       text: '${article.title}\n\n${article.content}',
@@ -1391,12 +1389,12 @@ class _HeritageArticleReaderBodyState extends State<HeritageArticleReaderBody> {
                   minimumSize: const Size(double.infinity, 48),
                 ),
                 icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                label: const Text('Xoá bài viết này'),
+                label: Text(context.l10n.heritageDeleteArticle),
                 onPressed: () async {
                   deleteWithUndo(
                     context,
                     state: widget.state,
-                    message: 'Đã xoá bài viết.',
+                    message: context.l10n.heritageDeleted,
                     delete: () => widget.state.removeHeritageArticle(article.id),
                   );
                   widget.onDeleted?.call();
@@ -1471,7 +1469,7 @@ class _HeritagePhotosState extends State<HeritagePhotos> {
         ),
         const SizedBox(height: HubSpacing.xs),
         Text(
-          'Ảnh ${_page + 1}/${paths.length} · vuốt ngang để xem tiếp',
+          context.l10n.heritagePhotoPager(_page + 1, paths.length),
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
         ),

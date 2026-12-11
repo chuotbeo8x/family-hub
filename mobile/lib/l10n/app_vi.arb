@@ -15289,5 +15289,274 @@
         "type": "int"
       }
     }
+  },
+  "heritageCatPrayer": "Văn cúng",
+  "@heritageCatPrayer": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageCatFamilyRules": "Gia phong",
+  "@heritageCatFamilyRules": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageCatKnowHow": "Kinh nghiệm",
+  "@heritageCatKnowHow": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageCatMemories": "Ký ức",
+  "@heritageCatMemories": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageCategory": "Chuyên mục",
+  "@heritageCategory": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageAuthor": "Người viết",
+  "@heritageAuthor": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageSummary": "Tóm tắt ngắn (tuỳ chọn)",
+  "@heritageSummary": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageOccasions": "Dùng cho dịp",
+  "@heritageOccasions": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageOccasionsHint": "Chọn dịp đọc bài này. Lịch và Hôm nay chỉ hiện nút \"Đọc văn khấn\" ở các dịp đã gán.",
+  "@heritageOccasionsHint": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageThisOccasionOnly": "Chỉ dịp này",
+  "@heritageThisOccasionOnly": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageAssignOccasion": "Gán cho một ngày giỗ hoặc sự kiện",
+  "@heritageAssignOccasion": {
+    "description": "Family ways (heritage)"
+  },
+  "heritagePickOccasion": "Gán cho dịp nào",
+  "@heritagePickOccasion": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageEventGroup": "Sự kiện",
+  "@heritageEventGroup": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageAnniversaryGroup": "Ngày giỗ",
+  "@heritageAnniversaryGroup": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageInsertPlaceholder": "Chèn chỗ tự điền khi đọc",
+  "@heritageInsertPlaceholder": {
+    "description": "Family ways (heritage)"
+  },
+  "heritagePhotosOptional": "Ảnh minh họa (tuỳ chọn)",
+  "@heritagePhotosOptional": {
+    "description": "Family ways (heritage)"
+  },
+  "commonAddPhoto": "Thêm ảnh",
+  "@commonAddPhoto": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageMoveEarlier": "Đưa lên trước",
+  "@heritageMoveEarlier": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageMoveLater": "Đưa ra sau",
+  "@heritageMoveLater": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageNewArticle": "Viết bài Nếp Nhà mới",
+  "@heritageNewArticle": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageEditArticle": "Sửa bài viết",
+  "@heritageEditArticle": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageSaveArticle": "Lưu bài",
+  "@heritageSaveArticle": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageDeleteArticle": "Xoá bài viết này",
+  "@heritageDeleteArticle": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageNeedTitleBody": "Nhập tiêu đề và nội dung bài viết.",
+  "@heritageNeedTitleBody": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageArticleInfo": "Thông tin bài viết",
+  "@heritageArticleInfo": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageArticleTitle": "Tiêu đề bài viết",
+  "@heritageArticleTitle": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageContent": "Nội dung",
+  "@heritageContent": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageContentHint": "Viết nội dung bài ở đây...",
+  "@heritageContentHint": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageWriteNew": "Viết bài mới",
+  "@heritageWriteNew": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageSearch": "Tìm bài viết",
+  "@heritageSearch": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageClearSearch": "Xoá tìm kiếm",
+  "@heritageClearSearch": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageUpcomingOccasions": "Dịp lễ sắp tới của họ",
+  "@heritageUpcomingOccasions": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageRitesUnassigned": "Ban lễ nghi: chưa giao",
+  "@heritageRitesUnassigned": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageNoPrayer": "chưa gán văn khấn",
+  "@heritageNoPrayer": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageNoArticlesShort": "Chưa có bài viết.",
+  "@heritageNoArticlesShort": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageNoArticles": "Chưa có bài viết nào",
+  "@heritageNoArticles": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageNoArticlesHint": "Viết bài mới hoặc thay đổi bộ lọc để xem nội dung.",
+  "@heritageNoArticlesHint": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageNoMatchHint": "Thử thay đổi từ khoá tìm kiếm hoặc chuyên mục.",
+  "@heritageNoMatchHint": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageArticleGone": "Bài viết đã được xoá.",
+  "@heritageArticleGone": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageFontSize": "Cỡ chữ",
+  "@heritageFontSize": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageSmallerText": "Giảm cỡ chữ",
+  "@heritageSmallerText": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageLargerText": "Tăng cỡ chữ",
+  "@heritageLargerText": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageUnpin": "Bỏ ghim",
+  "@heritageUnpin": {
+    "description": "Family ways (heritage)"
+  },
+  "heritagePinTop": "Ghim lên đầu",
+  "@heritagePinTop": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageCopied": "Đã sao chép nội dung bài viết.",
+  "@heritageCopied": {
+    "description": "Family ways (heritage)"
+  },
+  "commonShare": "Chia sẻ",
+  "@commonShare": {
+    "description": "Family ways (heritage)"
+  },
+  "heritageDeleted": "Đã xoá bài viết.",
+  "@heritageDeleted": {
+    "description": "Family ways (heritage)"
+  },
+  "heritagePhotoCount": "{count}/{max} ảnh. Ảnh đầu hiện trước.",
+  "@heritagePhotoCount": {
+    "description": "Family ways (heritage)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "heritageKeepers": "Lo lễ: {names}",
+  "@heritageKeepers": {
+    "description": "Family ways (heritage)",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "heritagePrayerLine": "văn khấn: {title}",
+  "@heritagePrayerLine": {
+    "description": "Family ways (heritage)",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "heritagePhotos": "{count, plural, other{{count} ảnh}}",
+  "@heritagePhotos": {
+    "description": "Family ways (heritage)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "heritageAuthorLine": "Biên soạn: {name}",
+  "@heritageAuthorLine": {
+    "description": "Family ways (heritage)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "heritageUpdated": "Cập nhật {date}",
+  "@heritageUpdated": {
+    "description": "Family ways (heritage)",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "heritageUpdatedBy": "Cập nhật {date} bởi {name}",
+  "@heritageUpdatedBy": {
+    "description": "Family ways (heritage)",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "heritagePhotoPager": "Ảnh {page}/{total} · vuốt ngang để xem tiếp",
+  "@heritagePhotoPager": {
+    "description": "Family ways (heritage)",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
   }
 }
