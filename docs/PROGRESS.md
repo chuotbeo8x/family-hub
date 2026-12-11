@@ -17,6 +17,8 @@
 
 ## Đã xong
 
+- 11/12/2026 — Đợt 4 Q1: app_state phần 4. Khoản chi đi chợ, cột bảng thu chi xuất ra, ghi chú hoá đơn và vay, nhắc tiêm và tái khám, việc đưa đi tái khám, tin báo chỉ số sức khoẻ trong nhóm cả nhà, chữ hạn bảo dưỡng xe, nhắc học (thi, ghi điểm, học phí, đưa đón) và hộp "Cần làm ngay" sang tệp ngôn ngữ, 50 khoá mới, dùng lại commonDate/commonKind/commonAmount/commonNote, financeDescription/financeCategory, vehicleKmLeft, notifDaysLeft/notifOverdueDays. Xe quá hạn trong "Cần làm ngay" dùng chung `deadlineText` nên ghi "Đã quá hạn …". Bảng thu chi xuất ra chỉ để đọc nên tên cột theo ngôn ngữ máy; loại chi và loại việc đã lưu giữ tiếng Việt. Kiểm: test/app_state_part4_l10n_test.dart.
+
 - 11/12/2026 — Đợt 4 Q1: app_state phần 3. Tên cuộc trò chuyện, thông báo phản hồi nhanh của ông bà, giờ "Hôm qua, …" của tin nhắn, ghi chú khi đổi tin nhắn thành khoản chi hoặc việc, câu lời mời (gửi, huỷ, cập nhật, nhắc, tóm tắt số người và mâm), mục tái khám và tiêm trong lịch hôm nay của ông bà sang tệp ngôn ngữ, 25 khoá mới, dùng lại roleMember/msgDirect/msgReply. Ngày trên lời mời dùng `weekdayName` chung nên ghi "Thứ 5" thay cho "Thứ Năm". Người nhận đã lưu (Cả nhà, Ông Bà, Con cháu), loại việc và loại chi giữ tiếng Việt vì được lưu và so khớp. Kiểm: test/invitation_text_l10n_test.dart.
 
 - 11/12/2026 — Đợt 4 Q1: gợi ý hỏi thăm ở màn Hôm nay. Lý do gợi ý (rét đậm, sinh nhật, giỗ, kỳ thi, thuốc chưa uống, lâu chưa hỏi thăm…) sang tệp ngôn ngữ, 25 khoá `careTag…`/`careReason…`. Nhãn gợi ý vẫn lưu bằng chữ tiếng Việt vì dùng để chọn màu, nay hiện qua `careTagLabel`. Câu nhắn mẫu gửi người thân giữ tiếng Việt vì ghép từ cách xưng hô họ hàng. Kiểm: test/care_suggestion_l10n_test.dart.
