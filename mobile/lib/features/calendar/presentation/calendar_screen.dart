@@ -1548,7 +1548,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   }),
                 ),
               HubLunarDateField(
-                label: context.l10n.calendarDate,
+                label: context.l10n.commonDate,
                 value: pick,
                 onChanged: (v) => setFormState(() => pick = v),
               ),

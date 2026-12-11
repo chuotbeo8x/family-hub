@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/services/platform_file_share.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -96,7 +97,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     if (parsed == null) {
       showHubSnackBar(
         context,
-        'Thiếu số tiền, ví dụ "sữa 250k".',
+        context.l10n.financeQuickMissingAmount,
         icon: Icons.bolt_rounded,
         accentColor: AppTheme.primaryAmber,
       );
@@ -131,9 +132,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
     HubHaptics.light();
     showHubSnackBar(
       context,
-      'Đã ghi chi ${parsed.description} (${formatVndDigits(parsed.amount)} đ)',
+      context.l10n.financeQuickLogged(parsed.description, formatVnd(parsed.amount)),
       icon: Icons.bolt_rounded,
-      undoLabel: 'Sửa chi tiết',
+      undoLabel: context.l10n.financeEditDetails,
       onUndo: () => _showExpenseEditorDialog(state, existing: created),
     );
   }
@@ -201,7 +202,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     ),
                     if (isDialog)
                       IconButton(
-                        tooltip: 'Đóng',
+                        tooltip: context.l10n.commonClose,
                         icon: const Icon(Icons.close_rounded),
                         onPressed: () => Navigator.pop(ctx),
                       ),
@@ -219,7 +220,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        item.isIncome ? 'Khoản Thu / Ngân sách' : 'Khoản chi',
+                        item.isIncome ? context.l10n.financeIncomeBudget : context.l10n.financeExpense,
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           color: AppTheme.inkSecondaryOf(ctx),
@@ -227,7 +228,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       ),
                       Text(
                         state.maskMoney(
-                          '${item.isIncome ? "+" : "-"}${formatVndDigits(item.amount)} đ',
+                          '${item.isIncome ? "+" : "-"}${formatVnd(item.amount)}',
                         ),
                         style: TextStyle(
                           fontSize: HubFontSize.heading,
@@ -245,7 +246,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 Row(
                   children: [
                     Text(
-                      'Phạm vi hiển thị: ',
+                      context.l10n.financeScopeLabel,
                       style: TextStyle(
                         fontSize: HubFontSize.small,
                         color: AppTheme.muted(ctx),
@@ -253,10 +254,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     ),
                     StatusPill(
                       label: item.spaceOwner == AppSpace.clan
-                          ? 'Quỹ họ'
+                          ? context.l10n.financeScopeClan
                           : (item.isShared
-                              ? 'Quỹ chung Gia đình'
-                              : 'Chỉ riêng Sổ Cá nhân'),
+                              ? context.l10n.financeScopeFamily
+                              : context.l10n.financeScopePersonal),
                       backgroundColor: item.isShared
                           ? AppTheme.tintSky(ctx)
                           : AppTheme.tintAmber(ctx),
@@ -269,7 +270,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 if (item.note.isNotEmpty) ...[
                   const SizedBox(height: HubSpacing.sm),
                   Text(
-                    'Ghi chú: ${item.note}',
+                    context.l10n.financeNoteLine(item.note),
                     style: TextStyle(
                       fontSize: HubFontSize.small,
                       color: AppTheme.inkSecondaryOf(ctx),
@@ -286,7 +287,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     width: double.infinity,
                     child: FilledButton.tonalIcon(
                       icon: const Icon(Icons.share_rounded, size: 18),
-                      label: const Text('Đưa vào Quỹ Chung Gia Đình'),
+                      label: Text(context.l10n.financePromoteToFamily),
                       onPressed: () {
                         state.promoteExpenseToFamily(item.id);
                         Navigator.pop(ctx);
@@ -301,7 +302,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.edit_outlined, size: 18),
-                          label: hubButtonLabel('Sửa'),
+                          label: hubButtonLabel(context.l10n.commonEdit),
                           onPressed: () {
                             Navigator.pop(ctx);
                             _showExpenseEditorDialog(state, existing: item);
@@ -313,12 +314,12 @@ class _FinancesScreenState extends State<FinancesScreen> {
                         child: OutlinedButton.icon(
                           style: hubDangerOutlinedStyle(ctx),
                           icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                          label: hubButtonLabel('Xoá'),
+                          label: hubButtonLabel(context.l10n.commonDelete),
                           onPressed: () async {
                             deleteWithUndo(
                               ctx,
                               state: state,
-                              message: 'Đã xoá giao dịch.',
+                              message: context.l10n.financeDeleted,
                               delete: () => state.removeExpense(item.id),
                             );
                             if (ctx.mounted) Navigator.pop(ctx);
@@ -362,9 +363,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Thêm thu / chi' : 'Sửa giao dịch',
+      title: existing == null ? context.l10n.financeAddTitle : context.l10n.financeEditTitle,
       accentColor: AppTheme.primaryEmeraldDark,
-      deleteLabel: existing != null ? 'Xoá giao dịch này' : null,
+      deleteLabel: existing != null ? context.l10n.financeDeleteThis : null,
       onDelete:
           existing != null ? () => state.removeExpense(existing.id) : null,
       onSave: (pageCtx, _) {
@@ -373,7 +374,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
             ) ??
             0;
         if (titleCtrl.text.trim().isEmpty || amt <= 0) {
-          showHubSnackBar(pageCtx, 'Nhập nội dung và số tiền.');
+          showHubSnackBar(pageCtx, context.l10n.financeMissingTitleAmount);
           return false;
         }
 
@@ -411,12 +412,12 @@ class _FinancesScreenState extends State<FinancesScreen> {
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Loại & Số tiền',
+          title: context.l10n.financeTypeAmountSection,
           children: [
             HubSegmentedBar<bool>(
-              items: const [
-                (value: false, label: 'Khoản chi', icon: null),
-                (value: true, label: 'Khoản thu', icon: null),
+              items: [
+                (value: false, label: context.l10n.financeExpense, icon: null),
+                (value: true, label: context.l10n.financeIncome, icon: null),
               ],
               value: isIncome,
               onChanged: (v) => setFormState(() {
@@ -431,22 +432,22 @@ class _FinancesScreenState extends State<FinancesScreen> {
               controller: amountCtrl,
               keyboardType: TextInputType.number,
               style: const TextStyle(fontSize: HubFontSize.heading, fontWeight: FontWeight.w700),
-              decoration: const InputDecoration(
-                labelText: 'Số tiền (VNĐ)',
+              decoration: InputDecoration(
+                labelText: context.l10n.financeAmountVnd,
               ),
             ),
             const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: titleCtrl,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Nội dung',
+              decoration: InputDecoration(
+                labelText: context.l10n.financeDescription,
               ),
             ),
             const SizedBox(height: HubSpacing.sm),
             HubSelectField<String>(
-              label: 'Danh mục',
-              sheetTitle: 'Chọn danh mục Thu / Chi',
+              label: context.l10n.financeCategory,
+              sheetTitle: context.l10n.financeChooseCategory,
               value: category,
               options: optionsNow(),
               onChanged: (v) {
@@ -455,7 +456,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
             ),
             const SizedBox(height: HubSpacing.sm),
             HubDatePickerField(
-              label: 'Ngày',
+              label: context.l10n.commonDate,
               value: date,
               showQuickChips: true,
               onChanged: (v) => setFormState(() => date = v),
@@ -465,7 +466,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
               HubMemberPicker(
                 state: state,
                 space: AppSpace.family,
-                label: isIncome ? 'Ai góp / ai nhận' : 'Ai chi',
+                label: isIncome ? context.l10n.financeWhoContributedReceived : context.l10n.financeWhoSpent,
                 includeClanRelatives: false,
                 allowClear: true,
                 selectedIds: payerIds,
@@ -480,15 +481,15 @@ class _FinancesScreenState extends State<FinancesScreen> {
         ),
         const SizedBox(height: HubSpacing.sm),
         HubFormSection(
-          title: 'Ghi chú & Quyền chia sẻ',
+          title: context.l10n.financeNoteSharingSection,
           children: [
             TextField(
               controller: noteCtrl,
               maxLines: 4,
               minLines: 3,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Ghi chú',
+              decoration: InputDecoration(
+                labelText: context.l10n.commonNote,
                 alignLabelWithHint: true,
               ),
             ),
@@ -496,8 +497,8 @@ class _FinancesScreenState extends State<FinancesScreen> {
               const SizedBox(height: HubSpacing.xs),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Lưu vào Quỹ Chung Gia Đình'),
-                subtitle: const Text('Tắt thì lưu vào sổ cá nhân'),
+                title: Text(context.l10n.financeSaveToFamily),
+                subtitle: Text(context.l10n.financeSaveToFamilyHint),
                 value: isShared,
                 onChanged: (v) => setFormState(() => isShared = v),
               ),
@@ -514,13 +515,13 @@ class _FinancesScreenState extends State<FinancesScreen> {
     final ctrl = TextEditingController(text: '$last');
     openFullScreenForm(
       context: context,
-      title: 'Đóng ${bill.title}',
-      saveLabel: 'Đã đóng',
+      title: context.l10n.financeBillPayTitle(bill.title),
+      saveLabel: context.l10n.financeBillPaid,
       accentColor: AppTheme.primaryEmeraldDark,
       onSave: (pageCtx, _) {
         final amt = int.tryParse(ctrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
         if (amt <= 0) {
-          showHubSnackBar(pageCtx, 'Nhập số tiền đã đóng.');
+          showHubSnackBar(pageCtx, context.l10n.financeBillMissingAmount);
           return false;
         }
         state.toggleRecurringBillPaid(bill.id, amount: amt);
@@ -528,16 +529,16 @@ class _FinancesScreenState extends State<FinancesScreen> {
       },
       builder: (pageCtx, _) => [
         HubFormSection(
-          title: 'Tháng ${hubNow().month}',
+          title: context.l10n.financeMonthN(hubNow().month),
           children: [
             TextField(
               controller: ctrl,
               keyboardType: TextInputType.number,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Số tiền tháng này', suffixText: 'đ'),
+              decoration: InputDecoration(labelText: context.l10n.financeBillThisMonthAmount, suffixText: vndSign),
             ),
             const SizedBox(height: HubSpacing.xs),
-            Text('Ghi vào Thu chi, nhóm "Hoá đơn". Tháng sau app nhắc lại trước 3 ngày.',
+            Text(context.l10n.financeBillPayHint,
                 style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(pageCtx))),
           ],
         ),
@@ -552,17 +553,17 @@ class _FinancesScreenState extends State<FinancesScreen> {
       icon: Icons.receipt_long_rounded,
       accent: AppTheme.primaryAmber,
       title: bill.title,
-      subtitle: bill.paidThisMonth ? 'Đã đóng tháng này' : 'Chưa đóng tháng này',
+      subtitle: bill.paidThisMonth ? context.l10n.financeBillPaidThisMonth : context.l10n.financeBillUnpaidThisMonth,
       lines: [
-        HubDetailLine(Icons.event_rounded, 'Hạn', 'Ngày ${bill.dueDayOfMonth} hằng tháng'),
-        HubDetailLine(Icons.payments_outlined, 'Ước tính', '${formatVndDigits(bill.estimatedAmount)} đ'),
+        HubDetailLine(Icons.event_rounded, context.l10n.financeBillDue, context.l10n.financeBillDueDay(bill.dueDayOfMonth)),
+        HubDetailLine(Icons.payments_outlined, context.l10n.financeBillEstimate, formatVnd(bill.estimatedAmount)),
         if (bill.lastPaidAmount > 0)
-          HubDetailLine(Icons.history_rounded, 'Lần đóng gần nhất', '${formatVndDigits(bill.lastPaidAmount)} đ'),
+          HubDetailLine(Icons.history_rounded, context.l10n.financeBillLastPaid, formatVnd(bill.lastPaidAmount)),
       ],
       onEdit: canEdit ? () => _showAddBillDialog(state, existing: bill) : null,
       onDelete: canEdit
           ? () => deleteWithUndo(context,
-              state: state, message: 'Đã xoá hoá đơn.', delete: () => state.removeRecurringBill(bill.id))
+              state: state, message: context.l10n.financeBillDeleted, delete: () => state.removeRecurringBill(bill.id))
           : null,
     );
   }
@@ -571,17 +572,17 @@ class _FinancesScreenState extends State<FinancesScreen> {
     final r = state.yearReport(year, space: space);
     final cats = r.byCategory.entries.where((e) => e.value > 0).toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    String money(int v) => state.maskMoney('${formatVndDigits(v)} đ');
+    String money(int v) => state.maskMoney(formatVnd(v));
     showHubDetailSheet(
       context,
       icon: Icons.bar_chart_rounded,
       accent: AppTheme.primaryEmerald,
-      title: 'Năm $year',
-      subtitle: 'Thu ${money(r.income)} · Chi ${money(r.spent)} · Còn ${money(r.income - r.spent)}',
+      title: context.l10n.financeYearN(year),
+      subtitle: context.l10n.financeYearSummary(money(r.income), money(r.spent), money(r.income - r.spent)),
       lines: [
         for (var m = 0; m < 12; m++)
           if (r.months[m].income > 0 || r.months[m].spent > 0)
-            HubDetailLine(Icons.calendar_month_outlined, 'Tháng ${m + 1}',
+            HubDetailLine(Icons.calendar_month_outlined, context.l10n.financeMonthN(m + 1),
                 'Thu ${money(r.months[m].income)} · Chi ${money(r.months[m].spent)}'),
         for (final c in cats.take(8))
           HubDetailLine(Icons.category_outlined, c.key,
@@ -596,7 +597,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       bytes: Uint8List.fromList(utf8.encode(csv)),
       fileName: 'thu_chi_${space.name}_$year.csv',
       mimeType: 'text/csv',
-      subject: 'Thu chi năm $year (mở bằng Excel)',
+      subject: context.l10n.financeExportSubject(year),
     );
   }
 
@@ -607,7 +608,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Thêm hoá đơn định kỳ' : 'Sửa hoá đơn',
+      title: existing == null ? context.l10n.financeBillAddTitle : context.l10n.financeBillEditTitle,
       accentColor: AppTheme.primaryAmberDark,
       onSave: (pageCtx, _) {
         final amt = int.tryParse(
@@ -617,7 +618,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
         if (titleCtrl.text.trim().isEmpty || amt <= 0 || dueDay == null) {
           showHubSnackBar(
             pageCtx,
-            'Nhập tên hoá đơn, số tiền ước tính và ngày đóng.',
+            context.l10n.financeBillMissingFields,
             icon: Icons.info_outline_rounded,
             accentColor: AppTheme.primaryAmber,
           );
@@ -639,13 +640,13 @@ class _FinancesScreenState extends State<FinancesScreen> {
       },
       builder: (_, setFormState) => [
         HubFormSection(
-          title: 'Thông tin hóa đơn hàng tháng',
+          title: context.l10n.financeBillInfoSection,
           children: [
             TextField(
               controller: titleCtrl,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Tên hóa đơn',
+              decoration: InputDecoration(
+                labelText: context.l10n.financeBillName,
               ),
             ),
             const SizedBox(height: HubSpacing.sm),
@@ -653,13 +654,13 @@ class _FinancesScreenState extends State<FinancesScreen> {
               controller: amtCtrl,
               keyboardType: TextInputType.number,
               decoration:
-                  const InputDecoration(labelText: 'Số tiền ước tính (VNĐ)'),
+                  InputDecoration(labelText: context.l10n.financeBillEstimateVnd),
             ),
             const SizedBox(height: HubSpacing.sm),
             HubSelectField<int>(
-              label: 'Ngày đóng hằng tháng',
-              placeholder: 'Chọn ngày',
-              helperText: 'Hạn đóng hiện trong Lịch, nhắc trước 3 ngày',
+              label: context.l10n.financeBillDueDayLabel,
+              placeholder: context.l10n.financeChooseDay,
+              helperText: context.l10n.financeBillDueHelper,
               value: dueDay,
               leadingIcon: Icons.calendar_today_rounded,
               searchable: false,
@@ -667,7 +668,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 31,
                 (i) => HubSelectOption(
                   value: i + 1,
-                  label: 'Ngày ${(i + 1).toString().padLeft(2, '0')} hàng tháng',
+                  label: context.l10n.financeBillDueDayOption((i + 1).toString().padLeft(2, '0')),
                 ),
               ),
               onChanged: (v) {
@@ -702,7 +703,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 focusedBorder: InputBorder.none,
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
-                labelText: 'Ghi nhanh khoản chi',
+                labelText: context.l10n.financeQuickLogLabel,
                 hintStyle: TextStyle(
                   fontFamily: AppTheme.fontFamily,
                   fontSize: HubFontSize.small,
@@ -713,7 +714,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
             ),
           ),
           IconButton(
-            tooltip: 'Thu / chi chi tiết',
+            tooltip: context.l10n.financeDetailedEntry,
             visualDensity: VisualDensity.compact,
             icon: Icon(Icons.tune_rounded, size: 19, color: AppTheme.muted(context)),
             onPressed: () {
@@ -747,7 +748,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
               ),
             ),
             onPressed: () => _handleQuickLog(state),
-            child: const Text('Ghi', style: TextStyle(fontSize: HubFontSize.small)),
+            child: Text(context.l10n.financeLogButton, style: const TextStyle(fontSize: HubFontSize.small)),
           ),
         ],
       ),
@@ -782,7 +783,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     if (amount <= 0 || title.isEmpty) {
       showHubSnackBar(
         context,
-        amount <= 0 ? 'Nhập số tiền.' : 'Nhập nội dung.',
+        amount <= 0 ? context.l10n.financeEnterAmount : context.l10n.financeEnterDescription,
         icon: Icons.info_outline_rounded,
         accentColor: AppTheme.primaryAmber,
       );
@@ -823,9 +824,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
     _qeAmountFocus.requestFocus();
     showHubSnackBar(
       context,
-      'Đã ghi $title (${formatVndDigits(amount)} đ).',
+      context.l10n.financeEntryLogged(title, formatVnd(amount)),
       icon: Icons.check_rounded,
-      undoLabel: 'Hoàn tác',
+      undoLabel: context.l10n.commonUndo,
       onUndo: () => state.removeExpense(created.id),
     );
   }
@@ -906,7 +907,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
         focusNode: _qeAmountFocus,
         keyboardType: TextInputType.number,
         textInputAction: TextInputAction.done,
-        decoration: deco('Số tiền'),
+        decoration: deco(context.l10n.financeAmount),
         onEditingComplete: () {},
         onSubmitted: (_) => _submitQuickEntry(state),
       ),
@@ -919,7 +920,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
         focusNode: _qeTitleFocus,
         textCapitalization: TextCapitalization.sentences,
         textInputAction: TextInputAction.done,
-        decoration: deco('Nội dung'),
+        decoration: deco(context.l10n.financeDescription),
         onChanged: (v) => _onQuickTitleChanged(v, space),
         onEditingComplete: () {},
         onSubmitted: (_) => _submitQuickEntry(state),
@@ -928,7 +929,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     final categoryField = ordered(
       4,
       InputDecorator(
-        decoration: deco('Danh mục'),
+        decoration: deco(context.l10n.financeCategory),
         child: DropdownButtonHideUnderline(
           child: DropdownButton<String>(
             key: const ValueKey('fin-qe-category'),
@@ -957,11 +958,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
         onTap: _pickQuickDate,
         child: InputDecorator(
           decoration: deco(
-            'Ngày',
+            context.l10n.commonDate,
             suffix: const Icon(Icons.calendar_today_rounded, size: 18),
           ),
           child: oneLine(
-            isToday ? 'Hôm nay' : FamilyHubState.expenseDateStamp(picked),
+            isToday ? context.l10n.commonToday : FamilyHubState.expenseDateStamp(picked),
           ),
         ),
       ),
@@ -969,7 +970,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     final payerField = ordered(
       6,
       InputDecorator(
-        decoration: deco(_qeIncome ? 'Ai góp' : 'Ai chi'),
+        decoration: deco(_qeIncome ? context.l10n.financeWhoContributed : context.l10n.financeWhoSpent),
         child: DropdownButtonHideUnderline(
           child: DropdownButton<String>(
             key: const ValueKey('fin-qe-payer'),
@@ -994,13 +995,13 @@ class _FinancesScreenState extends State<FinancesScreen> {
           minimumSize: const Size(64, 44),
         ),
         onPressed: () => _submitQuickEntry(state),
-        child: const Text('Ghi', maxLines: 1, softWrap: false),
+        child: Text(context.l10n.financeLogButton, maxLines: 1, softWrap: false),
       ),
     );
 
     final routeHint = _quickRoutesToFamily(state)
         ? Text(
-            'Ghi vào Quỹ chung',
+            context.l10n.financeRoutesToFamily,
             key: const ValueKey('fin-qe-route-hint'),
             maxLines: 1,
             softWrap: false,
@@ -1112,8 +1113,8 @@ class _FinancesScreenState extends State<FinancesScreen> {
         ? Icons.savings_rounded
         : (item.isShared ? Icons.groups_rounded : Icons.lock_person_rounded);
     final scopeLabel = item.spaceOwner == AppSpace.clan
-        ? 'Quỹ họ'
-        : (item.isShared ? 'Quỹ chung Gia đình' : 'Chỉ riêng Sổ Cá nhân');
+        ? context.l10n.financeScopeClan
+        : (item.isShared ? context.l10n.financeScopeFamily : context.l10n.financeScopePersonal);
 
     return SoftSurfaceCard(
       padding: const EdgeInsets.all(HubSpacing.lg),
@@ -1160,7 +1161,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  item.isIncome ? 'Khoản thu' : 'Khoản chi',
+                  item.isIncome ? context.l10n.financeIncome : context.l10n.financeExpense,
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     color: AppTheme.inkSecondaryOf(context),
@@ -1168,7 +1169,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 ),
                 Text(
                   state.maskMoney(
-                    '${item.isIncome ? "+" : "-"}${formatVndDigits(item.amount)} đ',
+                    '${item.isIncome ? "+" : "-"}${formatVnd(item.amount)}',
                   ),
                   style: TextStyle(
                     fontSize: HubFontSize.heading,
@@ -1199,7 +1200,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
               ),
               if (item.paidBy.isNotEmpty)
                 StatusPill(
-                  label: '${item.isIncome ? "Người góp" : "Người chi"}: ${item.paidBy}',
+                  label: item.isIncome ? context.l10n.financeContributorLine(item.paidBy) : context.l10n.financeSpenderLine(item.paidBy),
                   backgroundColor: AppTheme.surfaceSecondary(context),
                   textColor: AppTheme.inkSecondaryOf(context),
                 ),
@@ -1208,7 +1209,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
           if (item.note.isNotEmpty) ...[
             const SizedBox(height: HubSpacing.sm),
             Text(
-              'Ghi chú: ${item.note}',
+              context.l10n.financeNoteLine(item.note),
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 color: AppTheme.inkSecondaryOf(context),
@@ -1225,13 +1226,13 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 width: double.infinity,
                 child: FilledButton.tonalIcon(
                   icon: const Icon(Icons.share_rounded, size: 18),
-                  label: hubButtonLabel('Đưa vào Quỹ chung'),
+                  label: hubButtonLabel(context.l10n.financePromoteShort),
                   onPressed: () {
                     HubHaptics.light();
                     state.promoteExpenseToFamily(item.id);
                     showHubSnackBar(
                       context,
-                      'Đã chuyển "${item.title}" vào Quỹ Chung.',
+                      context.l10n.financePromoted(item.title),
                       icon: Icons.share_rounded,
                     );
                   },
@@ -1244,7 +1245,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: hubButtonLabel('Sửa'),
+                    label: hubButtonLabel(context.l10n.commonEdit),
                     onPressed: () => _showExpenseEditorDialog(state, existing: item),
                   ),
                 ),
@@ -1253,19 +1254,19 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   child: OutlinedButton.icon(
                     style: hubDangerOutlinedStyle(context),
                     icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                    label: hubButtonLabel('Xoá'),
+                    label: hubButtonLabel(context.l10n.commonDelete),
                     onPressed: () async {
                       final confirmed = await confirmDeleteDialog(
                         context,
-                        title: 'Xoá giao dịch?',
-                        message: 'Xoá "${item.title}" khỏi sổ thu chi.',
-                        confirmLabel: 'Xoá',
+                        title: context.l10n.financeDeleteConfirmTitle,
+                        message: context.l10n.financeDeleteConfirmMessage(item.title),
+                        confirmLabel: context.l10n.commonDelete,
                       );
                       if (!confirmed || !mounted) return;
                       deleteWithUndo(
                         context,
                         state: state,
-                        message: 'Đã xoá giao dịch.',
+                        message: context.l10n.financeDeleted,
                         delete: () => state.removeExpense(item.id),
                       );
                     },
@@ -1323,10 +1324,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
         final spentRatio = budget <= 0 ? 0.0 : (spent / budget).clamp(0.0, 1.0);
         final spentPercent = (spentRatio * 100).round();
         final cardHeader = space == AppSpace.clan
-            ? 'QUỸ HỌ'
+            ? context.l10n.financeHeaderClan
             : (space == AppSpace.family
-                ? 'QUỸ CHUNG GIA ĐÌNH'
-                : 'SỔ THU CHI CÁ NHÂN');
+                ? context.l10n.financeHeaderFamily
+                : context.l10n.financeHeaderPersonal);
 
         final categoryMap = {
           for (final c in catBudgets.keys) c: 0,
@@ -1361,7 +1362,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       const SizedBox(width: HubSpacing.xs),
                       Expanded(
                         child: Text(
-                          'Chỉ quản trị hoặc thủ quỹ được thêm, sửa thu chi.',
+                          context.l10n.financeOnlyManagers,
                           style: TextStyle(
                             fontSize: HubFontSize.caption,
                             fontWeight: FontWeight.w600,
@@ -1385,11 +1386,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     HubListRow(
                       icon: Icons.volunteer_activism_outlined,
                       iconColor: AppTheme.primaryEmerald,
-                      title: 'Quỹ họ theo đợt',
+                      title: context.l10n.financeClanFundRounds,
                       subtitle: open.isEmpty
-                          ? 'Chưa có đợt nào đang thu'
-                          : '${open.length} đợt đang thu: ${open.map((c) => c.title).join(', ')}',
-                      meta: waiting > 0 ? '$waiting khoản chờ xác nhận' : null,
+                          ? context.l10n.financeNoOpenRounds
+                          : context.l10n.financeOpenRounds(open.length, open.map((c) => c.title).join(', ')),
+                      meta: waiting > 0 ? context.l10n.financeWaitingConfirm(waiting) : null,
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => openClanFund(ctx),
                     ),
@@ -1397,7 +1398,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 }),
                 const SizedBox(height: HubSpacing.xs),
                 Text(
-                  'Tiền của họ thu, chi qua Quỹ họ theo từng đợt, thủ quỹ xác nhận. Dưới đây là các khoản ghi trước đây.',
+                  context.l10n.financeClanFundNote,
                   style: TextStyle(
                     fontSize: HubFontSize.caption,
                     color: AppTheme.muted(ctx),
@@ -1474,7 +1475,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                     borderRadius: HubRadius.pillAll,
                                   ),
                                   child: Text(
-                                    'Đã dùng $spentPercent%',
+                                    context.l10n.financeBudgetUsed(spentPercent),
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: HubFontSize.caption,
@@ -1487,7 +1488,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                             const SizedBox(height: HubSpacing.xs),
                             Text(
                               state.maskMoney(
-                                '${formatVndDigits(incomeTotal > 0 ? balance : spent)} đ',
+                                formatVnd(incomeTotal > 0 ? balance : spent),
                               ),
                               style: const TextStyle(
                                 color: Colors.white,
@@ -1516,10 +1517,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                 Expanded(
                                   child: _BalanceStat(
                                     label: incomeTotal > 0
-                                        ? 'Ngân sách / Thu'
-                                        : 'Hạn mức tháng',
+                                        ? context.l10n.financeBudgetIncome
+                                        : context.l10n.financeMonthlyLimit,
                                     value: state.maskMoney(
-                                      '+${formatVndDigits(budget)} đ',
+                                      '+${formatVnd(budget)}',
                                     ),
                                     color: const Color(0xFFA7F3D0),
                                   ),
@@ -1533,10 +1534,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                 Expanded(
                                   child: _BalanceStat(
                                     label: isThisMonth
-                                        ? 'Đã chi tháng này'
-                                        : 'Đã chi tháng ${_month.month}',
+                                        ? context.l10n.financeSpentThisMonth
+                                        : context.l10n.financeSpentMonthN(_month.month),
                                     value: state.maskMoney(
-                                      '-${formatVndDigits(spent)} đ',
+                                      '-${formatVnd(spent)}',
                                     ),
                                     color: const Color(0xFFFDE68A),
                                   ),
@@ -1557,7 +1558,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.bar_chart_rounded, size: 18),
-                      label: hubButtonLabel('Báo cáo năm'),
+                      label: hubButtonLabel(context.l10n.financeYearReport),
                       onPressed: () => _showYearReport(state, space, _month.year),
                     ),
                   ),
@@ -1565,7 +1566,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.table_view_outlined, size: 18),
-                      label: hubButtonLabel('Xuất Excel'),
+                      label: hubButtonLabel(context.l10n.financeExportExcel),
                       onPressed: () => _exportYear(state, space, _month.year),
                     ),
                   ),
@@ -1583,7 +1584,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        SectionHeader(title: 'Ai chi, ai góp tháng ${_month.month}'),
+                        SectionHeader(title: context.l10n.financeWhoSpentMonth(_month.month)),
                         const SizedBox(height: HubSpacing.xs),
                         HubListGroup(children: [
                           for (final e in entries)
@@ -1593,9 +1594,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
                               title: e.key,
                               subtitle: [
                                 if (e.value.spent > 0)
-                                  'Chi ${state.maskMoney('${formatVndDigits(e.value.spent)} đ')}',
+                                  context.l10n.financeSpentAmount(state.maskMoney(formatVnd(e.value.spent))),
                                 if (e.value.income > 0)
-                                  'Góp ${state.maskMoney('${formatVndDigits(e.value.income)} đ')}',
+                                  context.l10n.financeContributedAmount(state.maskMoney(formatVnd(e.value.income))),
                               ].join(' · '),
                             ),
                         ]),
@@ -1606,8 +1607,8 @@ class _FinancesScreenState extends State<FinancesScreen> {
               // 3. CATEGORY SPENDING + BUDGETS (DEC-011)
               const SizedBox(height: HubSpacing.md),
               SectionHeader(
-                title: 'Chi theo danh mục',
-                actionLabel: canEditFinance ? 'Ngân sách' : null,
+                title: context.l10n.financeByCategory,
+                actionLabel: canEditFinance ? context.l10n.financeBudget : null,
                 onAction: canEditFinance
                     ? () => _showCategoryBudgets(state, space)
                     : null,
@@ -1617,7 +1618,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 padding: const EdgeInsets.all(HubSpacing.md),
                 child: sortedCategories.isEmpty
                     ? Text(
-                        'Tháng ${_month.month} chưa có khoản chi.',
+                        context.l10n.financeNoExpenseMonth(_month.month),
                         style: HubText.bodySmall(ctx),
                       )
                     : Column(
@@ -1638,14 +1639,14 @@ class _FinancesScreenState extends State<FinancesScreen> {
               // 4. RECURRING BILLS SECTION
               const SizedBox(height: HubSpacing.md),
               SectionHeader(
-                title: 'Hóa đơn định kỳ hàng tháng',
-                actionLabel: '+ Hóa đơn',
+                title: context.l10n.financeRecurringBills,
+                actionLabel: context.l10n.financeAddBillAction,
                 onAction: () => _showAddBillDialog(state),
               ),
               const SizedBox(height: HubSpacing.xs),
               if (spaceBills.isEmpty)
                 Text(
-                  'Chưa có hoá đơn định kỳ (điện, nước, mạng, học phí…).',
+                  context.l10n.financeNoBills,
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     color: AppTheme.muted(ctx),
@@ -1675,13 +1676,13 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                 : AppTheme.primaryAmber),
                         title: bill.title,
                         subtitle: paid
-                            ? 'Đã đóng tháng này · ${state.maskMoney('${formatVndDigits(last)} đ')}'
+                            ? context.l10n.financeBillPaidLine(state.maskMoney(formatVnd(last)))
                             : (late
-                                ? 'Quá hạn ${-left} ngày (ngày ${bill.dueDayOfMonth}) · khoảng ${state.maskMoney('${formatVndDigits(last)} đ')}'
-                                : 'Hạn ngày ${bill.dueDayOfMonth} · khoảng ${state.maskMoney('${formatVndDigits(last)} đ')}'),
+                                ? context.l10n.financeBillOverdueLine(-left, bill.dueDayOfMonth, state.maskMoney(formatVnd(last)))
+                                : context.l10n.financeBillDueLine(bill.dueDayOfMonth, state.maskMoney(formatVnd(last)))),
                         trailing: canEditFinance && isThisMonth
                             ? HubRowAction(
-                                label: paid ? 'Bỏ đóng' : 'Đóng',
+                                label: paid ? context.l10n.financeBillUnpay : context.l10n.financeBillPay,
                                 outlined: paid,
                                 onPressed: () => paid
                                     ? state.toggleRecurringBillPaid(bill.id)
@@ -1697,7 +1698,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
         List<Widget> buildTransactionsSection(BuildContext ctx) =>
             [
               SectionHeader(
-                title: 'Thu chi tháng ${_month.month} (${filtered.length})',
+                title: context.l10n.financeMonthListTitle(_month.month, filtered.length),
               ),
               const SizedBox(height: HubSpacing.xs),
               HubSegmentedBar<String>(
@@ -1706,10 +1707,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   _filter = next;
                   _visibleCount = 20;
                 }),
-                items: const [
-                  (value: 'ALL', label: 'Tất cả', icon: null),
-                  (value: 'SHARED', label: 'Khoản thu', icon: null),
-                  (value: 'PERSONAL', label: 'Khoản chi', icon: null),
+                items: [
+                  (value: 'ALL', label: context.l10n.commonAll, icon: null),
+                  (value: 'SHARED', label: context.l10n.financeIncome, icon: null),
+                  (value: 'PERSONAL', label: context.l10n.financeExpense, icon: null),
                 ],
               ),
               if (spaceExpenses.length >= 6) ...[
@@ -1721,19 +1722,19 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     _searchQuery = q.trim();
                     _visibleCount = 20;
                   }),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
-                    prefixIcon: Icon(Icons.search_rounded, size: 19),
-                    hintText: 'Tìm giao dịch',
+                    prefixIcon: const Icon(Icons.search_rounded, size: 19),
+                    hintText: context.l10n.financeSearch,
                   ),
                 ),
               ],
               const SizedBox(height: HubSpacing.sm),
               if (visible.isEmpty)
-                const HubEmptyState(
+                HubEmptyState(
                   icon: Icons.receipt_long_outlined,
-                  title: 'Không có giao dịch phù hợp',
-                  subtitle: 'Thử đổi bộ lọc hoặc xem tháng khác.',
+                  title: context.l10n.financeNoMatch,
+                  subtitle: context.l10n.financeNoMatchHint,
                 )
               else
                 Column(
@@ -1753,7 +1754,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                             _TransactionRow(
                               item: visible[i],
                               displayAmount: state.maskMoney(
-                                '${visible[i].isIncome ? "+" : "-"}${formatVndDigits(visible[i].amount)} đ',
+                                '${visible[i].isIncome ? "+" : "-"}${formatVnd(visible[i].amount)}',
                               ),
                               onTap: () =>
                                   _showExpenseDetailSheet(state, visible[i]),
@@ -1762,7 +1763,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                 state.promoteExpenseToFamily(visible[i].id);
                                 showHubSnackBar(
                                   context,
-                                  'Đã chuyển "${visible[i].title}" vào Quỹ Chung.',
+                                  context.l10n.financePromoted(visible[i].title),
                                   icon: Icons.share_rounded,
                                 );
                               },
@@ -1830,7 +1831,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
             final canQuickEntry = canEditFinance && space != AppSpace.clan;
             final danger = HubColors.danger(context).fg;
             final incomeColor = AppTheme.onTintEmerald(context);
-            String money(int v) => state.maskMoney('${formatVndDigits(v)} đ');
+            String money(int v) => state.maskMoney(formatVnd(v));
             void closeDetail() => setState(() => _selectedExpenseId = null);
 
             final topBar = Wrap(
@@ -1848,7 +1849,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
-                          tooltip: 'Tháng trước',
+                          tooltip: context.l10n.commonPrevMonth,
                           icon: const Icon(Icons.chevron_left_rounded),
                           onPressed: () => setState(() {
                             _month = DateTime(_month.year, _month.month - 1);
@@ -1856,13 +1857,13 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           }),
                         ),
                         Text(
-                          'Tháng ${_month.month.toString().padLeft(2, '0')}/${_month.year}',
+                          context.l10n.financeMonthYear(_month.month.toString().padLeft(2, '0'), _month.year),
                           maxLines: 1,
                           softWrap: false,
                           style: HubText.heading(context),
                         ),
                         IconButton(
-                          tooltip: 'Tháng sau',
+                          tooltip: context.l10n.commonNextMonth,
                           icon: const Icon(Icons.chevron_right_rounded),
                           onPressed: isThisMonth
                               ? null
@@ -1875,16 +1876,16 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     ),
                     HubLedgerStat(
                       label: 'Thu',
-                      value: state.maskMoney('+${formatVndDigits(incomeTotal)} đ'),
+                      value: state.maskMoney('+${formatVnd(incomeTotal)}'),
                       color: incomeColor,
                     ),
                     HubLedgerStat(
                       label: 'Chi',
-                      value: state.maskMoney('-${formatVndDigits(spent)} đ'),
+                      value: state.maskMoney('-${formatVnd(spent)}'),
                       color: danger,
                     ),
                     HubLedgerStat(
-                      label: 'Còn lại',
+                      label: context.l10n.financeRemaining,
                       value: balance < 0 ? '-${money(-balance)}' : money(balance),
                       color: balance < 0 ? danger : null,
                     ),
@@ -1896,24 +1897,24 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   children: [
                     OutlinedButton.icon(
                       icon: const Icon(Icons.bar_chart_rounded, size: 18),
-                      label: hubButtonLabel('Báo cáo năm'),
+                      label: hubButtonLabel(context.l10n.financeYearReport),
                       onPressed: () => _showYearReport(state, space, _month.year),
                     ),
                     OutlinedButton.icon(
                       icon: const Icon(Icons.table_view_outlined, size: 18),
-                      label: hubButtonLabel('Xuất Excel'),
+                      label: hubButtonLabel(context.l10n.financeExportExcel),
                       onPressed: () => _exportYear(state, space, _month.year),
                     ),
                     if (canQuickEntry)
                       Tooltip(
-                        message: 'Thu / chi chi tiết',
+                        message: context.l10n.financeDetailedEntry,
                         child: FilledButton.icon(
                           style: FilledButton.styleFrom(
                             backgroundColor: AppTheme.primaryEmerald,
                             foregroundColor: Colors.white,
                           ),
                           icon: const Icon(Icons.add_rounded, size: 18),
-                          label: hubButtonLabel('Thêm khoản'),
+                          label: hubButtonLabel(context.l10n.financeAddEntry),
                           onPressed: () => _showExpenseEditorDialog(state),
                         ),
                       ),
@@ -1928,10 +1929,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 _filter = next;
                 _visibleCount = 20;
               }),
-              items: const [
-                (value: 'ALL', label: 'Tất cả', icon: null),
-                (value: 'SHARED', label: 'Khoản thu', icon: null),
-                (value: 'PERSONAL', label: 'Khoản chi', icon: null),
+              items: [
+                (value: 'ALL', label: context.l10n.commonAll, icon: null),
+                (value: 'SHARED', label: context.l10n.financeIncome, icon: null),
+                (value: 'PERSONAL', label: context.l10n.financeExpense, icon: null),
               ],
             );
             final search = TextField(
@@ -1940,10 +1941,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 _searchQuery = q.trim();
                 _visibleCount = 20;
               }),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
-                prefixIcon: Icon(Icons.search_rounded, size: 19),
-                hintText: 'Tìm giao dịch',
+                prefixIcon: const Icon(Icons.search_rounded, size: 19),
+                hintText: context.l10n.financeSearch,
               ),
             );
             final filterRow = LayoutBuilder(
@@ -1972,10 +1973,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
               ),
               children: [
                 if (visible.isEmpty)
-                  const HubEmptyState(
+                  HubEmptyState(
                     icon: Icons.receipt_long_outlined,
-                    title: 'Không có giao dịch phù hợp',
-                    subtitle: 'Thử đổi bộ lọc hoặc xem tháng khác.',
+                    title: context.l10n.financeNoMatch,
+                    subtitle: context.l10n.financeNoMatchHint,
                   )
                 else
                   SoftSurfaceCard(
@@ -1989,7 +1990,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                             item: visible[i],
                             isSelected: selected?.id == visible[i].id,
                             displayAmount: state.maskMoney(
-                              '${visible[i].isIncome ? "+" : "-"}${formatVndDigits(visible[i].amount)} đ',
+                              '${visible[i].isIncome ? "+" : "-"}${formatVnd(visible[i].amount)}',
                             ),
                             onTap: () {
                               if (!showPanel) {
@@ -2056,7 +2057,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               HubLedgerPanelHeader(
-                                title: 'Chi tiết giao dịch',
+                                title: context.l10n.financeDetailTitle,
                                 onClose: closeDetail,
                               ),
                               Expanded(
@@ -2105,11 +2106,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
       FamilyHubState state, int spent, int prevSpent, DateTime prevMonth) {
     if (prevSpent == 0) return null;
     final diff = spent - prevSpent;
-    if (diff == 0) return 'Chi bằng tháng ${prevMonth.month}';
-    final amount = state.maskMoney('${formatVndDigits(diff.abs())} đ');
+    if (diff == 0) return context.l10n.financeCompareSame(prevMonth.month);
+    final amount = state.maskMoney(formatVnd(diff.abs()));
     return diff > 0
-        ? 'Chi nhiều hơn tháng ${prevMonth.month}: $amount'
-        : 'Chi ít hơn tháng ${prevMonth.month}: $amount';
+        ? context.l10n.financeCompareMore(prevMonth.month, amount)
+        : context.l10n.financeCompareLess(prevMonth.month, amount);
   }
 
   void _showCategoryBudgets(FamilyHubState state, AppSpace space) {
@@ -2124,8 +2125,8 @@ class _FinancesScreenState extends State<FinancesScreen> {
     };
     openFullScreenForm(
       context: context,
-      title: 'Ngân sách theo danh mục',
-      saveLabel: 'Lưu',
+      title: context.l10n.financeCategoryBudgets,
+      saveLabel: context.l10n.commonSave,
       onSave: (pageCtx, _) {
         for (final e in ctrls.entries) {
           final v = int.tryParse(e.value.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
@@ -2137,10 +2138,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
       },
       builder: (ctx, setForm) => [
         HubFormSection(
-          title: 'Mỗi tháng chi tối đa',
+          title: context.l10n.financeMonthlyMax,
           children: [
             Text(
-              'Để trống nếu không cần giới hạn. Thanh chuyển vàng khi tiêu tới 80%, đỏ khi vượt.',
+              context.l10n.financeBudgetHint,
               style: HubText.caption(ctx),
             ),
             HubGap.sm,
@@ -2192,7 +2193,7 @@ class _MonthBar extends StatelessWidget {
     return Row(
       children: [
         IconButton(
-          tooltip: 'Tháng trước',
+          tooltip: context.l10n.commonPrevMonth,
           icon: const Icon(Icons.chevron_left_rounded),
           onPressed: onPrev,
         ),
@@ -2201,7 +2202,7 @@ class _MonthBar extends StatelessWidget {
             children: [
               FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text('Tháng ${month.month}/${month.year}',
+                child: Text(context.l10n.financeMonthYear('${month.month}', month.year),
                     style: HubText.heading(context)),
               ),
               if (compare != null)
@@ -2213,7 +2214,7 @@ class _MonthBar extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: 'Tháng sau',
+          tooltip: context.l10n.commonNextMonth,
           icon: const Icon(Icons.chevron_right_rounded),
           onPressed: canGoNext ? onNext : null,
         ),
@@ -2249,8 +2250,8 @@ class _CategoryBar extends StatelessWidget {
     };
     final value = b == null || b == 0 ? share : (spent / b).clamp(0.0, 1.0);
     final right = b == null
-        ? '${mask('${formatVndDigits(spent)} đ')} (${(share * 100).round()}%)'
-        : '${mask(formatVndDigits(spent))} / ${mask('${formatVndDigits(b)} đ')}';
+        ? '${mask(formatVnd(spent))} (${(share * 100).round()}%)'
+        : '${mask(formatVndDigits(spent))} / ${mask(formatVnd(b))}';
     return Padding(
       padding: const EdgeInsets.only(bottom: HubSpacing.sm),
       child: Column(
@@ -2302,7 +2303,7 @@ class _CategoryBar extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: HubSpacing.xxs),
               child: Text(
-                'Vượt ${mask('${formatVndDigits(spent - b!)} đ')}',
+                context.l10n.financeOverBudget(mask(formatVnd(spent - b!))),
                 style: HubText.caption(context).copyWith(color: role!.fg),
               ),
             ),
@@ -2439,7 +2440,7 @@ class _TransactionRow extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Khoản chi riêng tư',
+                      context.l10n.financePrivateExpense,
                       style: TextStyle(
                         fontSize: HubFontSize.caption,
                         color: AppTheme.onTintAmber(context),
@@ -2459,7 +2460,7 @@ class _TransactionRow extends StatelessWidget {
                                   size: 14, color: AppTheme.onTintEmerald(context)),
                               const SizedBox(width: HubSpacing.xxs),
                               Text(
-                                'Đưa vào Quỹ chung',
+                                context.l10n.financePromoteShort,
                                 style: TextStyle(
                                   fontSize: HubFontSize.caption,
                                   fontWeight: FontWeight.w700,
@@ -2555,9 +2556,9 @@ class _DesktopTransactionRow extends StatelessWidget {
     final meta = [
       item.category,
       if (item.paidBy.isNotEmpty)
-        '${item.isIncome ? 'Người góp' : 'Người chi'}: ${item.paidBy}',
+        item.isIncome ? context.l10n.financeContributorLine(item.paidBy) : context.l10n.financeSpenderLine(item.paidBy),
       if (!item.isShared && !item.isIncome && item.spaceOwner == AppSpace.family)
-        'Riêng tư',
+        context.l10n.financePrivate,
     ].join(' · ');
     return Material(
       color: isSelected
