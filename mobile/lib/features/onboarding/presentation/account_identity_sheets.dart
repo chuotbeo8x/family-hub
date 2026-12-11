@@ -10,6 +10,7 @@ import '../../../core/cloud/cloud_family_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -222,7 +223,7 @@ Widget _buildAdaptiveSheetBody(
             ),
             const SizedBox(width: HubSpacing.xs),
             IconButton(
-              tooltip: 'Đóng',
+              tooltip: ctx.l10n.commonClose,
               visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.close_rounded),
               onPressed: () => Navigator.of(ctx).pop(),
@@ -372,7 +373,7 @@ Future<void> showCreateInviteSheet(
           if (isSenior && selectedPersonId == null) {
             showHubSnackBar(
               ctx,
-              'Chọn ông hoặc bà trước.',
+              ctx.l10n.inviteSeniorPickFirst,
               icon: Icons.info_outline_rounded,
               accentColor: AppTheme.primaryAmber,
             );
@@ -401,31 +402,31 @@ Future<void> showCreateInviteSheet(
         return _buildAdaptiveSheetBody(
           ctx,
           title: isSenior
-              ? 'Ghép máy cho ông bà'
+              ? ctx.l10n.inviteSeniorPairTitle
               : directMember != null
-                  ? 'Mời ${directMember.name} nhận hồ sơ'
-                  : 'Mời vào $spaceTitle',
+                  ? ctx.l10n.inviteDirectTitle(directMember.name)
+                  : ctx.l10n.inviteToSpace(spaceTitle),
           subtitle: isSenior
-              ? 'Mã dùng trong 30 phút, không cần mật khẩu.'
-              : 'Mời một người hoặc tạo mã cho cả nhóm.',
+              ? ctx.l10n.inviteSeniorHint
+              : ctx.l10n.inviteHint,
           children: [
             const SizedBox(height: HubSpacing.sm),
                 if (directMember == null) ...[
                   if (space != AppSpace.clan)
                     HubChoiceChips<bool>(
-                      label: 'Chế độ mời',
+                      label: ctx.l10n.inviteMode,
                       value: isSenior,
                       accentColor:
                           useCloudFamily ? AppTheme.primaryEmerald : null,
-                      options: const [
+                      options: [
                         HubSelectOption(
                           value: false,
-                          label: 'Mời thành viên',
+                          label: ctx.l10n.inviteMember,
                           icon: Icons.group_add_rounded,
                         ),
                         HubSelectOption(
                           value: true,
-                          label: 'Ghép máy Ông/Bà',
+                          label: ctx.l10n.invitePairSenior,
                           icon: Icons.elderly_rounded,
                         ),
                       ],
@@ -449,25 +450,25 @@ Future<void> showCreateInviteSheet(
                       const SizedBox(height: HubSpacing.sm),
                     HubSelectField<String>(
                       label: isSenior
-                          ? 'Chọn hồ sơ của Ông/Bà'
-                          : 'Gắn sẵn hồ sơ (tuỳ chọn)',
+                          ? ctx.l10n.invitePickSeniorProfile
+                          : ctx.l10n.inviteLinkProfileOptional,
                       placeholder: isSenior
                           ? (useCloudFamily
-                              ? 'Tạo mới khi ông bà nhập mã (tuỳ chọn)'
-                              : 'Chọn Ông/Bà cần ghép máy')
-                          : 'Mã cho cả nhóm',
+                              ? ctx.l10n.inviteSeniorCreateOnRedeem
+                              : ctx.l10n.inviteSeniorPickNeeded)
+                          : ctx.l10n.inviteGroupCode,
                       value: selectedPersonId,
                       allowClear: useCloudFamily || !isSenior,
                       clearLabel: isSenior && useCloudFamily
-                          ? 'Không gắn sẵn hồ sơ'
-                          : 'Mã cho cả nhóm',
+                          ? ctx.l10n.inviteNoProfile
+                          : ctx.l10n.inviteGroupCode,
                       leadingIcon: Icons.badge_rounded,
                       options: inviteablePersons
                           .map((m) => HubSelectOption<String>(
                                 value: m.effectivePersonId,
                                 label: m.name,
                                 subtitle:
-                                    '${state.relativeRelationFor(m.effectivePersonId, fallback: m.relation)} • ${state.personForId(m.effectivePersonId)?.lifecycleStatus.label ?? 'Quản lý hộ'}',
+                                    '${state.relativeRelationFor(m.effectivePersonId, fallback: m.relation)} • ${state.personForId(m.effectivePersonId)?.lifecycleStatus.label ?? ctx.l10n.identityManaged}',
                                 icon: Icons.person_rounded,
                               ))
                           .toList(),
@@ -483,7 +484,7 @@ Future<void> showCreateInviteSheet(
                     if (space != AppSpace.clan || inviteablePersons.isNotEmpty)
                       const SizedBox(height: HubSpacing.sm),
                     HubChoiceChips<SpaceAccessLevel>(
-                      label: 'Quyền khi vào',
+                      label: ctx.l10n.inviteRoleOnJoin,
                       value: presetLevel,
                       options: [
                         HubSelectOption(
@@ -544,7 +545,7 @@ Future<void> showCreateInviteSheet(
                           )
                         : const Icon(Icons.qr_code_2_rounded),
                     label: hubButtonLabel(
-                      isSenior ? 'Tạo mã ghép máy' : 'Tạo mã mời',
+                      isSenior ? ctx.l10n.inviteCreatePairCode : ctx.l10n.inviteCreate,
                     ),
                     onPressed: createBusy ? null : handleCreateInvite,
                   ),
@@ -580,15 +581,17 @@ Future<void> showCreateInviteSheet(
                         const SizedBox(height: HubSpacing.xxs),
                         Text(
                           displaySenior
-                              ? 'Ghép máy cho ${displayTargetName ?? 'Ông/Bà'} · dùng trong 30 phút'
+                              ? ctx.l10n.invitePairFor(displayTargetName ?? ctx.l10n.adminLevelSenior)
                               : (displayTargetName != null ||
                                       (useCloudFamily && generatedCloudDirect) ||
                                       (!useCloudFamily &&
                                           generated?.targetPersonId != null &&
                                           generated!
                                               .targetPersonId!.isNotEmpty))
-                                  ? 'Mời đích danh${displayTargetName != null ? ': $displayTargetName' : ''} · Dùng 1 lần'
-                                  : 'Mã nhóm · tối đa ${useCloudFamily ? 10 : generated!.maxUses} người · 7 ngày',
+                                  ? (displayTargetName != null
+                                      ? ctx.l10n.inviteDirectOnceNamed(displayTargetName)
+                                      : ctx.l10n.inviteDirectOnce)
+                                  : ctx.l10n.inviteGroupLine(useCloudFamily ? 10 : generated!.maxUses),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: HubFontSize.caption,
@@ -602,7 +605,7 @@ Future<void> showCreateInviteSheet(
                             Expanded(
                               child: OutlinedButton.icon(
                                 icon: const Icon(Icons.copy_rounded, size: 17),
-                                label: hubButtonLabel('Sao chép mã'),
+                                label: hubButtonLabel(ctx.l10n.commonCopyCode),
                                 onPressed: () {
                                   Clipboard.setData(
                                     ClipboardData(text: displayCode),
@@ -610,7 +613,7 @@ Future<void> showCreateInviteSheet(
                                   HubHaptics.selection();
                                   showHubSnackBar(
                                     ctx,
-                                    'Đã sao chép mã $displayCode',
+                                    ctx.l10n.inviteCodeCopied(displayCode),
                                     icon: Icons.check_circle_rounded,
                                   );
                                 },
@@ -620,13 +623,14 @@ Future<void> showCreateInviteSheet(
                             Expanded(
                               child: FilledButton.icon(
                                 icon: const Icon(Icons.share_rounded, size: 17),
-                                label: hubButtonLabel('Gửi Zalo / SMS'),
+                                label: hubButtonLabel(ctx.l10n.inviteShareZaloSms),
                                 onPressed: () {
                                   final msg = displaySenior
-                                      ? 'Mã ghép nối Gia Ký cho ${displayTargetName ?? 'Ông/Bà'}: $displayCode, dùng trong 30 phút. Mở Gia Ký, chọn "Máy của ông bà" rồi nhập mã.'
-                                      : 'Mời bạn vào "$spaceTitle" trên Gia Ký!\nMã mời: $displayCode\nMở Gia Ký, chọn "Nhập mã mời" rồi quét mã QR hoặc gõ mã.';
+                                      ? ctx.l10n.inviteShareSeniorNamed(
+                                          displayTargetName ?? ctx.l10n.adminLevelSenior, displayCode)
+                                      : ctx.l10n.inviteShareText(spaceTitle, displayCode);
                                   NativeActionsService.shareTextContent(
-                                    subject: 'Mời vào $spaceTitle',
+                                    subject: ctx.l10n.inviteToSpace(spaceTitle),
                                     text: msg,
                                   );
                                 },
@@ -641,7 +645,7 @@ Future<void> showCreateInviteSheet(
                 if (activeInvites.isNotEmpty) ...[
                   const SizedBox(height: HubSpacing.md),
                   Text(
-                    'Mã mời đang hoạt động (${activeInvites.length})',
+                    ctx.l10n.inviteActiveCount(activeInvites.length),
                     style: TextStyle(
                       fontSize: HubFontSize.small,
                       fontWeight: FontWeight.w700,
@@ -681,8 +685,8 @@ Future<void> showCreateInviteSheet(
                                   ),
                                   Text(
                                     inv.targetPersonName != null
-                                        ? 'Đích danh: ${inv.targetPersonName}'
-                                        : 'Mã nhóm • Đã dùng ${inv.usedCount}/${inv.maxUses}',
+                                        ? ctx.l10n.inviteDirectFor(inv.targetPersonName!)
+                                        : ctx.l10n.inviteGroupUsed(inv.usedCount, inv.maxUses),
                                     style: TextStyle(
                                       fontSize: HubFontSize.caption,
                                       color: AppTheme.muted(ctx),
@@ -697,8 +701,8 @@ Future<void> showCreateInviteSheet(
                                 if (generated?.id == inv.id) generated = null;
                                 setSheetState(() {});
                               },
-                              child: const Text(
-                                'Thu hồi',
+                              child: Text(
+                                ctx.l10n.commonRevoke,
                                 style: TextStyle(color: AppTheme.loveRose),
                               ),
                             ),
@@ -758,12 +762,12 @@ Future<bool> showRedeemInviteSheet(
 
         return _buildAdaptiveSheetBody(
           ctx,
-          title: seniorModeOnly ? 'Ghép máy cho ông bà' : 'Nhập mã mời',
+          title: seniorModeOnly ? ctx.l10n.inviteSeniorPairTitle : ctx.l10n.onboardingEnterCodeTitle,
           subtitle: seniorModeOnly
-              ? 'Quét mã QR hoặc nhập mã con cháu gửi.'
+              ? ctx.l10n.inviteRedeemSeniorHint
               : clanOnly
-                  ? 'Quét mã QR hoặc nhập mã người trong họ gửi.'
-                  : 'Quét mã QR hoặc nhập mã người thân gửi.',
+                  ? ctx.l10n.inviteRedeemClanHint
+                  : ctx.l10n.inviteRedeemFamilyHint,
           children: [
             const SizedBox(height: HubSpacing.sm),
                 TextField(
@@ -777,8 +781,8 @@ Future<bool> showRedeemInviteSheet(
                   ),
                   decoration: InputDecoration(
                     labelText: seniorModeOnly
-                        ? 'Mã ghép máy'
-                        : 'Mã mời',
+                        ? ctx.l10n.adminPairingCode
+                        : ctx.l10n.commonInviteCode,
                     prefixIcon: const Icon(Icons.confirmation_number_outlined),
                   ),
                 ),
@@ -786,7 +790,7 @@ Future<bool> showRedeemInviteSheet(
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
                   icon: const Icon(Icons.qr_code_scanner_rounded),
-                  label: hubButtonLabel('Quét mã QR'),
+                  label: hubButtonLabel(ctx.l10n.commonScanQr),
                   onPressed: busy
                       ? null
                       : () async {
@@ -799,7 +803,7 @@ Future<bool> showRedeemInviteSheet(
                 if (activeLocalCodes.isNotEmpty) ...[
                   const SizedBox(height: HubSpacing.xs),
                   Text(
-                    'Mã vừa tạo trên máy này:',
+                    ctx.l10n.inviteCodeMadeHere,
                     style: TextStyle(
                       fontSize: HubFontSize.caption,
                       fontWeight: FontWeight.w600,
@@ -854,10 +858,13 @@ Future<bool> showRedeemInviteSheet(
                         Expanded(
                           child: Text(
                             preview.isSeniorPairing
-                                ? 'Mã ghép máy hợp lệ cho ${preview.targetPersonName ?? 'Ông/Bà'}'
+                                ? ctx.l10n.invitePreviewSenior(
+                                    preview.targetPersonName ?? ctx.l10n.adminLevelSenior)
                                 : preview.isDirectInvite
-                                    ? 'Mời đích danh "${preview.targetPersonName}" vào ${preview.spaceName}'
-                                    : 'Mã mời vào ${preview.spaceName} (tạo bởi ${preview.createdByName})',
+                                    ? ctx.l10n.invitePreviewDirect(
+                                        '${preview.targetPersonName}', preview.spaceName)
+                                    : ctx.l10n.invitePreviewGroup(
+                                        preview.spaceName, preview.createdByName),
                             style: TextStyle(
                               fontSize: HubFontSize.small,
                               fontWeight: FontWeight.w700,
@@ -875,8 +882,8 @@ Future<bool> showRedeemInviteSheet(
                   const SizedBox(height: HubSpacing.sm),
                   TextField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Họ và tên của bạn',
+                    decoration: InputDecoration(
+                      labelText: ctx.l10n.inviteYourFullName,
                       prefixIcon: Icon(Icons.person_outline_rounded),
                     ),
                   ),
@@ -884,19 +891,19 @@ Future<bool> showRedeemInviteSheet(
                   TextField(
                     controller: phoneCtrl,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Số điện thoại',
+                    decoration: InputDecoration(
+                      labelText: ctx.l10n.commonPhoneNumber,
                       prefixIcon: Icon(Icons.phone_outlined),
                     ),
                   ),
                   if (preview != null && unclaimedOptions.isNotEmpty) ...[
                     const SizedBox(height: HubSpacing.sm),
                     HubSelectField<String>(
-                      label: 'Bạn có phải một trong các hồ sơ đã có?',
-                      placeholder: 'Tạo người mới',
+                      label: ctx.l10n.inviteAreYouExisting,
+                      placeholder: ctx.l10n.inviteNewPerson,
                       value: selectedTargetPersonId,
                       allowClear: true,
-                      clearLabel: 'Không, tôi là người mới',
+                      clearLabel: ctx.l10n.inviteImNew,
                       leadingIcon: Icons.person_search_rounded,
                       options: unclaimedOptions
                           .map((p) => HubSelectOption<String>(
@@ -958,7 +965,7 @@ Future<bool> showRedeemInviteSheet(
                               : Icons.how_to_reg_rounded,
                         ),
                   label: hubButtonLabel(
-                    seniorModeOnly ? 'Ghép máy ngay' : 'Vào nhóm',
+                    seniorModeOnly ? ctx.l10n.invitePairNow : ctx.l10n.inviteJoinGroup,
                   ),
                   onPressed: busy
                       ? null
@@ -983,7 +990,7 @@ Future<bool> showRedeemInviteSheet(
                               !isLocalPrefix) {
                             if (normalizedCode.isEmpty) {
                               setSheetState(
-                                () => cloudError = 'Nhập mã ghép máy.',
+                                () => cloudError = ctx.l10n.inviteEnterPairCode,
                               );
                               return;
                             }
@@ -1013,8 +1020,8 @@ Future<bool> showRedeemInviteSheet(
                                   showHubSnackBar(
                                     navigator.context,
                                     name.isNotEmpty
-                                        ? 'Đã ghép máy cho $name vào ${outcome.familyName}'
-                                        : 'Đã ghép máy vào ${outcome.familyName}',
+                                        ? navigator.context.l10n.invitePairedNamed(name, outcome.familyName)
+                                        : navigator.context.l10n.invitePaired(outcome.familyName),
                                     icon: Icons.verified_user_rounded,
                                     accentColor: AppTheme.primaryEmerald,
                                   );
@@ -1043,7 +1050,7 @@ Future<bool> showRedeemInviteSheet(
                               cloud?.clan != null) {
                             if (normalizedCode.isEmpty) {
                               setSheetState(
-                                () => cloudError = 'Nhập mã mời.',
+                                () => cloudError = ctx.l10n.clanEnterCode,
                               );
                               return;
                             }
@@ -1185,15 +1192,15 @@ Future<void> showClaimAndMergeSheet(
 
         return _buildAdaptiveSheetBody(
           ctx,
-          title: 'Duyệt và gộp hồ sơ',
+          title: ctx.l10n.claimTitle,
           subtitle:
-              'Duyệt người xin nhận hồ sơ, gộp hồ sơ trùng, chuyển quyền quản trị.',
+              ctx.l10n.claimSubtitle,
           children: [
             const SizedBox(height: HubSpacing.md),
 
                 // Section 1: Pending Claim Requests
                 Text(
-                  'Chờ duyệt (${pendingClaims.length})',
+                  ctx.l10n.claimPendingCount(pendingClaims.length),
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w700,
@@ -1205,7 +1212,7 @@ Future<void> showClaimAndMergeSheet(
                   SoftSurfaceCard(
                     padding: const EdgeInsets.all(HubSpacing.md),
                     child: Text(
-                      'Không có ai chờ duyệt.',
+                      ctx.l10n.claimNoPending,
                       style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
                     ),
                   )
@@ -1219,7 +1226,7 @@ Future<void> showClaimAndMergeSheet(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${req.requesterName} xin nhận hồ sơ "${req.targetPersonName}"',
+                              ctx.l10n.claimRequestLine(req.requesterName, req.targetPersonName),
                               style: TextStyle(
                                 fontSize: HubFontSize.small,
                                 fontWeight: FontWeight.w700,
@@ -1228,7 +1235,7 @@ Future<void> showClaimAndMergeSheet(
                             ),
                             const SizedBox(height: HubSpacing.xxs),
                             Text(
-                              '${req.matchReason}${req.requesterPhone.isNotEmpty ? ' • SĐT: ${req.requesterPhone}' : ''}',
+                              '${req.matchReason}${req.requesterPhone.isNotEmpty ? ' • ${ctx.l10n.claimPhone(req.requesterPhone)}' : ''}',
                               style: TextStyle(
                                 fontSize: HubFontSize.caption,
                                 color: AppTheme.muted(ctx),
@@ -1243,7 +1250,7 @@ Future<void> showClaimAndMergeSheet(
                                       state.rejectClaimRequest(req.id);
                                       setSheetState(() {});
                                     },
-                                    child: const Text('Từ chối'),
+                                    child: Text(ctx.l10n.commonReject),
                                   ),
                                 ),
                                 const SizedBox(width: HubSpacing.xs),
@@ -1297,12 +1304,12 @@ Future<void> showClaimAndMergeSheet(
                                       if (ctx.mounted) {
                                         showHubSnackBar(
                                           ctx,
-                                          'Đã duyệt "${req.targetPersonName}".',
+                                          ctx.l10n.claimApproved(req.targetPersonName),
                                           icon: Icons.verified_rounded,
                                         );
                                       }
                                     },
-                                    child: const Text('Duyệt'),
+                                    child: Text(ctx.l10n.commonApprove),
                                   ),
                                 ),
                               ],
@@ -1315,7 +1322,7 @@ Future<void> showClaimAndMergeSheet(
                 const SizedBox(height: HubSpacing.md),
                 // Section 2: Merge Duplicate Persons
                 Text(
-                  'Gộp hồ sơ trùng',
+                  ctx.l10n.mergeTitle,
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w700,
@@ -1324,8 +1331,8 @@ Future<void> showClaimAndMergeSheet(
                 ),
                 const SizedBox(height: HubSpacing.xs),
                 HubSelectField<String>(
-                  label: 'Hồ sơ giữ lại',
-                  placeholder: 'Chọn hồ sơ chính',
+                  label: ctx.l10n.mergeKeep,
+                  placeholder: ctx.l10n.mergeKeepPick,
                   value: primaryPersonId,
                   leadingIcon: Icons.star_rounded,
                   options: persons
@@ -1340,8 +1347,8 @@ Future<void> showClaimAndMergeSheet(
                 ),
                 const SizedBox(height: HubSpacing.xs),
                 HubSelectField<String>(
-                  label: 'Hồ sơ trùng',
-                  placeholder: 'Chọn hồ sơ trùng',
+                  label: ctx.l10n.mergeDuplicate,
+                  placeholder: ctx.l10n.mergeDuplicatePick,
                   value: duplicatePersonId,
                   leadingIcon: Icons.merge_type_rounded,
                   options: persons
@@ -1358,16 +1365,16 @@ Future<void> showClaimAndMergeSheet(
                 const SizedBox(height: HubSpacing.xs),
                 FilledButton.tonalIcon(
                   icon: const Icon(Icons.call_merge_rounded),
-                  label: const Text('Gộp hồ sơ'),
+                  label: Text(ctx.l10n.mergeButton),
                   onPressed: (primaryPersonId == null || duplicatePersonId == null)
                       ? null
                       : () async {
                           final ok = await confirmDeleteDialog(
                             ctx,
-                            title: 'Xác nhận gộp hồ sơ?',
+                            title: ctx.l10n.mergeConfirmTitle,
                             message:
-                                'Gia phả và số điện thoại của hồ sơ trùng chuyển sang hồ sơ giữ lại. Không hoàn tác được.',
-                            confirmLabel: 'Gộp ngay',
+                                ctx.l10n.mergeConfirmMessage,
+                            confirmLabel: ctx.l10n.mergeConfirm,
                           );
                           if (!ok) return;
                           final merged = state.mergeDuplicatePersons(
@@ -1382,7 +1389,7 @@ Future<void> showClaimAndMergeSheet(
                             });
                             showHubSnackBar(
                               ctx,
-                              'Đã gộp hồ sơ.',
+                              ctx.l10n.mergeDone,
                               icon: Icons.merge_type_rounded,
                             );
                           }
@@ -1392,7 +1399,9 @@ Future<void> showClaimAndMergeSheet(
                 const SizedBox(height: HubSpacing.md),
                 // Section 3: Safe 2-Step Admin / Clan Head Transfer
                 Text(
-                  'Chuyển quyền ${space == AppSpace.clan ? 'trưởng họ' : 'quản trị chính'}',
+                  space == AppSpace.clan
+                      ? ctx.l10n.transferTitleClan
+                      : ctx.l10n.transferTitleFamily,
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w700,
@@ -1404,14 +1413,16 @@ Future<void> showClaimAndMergeSheet(
                   SoftSurfaceCard(
                     padding: const EdgeInsets.all(HubSpacing.md),
                     child: Text(
-                      'Cần có thành viên khác trước.',
+                      ctx.l10n.transferNeedMember,
                       style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
                     ),
                   )
                 else ...[
                   HubSelectField<String>(
-                    label: 'Chọn người nhận quyền ${space == AppSpace.clan ? 'trưởng họ' : 'quản trị'}',
-                    placeholder: 'Chọn thành viên tin cậy',
+                    label: space == AppSpace.clan
+                        ? ctx.l10n.transferPickClan
+                        : ctx.l10n.transferPickFamily,
+                    placeholder: ctx.l10n.transferPickPlaceholder,
                     value: transferToMemberId,
                     leadingIcon: Icons.admin_panel_settings_rounded,
                     options: transferCandidates
@@ -1429,17 +1440,21 @@ Future<void> showClaimAndMergeSheet(
                   OutlinedButton.icon(
                     icon: const Icon(Icons.swap_horiz_rounded),
                     label: Text(
-                      'Chuyển quyền ${space == AppSpace.clan ? 'trưởng họ' : 'quản trị'}',
+                      space == AppSpace.clan
+                          ? ctx.l10n.transferButtonClan
+                          : ctx.l10n.transferButtonFamily,
                     ),
                     onPressed: transferToMemberId == null
                         ? null
                         : () async {
                             final ok = await confirmDeleteDialog(
                               ctx,
-                              title: 'Xác nhận chuyển quyền?',
+                              title: ctx.l10n.transferConfirmTitle,
                               message:
-                                  'Người được chọn sẽ trở thành ${space == AppSpace.clan ? 'trưởng họ' : 'quản trị chính'}.',
-                              confirmLabel: 'Xác nhận chuyển',
+                                  space == AppSpace.clan
+                                      ? ctx.l10n.transferConfirmClan
+                                      : ctx.l10n.transferConfirmFamily,
+                              confirmLabel: ctx.l10n.transferConfirm,
                             );
                             if (!ok) return;
                             final done = state.transferSpaceAdmin(
@@ -1452,7 +1467,7 @@ Future<void> showClaimAndMergeSheet(
                               setSheetState(() => transferToMemberId = null);
                               showHubSnackBar(
                                 ctx,
-                                'Đã chuyển quyền quản trị.',
+                                ctx.l10n.transferDone,
                                 icon: Icons.verified_user_rounded,
                               );
                             }
@@ -1490,25 +1505,25 @@ Future<void> showCreateSpaceSheet(
 
   await openFullScreenForm(
     context: context,
-    title: 'Tạo không gian mới',
-    saveLabel: 'Tạo không gian',
+    title: context.l10n.spaceCreateTitle,
+    saveLabel: context.l10n.spaceCreateSave,
     accentColor: accentColor,
     builder: (pageCtx, setFormState) => [
       HubFormSection(
-        title: 'Loại không gian',
+        title: pageCtx.l10n.spaceType,
         children: [
           HubChoiceChips<AppSpace>(
-            label: 'Chọn loại',
+            label: pageCtx.l10n.vaultPickType,
             value: selectedType,
-            options: const [
+            options: [
               HubSelectOption(
                 value: AppSpace.family,
-                label: 'Gia đình',
+                label: pageCtx.l10n.commonFamily,
                 icon: Icons.home_rounded,
               ),
               HubSelectOption(
                 value: AppSpace.clan,
-                label: 'Dòng họ',
+                label: pageCtx.l10n.commonClan,
                 icon: Icons.account_tree_rounded,
               ),
             ],
@@ -1521,15 +1536,15 @@ Future<void> showCreateSpaceSheet(
       ),
       const SizedBox(height: HubSpacing.sm),
       HubFormSection(
-        title: 'Thông tin không gian',
+        title: pageCtx.l10n.spaceInfo,
         children: [
           TextField(
             controller: nameCtrl,
             textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(
               labelText: selectedType == AppSpace.clan
-                  ? 'Tên dòng họ'
-                  : 'Tên gia đình',
+                  ? pageCtx.l10n.commonClanName
+                  : pageCtx.l10n.spaceFamilyLabel,
               prefixIcon: Icon(selectedType.icon),
             ),
           ),
@@ -1537,22 +1552,22 @@ Future<void> showCreateSpaceSheet(
           TextField(
             controller: subtitleCtrl,
             decoration: InputDecoration(
-              labelText: 'Mô tả ngắn (tuỳ chọn)',
+              labelText: pageCtx.l10n.spaceDescription,
             ),
           ),
           if (selectedType == AppSpace.clan) ...[
             const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: branchCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Chi / phái',
+              decoration: InputDecoration(
+                labelText: pageCtx.l10n.spaceBranch,
                 prefixIcon: Icon(Icons.alt_route_rounded),
               ),
             ),
           ],
           const SizedBox(height: HubSpacing.sm),
           Text(
-            'Màu đại diện',
+            pageCtx.l10n.spaceColor,
             style: TextStyle(
               fontSize: HubFontSize.small,
               fontWeight: FontWeight.w700,
@@ -1593,7 +1608,7 @@ Future<void> showCreateSpaceSheet(
       if (clean.isEmpty) {
         showHubSnackBar(
           pageCtx,
-          'Nhập tên.',
+          pageCtx.l10n.spaceNeedName,
           icon: Icons.info_outline_rounded,
           accentColor: AppTheme.primaryAmber,
         );
@@ -1610,7 +1625,7 @@ Future<void> showCreateSpaceSheet(
         if (state.authAccount.cloudLevel == 'senior') {
           showHubSnackBar(
             pageCtx,
-            'Máy của ông bà không có quyền tạo thêm nhà mới.',
+            pageCtx.l10n.spaceSeniorNoFamily,
             icon: Icons.lock_outline_rounded,
             accentColor: AppTheme.primaryAmber,
           );
@@ -1619,7 +1634,7 @@ Future<void> showCreateSpaceSheet(
         if (user == null || state.cloudSessionExpired) {
           showHubSnackBar(
             pageCtx,
-            'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại trước khi tạo nhà mới.',
+            pageCtx.l10n.spaceSessionExpiredFamily,
             icon: Icons.info_outline_rounded,
             accentColor: AppTheme.primaryAmber,
           );
@@ -1641,12 +1656,14 @@ Future<void> showCreateSpaceSheet(
           );
         } catch (e) {
           if (pageCtx.mounted) {
-            final msg = cloudErrorMessage(e);
+            // The server's no-permission text is still Vietnamese.
+            final denied = cloudErrorMessage(e).contains('quyền'); // l10n-ignore: checks the Vietnamese error text
+            final msg = cloudErrorMessage(e, pageCtx.l10n);
             showHubSnackBar(
               pageCtx,
-              msg.contains('quyền')
-                  ? 'Tài khoản không có quyền hoặc đã đạt giới hạn số nhà được tạo.'
-                  : 'Chưa tạo được nhà mới trên mạng. $msg',
+              denied
+                  ? pageCtx.l10n.spaceFamilyLimit
+                  : pageCtx.l10n.spaceCreateFamilyFailed(msg),
               icon: Icons.lock_outline_rounded,
               accentColor: AppTheme.primaryAmber,
             );
@@ -1656,7 +1673,7 @@ Future<void> showCreateSpaceSheet(
         if (context.mounted) {
           showHubSnackBar(
             context,
-            'Đã tạo và chuyển sang "$clean".',
+            context.l10n.spaceCreatedSwitched(clean),
             icon: Icons.check_circle_rounded,
           );
         }
@@ -1667,7 +1684,7 @@ Future<void> showCreateSpaceSheet(
         if (state.authAccount.cloudLevel == 'senior') {
           showHubSnackBar(
             pageCtx,
-            'Máy của ông bà không có quyền lập dòng họ mới.',
+            pageCtx.l10n.spaceSeniorNoClan,
             icon: Icons.lock_outline_rounded,
             accentColor: AppTheme.primaryAmber,
           );
@@ -1676,7 +1693,7 @@ Future<void> showCreateSpaceSheet(
         if (state.isClanCloudBound) {
           showHubSnackBar(
             pageCtx,
-            'Tài khoản đã ở trong một dòng họ (mỗi tài khoản tối đa 1 dòng họ).',
+            pageCtx.l10n.spaceOneClan,
             icon: Icons.lock_outline_rounded,
             accentColor: AppTheme.primaryAmber,
           );
@@ -1685,7 +1702,7 @@ Future<void> showCreateSpaceSheet(
         if (user == null || state.cloudSessionExpired) {
           showHubSnackBar(
             pageCtx,
-            'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại trước khi lập dòng họ.',
+            pageCtx.l10n.spaceSessionExpiredClan,
             icon: Icons.info_outline_rounded,
             accentColor: AppTheme.primaryAmber,
           );
@@ -1709,12 +1726,13 @@ Future<void> showCreateSpaceSheet(
           await cloud.clan!.createClan(user);
         } catch (e) {
           if (pageCtx.mounted) {
-            final msg = cloudErrorMessage(e);
+            final denied = cloudErrorMessage(e).contains('quyền'); // l10n-ignore: checks the Vietnamese error text
+            final msg = cloudErrorMessage(e, pageCtx.l10n);
             showHubSnackBar(
               pageCtx,
-              msg.contains('quyền')
-                  ? 'Tài khoản không có quyền hoặc đã đạt giới hạn số dòng họ được tạo.'
-                  : 'Chưa lập được dòng họ trên mạng. $msg',
+              denied
+                  ? pageCtx.l10n.spaceClanLimit
+                  : pageCtx.l10n.spaceCreateClanFailed(msg),
               icon: Icons.lock_outline_rounded,
               accentColor: AppTheme.primaryAmber,
             );
@@ -1724,7 +1742,7 @@ Future<void> showCreateSpaceSheet(
         if (context.mounted) {
           showHubSnackBar(
             context,
-            'Đã lập và chuyển sang "$clean".',
+            context.l10n.spaceClanCreatedSwitched(clean),
             icon: Icons.check_circle_rounded,
           );
         }
@@ -1740,7 +1758,7 @@ Future<void> showCreateSpaceSheet(
       );
       showHubSnackBar(
         context,
-        'Đã tạo và chuyển sang "$clean".',
+        context.l10n.spaceCreatedSwitched(clean),
         icon: Icons.check_circle_rounded,
       );
       return true;
