@@ -164,7 +164,7 @@ extension FamilyHubStudy on FamilyHubState {
   /// School events (họp phụ huynh, nộp giấy tờ, nghỉ học…) from today on.
   List<CustomCalendarEvent> upcomingSchoolEvents([DateTime? now]) {
     final t = now ?? hubNow();
-    final today = DateTime(t.year, t.month, t.day);
+    final today = dateOnly(t);
     return _customEvents
         .where((e) =>
             e.branch == schoolEventBranch &&
@@ -186,7 +186,7 @@ extension FamilyHubStudy on FamilyHubState {
   List<({String id, String title, String body, String when})> studyReminders(
       [DateTime? now]) {
     final t = now ?? hubNow();
-    final today = DateTime(t.year, t.month, t.day);
+    final today = dateOnly(t);
     final out = <({String id, String title, String body, String when})>[];
     String name(String id) => spaceMemberNameById(id);
     String soon(int left) => left == 0

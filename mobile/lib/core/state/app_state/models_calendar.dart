@@ -211,7 +211,7 @@ class CustomCalendarEvent {
       isClanAnniversary: isClan,
       branch: j['branch'] as String? ?? 'Gia Đình',
       note: j['note'] as String? ?? '',
-      spaceOwner: _parseSpace(
+      spaceOwner: parseAppSpace(
         j['spaceOwner'],
         isClan ? AppSpace.clan : AppSpace.family,
       ),

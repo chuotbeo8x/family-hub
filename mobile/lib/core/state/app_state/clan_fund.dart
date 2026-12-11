@@ -318,7 +318,7 @@ extension FamilyHubClanFund on FamilyHubState {
   List<HubNotification> fundNotifications(DateTime now) {
     final out = <HubNotification>[];
     final me = actorPersonIdFor(AppSpace.clan);
-    final today = DateTime(now.year, now.month, now.day);
+    final today = dateOnly(now);
     for (final e in _fundEntries) {
       if (!e.isIn || e.personId != me || e.recordedBy != actingDisplayName)
         continue;

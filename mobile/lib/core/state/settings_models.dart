@@ -8,6 +8,17 @@ enum AppSpace {
   clan,
 }
 
+/// Reads a stored space name (any case); unknown or missing → [fallback].
+AppSpace parseAppSpace(dynamic raw, AppSpace fallback) {
+  if (raw is String) {
+    final lower = raw.toLowerCase();
+    for (final s in AppSpace.values) {
+      if (s.name == lower) return s;
+    }
+  }
+  return fallback;
+}
+
 extension AppSpaceX on AppSpace {
   /// Space name in the default language, for stored data and code with no
   /// `context`. Screens use [labelIn] with `context.l10n`.

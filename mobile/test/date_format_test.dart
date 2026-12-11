@@ -1,5 +1,6 @@
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/utils/date_format.dart';
+import 'package:family_hub/core/utils/hub_clock.dart';
 import 'package:family_hub/core/utils/money_format.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -65,6 +66,39 @@ void main() {
       s.togglePrivacyMode(true);
       expect(s.maskedVnd(21030000), s.maskMoney(formatVnd(21030000)));
       expect(s.maskedVnd(21030000), isNot(contains('21.030.000')));
+    });
+
+    test('ngày không giờ và hôm nay theo đồng hồ app', () {
+      expect(dateOnly(DateTime(2026, 3, 7, 21, 5, 9)), DateTime(2026, 3, 7));
+      hubNowOverride = () => DateTime(2026, 12, 11, 23, 59);
+      addTearDown(() => hubNowOverride = null);
+      expect(hubToday(), DateTime(2026, 12, 11));
+    });
+
+    test('đọc không gian đã lưu, sai thì lấy mặc định', () {
+      expect(parseAppSpace('clan', AppSpace.family), AppSpace.clan);
+      expect(parseAppSpace('PERSONAL', AppSpace.family), AppSpace.personal);
+      expect(parseAppSpace('xyz', AppSpace.family), AppSpace.family);
+      expect(parseAppSpace(null, AppSpace.clan), AppSpace.clan);
+      expect(parseAppSpace(3, AppSpace.clan), AppSpace.clan);
+    });
+
+    test('tên thành tích khuyến học dùng chung cho hồ sơ và phần thưởng', () {
+      const sub = ScholarshipSubmission(
+        id: 's',
+        studentName: 'An',
+        achievement: 'môn Toán',
+        category: 'hsg_tinh',
+        schoolYear: '2025-2026',
+        submittedBy: 'Bố',
+        submittedAtIso: '2026-12-11T08:00:00',
+      );
+      expect(sub.titleIn(), scholarshipTitle('hsg_tinh', 'môn Toán'));
+      expect(scholarshipTitle('khac', 'Giải vẽ'), 'Giải vẽ');
+      expect(scholarshipTitle('', 'Giải vẽ'), 'Giải vẽ');
+      expect(scholarshipTitle('hsg_tinh', ''), scholarshipCategoryLabel('hsg_tinh'));
+      expect(scholarshipTitle('hsg_tinh', 'môn Toán'),
+          '${scholarshipCategoryLabel('hsg_tinh')} · môn Toán');
     });
   });
 }

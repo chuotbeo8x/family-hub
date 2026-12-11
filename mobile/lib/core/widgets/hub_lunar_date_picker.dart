@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_locale.dart';
 import '../theme/app_theme.dart';
 import '../utils/lunar_calendar.dart';
+import '../utils/date_format.dart';
 import 'hub_components.dart';
 
 /// A date picked either on the solar calendar or on the lunar calendar.
@@ -120,7 +121,7 @@ class HubLunarDateField extends StatelessWidget {
 /// Next solar day (on/after [from]) of a yearly lunar day/month.
 SolarDate nextSolarForLunarDayMonth(
     int day, int month, bool leap, DateTime from) {
-  final ref = DateTime(from.year, from.month, from.day);
+  final ref = dateOnly(from);
   final refLunar =
       VietnameseLunarCalendar.solarToLunar(SolarDate.fromDateTime(ref));
   for (final y in [refLunar.year, refLunar.year + 1]) {

@@ -145,7 +145,7 @@ class VehicleRecord {
       insuranceDue: j['insuranceDue'] as String? ?? '',
       maintenanceNote: j['maintenanceNote'] as String? ?? '',
       inspectionBooked: j['inspectionBooked'] as bool? ?? false,
-      spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
+      spaceOwner: parseAppSpace(j['spaceOwner'], AppSpace.family),
       kind: j['kind'] as String? ?? (insp.contains('Không') ? 'moto' : 'car'),
       driverId: j['driverId'] as String?,
       roadFeeDue: j['roadFeeDue'] as String? ?? '',

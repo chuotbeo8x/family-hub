@@ -216,7 +216,7 @@ class NotificationDeepLinkRouter {
       final parsed = DateTime.tryParse(raw);
       if (parsed != null) {
         final local = parsed.isUtc ? parsed.toLocal() : parsed;
-        return DateTime(local.year, local.month, local.day);
+        return dateOnly(local);
       }
     }
     return null;

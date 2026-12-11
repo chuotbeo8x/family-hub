@@ -107,16 +107,6 @@ part 'app_state/deep_links.dart';
 part 'app_state/cloud_spaces.dart';
 part 'app_state/sync.dart';
 
-AppSpace _parseSpace(dynamic raw, AppSpace fallback) {
-  if (raw is String) {
-    final lower = raw.toLowerCase();
-    for (final s in AppSpace.values) {
-      if (s.name == lower) return s;
-    }
-  }
-  return fallback;
-}
-
 String spaceToOwnerCode(AppSpace space) {
   switch (space) {
     case AppSpace.personal:
@@ -3156,8 +3146,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final at = DateTime.tryParse(m.createdAtIso);
     if (at == null) return m.timeLabel;
     final t = now ?? hubNow();
-    final days = DateTime(t.year, t.month, t.day)
-        .difference(DateTime(at.year, at.month, at.day))
+    final days = dateOnly(t)
+        .difference(dateOnly(at))
         .inDays;
     final hm = formatHhMm(at.hour, at.minute);
     if (days == 0) return appL10n.notifTimeToday(hm);
@@ -3210,7 +3200,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// 'dd/mm/yyyy'. A 'dd/mm' later than next month is taken as last year.
   static DateTime parseExpenseDate(String raw, [DateTime? now]) {
     final today = now ?? hubNow();
-    final base = DateTime(today.year, today.month, today.day);
+    final base = dateOnly(today);
     final t = raw.trim().toLowerCase();
     if (t.isEmpty || t == 'hôm nay') return base;
     if (t == 'hôm qua') return base.subtract(const Duration(days: 1));
@@ -3335,7 +3325,6 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   final List<TermResult> _termResults = [];
   final List<SchoolFee> _schoolFees = [];
 
-  static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
   static int _calendarDayDiff(DateTime from, DateTime to) =>
       DateTime.utc(to.year, to.month, to.day)
@@ -3585,7 +3574,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final m = int.tryParse(parts[1]);
     if (d == null || m == null || m < 1 || m > 12 || d < 1 || d > 31)
       return null;
-    final today = DateTime(now.year, now.month, now.day);
+    final today = dateOnly(now);
     DateTime on(int y) {
       final last = DateTime(y, m + 1, 0).day;
       return DateTime(y, m, d > last ? last : d);

@@ -79,7 +79,7 @@ class ExamSchedule {
         title: j['title'] as String? ?? '',
         examDate: j['examDate'] as String? ?? '',
         notes: j['notes'] as String? ?? '',
-        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
+        spaceOwner: parseAppSpace(j['spaceOwner'], AppSpace.family),
         time: j['time'] as String? ?? '',
         subject: j['subject'] as String? ?? '',
         result: j['result'] as String? ?? '',
@@ -126,11 +126,8 @@ class ScholarshipAward {
 
   String get title => titleIn();
 
-  String titleIn([AppLocalizations? l10n]) {
-    final c = scholarshipCategoryLabel(category, l10n);
-    if (c.isEmpty || category == 'khac') return achievement;
-    return achievement.isEmpty ? c : '$c · $achievement';
-  }
+  String titleIn([AppLocalizations? l10n]) =>
+      scholarshipTitle(category, achievement, l10n);
 
   ScholarshipAward copyWith({
     String? studentName,
@@ -186,7 +183,7 @@ class ScholarshipAward {
         schoolYear: normalizeSchoolYear(j['schoolYear'] as String? ?? ''),
         rewardAmount: (j['rewardAmount'] as num?)?.toInt() ?? 0,
         claimed: j['claimed'] as bool? ?? true,
-        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.clan),
+        spaceOwner: parseAppSpace(j['spaceOwner'], AppSpace.clan),
         roundId: j['roundId'] as String? ?? '',
         category: j['category'] as String? ?? '',
         photoPath: j['photoPath'] as String?,

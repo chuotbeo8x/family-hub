@@ -62,7 +62,7 @@ extension FamilyHubMedicine on FamilyHubState {
     final doses = _medicineDoses.where((d) => d.groupKey == groupKey).toList();
     var due = 0, taken = 0;
     for (var i = 0; i < days; i++) {
-      final day = DateTime(t.year, t.month, t.day).subtract(Duration(days: i));
+      final day = dateOnly(t).subtract(Duration(days: i));
       final key = MedicineDose.dayKey(day);
       for (final d in doses) {
         if (!d.activeOn(day)) continue;
@@ -184,7 +184,7 @@ extension FamilyHubMedicine on FamilyHubState {
 
   bool _courseOver(MedicineDose d, DateTime now) {
     final end = parseDdMmYyyy(d.endDate);
-    return end != null && DateTime(now.year, now.month, now.day).isAfter(end);
+    return end != null && dateOnly(now).isAfter(end);
   }
 
   /// Daily alarm for a dose, or none when off or the course is over.

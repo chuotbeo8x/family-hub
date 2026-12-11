@@ -827,7 +827,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
   Future<void> _pickQuickDate() async {
     final now = hubNow();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = dateOnly(now);
     final picked = await showDatePicker(
       context: context,
       initialDate: _qeDate == null || _qeDate!.isAfter(today) ? today : _qeDate!,
@@ -1652,7 +1652,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       final due = clampedMonthDay(
                           now.year, now.month, bill.dueDayOfMonth);
                       final left =
-                          due.difference(DateTime(now.year, now.month, now.day)).inDays;
+                          due.difference(dateOnly(now)).inDays;
                       final late = !paid && left < 0;
                       final last = bill.lastPaidAmount > 0
                           ? bill.lastPaidAmount

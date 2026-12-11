@@ -248,7 +248,7 @@ extension FamilyHubFinances on FamilyHubState {
   List<({RecurringBill bill, int daysLeft})> billsDue(
       {DateTime? now, int days = 3}) {
     final t = now ?? hubNow();
-    final today = DateTime(t.year, t.month, t.day);
+    final today = dateOnly(t);
     final out = <({RecurringBill bill, int daysLeft})>[];
     for (final b in _recurringBills) {
       if (b.paidIn(t)) continue;

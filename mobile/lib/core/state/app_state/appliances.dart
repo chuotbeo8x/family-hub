@@ -113,7 +113,7 @@ extension FamilyHubAppliances on FamilyHubState {
 
   /// Warranty ending soon and periodic care coming due (or overdue).
   List<AssetDeadline> applianceDeadlines({DateTime? now, int withinDays = 30}) {
-    final today = FamilyHubState._dateOnly(now ?? hubNow());
+    final today = dateOnly(now ?? hubNow());
     final out = <AssetDeadline>[];
     for (final a in _appliances) {
       final w = parseDdMmYyyy(a.warrantyUntil);

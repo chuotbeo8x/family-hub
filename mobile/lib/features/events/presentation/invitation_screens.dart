@@ -985,7 +985,7 @@ Future<void> startInvitation(
               final now = hubNow();
               final d = await showDatePicker(
                 context: ctx,
-                firstDate: DateTime(now.year, now.month, now.day),
+                firstDate: dateOnly(now),
                 lastDate: DateTime(now.year + 3),
                 initialDate: day.isBefore(now) ? now : day,
               );

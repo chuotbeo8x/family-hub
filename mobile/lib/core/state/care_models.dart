@@ -3,6 +3,7 @@
 
 import '../l10n/app_locale.dart';
 import 'settings_models.dart';
+import '../utils/date_format.dart';
 
 /// A doctor's visit with the prescription photo (DEC-013).
 class MedicalVisit {
@@ -143,8 +144,8 @@ class MedicineStock {
   int daysLeft(DateTime now) {
     if (perDay <= 0) return 999;
     final counted = DateTime.tryParse(countedAtIso) ?? now;
-    final start = DateTime(counted.year, counted.month, counted.day);
-    final today = DateTime(now.year, now.month, now.day);
+    final start = dateOnly(counted);
+    final today = dateOnly(now);
     final passed = today.difference(start).inDays.clamp(0, 100000);
     final left = (pillsLeft / perDay).floor() - passed;
     return left < 0 ? 0 : left;
@@ -152,8 +153,8 @@ class MedicineStock {
 
   int pillsNow(DateTime now) {
     final counted = DateTime.tryParse(countedAtIso) ?? now;
-    final passed = DateTime(now.year, now.month, now.day)
-        .difference(DateTime(counted.year, counted.month, counted.day))
+    final passed = dateOnly(now)
+        .difference(dateOnly(counted))
         .inDays
         .clamp(0, 100000);
     final v = pillsLeft - (passed * perDay).round();
@@ -967,6 +968,15 @@ const scholarshipCategories = <({String id, int reward})>[
   (id: 'khac', reward: 0),
 ];
 
+/// "Học sinh giỏi cấp xã / phường · môn Toán": category label, then the
+/// achievement; "khac" (other) shows the achievement alone.
+String scholarshipTitle(String category, String achievement,
+    [AppLocalizations? l10n]) {
+  final c = scholarshipCategoryLabel(category, l10n);
+  if (c.isEmpty || category == 'khac') return achievement;
+  return achievement.isEmpty ? c : '$c · $achievement';
+}
+
 /// Name of an achievement kind; '' for an unknown id.
 String scholarshipCategoryLabel(String id, [AppLocalizations? l10n]) {
   final t = l10n ?? appL10n;
@@ -1109,11 +1119,8 @@ class ScholarshipSubmission {
   /// "Học sinh giỏi cấp xã / phường · môn Toán".
   String get title => titleIn();
 
-  String titleIn([AppLocalizations? l10n]) {
-    final c = scholarshipCategoryLabel(category, l10n);
-    if (c.isEmpty || category == 'khac') return achievement;
-    return achievement.isEmpty ? c : '$c · $achievement';
-  }
+  String titleIn([AppLocalizations? l10n]) =>
+      scholarshipTitle(category, achievement, l10n);
 
   ScholarshipSubmission withStatus(String s, String note) => copyWith(status: s, reviewNote: note);
 

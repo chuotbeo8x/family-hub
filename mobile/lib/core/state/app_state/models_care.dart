@@ -168,7 +168,7 @@ class CareSuggestion {
         distanceKm: (j['distanceKm'] as num?)?.toDouble(),
         contacted: j['contacted'] as bool? ?? false,
         lastContactedAt: j['lastContactedAt'] as String?,
-        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
+        spaceOwner: parseAppSpace(j['spaceOwner'], AppSpace.family),
       );
 }
 
@@ -240,7 +240,7 @@ class MedicineDose {
 
   /// Due on [day]: inside its course and on one of its weekdays.
   bool activeOn(DateTime day) {
-    final d = DateTime(day.year, day.month, day.day);
+    final d = dateOnly(day);
     DateTime? p(String s) {
       final parts = s.split('/');
       if (parts.length != 3) return null;
@@ -375,7 +375,7 @@ class MedicineDose {
         startDate: j['startDate'] as String? ?? '',
         endDate: j['endDate'] as String? ?? '',
         pillsPerDose: (j['pillsPerDose'] as num?)?.toDouble() ?? 1,
-        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
+        spaceOwner: parseAppSpace(j['spaceOwner'], AppSpace.family),
         alarmEnabled: j['alarmEnabled'] as bool? ?? true,
         mealTiming: j['mealTiming'] as String? ?? 'Sau ăn',
         repeatDays: (j['repeatDays'] as List<dynamic>?)
@@ -451,7 +451,7 @@ class VaccineShot {
         scheduledDate: j['scheduledDate'] as String,
         clinicNote: j['clinicNote'] as String? ?? '',
         completed: j['completed'] as bool? ?? false,
-        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
+        spaceOwner: parseAppSpace(j['spaceOwner'], AppSpace.family),
       );
 }
 

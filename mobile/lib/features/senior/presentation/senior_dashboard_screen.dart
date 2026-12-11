@@ -14,6 +14,7 @@ import '../../../core/widgets/member_picker.dart';
 import '../../events/presentation/invitation_screens.dart';
 import '../../genealogy/presentation/genealogy_dual_view.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../../core/utils/date_format.dart';
 
 /// Chế Độ Người Cao Tuổi — Real 115 & Speed-Dial calls, Emergency SMS, Love Inbox History, Contact CRUD.
 class SeniorDashboardScreen extends StatefulWidget {
@@ -1006,7 +1007,7 @@ class _SeniorInvitations extends StatelessWidget {
     final state = FamilyHubScope.of(context);
     final pending = state.pendingInvitationsForMe();
     final now = hubNow();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = dateOnly(now);
     final answered = state.invitationsForMe().where((i) {
       final me = state.actorPersonIdFor(i.space);
       final d = i.eventDate;
@@ -1014,7 +1015,7 @@ class _SeniorInvitations extends StatelessWidget {
           i.hostPersonId != me &&
           state.myRsvpForEvent(i.id, space: i.space) != null &&
           d != null &&
-          !DateTime(d.year, d.month, d.day).isBefore(today);
+          !dateOnly(d).isBefore(today);
     }).toList();
     if (pending.isEmpty && answered.isEmpty) return const SizedBox.shrink();
 

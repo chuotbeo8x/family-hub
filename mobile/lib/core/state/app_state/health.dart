@@ -8,7 +8,7 @@ extension FamilyHubHealth on FamilyHubState {
   List<({String id, AppSpace space, String title, String body, String date})>
       upcomingHealth({DateTime? now, int days = 3}) {
     final t = now ?? hubNow();
-    final today = DateTime(t.year, t.month, t.day);
+    final today = dateOnly(t);
     final out = <({
       String id,
       AppSpace space,
@@ -123,7 +123,7 @@ extension FamilyHubHealth on FamilyHubState {
     DateTime? now,
   }) {
     final t = now ?? hubNow();
-    final today = DateTime(t.year, t.month, t.day);
+    final today = dateOnly(t);
     var n = 0;
     final stamp = hubNow().microsecondsSinceEpoch;
     for (final v in childVaccineSchedule) {

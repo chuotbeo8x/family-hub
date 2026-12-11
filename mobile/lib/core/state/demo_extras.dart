@@ -9,8 +9,8 @@ part of 'app_state.dart';
 String _timeLabel(DateTime at, DateTime now) {
   final hm =
       formatHhMm(at.hour, at.minute);
-  final today = DateTime(now.year, now.month, now.day);
-  final day = DateTime(at.year, at.month, at.day);
+  final today = dateOnly(now);
+  final day = dateOnly(at);
   final diff = today.difference(day).inDays;
   if (diff == 0) return 'Hôm nay, $hm';
   if (diff == 1) return 'Hôm qua, $hm';
@@ -20,7 +20,7 @@ String _timeLabel(DateTime at, DateTime now) {
 extension _DemoExtras on FamilyHubState {
   void _addDemoExtras([DateTime? clock]) {
     final now = clock ?? hubNow();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = dateOnly(now);
     DateTime ago(int days, [int hour = 9, int minute = 0]) => today
         .subtract(Duration(days: days))
         .add(Duration(hours: hour, minutes: minute));

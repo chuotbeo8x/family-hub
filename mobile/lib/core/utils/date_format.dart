@@ -5,6 +5,9 @@
 /// thay vì tự ghép chuỗi.
 library;
 
+/// Same day at 00:00 local time, for comparing or counting days.
+DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
 /// `7` → `07`.
 String twoDigits(int n) => n.toString().padLeft(2, '0');
 

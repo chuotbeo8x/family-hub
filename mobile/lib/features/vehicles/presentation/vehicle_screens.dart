@@ -18,8 +18,6 @@ import '../../../core/utils/date_format.dart';
 // first), what it cost this year and the log. Costs can go to Thu chi.
 
 String _km(int km) => FamilyHubState.formatKm(km);
-String _dmy(DateTime d) => formatDdMmYyyy(d);
-
 /// "At 12,000 km or 01/06/2027", or only one of the two.
 String _nextLine(AppLocalizations t, MaintenanceLog log) {
   final km = log.nextKm > 0 ? _km(log.nextKm) : '';
@@ -299,7 +297,7 @@ class VehicleDetailBody extends StatelessWidget {
 
     Widget dateRow(String label, String raw, IconData icon, {String? action, VoidCallback? onAction}) {
       final d = parseDdMmYyyy(raw);
-      final left = d?.difference(DateTime(today.year, today.month, today.day)).inDays;
+      final left = d?.difference(dateOnly(today)).inDays;
       return HubListRow(
         icon: icon,
         iconColor: left == null ? AppTheme.muted(context) : _dueColor(context, left),
@@ -410,11 +408,11 @@ class VehicleDetailBody extends StatelessWidget {
                 icon: Icons.battery_charging_full_rounded,
                 iconColor: rentDue == null
                     ? AppTheme.muted(context)
-                    : _dueColor(context, rentDue.difference(DateTime(today.year, today.month, today.day)).inDays, soon: 5),
+                    : _dueColor(context, rentDue.difference(dateOnly(today)).inDays, soon: 5),
                 title: context.l10n.vehicleBatteryRentLine(state.maskedVnd(v.batteryRent)),
                 subtitle: rentDue == null
                     ? ''
-                    : context.l10n.vehicleRentDueLine(_dmy(rentDue), '${v.batteryRentDay}'),
+                    : context.l10n.vehicleRentDueLine(formatDdMmYyyy(rentDue), '${v.batteryRentDay}'),
                 trailing: TextButton(
                   onPressed: () => _payRent(context, state, v),
                   child: Text(context.l10n.commonPaid),

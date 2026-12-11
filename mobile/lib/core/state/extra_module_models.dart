@@ -4,16 +4,6 @@ import 'settings_models.dart';
 import '../utils/hub_clock.dart';
 import '../utils/date_format.dart';
 
-AppSpace _parseSpaceSafe(dynamic raw, AppSpace fallback) {
-  if (raw is String) {
-    final lower = raw.toLowerCase();
-    for (final s in AppSpace.values) {
-      if (s.name == lower) return s;
-    }
-  }
-  return fallback;
-}
-
 /// One "done" tick of a task: who and when (shared chores).
 class TaskDone {
   final String byId;
@@ -126,13 +116,13 @@ class HouseholdTask {
   /// One-time task whose day has passed and is still not done.
   bool isOverdueAt(DateTime now, DateTime? parsedDue) {
     if (recurrence != 'Một lần' || parsedDue == null || completed) return false; // l10n-ignore: saved value
-    final today = DateTime(now.year, now.month, now.day);
-    return DateTime(parsedDue.year, parsedDue.month, parsedDue.day).isBefore(today);
+    final today = dateOnly(now);
+    return dateOnly(parsedDue).isBefore(today);
   }
 
   /// Next day (from [from], inclusive) the task comes up, within ~2 months.
   DateTime? nextOccurrence(DateTime from, DateTime? parsedDue) {
-    final start = DateTime(from.year, from.month, from.day);
+    final start = dateOnly(from);
     if (recurrence == 'Một lần') return parsedDue; // l10n-ignore: saved value
     for (var i = 0; i <= 62; i++) {
       final d = start.add(Duration(days: i));
@@ -324,7 +314,7 @@ class HouseholdTask {
         note: j['note'] as String? ?? '',
         completed: j['completed'] as bool? ?? false,
         lastCompletedAt: j['lastCompletedAt'] as String?,
-        spaceOwner: _parseSpaceSafe(j['spaceOwner'], AppSpace.family),
+        spaceOwner: parseAppSpace(j['spaceOwner'], AppSpace.family),
         remindBefore: (j['remindBefore'] as num?)?.toInt(),
         history: (j['history'] as List<dynamic>? ?? const [])
             .map((e) => TaskDone.fromJson(Map<String, dynamic>.from(e as Map)))
@@ -488,7 +478,7 @@ class FamilyPlan {
         steps: (j['steps'] as List<dynamic>? ?? const [])
             .map((e) => PlanStep.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList(),
-        spaceOwner: _parseSpaceSafe(j['spaceOwner'], AppSpace.family),
+        spaceOwner: parseAppSpace(j['spaceOwner'], AppSpace.family),
         closed: j['closed'] as bool? ?? false,
       );
 }
@@ -604,7 +594,7 @@ class HeritageArticle {
         imagePaths: [
           for (final p in (j['imagePaths'] as List? ?? const [])) p.toString()
         ],
-        spaceOwner: _parseSpaceSafe(j['spaceOwner'], AppSpace.clan),
+        spaceOwner: parseAppSpace(j['spaceOwner'], AppSpace.clan),
         occasions: [
           for (final o in (j['occasions'] as List? ?? const [])) o.toString()
         ],

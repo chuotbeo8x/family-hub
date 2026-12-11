@@ -21,13 +21,6 @@ import '../../../core/utils/date_format.dart';
 // card, a periodic care (vệ sinh điều hoà, thay lõi lọc…) and the repair
 // history with what each one cost.
 
-String _dmy(DateTime d) => formatDdMmYyyy(d);
-
-DateTime _today() {
-  final n = hubNow();
-  return DateTime(n.year, n.month, n.day);
-}
-
 class AppliancesView extends StatefulWidget {
   final bool embedded;
   const AppliancesView({super.key, this.embedded = false});
@@ -44,7 +37,7 @@ class _AppliancesViewState extends State<AppliancesView> {
     final state = FamilyHubScope.of(context);
     final list = state.appliances;
     final due = state.applianceDeadlines();
-    final today = _today();
+    final today = hubToday();
     final selectedAppliance =
         list.where((a) => a.id == _selectedApplianceId).firstOrNull ?? list.firstOrNull;
 
@@ -233,7 +226,7 @@ class ApplianceDetailBody extends StatelessWidget {
     if (a == null) {
       return const SizedBox.shrink();
     }
-    final today = _today();
+    final today = hubToday();
     final w = parseDdMmYyyy(a.warrantyUntil);
     final wLeft = w?.difference(today).inDays;
     final care = state.nextCareDate(a);
@@ -351,7 +344,7 @@ class ApplianceDetailBody extends StatelessWidget {
                   a.careTask.isEmpty ? context.l10n.applianceDefaultCare : a.careTask, a.careEveryMonths),
               subtitle: [
                 if (a.lastCareDate.isNotEmpty) context.l10n.applianceLastCare(a.lastCareDate),
-                if (care != null) context.l10n.applianceNextCare(_dmy(care)),
+                if (care != null) context.l10n.applianceNextCare(formatDdMmYyyy(care)),
               ].join(', '),
               trailing: TextButton(
                 onPressed: () => showRepairForm(context, a, care: true),
@@ -558,7 +551,7 @@ Future<void> showRepairForm(BuildContext context, HomeAppliance a, {bool care = 
   final whoCtrl = TextEditingController(text: a.repairerName);
   final costCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
-  var date = _dmy(hubNow());
+  var date = formatDdMmYyyy(hubNow());
   var toFinance = true;
   return openFullScreenForm(
     context: context,

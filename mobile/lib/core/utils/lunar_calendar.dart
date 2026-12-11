@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../l10n/app_locale.dart';
+import 'date_format.dart';
 
 /// Vietnamese Lunar Calendar Engine based on Ho Ngoc Duc's astronomical algorithm.
 /// Timezone: GMT+7 (Vietnam standard time, 105 degrees East).
@@ -353,7 +354,7 @@ class VietnameseLunarCalendar {
     bool isLeap,
     DateTime referenceDate,
   ) {
-    final ref = DateTime(referenceDate.year, referenceDate.month, referenceDate.day);
+    final ref = dateOnly(referenceDate);
     final refLunar = solarToLunar(SolarDate.fromDateTime(ref));
     final thisYearSolar =
         getDeathAnniversarySolar(lunarDay, lunarMonth, isLeap, refLunar.year);

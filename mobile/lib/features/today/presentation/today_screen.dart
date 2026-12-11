@@ -2061,7 +2061,7 @@ class _TodayScreenState extends State<TodayScreen> {
                       final (plan, step) = stepsDue[i];
                       final due = parseDdMmYyyy(step.dueDate)!;
                       final late =
-                          due.isBefore(DateTime(now.year, now.month, now.day));
+                          due.isBefore(dateOnly(now));
                       final who = state.resolveMemberName(
                           step.assigneeId, step.assignee);
                       return HubListRow(
