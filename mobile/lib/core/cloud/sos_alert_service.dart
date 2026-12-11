@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import '../auth/auth_service.dart';
@@ -92,6 +93,47 @@ class IncomingSosAlert {
 
 const _idAlphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
+/// SOS cũ hơn chừng này thì không cho bấm "Tôi đang xử lý" nữa, chỉ xem
+/// (cùng hạn máy chủ thôi gửi báo khẩn).
+const sosAckMaxAge = Duration(minutes: 30);
+
+/// Một người đã bấm "Tôi đang xử lý" trên một báo SOS
+/// (`families/{fid}/sosAlerts/{id}/acks/{uid}`).
+class SosAck {
+  const SosAck({required this.uid, required this.name, this.at});
+
+  final String uid;
+  final String name;
+
+  /// Giờ máy chủ nhận. Null khi bản ghi còn chờ gửi trên máy.
+  final DateTime? at;
+
+  factory SosAck.fromJson(String id, Map<String, dynamic> json) {
+    final uid = json['uid'];
+    final name = json['name'];
+    final at = json['_at'];
+    return SosAck(
+      uid: uid is String && uid.isNotEmpty ? uid : id,
+      name: name is String ? name.trim() : '',
+      at: at is String ? DateTime.tryParse(at) : null,
+    );
+  }
+}
+
+/// Xếp theo thứ tự bấm; bản chưa có giờ đứng cuối.
+List<SosAck> sortSosAcks(Iterable<SosAck> acks) {
+  final list = List<SosAck>.of(acks);
+  list.sort((a, b) {
+    final at = a.at;
+    final bt = b.at;
+    if (at == null && bt == null) return a.uid.compareTo(b.uid);
+    if (at == null) return 1;
+    if (bt == null) return -1;
+    return at.compareTo(bt);
+  });
+  return list;
+}
+
 /// Chờ server xác nhận báo khẩn tối đa chừng này rồi mới báo "đang chờ
 /// mạng". Ngắn hơn hạn ghi thường vì người bấm SOS cần biết ngay để gọi điện.
 const sosConfirmTimeout = Duration(seconds: 5);
@@ -151,6 +193,22 @@ class SosAlertService {
   final Random _random;
   final Duration _confirmTimeout;
 
+  /// Tài khoản đang đăng nhập trên máy này (rỗng khi chưa đăng nhập).
+  String get myUid =>
+      (_auth?.currentUser?.uid ?? _state.authAccount.cloudUid ?? '').trim();
+
+  /// Tên cả nhà nhận ra: tên gọi ở nhà, tên đầy đủ, rồi tên tài khoản.
+  String _myName() {
+    final rawSenderName = _state.sosSenderName.trim();
+    final fullName = _state.userProfile.fullName.trim();
+    final authName = _state.authAccount.displayName.trim();
+    return rawSenderName.isNotEmpty
+        ? rawSenderName
+        : (fullName.isNotEmpty
+            ? fullName
+            : (authName.isNotEmpty ? authName : 'Thành viên')); // l10n-ignore: saved default name
+  }
+
   String _pick(int n) => String.fromCharCodes([
         for (var i = 0; i < n; i++)
           _idAlphabet.codeUnitAt(_random.nextInt(_idAlphabet.length)),
@@ -178,8 +236,7 @@ class SosAlertService {
     final fid = (_state.cloudFamilyId ?? '').trim();
     if (fid.isEmpty) return null;
 
-    final uid =
-        (_auth?.currentUser?.uid ?? _state.authAccount.cloudUid ?? '').trim();
+    final uid = myUid;
     if (uid.isEmpty) return null;
 
     final atTime = (at ?? _now()).toUtc();
@@ -188,14 +245,7 @@ class SosAlertService {
     final resolvedCalledName = (calledName ?? first.name).trim();
     final resolvedCalledPhone = (calledPhone ?? first.phone).trim();
 
-    final rawSenderName = _state.sosSenderName.trim();
-    final fullName = _state.userProfile.fullName.trim();
-    final authName = _state.authAccount.displayName.trim();
-    final senderName = rawSenderName.isNotEmpty
-        ? rawSenderName
-        : (fullName.isNotEmpty
-            ? fullName
-            : (authName.isNotEmpty ? authName : 'Thành viên')); // l10n-ignore: saved default name
+    final senderName = _myName();
 
     final alert = IncomingSosAlert(
       id: id,
@@ -261,5 +311,115 @@ class SosAlertService {
     } catch (_) {
       return null;
     }
+  }
+
+  /// SOS này đã quá [sosAckMaxAge] kể từ lúc bấm: chỉ xem, không nhận nữa.
+  bool isTooOldToAck(IncomingSosAlert alert) {
+    final at = DateTime.tryParse(alert.atIso);
+    if (at == null) return false;
+    return _now().toUtc().difference(at.toUtc()) > sosAckMaxAge;
+  }
+
+  /// Máy này được bấm "Tôi đang xử lý" cho [alert] không: đã gắn nhà, không
+  /// phải người gửi, SOS chưa cũ.
+  bool canAcknowledge(IncomingSosAlert alert) {
+    if (!_state.isCloudBound || _state.isExploreMode) return false;
+    final uid = myUid;
+    if (uid.isEmpty || alert.id.trim().isEmpty) return false;
+    if (alert.senderUid.trim() == uid) return false;
+    return !isTooOldToAck(alert);
+  }
+
+  /// Ghi "Tôi đang xử lý" của chính máy này lên
+  /// `families/{fid}/sosAlerts/{id}/acks/{uid}`; máy chủ báo cho người gửi
+  /// và cả nhà. Trả null (không ghi) khi [canAcknowledge] sai. Không ném lỗi.
+  Future<SosSendOutcome?> acknowledge(IncomingSosAlert alert) async {
+    if (!canAcknowledge(alert)) return null;
+    final fid = alert.familyId.trim().isNotEmpty
+        ? alert.familyId.trim()
+        : (_state.cloudFamilyId ?? '').trim();
+    if (fid.isEmpty) return null;
+    final uid = myUid;
+    var name = _myName();
+    if (name.length > 80) name = name.substring(0, 80);
+    final ops = [
+      UpsertOp(
+        'families/$fid/sosAlerts/${alert.id.trim()}/acks',
+        uid,
+        {'uid': uid, 'name': name},
+      ),
+    ];
+    final remote = _remote;
+    try {
+      if (remote is! TrackedRemoteStore) {
+        await remote.apply(ops, deviceId: _deviceId);
+        return SosSendOutcome(status: SosSendStatus.sent, alert: alert);
+      }
+      final write = await (remote as TrackedRemoteStore).applyTracked(
+        ops,
+        deviceId: _deviceId,
+        timeout: _confirmTimeout,
+      );
+      if (write.confirmed) {
+        return SosSendOutcome(status: SosSendStatus.sent, alert: alert);
+      }
+      return SosSendOutcome(
+        status: SosSendStatus.queued,
+        alert: alert,
+        delivered: write.serverAck.then((_) => true, onError: (_) => false),
+      );
+    } catch (_) {
+      return SosSendOutcome(status: SosSendStatus.failed, alert: alert);
+    }
+  }
+
+  /// Danh sách người đã nhận [alertId] (máy chủ đã nhận), theo thứ tự bấm,
+  /// cập nhật liên tục.
+  /// Mất mạng hay không đủ quyền thì giữ danh sách đang có, không báo lỗi.
+  Stream<List<SosAck>> watchAcks(String familyId, String alertId) {
+    final fid = familyId.trim();
+    final aid = alertId.trim();
+    if (fid.isEmpty || aid.isEmpty) return const Stream.empty();
+    final path = 'families/$fid/sosAlerts/$aid/acks';
+    final acks = <String, SosAck>{};
+    StreamSubscription<List<RemoteChange>>? sub;
+    late final StreamController<List<SosAck>> controller;
+    void emit() {
+      // Chỉ tính bản máy chủ đã nhận (có giờ): bản còn chờ trên máy chưa
+      // tới ai cả.
+      if (!controller.isClosed) {
+        controller.add(sortSosAcks(acks.values.where((a) => a.at != null)));
+      }
+    }
+
+    controller = StreamController<List<SosAck>>(
+      onListen: () {
+        sub = _remote.watch(path).listen(
+          (changes) {
+            for (final c in changes) {
+              final data = c.data;
+              if (data == null) {
+                acks.remove(c.id);
+              } else {
+                acks[c.id] = SosAck.fromJson(c.id, data);
+              }
+            }
+            emit();
+          },
+          onError: (Object _) {},
+        );
+        unawaited(_remote.fetchAll(path).then(
+          (docs) {
+            for (final e in docs.entries) {
+              acks.putIfAbsent(e.key, () => SosAck.fromJson(e.key, e.value));
+            }
+            emit();
+          },
+          onError: (Object _) {},
+        ));
+      },
+      onCancel: () => sub?.cancel(),
+    );
+    return controller.stream;
   }
 }

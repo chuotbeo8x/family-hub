@@ -185,7 +185,12 @@ void main() {
       await t.tap(find.byKey(const ValueKey('sos-send-alert')));
       await t.pump();
       expect(calls, isEmpty);
-      expect(find.textContaining('Đây là thử'), findsOneWidget);
+      expect(
+        find.text('Đây là thử. Lúc thật sẽ gửi thông báo khẩn cho cả nhà.'),
+        findsOneWidget,
+      );
+      // Thẻ "ai đã nhận" ở chế độ thử cũng nói rõ không ai nhận được.
+      expect(find.text('Đây là thử, không ai nhận được.'), findsOneWidget);
       await t.ensureVisible(find.text('Xong', skipOffstage: false));
       await t.pumpAndSettle();
       await t.tap(find.text('Xong'));

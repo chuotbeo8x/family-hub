@@ -12,6 +12,7 @@ import 'package:family_hub/core/sync/memory_remote_store.dart';
 import 'package:family_hub/core/sync/remote_store.dart';
 import 'package:family_hub/core/theme/app_theme.dart';
 import 'package:family_hub/features/senior/presentation/incoming_sos_alert_screen.dart';
+import 'package:family_hub/features/senior/presentation/sos_ack_widgets.dart';
 import 'package:family_hub/features/senior/presentation/sos_screen.dart';
 import 'package:family_hub/main.dart';
 import 'package:flutter/material.dart';
@@ -600,4 +601,308 @@ void main() {
       await _settle(t);
     },
   );
+
+  group('SOS biết ai đã nhận', () {
+    IncomingSosAlert alertFrom(
+      String fid, {
+      String id = 'a1',
+      String senderUid = 'u_minh',
+      String senderName = 'Ông Minh',
+      DateTime? at,
+    }) =>
+        IncomingSosAlert(
+          id: id,
+          familyId: fid,
+          senderUid: senderUid,
+          senderPersonId: '',
+          senderName: senderName,
+          atIso: (at ?? DateTime.now()).toUtc().toIso8601String(),
+        );
+
+    testWidgets(
+      'acknowledge ghi "đã nhận" của chính mình; không nhận SOS của mình hay SOS quá 30 phút',
+      (t) async {
+        final backend = MemoryBackend();
+        final setup = await _makeCloudBoundState(t, backend: backend);
+        final state = setup.state;
+        final fid = state.cloudFamilyId!;
+        final reader = MemoryRemoteStore.client(backend, 'reader');
+        final service = SosAlertService(
+          remote: MemoryRemoteStore.client(backend, 'me_dev'),
+          state: state,
+          deviceId: 'me_dev',
+          auth: setup.cloud.auth,
+        );
+        final me = service.myUid;
+        expect(me, isNotEmpty);
+
+        final alert = alertFrom(fid);
+        expect(service.canAcknowledge(alert), isTrue);
+        final out = await _await(t, service.acknowledge(alert));
+        expect(out!.status, SosSendStatus.sent);
+        final acks = await _await(
+          t,
+          reader.fetchAll('families/$fid/sosAlerts/a1/acks'),
+        );
+        expect(acks.keys, [me]);
+        expect(acks[me]!['uid'], me);
+        expect(acks[me]!['name'], 'Bà Hoa');
+
+        // SOS của chính mình: không nhận.
+        final mine = alertFrom(fid, id: 'a2', senderUid: me);
+        expect(service.canAcknowledge(mine), isFalse);
+        expect(await _await(t, service.acknowledge(mine)), isNull);
+
+        // SOS đã quá 30 phút: chỉ xem.
+        final old = alertFrom(
+          fid,
+          id: 'a3',
+          at: DateTime.now().subtract(sosAckMaxAge + const Duration(minutes: 1)),
+        );
+        expect(service.isTooOldToAck(old), isTrue);
+        expect(await _await(t, service.acknowledge(old)), isNull);
+        expect(
+          await _await(t, reader.fetchAll('families/$fid/sosAlerts/a3/acks')),
+          isEmpty,
+        );
+      },
+    );
+
+    testWidgets('watchAcks: có sẵn và mới tới, theo thứ tự bấm', (t) async {
+      final backend = MemoryBackend();
+      final lan = MemoryRemoteStore.client(backend, 'lan_dev');
+      final hung = MemoryRemoteStore.client(backend, 'hung_dev');
+      final state = FamilyHubState(storage: MemoryKeyValueStore());
+      addTearDown(state.dispose);
+      const path = 'families/F1/sosAlerts/a1/acks';
+      await lan.apply(
+        [const UpsertOp(path, 'u_lan', {'uid': 'u_lan', 'name': 'Lan'})],
+        deviceId: 'lan_dev',
+      );
+      final service = SosAlertService(
+        remote: MemoryRemoteStore.client(backend, 'me_dev'),
+        state: state,
+        deviceId: 'me_dev',
+      );
+      final seen = <List<String>>[];
+      final sub = service.watchAcks('F1', 'a1').listen(
+            (acks) => seen.add([for (final a in acks) a.name]),
+          );
+      addTearDown(sub.cancel);
+      await _settle(t, until: () => seen.isNotEmpty);
+      expect(seen.last, ['Lan']);
+
+      await hung.apply(
+        [const UpsertOp(path, 'u_hung', {'uid': 'u_hung', 'name': 'Hùng'})],
+        deviceId: 'hung_dev',
+      );
+      await _settle(t, until: () => seen.last.length == 2);
+      expect(seen.last, ['Lan', 'Hùng']);
+    });
+
+    test('dòng trạng thái ở máy người gửi', () {
+      final l10n = appL10n;
+      final lan = SosAck(uid: 'u_lan', name: 'Lan', at: DateTime.utc(2026));
+      final hung = SosAck(uid: 'u_hung', name: 'Hùng', at: DateTime.utc(2026));
+      expect(sosSenderAckStatus(l10n, const []), 'Đang chờ người nhà nhận…');
+      expect(sosSenderAckStatus(l10n, [lan]), 'Lan đang xử lý');
+      expect(
+        sosSenderAckStatus(l10n, [lan, hung]),
+        'Lan và 1 người khác đang xử lý',
+      );
+    });
+
+    test('người gọi tiếp: người thứ hai trong danh sách, không có thì 115', () {
+      final state = FamilyHubState(storage: MemoryKeyValueStore());
+      addTearDown(state.dispose);
+      state.updateUserProfile(state.userProfile.copyWith(sosContacts: const [
+        SosContact(name: 'Anh Hùng', phone: '0987654321'),
+        SosContact(name: 'Chị Lan', phone: '0912345678'),
+      ]));
+      expect(state.sosNextCall.name, 'Chị Lan');
+      expect(state.sosNextCall.phone, '0912345678');
+
+      state.updateUserProfile(state.userProfile.copyWith(sosCallFirst: '115'));
+      expect(state.sosNextCall.phone, '115');
+
+      state.updateUserProfile(state.userProfile.copyWith(
+        sosCallFirst: 'family',
+        sosContacts: const [SosContact(name: 'Anh Hùng', phone: '0987654321')],
+      ));
+      expect(state.sosNextCall.phone, '115');
+    });
+
+    testWidgets(
+      'màn người nhận: bấm "Tôi đang xử lý" thì thành "Bạn đang xử lý" và hiện tên mình',
+      (t) async {
+        final backend = MemoryBackend();
+        final setup = await _makeCloudBoundState(t, backend: backend);
+        final state = setup.state;
+        final fid = state.cloudFamilyId!;
+        final service = SosAlertService(
+          remote: MemoryRemoteStore.client(backend, 'me_dev'),
+          state: state,
+          deviceId: 'me_dev',
+          auth: setup.cloud.auth,
+        );
+
+        await t.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.seniorTheme,
+            home: IncomingSosAlertScreen(
+              alert: alertFrom(fid),
+              ackService: service,
+            ),
+          ),
+        );
+        await _settle(t);
+
+        expect(find.text(appL10n.sosAckButton), findsOneWidget);
+        await t.tap(find.text(appL10n.sosAckButton));
+        await _settle(
+          t,
+          until: () => find.text(appL10n.sosAckDoneButton).evaluate().isNotEmpty,
+        );
+        expect(find.text(appL10n.sosAckDoneButton), findsOneWidget);
+        expect(find.textContaining('Đã nhận: Bà Hoa'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      },
+    );
+
+    testWidgets('màn người nhận: SOS quá 30 phút chỉ xem', (t) async {
+      final backend = MemoryBackend();
+      final setup = await _makeCloudBoundState(t, backend: backend);
+      final fid = setup.state.cloudFamilyId!;
+      final service = SosAlertService(
+        remote: MemoryRemoteStore.client(backend, 'me_dev'),
+        state: setup.state,
+        deviceId: 'me_dev',
+        auth: setup.cloud.auth,
+      );
+      await t.pumpWidget(
+        MaterialApp(
+          home: IncomingSosAlertScreen(
+            alert: alertFrom(
+              fid,
+              at: DateTime.now().subtract(const Duration(hours: 1)),
+            ),
+            ackService: service,
+          ),
+        ),
+      );
+      await _settle(t);
+      expect(find.text(appL10n.sosAckButton), findsNothing);
+      expect(find.text(appL10n.sosAckTooOld), findsOneWidget);
+    });
+
+    testWidgets(
+      'màn người gửi: chờ nhận, 3 phút chưa ai nhận thì gợi ý gọi người kế tiếp; có người nhận thì hiện tên',
+      (t) async {
+        final calls = <String>[];
+        SosService.debugCallOverride = (phone) async {
+          calls.add(phone);
+          return SosCallResult.dialer;
+        };
+        final backend = MemoryBackend();
+        final setup = await _makeCloudBoundState(
+          t,
+          backend: backend,
+          contacts: const [
+            SosContact(name: 'Anh Hùng', phone: '0987654321'),
+            SosContact(name: 'Chị Lan', phone: '0912345678'),
+          ],
+        );
+        final state = setup.state;
+        final fid = state.cloudFamilyId!;
+        final reader = MemoryRemoteStore.client(backend, 'reader');
+
+        await t.pumpWidget(
+          CloudScope(
+            services: setup.cloud,
+            child: FamilyHubScope(
+              state: state,
+              child: MaterialApp(
+                theme: AppTheme.lightTheme,
+                home: Builder(
+                  builder: (ctx) => Scaffold(
+                    body: Center(
+                      child: TextButton(
+                        onPressed: () => SosScreen.open(ctx),
+                        child: const Text('open'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.tap(find.text('open'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 400));
+
+        await t.tap(find.byKey(const ValueKey('sos-send-alert')));
+        await _settle(t);
+        expect(find.text(appL10n.sosAckWaiting), findsOneWidget);
+        expect(find.byKey(const ValueKey('sos-no-ack-suggest')), findsNothing);
+
+        await t.pump(sosNoAckSuggestAfter);
+        await t.pump();
+        expect(find.text('Chưa ai nhận. Gọi Chị Lan?'), findsOneWidget);
+        await t.ensureVisible(find.byKey(const ValueKey('sos-call-next')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const ValueKey('sos-call-next')));
+        await t.pump();
+        expect(calls, ['0912345678']);
+
+        final alerts =
+            await _await(t, reader.fetchAll('families/$fid/sosAlerts'));
+        final alertId = alerts.keys.single;
+        final lan = MemoryRemoteStore.client(backend, 'lan_dev');
+        await _await(
+          t,
+          lan.apply(
+            [
+              UpsertOp(
+                'families/$fid/sosAlerts/$alertId/acks',
+                'u_lan',
+                const {'uid': 'u_lan', 'name': 'Lan'},
+              ),
+            ],
+            deviceId: 'lan_dev',
+          ),
+        );
+        await _settle(
+          t,
+          until: () => find.text('Lan đang xử lý').evaluate().isNotEmpty,
+        );
+        expect(find.text('Lan đang xử lý'), findsOneWidget);
+        expect(find.byKey(const ValueKey('sos-no-ack-suggest')), findsNothing);
+
+        await t.ensureVisible(find.text('Xong', skipOffstage: false));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Xong'));
+        await _settle(t);
+      },
+    );
+
+    testWidgets('màn người gửi, chế độ thử: báo rõ không ai nhận được', (t) async {
+      final backend = MemoryBackend();
+      final setup = await _makeCloudBoundState(t, backend: backend);
+      await t.pumpWidget(
+        CloudScope(
+          services: setup.cloud,
+          child: FamilyHubScope(
+            state: setup.state,
+            child: const MaterialApp(home: SosScreen(isTest: true)),
+          ),
+        ),
+      );
+      await t.pump(const Duration(milliseconds: 400));
+      await t.tap(find.byKey(const ValueKey('sos-send-alert')));
+      await _settle(t);
+      expect(find.text(appL10n.sosAckTestNote), findsOneWidget);
+      expect(find.text(appL10n.sosAckWaiting), findsNothing);
+    });
+  });
 }

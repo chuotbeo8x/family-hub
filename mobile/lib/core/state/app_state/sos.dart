@@ -39,6 +39,17 @@ extension FamilyHubSos on FamilyHubState {
     return (name: list.first.name, phone: list.first.phone);
   }
 
+  /// Người gợi ý gọi tiếp khi báo SOS đã 3 phút mà chưa ai nhận: người kế
+  /// sau người được gọi đầu tiên trong danh sách; hết người, danh sách trống
+  /// hoặc đã chọn gọi 115 trước thì là 115.
+  ({String name, String phone}) get sosNextCall {
+    final list = sosContacts;
+    if (_userProfile.sosCallFirst == '115' || list.length < 2) {
+      return (name: appL10n.sosEmergency115, phone: '115');
+    }
+    return (name: list[1].name, phone: list[1].phone);
+  }
+
   /// Name family will recognise in the SOS text.
   String get sosSenderName {
     final nick = _userProfile.nickname.trim();

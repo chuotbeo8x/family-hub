@@ -21688,5 +21688,75 @@
         "type": "String"
       }
     }
+  },
+  "sosAckButton": "Tôi đang xử lý",
+  "@sosAckButton": {
+    "description": "Nút người nhận SOS bấm để báo mình đang lo."
+  },
+  "sosAckDoneButton": "Bạn đang xử lý",
+  "@sosAckDoneButton": {
+    "description": "Nút sau khi người nhận đã bấm nhận SOS."
+  },
+  "sosAckSendingButton": "Đang gửi…",
+  "@sosAckSendingButton": {
+    "description": "Nút nhận SOS khi đang gửi lên máy chủ."
+  },
+  "sosAckFailed": "Chưa gửi được. Bạn thử lại.",
+  "@sosAckFailed": {
+    "description": "Báo lỗi khi bấm nhận SOS không gửi được."
+  },
+  "sosAckListItem": "Đã nhận: {name} {time}",
+  "@sosAckListItem": {
+    "description": "Một dòng trong danh sách người đã nhận SOS.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "sosAckWaiting": "Đang chờ người nhà nhận…",
+  "@sosAckWaiting": {
+    "description": "Trạng thái ở máy người gửi SOS khi chưa ai nhận."
+  },
+  "sosAckOne": "{name} đang xử lý",
+  "@sosAckOne": {
+    "description": "Trạng thái ở máy người gửi SOS khi có một người nhận.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sosAckMany": "{count, plural, other{{name} và {count} người khác đang xử lý}}",
+  "@sosAckMany": {
+    "description": "Trạng thái ở máy người gửi SOS khi có nhiều người nhận.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sosNoAckPrompt": "Chưa ai nhận. Gọi {name}?",
+  "@sosNoAckPrompt": {
+    "description": "Gợi ý gọi người kế tiếp khi SOS 3 phút chưa ai nhận.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sosAckTooOld": "SOS này đã cũ, chỉ xem được.",
+  "@sosAckTooOld": {
+    "description": "SOS quá 30 phút, không nhận được nữa."
+  },
+  "sosAckTestNote": "Đây là thử, không ai nhận được.",
+  "@sosAckTestNote": {
+    "description": "Chế độ thử SOS: không ai nhận thật."
   }
 }
