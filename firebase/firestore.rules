@@ -356,6 +356,21 @@ service cloud.firestore {
           && request.resource.data.get('familyId', '') == fid
           && request.resource.data.get('isTest', false) == false;
         allow update, delete: if false;
+
+        // "Tôi đang xử lý": mỗi người trong nhà nhận một lần, chỉ cho chính
+        // mình; người gửi không tự nhận. Máy chủ báo cho người gửi và cả nhà.
+        match /acks/{uid} {
+          allow read: if isMember(fid);
+          allow create: if isMember(fid)
+            && request.auth.uid == uid
+            && request.resource.data.keys().hasOnly(['uid', 'name', '_by', '_at'])
+            && request.resource.data.uid == uid
+            && request.resource.data.name is string
+            && request.resource.data.name.size() <= 80
+            && request.resource.data._at == request.time
+            && get(/databases/$(database)/documents/families/$(fid)/sosAlerts/$(id)).data.senderUid != uid;
+          allow update, delete: if false;
+        }
       }
 
       match /sentReminders/{id} {

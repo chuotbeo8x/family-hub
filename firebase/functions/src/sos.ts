@@ -11,6 +11,7 @@ import {
   type MessagingLike,
   type SendPushResult,
 } from './fcm';
+import { isAlreadyExistsError } from './firestore_errors';
 import { DEFAULT_LANG, t, type Lang } from './messages';
 
 /**
@@ -222,6 +223,175 @@ export const onSosAlertCreated = onDocumentCreated(
       alertId,
       alert,
       eventTime: new Date(event.time),
+    });
+  },
+);
+
+export interface SosAckDoc {
+  uid?: unknown;
+  name?: unknown;
+}
+
+function addResults(a: SendPushResult, b: SendPushResult): SendPushResult {
+  return {
+    attemptedTokens: a.attemptedTokens + b.attemptedTokens,
+    successCount: a.successCount + b.successCount,
+    failureCount: a.failureCount + b.failureCount,
+    removedTokenCount: a.removedTokenCount + b.removedTokenCount,
+  };
+}
+
+/**
+ * Có người bấm "Tôi đang xử lý" trên một báo SOS: báo cho người gửi biết ai
+ * đã nhận, và báo nhỏ cho những người còn lại để họ biết đã có người lo.
+ *
+ * Mỗi người nhận chỉ gửi một lần (dấu `sentReminders/sosack_{alertId}_{uid}`).
+ * SOS thử, hoặc SOS đã quá [SOS_MAX_EVENT_AGE_MS], thì không gửi gì. Cùng mức
+ * khẩn với SOS nên không bị giờ yên lặng chặn.
+ */
+export async function handleSosAckCreated(params: {
+  db: Firestore;
+  messaging: MessagingLike;
+  familyId: string;
+  alertId: string;
+  ackUid: string;
+  ack: SosAckDoc;
+  nowDate?: Date;
+}): Promise<SendPushResult> {
+  const familyId = params.familyId.trim();
+  const alertId = params.alertId.trim();
+  const ackUid = params.ackUid.trim();
+  if (!familyId || !alertId || !ackUid) return EMPTY_RESULT;
+
+  const alertSnap = await params.db
+    .doc(`families/${familyId}/sosAlerts/${alertId}`)
+    .get();
+  if (!alertSnap.exists) return EMPTY_RESULT;
+  const alert = (alertSnap.data() ?? {}) as SosAlertDoc;
+  if (alert.isTest === true) return EMPTY_RESULT;
+
+  const senderUid = cleanText(alert.senderUid);
+  if (!senderUid || senderUid === ackUid) return EMPTY_RESULT;
+
+  const now = params.nowDate ?? new Date();
+  const alertCreatedMs = alertSnap.createTime?.toMillis();
+  if (
+    alertCreatedMs !== undefined &&
+    now.getTime() - alertCreatedMs > SOS_MAX_EVENT_AGE_MS
+  ) {
+    console.warn(`Bỏ báo "đang xử lý" cho SOS ${alertId}: SOS đã cũ.`);
+    return EMPTY_RESULT;
+  }
+
+  const membersSnap = await params.db
+    .collection(`families/${familyId}/members`)
+    .get();
+  const memberIds = membersSnap.docs.map((doc) => doc.id);
+  if (!memberIds.includes(ackUid)) return EMPTY_RESULT;
+
+  // Tên lấy từ hồ sơ thành viên trước (máy khác không ghi đè được), thiếu
+  // thì mới dùng tên ghi kèm.
+  const ackMember = membersSnap.docs.find((doc) => doc.id === ackUid);
+  const ackName = (lang: Lang) =>
+    cleanText(ackMember?.data().name) ||
+    cleanText(params.ack.name) ||
+    t('commonFamilyMember', {}, lang);
+  const senderName = (lang: Lang) =>
+    cleanText(alert.senderName) || t('commonFamilyMember', {}, lang);
+
+  const markerRef = params.db.doc(
+    `families/${familyId}/sentReminders/sosack_${alertId}_${ackUid}`,
+  );
+  try {
+    await markerRef.create({
+      type: 'sosAck',
+      targetId: alertId,
+      ackUid,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+  } catch (err) {
+    if (isAlreadyExistsError(err)) return EMPTY_RESULT;
+    throw err;
+  }
+
+  const data = {
+    type: 'sos',
+    space: 'family',
+    targetId: alertId,
+    familyId,
+    clanId: '',
+    alertId,
+    ackUid,
+  };
+  const othersUids = memberIds.filter(
+    (uid) => uid.length > 0 && uid !== senderUid && uid !== ackUid,
+  );
+
+  let result: SendPushResult;
+  try {
+    const toSender = await sendPushToUids(params.db, params.messaging, {
+      uids: memberIds.includes(senderUid) ? [senderUid] : [],
+      text: (lang) => ({
+        title: t('sosAckSenderTitle', { name: ackName(lang) }, lang),
+        body: t('sosAckSenderBody', { name: ackName(lang) }, lang),
+      }),
+      channelId: 'family_hub_emergency',
+      isEmergency: true,
+      nowDate: now,
+      data,
+    });
+    const toOthers = await sendPushToUids(params.db, params.messaging, {
+      uids: othersUids,
+      text: (lang) => ({
+        title: t(
+          'sosAckOthersTitle',
+          { name: ackName(lang), sender: senderName(lang) },
+          lang,
+        ),
+        body: t('sosAckOthersBody', {}, lang),
+      }),
+      channelId: 'family_hub_emergency',
+      isEmergency: true,
+      nowDate: now,
+      data,
+    });
+    result = addResults(toSender, toOthers);
+  } catch (err) {
+    await markerRef.delete().catch(() => {});
+    throw err;
+  }
+
+  const transientFailures = result.failureCount - result.removedTokenCount;
+  if (
+    result.attemptedTokens > 0 &&
+    result.successCount === 0 &&
+    transientFailures > 0
+  ) {
+    await markerRef.delete().catch(() => {});
+    throw new SosRetryableError(
+      `Chưa gửi được báo "đang xử lý" của SOS ${alertId}, sẽ thử lại.`,
+    );
+  }
+  return result;
+}
+
+export const onSosAckCreated = onDocumentCreated(
+  {
+    document: 'families/{fid}/sosAlerts/{alertId}/acks/{uid}',
+    region: 'asia-southeast1',
+    retry: true,
+  },
+  async (event) => {
+    ensureApp();
+    const snap = event.data;
+    if (!snap) return;
+    await handleSosAckCreated({
+      db: getFirestore(),
+      messaging: getMessaging(),
+      familyId: event.params.fid,
+      alertId: event.params.alertId,
+      ackUid: event.params.uid,
+      ack: (snap.data() ?? {}) as SosAckDoc,
     });
   },
 );
