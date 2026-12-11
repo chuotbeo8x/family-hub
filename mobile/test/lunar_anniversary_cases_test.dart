@@ -95,4 +95,30 @@ void main() {
     expect(m.computeSolarAnniversaryForYear(2027), '02/01/2027, 22/12/2027');
     expect(m.computeSolarAnniversaryForYear(2028), isNull);
   });
+
+  // Phong tục: giỗ làm đúng ngày hoặc sớm hơn, không ai làm sau ngày giỗ.
+  // Cùng phép quét với máy chủ (`tests/lunar.test.ts`).
+  test('giỗ không bao giờ rơi sau ngày mất (quét 1950–2100)', () {
+    final problems = <String>[];
+    for (var year = 1950; year <= 2100; year++) {
+      for (var month = 1; month <= 12; month++) {
+        for (final day in const [1, 15, 29, 30]) {
+          for (final isLeap in const [false, true]) {
+            final s = VietnameseLunarCalendar.getDeathAnniversarySolar(
+                day, month, isLeap, year);
+            final back = VietnameseLunarCalendar.solarToLunar(s);
+            final ok = back.year == year &&
+                back.month == month &&
+                (back.day == day || (day == 30 && back.day == 29)) &&
+                (!back.leap || isLeap);
+            if (!ok) {
+              problems.add('$day/$month${isLeap ? ' nhuận' : ''}/$year → '
+                  '${back.day}/${back.month}${back.leap ? ' nhuận' : ''}/${back.year}');
+            }
+          }
+        }
+      }
+    }
+    expect(problems, isEmpty);
+  });
 }
