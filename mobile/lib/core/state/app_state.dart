@@ -11151,7 +11151,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   /// Display name of a person from members, profiles or the family tree.
-  String personDisplayName(String personId, {String fallback = 'Thành viên'}) {
+  String personDisplayName(String personId, {String? fallback}) {
     final mem = spaceMemberForPerson(personId);
     if (mem != null) return mem.name;
     final person = personForId(personId);
@@ -11163,7 +11163,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         personId == actorPersonIdFor(AppSpace.clan)) {
       return actingDisplayName;
     }
-    return fallback;
+    return fallback ?? appL10n.roleMember;
   }
 
   /// Every name a person goes by (member names in each space, profile,
@@ -11312,10 +11312,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final peer = peerOfConversation(key);
     if (peer != null) return personDisplayName(peer);
     return switch (channelForConversation(key)) {
-      MessageChannelType.familyChat => 'Cả nhà',
-      MessageChannelType.clanBroadcast => 'Bảng tin dòng họ',
-      MessageChannelType.seniorMailbox => 'Thư ông bà',
-      MessageChannelType.direct => 'Nhắn riêng',
+      MessageChannelType.familyChat => appL10n.msgConversationFamily,
+      MessageChannelType.clanBroadcast => appL10n.msgConversationClanBoard,
+      MessageChannelType.seniorMailbox => appL10n.msgConversationSeniorMailbox,
+      MessageChannelType.direct => appL10n.msgDirect,
     };
   }
 
@@ -11602,13 +11602,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         space: AppSpace.family,
         priority: NotificationPriority.p3Social,
         category: NotificationCategory.message,
-        title: 'Phản hồi nhanh từ $senderName',
+        title: appL10n.notifQuickReplyFrom(senderName),
         body: replyText,
         createdAtIso: now.toIso8601String(),
         timeLabel: appL10n.notifTimeToday('$hh:$mm'),
         actionType: NotificationActionType.openMessages,
         actionTargetId: 'seniorMailbox',
-        actionLabel: 'Xem hộp thư',
+        actionLabel: appL10n.notifOpenMailbox,
       ),
     );
     _commit();
@@ -11673,8 +11673,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         .inDays;
     String two(int x) => x.toString().padLeft(2, '0');
     final hm = '${two(at.hour)}:${two(at.minute)}';
-    if (days == 0) return 'Hôm nay, $hm';
-    if (days == 1) return 'Hôm qua, $hm';
+    if (days == 0) return appL10n.notifTimeToday(hm);
+    if (days == 1) return appL10n.notifTimeYesterday(hm);
     if (at.year == t.year) return '${two(at.day)}/${two(at.month)}, $hm';
     return '${two(at.day)}/${two(at.month)}/${at.year}';
   }
@@ -11705,7 +11705,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       category: 'Mua sắm',
       isShared: true,
       date: expenseDateStamp(),
-      note: 'Tạo tự động từ tin nhắn của ${msg.senderName}',
+      note: appL10n.msgExpenseNoteAuto(msg.senderName),
       familyId: 'fam-100',
       spaceOwner: msg.channel.space,
     ));
@@ -11731,7 +11731,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       category: msg.channel == MessageChannelType.clanBroadcast
           ? 'Việc họ'
           : 'Việc nhà',
-      note: 'Tạo từ tin nhắn của ${msg.senderName}',
+      note: appL10n.msgTaskNoteFrom(msg.senderName),
       spaceOwner: msg.channel.space,
     ));
     _familyMessages[idx] = msg.copyWith(convertedToTask: true);
@@ -11833,23 +11833,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return inv.inviteeIds.where((id) => !answered.contains(id)).toList();
   }
 
-  static const _weekdayNames = [
-    'Thứ Hai',
-    'Thứ Ba',
-    'Thứ Tư',
-    'Thứ Năm',
-    'Thứ Sáu',
-    'Thứ Bảy',
-    'Chủ Nhật'
-  ];
-
   /// "Thứ Năm 03/12/2026 · 25/10 âm"
   static String invitationDateLabel(DateTime d) {
     final lunar =
         VietnameseLunarCalendar.solarToLunar(SolarDate.fromDateTime(d));
     final dd = d.day.toString().padLeft(2, '0');
     final mm = d.month.toString().padLeft(2, '0');
-    return '${_weekdayNames[d.weekday - 1]} $dd/$mm/${d.year} · ${lunar.shortLabel} âm';
+    return appL10n.invitationDateFull(
+        weekdayName(d.weekday), '$dd/$mm/${d.year}', lunar.shortLabel);
   }
 
   /// Sends the invitation: saves it, posts it in the family chat or clan
@@ -11891,12 +11882,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final channel = space == AppSpace.clan
         ? MessageChannelType.clanBroadcast
         : MessageChannelType.familyChat;
-    final text =
-        StringBuffer('Mời ${space == AppSpace.clan ? 'bà con' : 'cả nhà'} '
-            'dự ${inv.title}, $dateLabel.');
+    final text = StringBuffer(space == AppSpace.clan
+        ? appL10n.invitationPostClan(inv.title, dateLabel)
+        : appL10n.invitationPostFamily(inv.title, dateLabel));
     if (inv.note.isNotEmpty) text.write(' ${inv.note}');
     if (inv.deadlineLabel.isNotEmpty) {
-      text.write(' Trả lời giúp trước ngày ${inv.deadlineLabel}.');
+      text.write(' ${appL10n.invitationPostDeadline(inv.deadlineLabel)}');
     }
     final msg = sendFamilyMessage(
       channel: channel,
@@ -11914,15 +11905,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         space: space,
         priority: NotificationPriority.p1Action,
         category: NotificationCategory.message,
-        title: '${inv.hostName} mời dự ${inv.title}',
+        title: appL10n.notifInvitationTitle(inv.hostName, inv.title),
         body: inv.deadlineLabel.isEmpty
             ? dateLabel
-            : '$dateLabel • Trả lời trước ${inv.deadlineLabel}',
+            : appL10n.notifInvitationBody(dateLabel, inv.deadlineLabel),
         createdAtIso: now.toIso8601String(),
         timeLabel: appL10n.notifTimeToday('$hh:$mm'),
         actionType: NotificationActionType.openRsvp,
         actionTargetId: id,
-        actionLabel: 'Trả lời',
+        actionLabel: appL10n.msgReply,
       ),
     );
     _commit();
@@ -11949,7 +11940,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (inv == null || inv.cancelled) return;
     _savedNotifications.removeWhere((n) => n.id == 'notif_inv_$id');
     final why = reason.trim().isEmpty ? '' : ' ${reason.trim()}';
-    final text = 'Huỷ lời mời: ${inv.title}, ${inv.dateLabel}.$why';
+    final text = '${appL10n.invitationCancelPost(inv.title, inv.dateLabel)}$why';
     if (inv.messageId != null && messageById(inv.messageId!) != null) {
       sendFamilyMessage(
         channel: inv.space == AppSpace.clan
@@ -11980,8 +11971,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final changes = <String>[
       if (old.deadlineLabel != updated.deadlineLabel)
         updated.deadlineLabel.isEmpty
-            ? 'bỏ hạn trả lời'
-            : 'hạn trả lời mới ${updated.deadlineLabel}',
+            ? appL10n.invitationChangeNoDeadline
+            : appL10n.invitationChangeDeadline(updated.deadlineLabel),
       if (old.note != updated.note && updated.note.isNotEmpty) updated.note,
     ];
     if (changes.isEmpty) return;
@@ -11989,19 +11980,19 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       channel: old.space == AppSpace.clan
           ? MessageChannelType.clanBroadcast
           : MessageChannelType.familyChat,
-      content: 'Cập nhật lời mời ${updated.title}: ${changes.join('; ')}.',
+      content: appL10n.invitationUpdatePost(updated.title, changes.join('; ')),
       threadRootId: old.messageId,
     );
   }
 
   /// Private nudge to someone who has not answered yet.
   FamilyMessage? remindInvitee(EventInvitation inv, String personId) {
-    final deadline =
-        inv.deadlineLabel.isEmpty ? '' : ' trước ngày ${inv.deadlineLabel}';
     return sendToConversation(
       directKeyWith(personId),
-      content: 'Nhắc lời mời: ${inv.title}, ${inv.dateLabel}. '
-          'Trả lời giúp$deadline nhé.',
+      content: inv.deadlineLabel.isEmpty
+          ? appL10n.invitationRemindPost(inv.title, inv.dateLabel)
+          : appL10n.invitationRemindPostDeadline(
+              inv.title, inv.dateLabel, inv.deadlineLabel),
     );
   }
 
@@ -12011,11 +12002,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final b = StringBuffer()
       ..writeln(inv.title)
       ..writeln(inv.dateLabel)
-      ..writeln('Người lớn: ${sum.totalAdults}, trẻ em: ${sum.totalChildren}')
+      ..writeln(appL10n.invitationSummaryPeople(sum.totalAdults, sum.totalChildren))
       ..writeln(inv.countsTables
-          ? 'Tổng ${sum.totalPeople} người, ${sum.estimatedTables} mâm '
-              '(${inv.seatsPerTable} người/mâm)'
-          : 'Tổng ${sum.totalPeople} người');
+          ? appL10n.invitationSummaryTables(
+              sum.totalPeople, sum.estimatedTables, inv.seatsPerTable)
+          : appL10n.invitationSummaryTotal(sum.totalPeople));
     if (inv.note.isNotEmpty) b.writeln(inv.note);
     return b.toString().trim();
   }
@@ -12202,7 +12193,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (v.nextVisit == key && v.personName.toLowerCase() == me) {
         out.add((
           time: '',
-          title: 'Đi tái khám',
+          title: appL10n.seniorAgendaRecheck,
           detail: v.place,
           icon: Icons.local_hospital_outlined
         ));
@@ -12214,7 +12205,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           v.memberName.toLowerCase() == me) {
         out.add((
           time: '',
-          title: 'Tiêm ${v.name}',
+          title: appL10n.seniorAgendaVaccine(v.name),
           detail: v.clinicNote,
           icon: Icons.vaccines_outlined
         ));
