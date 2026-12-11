@@ -235,9 +235,7 @@ extension FamilyHubCareEngine on FamilyHubState {
       final contactedToday = lastDt != null &&
           isSameDay(lastDt, today);
       final daysSince = lastDt != null
-          ? today
-              .difference(dateOnly(lastDt))
-              .inDays
+          ? daysBetween(lastDt, today)
           : null;
 
       // Resolve location & distance
@@ -356,7 +354,7 @@ extension FamilyHubCareEngine on FamilyHubState {
         if (matchesVietnameseQuery(ex.studentName, p.name)) {
           final exDt = parseDdMmYyyy(ex.examDate);
           if (exDt != null) {
-            final diff = exDt.difference(today).inDays;
+            final diff = daysBetween(today, exDt);
             if (diff >= 0 && diff <= 3) {
               score += 36;
               if (tag == 'Hỏi thăm') tag = 'Học tập'; // l10n-ignore: saved tag, shown through careTagLabel

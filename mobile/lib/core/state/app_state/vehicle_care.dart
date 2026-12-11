@@ -37,7 +37,7 @@ extension FamilyHubVehicleCare on FamilyHubState {
       out.add((
         log: m,
         kmLeft: m.nextKm > 0 ? m.nextKm - v.odometerKm : 1 << 30,
-        daysLeft: nd?.difference(today).inDays,
+        daysLeft: nd == null ? null : daysBetween(today, nd),
       ));
     }
     int urgency(({MaintenanceLog log, int kmLeft, int? daysLeft}) n) => [
@@ -92,7 +92,7 @@ extension FamilyHubVehicleCare on FamilyHubState {
       void add(String kind, String what, DateTime? d,
           {int window = 30, bool keepPast = true}) {
         if (d == null) return;
-        final left = FamilyHubState._calendarDayDiff(today, d);
+        final left = daysBetween(today, d);
         if (left > window || (!keepPast && left < 0)) return;
         out.add(AssetDeadline(
           assetId: v.id,

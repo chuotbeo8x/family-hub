@@ -64,7 +64,7 @@ extension FamilyHubUrgent on FamilyHubState {
           id: f.id,
           title: appL10n.urgentNotPaid(f.title),
           detail: appL10n.urgentOverdueDaysWho(
-              today.difference(d).inDays, spaceMemberNameById(f.personId)),
+              daysBetween(d, today), spaceMemberNameById(f.personId)),
         ));
       }
     }
@@ -110,7 +110,7 @@ extension FamilyHubUrgent on FamilyHubState {
     for (final d in _vaultDocs) {
       final exp = parseDdMmYyyy(d.expiryDate);
       if (exp == null) continue;
-      final left = FamilyHubState._calendarDayDiff(today, exp);
+      final left = daysBetween(today, exp);
       if (left <= docExpiryRemindDays.first) out.add((doc: d, daysLeft: left));
     }
     out.sort((a, b) => a.daysLeft.compareTo(b.daysLeft));

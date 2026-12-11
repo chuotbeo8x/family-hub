@@ -118,7 +118,7 @@ extension FamilyHubAppliances on FamilyHubState {
     for (final a in _appliances) {
       final w = parseDdMmYyyy(a.warrantyUntil);
       if (w != null) {
-        final left = FamilyHubState._calendarDayDiff(today, w);
+        final left = daysBetween(today, w);
         if (left >= 0 && left <= withinDays) {
           out.add(AssetDeadline(
               assetId: a.id,
@@ -133,7 +133,7 @@ extension FamilyHubAppliances on FamilyHubState {
       }
       final c = nextCareDate(a);
       if (c != null) {
-        final left = FamilyHubState._calendarDayDiff(today, c);
+        final left = daysBetween(today, c);
         if (left <= 7) {
           out.add(AssetDeadline(
               assetId: a.id,

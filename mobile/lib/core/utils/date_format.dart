@@ -8,6 +8,13 @@ library;
 /// Same day at 00:00 local time, for comparing or counting days.
 DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
+/// Whole calendar days from [from] to [to] (negative when [to] is earlier),
+/// counted by date alone so a summer-time change never makes it 1 short.
+int daysBetween(DateTime from, DateTime to) =>
+    DateTime.utc(to.year, to.month, to.day)
+        .difference(DateTime.utc(from.year, from.month, from.day))
+        .inDays;
+
 /// `7` → `07`.
 String twoDigits(int n) => n.toString().padLeft(2, '0');
 

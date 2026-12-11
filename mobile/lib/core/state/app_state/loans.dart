@@ -90,7 +90,7 @@ extension FamilyHubLoans on FamilyHubState {
     for (final l in _loans) {
       if (l.isSettled || l.paidIn(t) || l.dueDay <= 0) continue;
       final due = clampedMonthDay(t.year, t.month, l.dueDay);
-      final left = due.difference(today).inDays;
+      final left = daysBetween(today, due);
       if (left <= days) out.add((loan: l, daysLeft: left));
     }
     return out;

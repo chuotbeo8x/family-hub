@@ -135,7 +135,7 @@ extension FamilyHubScholarshipReview on FamilyHubState {
     for (final r in _scholarshipRounds) {
       final day = parseDdMmYyyy(r.awardDate);
       if (day == null) continue;
-      final left = day.difference(today).inDays;
+      final left = daysBetween(today, day);
       if (left < 0 || left > 3) continue;
       final mine = awardsInRound(r.id).where((a) {
         if (a.claimed) return false;

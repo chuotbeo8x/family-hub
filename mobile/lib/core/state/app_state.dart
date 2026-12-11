@@ -2909,7 +2909,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
     final n = t.steps.length;
     if (n <= 1) return end;
-    final span = end.difference(start).inDays;
+    final span = daysBetween(start, end);
     return start.add(Duration(days: (span * i / (n - 1)).round()));
   }
 
@@ -3172,9 +3172,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final at = DateTime.tryParse(m.createdAtIso);
     if (at == null) return m.timeLabel;
     final t = now ?? hubNow();
-    final days = dateOnly(t)
-        .difference(dateOnly(at))
-        .inDays;
+    final days = daysBetween(at, t);
     final hm = formatHhMm(at.hour, at.minute);
     if (days == 0) return appL10n.notifTimeToday(hm);
     if (days == 1) return appL10n.notifTimeYesterday(hm);
@@ -3351,11 +3349,6 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   final List<TermResult> _termResults = [];
   final List<SchoolFee> _schoolFees = [];
 
-
-  static int _calendarDayDiff(DateTime from, DateTime to) =>
-      DateTime.utc(to.year, to.month, to.day)
-          .difference(DateTime.utc(from.year, from.month, from.day))
-          .inDays;
 
   static DateTime addMonths(DateTime d, int months) {
     final y = d.year + (d.month - 1 + months) ~/ 12;
@@ -3608,7 +3601,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
     var next = on(now.year);
     if (next.isBefore(today)) next = on(now.year + 1);
-    return _calendarDayDiff(today, next);
+    return daysBetween(today, next);
   }
 
   // ==================== UNIFIED CALENDAR AGGREGATOR ====================

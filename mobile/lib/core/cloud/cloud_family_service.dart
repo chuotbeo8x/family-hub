@@ -21,6 +21,7 @@ import '../state/app_state.dart';
 import '../sync/cloud_member_info.dart';
 import '../sync/remote_store.dart';
 import '../sync/sync_engine.dart';
+import 'cloud_helpers.dart';
 import 'invite_redeem_client.dart';
 import 'space_membership_client.dart';
 import '../l10n/app_locale.dart';
@@ -172,29 +173,18 @@ class CloudFamilyService {
   static const _users = 'users';
   static String _members(String fid) => 'families/$fid/members';
 
+  /// Tên các nhà đã đọc từ máy chủ trong lần mở app này (mã nhà → tên).
+  final Map<String, String> _familyNames = {};
+
   String _nowIso() => _now().toUtc().toIso8601String();
 
-  String _pick(String alphabet, int n) => String.fromCharCodes([
-        for (var i = 0; i < n; i++)
-          alphabet.codeUnitAt(_random.nextInt(alphabet.length)),
-      ]);
+  String _pick(String alphabet, int n) => randomCode(_random, alphabet, n);
 
-  String _memberNameOf(AuthUser user, {String? overrideName}) {
-    final override = overrideName?.trim() ?? '';
-    if (override.isNotEmpty) return override;
-    final profileName = _state.userProfile.fullName.trim();
-    if (profileName.isNotEmpty) return profileName;
-    final fbName = user.displayName?.trim() ?? '';
-    if (fbName.isNotEmpty) return fbName;
-    return user.email ?? '';
-  }
+  String _memberNameOf(AuthUser user, {String? overrideName}) =>
+      accountMemberName(_state, user, overrideName: overrideName);
 
   /// Người của chủ tài khoản trên máy (không phải người đang xem thử).
-  String _resolveMyPersonId() {
-    final existing = _state.myPersonId;
-    if (existing.isNotEmpty) return existing;
-    return 'p_self_${_now().microsecondsSinceEpoch}';
-  }
+  String _resolveMyPersonId() => ownPersonIdOrNew(_state, _now());
 
   /// Mỗi lúc chỉ một việc tạo/vào/rời nhà; việc thứ hai ném [StateError].
   Future<T> _exclusive<T>(Future<T> Function() run) async {
@@ -378,7 +368,30 @@ class CloudFamilyService {
         ],
         activeFamilyId: activeFamilyId,
       );
+      // Nhà nào không còn trong danh sách (đã rời, bị mời ra): bỏ bản cất
+      // của nhà đó trên máy, không đợi tới lúc đăng xuất.
+      await _sync.forgetLocalCopiesExcept({
+        activeFamilyId,
+        for (final m in list) m.familyId,
+      });
     } catch (_) {}
+  }
+
+  /// Sau khi đổi sang nhà [fid] đã có trong bộ chọn: chỉ đánh dấu nhà đang
+  /// mở, không hỏi lại máy chủ cả danh sách (danh sách nhà không đổi khi
+  /// đổi qua lại). Trả false khi [fid] chưa có trong bộ chọn.
+  bool _markActiveKnownFamily(String fid) {
+    final known = _state.spacesOfType(AppSpace.family);
+    if (!known.any((s) => s.id == fid)) return false;
+    // Chỉ dùng tên đã đọc từ máy chủ; thiếu tên nào thì đọc lại cả danh sách.
+    if (known.any((s) => !_familyNames.containsKey(s.id))) return false;
+    _state.syncCloudFamilyInstances(
+      [
+        for (final s in known) (familyId: s.id, familyName: _familyNames[s.id]!),
+      ],
+      activeFamilyId: fid,
+    );
+    return true;
   }
 
   static String _levelOf(Object? raw) =>
@@ -693,7 +706,9 @@ class CloudFamilyService {
       if (!live()) return;
       await _startSync(fid);
       if (!live()) return;
-      await _refreshKnownFamiliesSafe(user, activeFamilyId: fid);
+      if (!_markActiveKnownFamily(fid)) {
+        await _refreshKnownFamiliesSafe(user, activeFamilyId: fid);
+      }
     } finally {
       if (gen == _opGen) _switching.value = false;
     }
@@ -704,8 +719,10 @@ class CloudFamilyService {
     final pointer = await _remote.getDoc(_users, user.uid);
     final fids = _extractFamilyIds(pointer);
     // Hỏi mọi nhà cùng lúc; giữ đúng thứ tự trong danh sách của tài khoản.
+    // Tên nhà đã đọc trong lần mở app này thì không đọc lại.
     final found = await Future.wait([
-      for (final fid in fids) _membershipOf(user, fid),
+      for (final fid in fids)
+        _membershipOf(user, fid, knownName: _familyNames[fid]),
     ]);
     return [
       for (final m in found)
@@ -713,20 +730,29 @@ class CloudFamilyService {
     ];
   }
 
-  Future<FamilyMembership?> _membershipOf(AuthUser user, String fid) async {
+  Future<FamilyMembership?> _membershipOf(
+    AuthUser user,
+    String fid, {
+    String? knownName,
+  }) async {
     final results = await Future.wait<Map<String, dynamic>?>([
       _remote.getDoc(_members(fid), user.uid),
-      _remote.getDoc(_families, fid).then<Map<String, dynamic>?>(
-            (doc) => doc,
-            onError: (Object _) => null,
-          ),
+      if (knownName == null)
+        _remote.getDoc(_families, fid).then<Map<String, dynamic>?>(
+              (doc) => doc,
+              onError: (Object _) => null,
+            ),
     ]);
     final member = results[0];
     if (member == null) return null;
+    if (knownName != null) {
+      return FamilyMembership(fid, member, familyName: knownName);
+    }
     var familyName = 'Gia đình'; // l10n-ignore: saved default name
     final rawName = results[1]?['name'];
     if (rawName is String && rawName.trim().isNotEmpty) {
       familyName = rawName.trim();
+      _familyNames[fid] = familyName;
     }
     return FamilyMembership(fid, member, familyName: familyName);
   }
@@ -754,6 +780,7 @@ class CloudFamilyService {
       await _remote.apply([
         UpsertOp(_families, fid, {'name': clean}, merge: true),
       ], deviceId: _sync.deviceId);
+      _familyNames[fid] = clean;
     } catch (_) {}
   }
 
@@ -1182,6 +1209,7 @@ class CloudFamilyService {
     await _sync.stop();
     if (fid != null) await _sync.forgetShadow(fid);
     await _sync.forgetAllLocalCopies();
+    _familyNames.clear();
     await _state.clearAllAccountData();
   }
 
@@ -1218,6 +1246,7 @@ class CloudFamilyService {
       }
     }
     await _sync.forgetAllLocalCopies();
+    _familyNames.clear();
     _state.clearFamilyData(clearMediaCache: !clearedMedia);
     _state.unbindCloudIdentity();
     await _state.flushPersistence();

@@ -4,6 +4,7 @@ import 'dart:math';
 import '../auth/auth_service.dart';
 import '../state/app_state.dart';
 import '../sync/remote_store.dart';
+import 'cloud_helpers.dart';
 
 /// Thông tin một lần bấm SOS được gửi lên `families/{fid}/sosAlerts/{id}`
 /// và mở ra trên máy người thân khi nhận thông báo đẩy.
@@ -209,10 +210,7 @@ class SosAlertService {
             : (authName.isNotEmpty ? authName : 'Thành viên')); // l10n-ignore: saved default name
   }
 
-  String _pick(int n) => String.fromCharCodes([
-        for (var i = 0; i < n; i++)
-          _idAlphabet.codeUnitAt(_random.nextInt(_idAlphabet.length)),
-      ]);
+  String _pick(int n) => randomCode(_random, _idAlphabet, n);
 
   /// Ghi ngay một bản ghi SOS thật lên `families/{fid}/sosAlerts/{id}` và cho
   /// biết server đã nhận thật chưa ([SosSendOutcome.status]).

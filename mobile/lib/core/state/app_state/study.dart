@@ -198,7 +198,7 @@ extension FamilyHubStudy on FamilyHubState {
         .where((e) => e.spaceOwner == AppSpace.family && e.result.isEmpty)) {
       final d = parseDdMmYyyy(e.examDate);
       if (d == null) continue;
-      final left = FamilyHubState._calendarDayDiff(today, d);
+      final left = daysBetween(today, d);
       if (left < 0 || left > 3) continue;
       out.add((
         id: 'exam_${e.id}',
@@ -216,7 +216,7 @@ extension FamilyHubStudy on FamilyHubState {
         .where((e) => e.spaceOwner == AppSpace.family && e.result.isEmpty)) {
       final d = parseDdMmYyyy(e.examDate);
       if (d == null) continue;
-      final ago = FamilyHubState._calendarDayDiff(d, today);
+      final ago = daysBetween(d, today);
       if (ago < 1 || ago > 7) continue;
       out.add((
         id: 'exam_result_${e.id}',
@@ -226,7 +226,7 @@ extension FamilyHubStudy on FamilyHubState {
       ));
     }
     for (final ev in upcomingSchoolEvents(today)) {
-      final left = FamilyHubState._calendarDayDiff(today, ev.solarDate.toDateTime());
+      final left = daysBetween(today, ev.solarDate.toDateTime());
       if (left > 2) continue;
       out.add((
         id: 'school_${ev.id}',
@@ -238,7 +238,7 @@ extension FamilyHubStudy on FamilyHubState {
     for (final f in _schoolFees.where((f) => !f.paid)) {
       final d = parseDdMmYyyy(f.dueDate);
       if (d == null) continue;
-      final left = FamilyHubState._calendarDayDiff(today, d);
+      final left = daysBetween(today, d);
       if (left > 5) continue;
       out.add((
         id: 'fee_${f.id}',

@@ -9,9 +9,7 @@ part of 'app_state.dart';
 String _timeLabel(DateTime at, DateTime now) {
   final hm =
       formatHhMm(at.hour, at.minute);
-  final today = dateOnly(now);
-  final day = dateOnly(at);
-  final diff = today.difference(day).inDays;
+  final diff = daysBetween(at, now);
   if (diff == 0) return 'Hôm nay, $hm';
   if (diff == 1) return 'Hôm qua, $hm';
   return '${formatDdMm(at)}, $hm';
