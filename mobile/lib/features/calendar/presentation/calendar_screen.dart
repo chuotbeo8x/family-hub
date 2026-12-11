@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../genealogy/data/genealogy_state.dart';
 import '../../hub/presentation/clan_start.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
