@@ -25,7 +25,9 @@ final _vietnameseLetter = RegExp(
   caseSensitive: false,
 );
 
-final _placeholder = RegExp(r'\{(\w+)');
+/// Tên tham số: `{ten}` hoặc đầu câu số nhiều `{ten, plural, ...}`. Chữ trong
+/// nhánh số nhiều như `=1{Reminder {count} day}` không bị nhầm là tham số.
+final _placeholder = RegExp(r'\{(\w+)\s*[,}]');
 
 Future<void> main(List<String> args) async {
   final problems = <String>[];

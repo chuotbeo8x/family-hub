@@ -522,18 +522,6 @@
   "@todayTakeMedicine": {
     "description": "Nhãn ô uống thuốc."
   },
-  "todayAnniversaryOf": "Giỗ {relation} ({name})",
-  "@todayAnniversaryOf": {
-    "description": "Tiêu đề ngày giỗ sắp tới.",
-    "placeholders": {
-      "relation": {
-        "type": "String"
-      },
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "todayAnniversaryShort": "Giỗ {relation}",
   "@todayAnniversaryShort": {
     "description": "Tiêu đề ngắn ngày giỗ.",
@@ -731,5 +719,443 @@
   "commonMoreOptions": "Thêm lựa chọn",
   "@commonMoreOptions": {
     "description": "Gợi ý nút ba chấm mở thêm lựa chọn."
+  },
+  "commonEdit": "Sửa",
+  "@commonEdit": {
+    "description": "Nút sửa chung."
+  },
+  "commonDelete": "Xoá",
+  "@commonDelete": {
+    "description": "Nút xoá chung."
+  },
+  "commonOverdue": "Quá hạn",
+  "@commonOverdue": {
+    "description": "Nhãn quá hạn chung."
+  },
+  "commonAll": "Tất cả",
+  "@commonAll": {
+    "description": "Lựa chọn tất cả chung."
+  },
+  "commonNote": "Ghi chú",
+  "@commonNote": {
+    "description": "Nhãn ô ghi chú chung."
+  },
+  "commonDateLine": "Ngày {date}",
+  "@commonDateLine": {
+    "description": "Dòng ngày dương lịch, date dạng ngày/tháng/năm.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarDirections": "Chỉ đường",
+  "@calendarDirections": {
+    "description": "Nút mở bản đồ chỉ đường."
+  },
+  "calendarAttendees": "Người dự: {names}",
+  "@calendarAttendees": {
+    "description": "Danh sách người dự sự kiện.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarRemindDaysBefore": "{count, plural, other{Nhắc trước {count} ngày}}",
+  "@calendarRemindDaysBefore": {
+    "description": "Nhắc trước số ngày.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarRemindHoursBefore": "{count, plural, other{Nhắc trước {count} giờ}}",
+  "@calendarRemindHoursBefore": {
+    "description": "Nhắc trước số giờ.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarExpectedAmount": "Số tiền dự kiến: {amount}",
+  "@calendarExpectedAmount": {
+    "description": "Số tiền dự kiến của mục lịch.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarSavedGravePlace": "Vị trí mộ phần đã lưu",
+  "@calendarSavedGravePlace": {
+    "description": "Khi mộ phần chưa có tên nơi chôn."
+  },
+  "calendarMarkNotDone": "Đánh dấu chưa xong",
+  "@calendarMarkNotDone": {
+    "description": "Bỏ đánh dấu việc đã xong."
+  },
+  "calendarMarkDone": "Đánh dấu đã hoàn thành",
+  "@calendarMarkDone": {
+    "description": "Đánh dấu việc đã xong."
+  },
+  "calendarMarkUnpaid": "Đánh dấu chưa trả",
+  "@calendarMarkUnpaid": {
+    "description": "Bỏ đánh dấu đã trả."
+  },
+  "calendarMarkPaid": "Đánh dấu đã trả",
+  "@calendarMarkPaid": {
+    "description": "Đánh dấu đã trả."
+  },
+  "calendarUndoThisPeriod": "Hoàn tác kỳ này",
+  "@calendarUndoThisPeriod": {
+    "description": "Bỏ đánh dấu đã đóng kỳ này."
+  },
+  "calendarConfirmPaidThisPeriod": "Xác nhận đã đóng kỳ này",
+  "@calendarConfirmPaidThisPeriod": {
+    "description": "Xác nhận đã đóng tiền kỳ này."
+  },
+  "calendarMarkNotVaccinated": "Đánh dấu chưa tiêm",
+  "@calendarMarkNotVaccinated": {
+    "description": "Bỏ đánh dấu đã tiêm."
+  },
+  "calendarMarkVaccinated": "Đánh dấu đã tiêm",
+  "@calendarMarkVaccinated": {
+    "description": "Đánh dấu đã tiêm."
+  },
+  "calendarViewVehicle": "Xem xe",
+  "@calendarViewVehicle": {
+    "description": "Nút mở xe liên quan."
+  },
+  "calendarDirectionsToGrave": "Chỉ đường tới mộ",
+  "@calendarDirectionsToGrave": {
+    "description": "Nút chỉ đường tới mộ."
+  },
+  "calendarAssignPrayer": "Gán văn khấn cho dịp này",
+  "@calendarAssignPrayer": {
+    "description": "Nút gán văn khấn."
+  },
+  "calendarChoosePrayer": "Chọn bài văn khấn",
+  "@calendarChoosePrayer": {
+    "description": "Tiêu đề bảng chọn văn khấn."
+  },
+  "calendarPrayerUsedFor": "Đang dùng cho: {occasions}",
+  "@calendarPrayerUsedFor": {
+    "description": "Các dịp đang dùng bài văn khấn.",
+    "placeholders": {
+      "occasions": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarPrayerAssigned": "Đã gán văn khấn cho {occasion}.",
+  "@calendarPrayerAssigned": {
+    "description": "Báo sau khi gán văn khấn.",
+    "placeholders": {
+      "occasion": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarReadPrayer": "Đọc văn khấn",
+  "@calendarReadPrayer": {
+    "description": "Nút đọc văn khấn."
+  },
+  "calendarInvitationLine": "Lời mời · {status}",
+  "@calendarInvitationLine": {
+    "description": "Nút mở lời mời kèm trạng thái.",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarInviteEveryone": "Mời mọi người",
+  "@calendarInviteEveryone": {
+    "description": "Nút tạo lời mời."
+  },
+  "calendarDeleted": "Đã xoá lịch.",
+  "@calendarDeleted": {
+    "description": "Báo sau khi xoá lịch."
+  },
+  "calendarViewDayInWeek": "Xem ngày này trên Lịch tuần",
+  "@calendarViewDayInWeek": {
+    "description": "Nút mở ngày trên lịch tuần."
+  },
+  "calendarAddEvent": "Thêm sự kiện",
+  "@calendarAddEvent": {
+    "description": "Nút thêm sự kiện."
+  },
+  "calendarFilterLabel": "Lọc lịch:",
+  "@calendarFilterLabel": {
+    "description": "Nhãn bộ lọc không gian ở Lịch."
+  },
+  "calendarAllCalendars": "Tất cả lịch",
+  "@calendarAllCalendars": {
+    "description": "Lựa chọn xem mọi loại lịch."
+  },
+  "calendarAllSpaces": "Tất cả không gian",
+  "@calendarAllSpaces": {
+    "description": "Gợi ý nút xem mọi không gian."
+  },
+  "calendarPrevious": "Lùi lại",
+  "@calendarPrevious": {
+    "description": "Gợi ý nút lùi tuần hoặc tháng."
+  },
+  "calendarNext": "Tiếp theo",
+  "@calendarNext": {
+    "description": "Gợi ý nút tới tuần hoặc tháng sau."
+  },
+  "calendarWeekRange": "Tuần {start} – {end}",
+  "@calendarWeekRange": {
+    "description": "Tiêu đề tuần đang xem.",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarMonthYear": "Tháng {month} / {year}",
+  "@calendarMonthYear": {
+    "description": "Tiêu đề tháng đang xem.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarLunarWithTerm": "{lunar} · tiết {term}",
+  "@calendarLunarWithTerm": {
+    "description": "Ngày âm lịch và tiết khí. Tên tiết khí giữ tiếng Việt.",
+    "placeholders": {
+      "lunar": {
+        "type": "String"
+      },
+      "term": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarWeek": "Tuần",
+  "@calendarWeek": {
+    "description": "Chế độ xem tuần."
+  },
+  "calendarMonth": "Tháng",
+  "@calendarMonth": {
+    "description": "Chế độ xem tháng."
+  },
+  "calendarPaternalSide": "Bên Nội",
+  "@calendarPaternalSide": {
+    "description": "Lọc giỗ bên nội."
+  },
+  "calendarMaternalSide": "Bên Ngoại",
+  "@calendarMaternalSide": {
+    "description": "Lọc giỗ bên ngoại."
+  },
+  "calendarOverdueTitle": "Quá hạn ({count})",
+  "@calendarOverdueTitle": {
+    "description": "Tiêu đề mục quá hạn.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarDayTitle": "Ngày {date} ({count})",
+  "@calendarDayTitle": {
+    "description": "Tiêu đề ngày đang chọn kèm số mục.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarNothingThisDay": "Không có lịch nào trong ngày này",
+  "@calendarNothingThisDay": {
+    "description": "Khi ngày đang chọn trống."
+  },
+  "calendarCollapse": "Thu gọn",
+  "@calendarCollapse": {
+    "description": "Nút thu gọn danh sách."
+  },
+  "calendarShowMoreItems": "{count, plural, other{Xem thêm {count} mục}}",
+  "@calendarShowMoreItems": {
+    "description": "Nút xem thêm mục.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarWeekSummary": "Tổng hợp trong tuần ({start} – {end})",
+  "@calendarWeekSummary": {
+    "description": "Tiêu đề tổng hợp tuần.",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarItemCount": "{count, plural, other{{count} mục}}",
+  "@calendarItemCount": {
+    "description": "Số mục trong tuần.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarWeekEmpty": "Tuần này chưa có lịch.",
+  "@calendarWeekEmpty": {
+    "description": "Khi tuần đang xem trống."
+  },
+  "calendarEditEvent": "Sửa sự kiện",
+  "@calendarEditEvent": {
+    "description": "Tiêu đề form sửa sự kiện."
+  },
+  "calendarDeleteThisEvent": "Xoá sự kiện này",
+  "@calendarDeleteThisEvent": {
+    "description": "Nút xoá sự kiện trong form."
+  },
+  "calendarEventNameRequired": "Nhập tên sự kiện.",
+  "@calendarEventNameRequired": {
+    "description": "Báo khi thiếu tên sự kiện."
+  },
+  "calendarEndDateBeforeStart": "Ngày kết thúc phải sau ngày bắt đầu.",
+  "@calendarEndDateBeforeStart": {
+    "description": "Báo khi ngày kết thúc sai."
+  },
+  "calendarEndTimeBeforeStart": "Giờ kết thúc phải sau giờ bắt đầu.",
+  "@calendarEndTimeBeforeStart": {
+    "description": "Báo khi giờ kết thúc sai."
+  },
+  "calendarEventInfo": "Thông tin sự kiện",
+  "@calendarEventInfo": {
+    "description": "Tiêu đề nhóm thông tin sự kiện."
+  },
+  "calendarEventName": "Tên sự kiện",
+  "@calendarEventName": {
+    "description": "Nhãn ô tên sự kiện."
+  },
+  "calendarBelongsToSpace": "Thuộc không gian",
+  "@calendarBelongsToSpace": {
+    "description": "Nhãn chọn không gian của sự kiện."
+  },
+  "calendarIsAnniversary": "Ngày giỗ",
+  "@calendarIsAnniversary": {
+    "description": "Công tắc đánh dấu là ngày giỗ."
+  },
+  "calendarDate": "Ngày",
+  "@calendarDate": {
+    "description": "Nhãn ô chọn ngày."
+  },
+  "calendarRepeatLunarYearly": "Lặp lại hằng năm theo âm lịch",
+  "@calendarRepeatLunarYearly": {
+    "description": "Công tắc lặp theo âm lịch."
+  },
+  "calendarRepeatYearly": "Lặp lại hằng năm (sinh nhật, ngày cưới)",
+  "@calendarRepeatYearly": {
+    "description": "Công tắc lặp hằng năm theo dương lịch."
+  },
+  "calendarEndDateLabel": "Đến ngày (nếu kéo dài nhiều ngày)",
+  "@calendarEndDateLabel": {
+    "description": "Nhãn ô ngày kết thúc."
+  },
+  "calendarSingleDay": "Trong một ngày",
+  "@calendarSingleDay": {
+    "description": "Chữ mờ khi chưa chọn ngày kết thúc."
+  },
+  "calendarTimeAndReminder": "Giờ và nhắc",
+  "@calendarTimeAndReminder": {
+    "description": "Tiêu đề nhóm giờ và nhắc."
+  },
+  "calendarFromTime": "Từ giờ",
+  "@calendarFromTime": {
+    "description": "Nhãn giờ bắt đầu."
+  },
+  "calendarToTime": "Đến giờ",
+  "@calendarToTime": {
+    "description": "Nhãn giờ kết thúc."
+  },
+  "calendarAllDayHint": "Để trống là cả ngày.",
+  "@calendarAllDayHint": {
+    "description": "Gợi ý khi chưa chọn giờ."
+  },
+  "calendarRemindBefore": "Nhắc trước",
+  "@calendarRemindBefore": {
+    "description": "Nhãn chọn thời gian nhắc trước."
+  },
+  "calendarNoReminder": "Không nhắc",
+  "@calendarNoReminder": {
+    "description": "Lựa chọn không nhắc."
+  },
+  "calendarOneHour": "1 giờ",
+  "@calendarOneHour": {
+    "description": "Lựa chọn nhắc trước 1 giờ."
+  },
+  "calendarOneDay": "1 ngày",
+  "@calendarOneDay": {
+    "description": "Lựa chọn nhắc trước 1 ngày."
+  },
+  "calendarThreeDays": "3 ngày",
+  "@calendarThreeDays": {
+    "description": "Lựa chọn nhắc trước 3 ngày."
+  },
+  "calendarPlaceAttendeesNote": "Địa điểm, người dự, ghi chú",
+  "@calendarPlaceAttendeesNote": {
+    "description": "Tiêu đề nhóm địa điểm và người dự."
+  },
+  "calendarPlaceOptional": "Địa điểm (nếu có)",
+  "@calendarPlaceOptional": {
+    "description": "Nhãn ô địa điểm."
+  },
+  "calendarWhoAttends": "Ai tham gia",
+  "@calendarWhoAttends": {
+    "description": "Nhãn chọn người tham gia."
+  },
+  "commonAnniversaryOf": "Giỗ {relation} ({name})",
+  "@commonAnniversaryOf": {
+    "description": "Tiêu đề ngày giỗ của một người.",
+    "placeholders": {
+      "relation": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarUpcomingAnniversaryHeader": "NGÀY GIỖ SẮP TỚI",
+  "@calendarUpcomingAnniversaryHeader": {
+    "description": "Nhãn chữ hoa trên thẻ ngày giỗ sắp tới."
+  },
+  "calendarAnniversaryDates": "{solar} (Âm {lunar}) • {countdown}",
+  "@calendarAnniversaryDates": {
+    "description": "Ngày dương, ngày âm và số ngày còn lại của ngày giỗ.",
+    "placeholders": {
+      "solar": {
+        "type": "String"
+      },
+      "lunar": {
+        "type": "String"
+      },
+      "countdown": {
+        "type": "String"
+      }
+    }
   }
 }

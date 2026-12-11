@@ -74,4 +74,17 @@ diff --git a/lib/a.dart b/lib/a.dart
     expect(problems.any((p) => p.contains('khoá "a" có tham số')), isTrue);
     expect(problems.any((p) => p.contains('khoá "c"')), isTrue);
   });
+
+  test('chữ trong nhánh số nhiều không bị coi là tham số', () {
+    final dir = Directory.systemTemp.createTempSync('arb');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    File('${dir.path}/app_vi.arb').writeAsStringSync(
+      '{"@@locale":"vi","a":"{count, plural, other{Nhắc trước {count} ngày}}"}',
+    );
+    File('${dir.path}/app_en.arb').writeAsStringSync(
+      '{"@@locale":"en","a":"{count, plural, =1{Reminder {count} day before} '
+      'other{Reminder {count} days before}}"}',
+    );
+    expect(checkArbFiles(dir), isEmpty);
+  });
 }
