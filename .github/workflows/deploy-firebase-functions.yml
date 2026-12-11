@@ -48,8 +48,37 @@ jobs:
           trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
 
-          npx --yes firebase-tools@latest deploy \
-            --only functions \
-            --project gia-ky \
-            --non-interactive \
-            --force
+          deploy() {
+            npx --yes firebase-tools@latest deploy \
+              --only "$1" \
+              --project gia-ky \
+              --non-interactive \
+              --force
+          }
+
+          # Lần 1: deploy tất cả. Hàm theo dõi Storage ở us-east1 (cùng vùng kho
+          # ảnh), các hàm khác ở asia-southeast1; firebase-tools đôi khi chép mã
+          # nguồn từ vùng này sang vùng kia không kịp ("Could not clone object
+          # ... No such object"), làm riêng các hàm us-east1 hỏng.
+          log="$RUNNER_TEMP/deploy-functions.log"
+          set +e
+          deploy functions 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          [ "$status" -eq 0 ] && exit 0
+
+          # Lần 2: deploy lại riêng những hàm hỏng, mỗi vùng một lượt, để mã
+          # nguồn tải thẳng lên đúng vùng đó.
+          failed=$(sed 's/\x1b\[[0-9;]*m//g' "$log" \
+            | grep -oE 'Failed to (update|create) function [A-Za-z0-9_-]+ in region [a-z0-9-]+' \
+            | sed -E 's/.* function ([^ ]+) in region ([^ ]+)/\2 \1/' \
+            | sort -u || true)
+          if [ -z "$failed" ]; then
+            echo "::error::Deploy hỏng nhưng không đọc được hàm nào hỏng, xem log ở trên."
+            exit "$status"
+          fi
+          for region in $(echo "$failed" | cut -d' ' -f1 | sort -u); do
+            only=$(echo "$failed" | awk -v r="$region" '$1 == r { print "functions:" $2 }' | paste -sd, -)
+            echo "::warning::Deploy lại riêng vùng $region: $only"
+            deploy "$only"
+          done
