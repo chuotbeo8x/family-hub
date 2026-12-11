@@ -25,6 +25,7 @@ import '../sync/genealogy_projection.dart';
 import '../sync/sync_diff.dart' show mergeUndo;
 import '../sync/sync_routes.dart';
 import '../theme/seasonal_theme.dart';
+import '../utils/date_format.dart';
 import '../utils/hub_clock.dart';
 import '../utils/kinship_resolver.dart';
 import '../utils/lunar_calendar.dart';
@@ -287,7 +288,7 @@ class FamilyHubState extends ChangeNotifier {
           title: 'Thay lõi lọc nước RO số 1, 2, 3 ở bếp',
           assignee: 'Nguyễn Hùng',
           assigneeIds: const ['fm1'],
-          dueDate: _todayDdMmYyyy(),
+          dueDate: formatDdMmYyyy(hubNow()),
           recurrence: 'Hằng tháng',
           category: 'Việc nhà',
           note:
@@ -299,7 +300,7 @@ class FamilyHubState extends ChangeNotifier {
           title: 'Tổng vệ sinh phòng khách & giặt rèm cửa cuối tuần',
           assignee: 'Nguyễn Hùng, Trần Thị Mai',
           assigneeIds: const ['fm1', 'fm2'],
-          dueDate: _todayDdMmYyyy(),
+          dueDate: formatDdMmYyyy(hubNow()),
           recurrence: 'Hằng tuần',
           category: 'Việc nhà',
           note: 'Chia nhau lau quạt trần và hút bụi ghế sofa.',
@@ -310,7 +311,7 @@ class FamilyHubState extends ChangeNotifier {
           title: 'Chuẩn bị thực đơn ăn dặm & mua trái cây cho Bé Bắp',
           assignee: 'Trần Thị Mai',
           assigneeIds: const ['fm2'],
-          dueDate: _todayDdMmYyyy(),
+          dueDate: formatDdMmYyyy(hubNow()),
           recurrence: 'Hằng ngày',
           category: 'Việc nhà',
           note: 'Ưu tiên bơ sáp, chuối chín và sữa chua không đường.',
@@ -321,7 +322,7 @@ class FamilyHubState extends ChangeNotifier {
           title: 'Đọc 20 trang sách & đi bộ 30 phút buổi tối',
           assignee: 'Nguyễn Hùng',
           assigneeIds: const ['self'],
-          dueDate: _todayDdMmYyyy(),
+          dueDate: formatDdMmYyyy(hubNow()),
           recurrence: 'Hằng ngày',
           category: 'Cá nhân',
           note: 'Duy trì thói quen sức khoẻ cá nhân.',
@@ -2872,11 +2873,6 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       ];
 
   // ==================== VIỆC NHÀ & VIỆC CẦN LÀM ====================
-  static String _todayDdMmYyyy() {
-    final n = hubNow();
-    return '${n.day.toString().padLeft(2, '0')}/${n.month.toString().padLeft(2, '0')}/${n.year}';
-  }
-
   final List<HouseholdTask> _tasks = [];
 
   static int _taskAlarmId(String taskId) =>
@@ -3208,8 +3204,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Date stored on new records: dd/mm/yyyy.
   static String expenseDateStamp([DateTime? at]) {
-    final d = at ?? hubNow();
-    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+    return formatDdMmYyyy(at ?? hubNow());
   }
 
   /// Reads the loose dates on records: 'Hôm nay', 'Hôm qua', 'dd/mm' or
@@ -3585,7 +3580,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Days until the next birthday from "dd/mm" or "dd/mm/yyyy"; 29/02 is
   /// kept on 28/02 in other years. Null when the date is not valid.
   static int? daysToBirthday(String? date, DateTime now) {
-    final parts = (date ?? '').split('/');
+    final parts = (date ?? '').trim().split('/');
     if (parts.length < 2) return null;
     final d = int.tryParse(parts[0]);
     final m = int.tryParse(parts[1]);
@@ -3614,23 +3609,6 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   static int _eventAlarmId(String id) => 800000000 + (id.hashCode & 0x0FFFFFFF);
-
-  static String formatDdMmYyyy(DateTime d) =>
-      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-
-  static DateTime? parseDdMmYyyy(String raw) {
-    final match = RegExp(r'(\d{1,2})/(\d{1,2})/(\d{4})').firstMatch(raw);
-    if (match == null) return null;
-    final d = int.tryParse(match.group(1)!);
-    final m = int.tryParse(match.group(2)!);
-    final y = int.tryParse(match.group(3)!);
-    if (d == null || m == null || y == null) return null;
-    if (m < 1 || m > 12 || d < 1 || d > 31) return null;
-    return DateTime(y, m, d);
-  }
-
-  static bool _isSameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
 
   /// My direct line: ancestors, their brothers and sisters (cô dì chú bác),
   /// plus the clan founder (Giỗ Tổ).

@@ -8,6 +8,7 @@ import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../../core/utils/date_format.dart';
 
 // Add / edit forms for health and study items, shared by Sổ tay, Hôm nay
 // and the member profile.
@@ -175,8 +176,8 @@ void showMedicineEditor(
         showHubSnackBar(pageCtx, pageCtx.l10n.notebookPickMedDays);
         return false;
       }
-      final s0 = FamilyHubState.parseDdMmYyyy(startDate);
-      final e0 = FamilyHubState.parseDdMmYyyy(endDate);
+      final s0 = parseDdMmYyyy(startDate);
+      final e0 = parseDdMmYyyy(endDate);
       if (s0 != null && e0 != null && e0.isBefore(s0)) {
         showHubSnackBar(pageCtx, pageCtx.l10n.notebookMedEndAfterStart);
         return false;

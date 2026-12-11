@@ -1,5 +1,6 @@
 import '../l10n/app_locale.dart';
 import 'settings_models.dart';
+import '../utils/date_format.dart';
 
 /// Priority tiers for Family Hub Notifications & Action Inbox.
 enum NotificationPriority {
@@ -613,7 +614,7 @@ class EventInvitation {
   String get deadlineLabel {
     final d = deadline;
     if (d == null) return '';
-    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+    return formatDdMm(d);
   }
 
   /// Past the reply-by day (the whole day still counts).

@@ -1,0 +1,40 @@
+/// Ngày tháng kiểu dd/mm/yyyy dùng chung cho cả app.
+///
+/// Ngày lưu trên bản ghi (hạn, ngày khám, ngày chi...) đều theo dạng
+/// `dd/mm/yyyy`, nên mọi chỗ ghi, đọc và so ngày đi qua các hàm ở đây
+/// thay vì tự ghép chuỗi.
+library;
+
+String _two(int n) => n.toString().padLeft(2, '0');
+
+/// `03/12/2026`.
+String formatDdMmYyyy(DateTime d) =>
+    '${_two(d.day)}/${_two(d.month)}/${d.year}';
+
+/// `03/12`.
+String formatDdMm(DateTime d) => '${_two(d.day)}/${_two(d.month)}';
+
+/// Đọc `d/m/yyyy` hoặc `dd/mm/yyyy` ở bất kỳ đâu trong chuỗi.
+/// Trả `null` khi không có ngày hoặc ngày, tháng ngoài khoảng.
+DateTime? parseDdMmYyyy(String raw) {
+  final match = RegExp(r'(\d{1,2})/(\d{1,2})/(\d{4})').firstMatch(raw);
+  if (match == null) return null;
+  final d = int.tryParse(match.group(1)!);
+  final m = int.tryParse(match.group(2)!);
+  final y = int.tryParse(match.group(3)!);
+  if (d == null || m == null || y == null) return null;
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  return DateTime(y, m, d);
+}
+
+/// Cùng ngày, bỏ qua giờ.
+bool isSameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// Năm sinh từ `dd/mm/yyyy` hoặc chỉ `yyyy`: lấy phần sau dấu `/` cuối,
+/// chỉ nhận đúng bốn chữ số. Trả `null` khi trống hoặc không phải năm.
+int? birthYearOf(String? raw) {
+  final lastPart = (raw ?? '').trim().split('/').last.trim();
+  if (!RegExp(r'^\d{4}$').hasMatch(lastPart)) return null;
+  return int.tryParse(lastPart);
+}

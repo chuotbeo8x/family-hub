@@ -103,11 +103,7 @@ extension FamilyHubSettings on FamilyHubState {
         final clearBday = effectiveUpdated.birthDate.isEmpty;
         int? parsedYear;
         if (!clearBday) {
-          final lastPart =
-              effectiveUpdated.birthDate.trim().split('/').last.trim();
-          if (RegExp(r'^\d{4}$').hasMatch(lastPart)) {
-            parsedYear = int.tryParse(lastPart);
-          }
+          parsedYear = birthYearOf(effectiveUpdated.birthDate);
         }
         final nextGender = effectiveUpdated.gender == PersonGender.male
             ? 'male'

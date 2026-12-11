@@ -15,6 +15,7 @@ import '../../../core/widgets/member_picker.dart';
 import '../../../core/utils/money_format.dart';
 import '../../clan_fund/presentation/clan_fund_screen.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../../core/utils/date_format.dart';
 
 /// Backwards-compatible Expense model used by unit tests.
 class Expense {
@@ -851,9 +852,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     final now = hubNow();
     final picked = _qeDate;
     final isToday = picked == null ||
-        (picked.year == now.year &&
-            picked.month == now.month &&
-            picked.day == now.day);
+        isSameDay(picked, now);
     final payers = <String>{
       if (state.actingDisplayName.trim().isNotEmpty) state.actingDisplayName.trim(),
       if (isFamily)

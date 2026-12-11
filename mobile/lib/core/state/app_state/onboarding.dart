@@ -67,7 +67,7 @@ extension FamilyHubOnboarding on FamilyHubState {
         ? familyName.trim()
         : appL10n.spaceDefaultFamilyName(cleanNick);
     final selfPersonId = _newUniqueId('p_self', _persons.keys);
-    final parsedBirthYear = int.tryParse(birthDate.split('/').last);
+    final parsedBirthYear = birthYearOf(birthDate);
 
     if (_medicineDoses.isNotEmpty ||
         _tasks.isNotEmpty ||

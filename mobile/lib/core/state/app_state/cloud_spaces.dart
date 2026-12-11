@@ -120,7 +120,7 @@ extension FamilyHubCloudSpaces on FamilyHubState {
         gender: _userProfile.gender ?? PersonGender.other,
         birthDate:
             _userProfile.birthDate.isEmpty ? null : _userProfile.birthDate,
-        birthYear: int.tryParse(_userProfile.birthDate.split('/').last),
+        birthYear: birthYearOf(_userProfile.birthDate),
         phone: _userProfile.phone,
         province: _userProfile.province,
         bloodType: _userProfile.bloodType,
@@ -238,7 +238,7 @@ extension FamilyHubCloudSpaces on FamilyHubState {
         gender: _userProfile.gender ?? PersonGender.other,
         birthDate:
             _userProfile.birthDate.isEmpty ? null : _userProfile.birthDate,
-        birthYear: int.tryParse(_userProfile.birthDate.split('/').last),
+        birthYear: birthYearOf(_userProfile.birthDate),
         phone: _userProfile.phone,
         province: _userProfile.province,
         bloodType: _userProfile.bloodType,

@@ -18,6 +18,7 @@ import '../cloud/sos_alert_service.dart';
 import '../state/app_state.dart';
 import '../widgets/hub_components.dart';
 import '../l10n/app_locale.dart';
+import '../utils/date_format.dart';
 
 /// Dữ liệu điều hướng rút từ thông báo đẩy FCM hoặc thông báo cục bộ.
 class NotificationDeepLink {
@@ -210,7 +211,7 @@ class NotificationDeepLinkRouter {
     ]) {
       final raw = _str(extras[key]);
       if (raw.isEmpty) continue;
-      final dmy = FamilyHubState.parseDdMmYyyy(raw);
+      final dmy = parseDdMmYyyy(raw);
       if (dmy != null) return dmy;
       final parsed = DateTime.tryParse(raw);
       if (parsed != null) {

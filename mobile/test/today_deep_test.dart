@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:family_hub/core/state/app_state.dart';
+import 'package:family_hub/core/utils/date_format.dart';
 
 // Hôm nay: khung "Cần làm ngay" gom việc trễ, hoá đơn trễ, giấy tờ hết hạn.
 void main() {
@@ -8,10 +9,10 @@ void main() {
     final now = DateTime.now();
     final past = DateTime(now.year, now.month, now.day).subtract(const Duration(days: 4));
     s.addTask(HouseholdTask(
-        id: 'u_t', title: 'Nộp hồ sơ', assignee: '', dueDate: FamilyHubState.formatDdMmYyyy(past)));
+        id: 'u_t', title: 'Nộp hồ sơ', assignee: '', dueDate: formatDdMmYyyy(past)));
     s.addVaultDocument(VaultDocument(
         id: 'u_d', title: 'Bảo hiểm xe', type: 'Bảo hiểm', encryptedSize: '', updatedAt: '',
-        expiryDate: FamilyHubState.formatDdMmYyyy(past)));
+        expiryDate: formatDdMmYyyy(past)));
     var u = s.urgentNow();
     expect(u.any((x) => x.kind == 'task' && x.id == 'u_t'), isTrue);
     expect(u.any((x) => x.kind == 'doc' && x.id == 'u_d'), isTrue);

@@ -97,23 +97,6 @@ extension FamilyHubCareEngine on FamilyHubState {
   Map<String, WeatherSnapshot> get provinceWeatherCacheForTest =>
       Map.unmodifiable(_provinceWeather);
 
-  int? _daysUntilBirthday(String? birthDate, DateTime now) {
-    if (birthDate == null || birthDate.trim().isEmpty) return null;
-    final parts = birthDate.trim().split('/');
-    if (parts.length < 2) return null;
-    final d = int.tryParse(parts[0]);
-    final m = int.tryParse(parts[1]);
-    if (d == null || m == null || d < 1 || d > 31 || m < 1 || m > 12) {
-      return null;
-    }
-    final today = DateTime(now.year, now.month, now.day);
-    var next = DateTime(now.year, m, d);
-    if (next.isBefore(today)) {
-      next = DateTime(now.year + 1, m, d);
-    }
-    return FamilyHubState._calendarDayDiff(today, next);
-  }
-
   /// Automatically computes prioritized Care Suggestions from members, cadence,
   /// GPS distance, Open-Meteo weather, anniversaries, holidays, birthdays, exams & medicines.
   List<CareSuggestion> computeCareSuggestions([DateTime? referenceNow]) {
@@ -250,9 +233,7 @@ extension FamilyHubCareEngine on FamilyHubState {
       final lastIso = _careLastContactedIso[p.id];
       final lastDt = lastIso != null ? DateTime.tryParse(lastIso) : null;
       final contactedToday = lastDt != null &&
-          lastDt.year == today.year &&
-          lastDt.month == today.month &&
-          lastDt.day == today.day;
+          isSameDay(lastDt, today);
       final daysSince = lastDt != null
           ? today
               .difference(DateTime(lastDt.year, lastDt.month, lastDt.day))
@@ -324,7 +305,7 @@ extension FamilyHubCareEngine on FamilyHubState {
       }
 
       // 2. Birthday within 0-2 days
-      final bdayIn = _daysUntilBirthday(p.birthDate, now);
+      final bdayIn = FamilyHubState.daysToBirthday(p.birthDate, now);
       if (bdayIn != null && bdayIn <= 2) {
         score += 55;
         tag = 'Sinh nhật'; // l10n-ignore: saved tag, shown through careTagLabel
@@ -371,7 +352,7 @@ extension FamilyHubCareEngine on FamilyHubState {
       // 5. Upcoming Exam (0-3 days) for student member
       for (final ex in _examSchedules) {
         if (matchesVietnameseQuery(ex.studentName, p.name)) {
-          final exDt = FamilyHubState.parseDdMmYyyy(ex.examDate);
+          final exDt = parseDdMmYyyy(ex.examDate);
           if (exDt != null) {
             final diff = exDt.difference(today).inDays;
             if (diff >= 0 && diff <= 3) {

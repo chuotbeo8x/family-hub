@@ -11,6 +11,7 @@ import '../../../core/widgets/member_picker.dart';
 import '../../notebook/presentation/health_study_forms.dart';
 import '../../notebook/presentation/item_detail_sheets.dart' show showVaccineDetail;
 import 'care_screens.dart';
+import '../../../core/utils/date_format.dart';
 
 // Sức khoẻ: hôm nay (thuốc theo buổi, quên uống), sắp tới (tiêm, tái
 // khám), từng người trong nhà, thuốc đang dùng, tiêm chủng, chỉ số, sổ
@@ -195,7 +196,7 @@ class _HealthViewState extends State<HealthView> {
             .firstOrNull ??
         people.firstOrNull;
     final groups = state.medicineGroups(space).where((g) {
-      final end = FamilyHubState.parseDdMmYyyy(g.first.endDate);
+      final end = parseDdMmYyyy(g.first.endDate);
       return end == null || !end.isBefore(DateTime(now.year, now.month, now.day));
     }).toList();
     final canEdit = state.canEditHealth(space);
@@ -361,7 +362,7 @@ class MedicineGroupRow extends StatelessWidget {
     final hasStock = state.medicineStockForGroup(d.groupKey) != null;
     final left = state.medDaysLeft(d.groupKey, now);
     final low = hasStock && left <= medicineLowDays;
-    final ended = !d.activeOn(now) && (FamilyHubState.parseDdMmYyyy(d.endDate)?.isBefore(now) ?? false);
+    final ended = !d.activeOn(now) && (parseDdMmYyyy(d.endDate)?.isBefore(now) ?? false);
     return HubListRow(
       icon: Icons.medication_outlined,
       iconColor: low ? HubColors.danger(context).fg : AppTheme.loveRose,
@@ -395,7 +396,7 @@ void showMedicineGroupDetail(BuildContext context, FamilyHubState state, Medicin
   final dueToday = dose.activeOn(now);
   String fmtLog(MedTake m) {
     final at = DateTime.tryParse(m.atIso) ?? now;
-    return '${at.day.toString().padLeft(2, '0')}/${at.month.toString().padLeft(2, '0')} ${_hhmm(at)}'
+    return '${formatDdMm(at)} ${_hhmm(at)}'
         '${m.byName.isNotEmpty ? ' · ${m.byName}' : ''}';
   }
   final l10n = context.l10n;
@@ -491,8 +492,8 @@ class _VaccineSummary extends StatelessWidget {
               Builder(builder: (_) {
                 final done = e.value.where((v) => v.completed).length;
                 final next = (e.value.where((v) => !v.completed).toList()
-                      ..sort((a, b) => (FamilyHubState.parseDdMmYyyy(a.scheduledDate) ?? DateTime(9999))
-                          .compareTo(FamilyHubState.parseDdMmYyyy(b.scheduledDate) ?? DateTime(9999))))
+                      ..sort((a, b) => (parseDdMmYyyy(a.scheduledDate) ?? DateTime(9999))
+                          .compareTo(parseDdMmYyyy(b.scheduledDate) ?? DateTime(9999))))
                     .firstOrNull;
                 return HubListRow(
                   icon: Icons.vaccines_outlined,
@@ -541,7 +542,7 @@ void showVaccineSeriesForm(BuildContext context, {List<String> memberIds = const
   String birthOf(String id) {
     final p = state.personForId(id) ?? state.personForId(state.spaceMemberForPerson(id)?.effectivePersonId);
     final b = p?.birthDate ?? '';
-    return FamilyHubState.parseDdMmYyyy(b) == null ? '' : b;
+    return parseDdMmYyyy(b) == null ? '' : b;
   }
   if (ids.isNotEmpty) birth = birthOf(ids.first);
   openFullScreenForm(
@@ -550,7 +551,7 @@ void showVaccineSeriesForm(BuildContext context, {List<String> memberIds = const
     saveLabel: context.l10n.healthAddShots,
     accentColor: AppTheme.primaryEmerald,
     onSave: (pageCtx, _) {
-      final b = FamilyHubState.parseDdMmYyyy(birth);
+      final b = parseDdMmYyyy(birth);
       if (ids.isEmpty || b == null) {
         showHubSnackBar(pageCtx, pageCtx.l10n.healthPickChild);
         return false;
@@ -641,8 +642,8 @@ class PersonHealthBody extends StatelessWidget {
     final today = state.dosesToday(space: space, now: now).where((d) => _norm(d.memberName) == n).toList();
     final groups = state.medicineGroups(space).where((g) => _norm(g.first.memberName) == n).toList();
     final shots = state.vaccinesForSpace(space).where((v) => _norm(v.memberName) == n).toList()
-      ..sort((a, b) => (FamilyHubState.parseDdMmYyyy(a.scheduledDate) ?? DateTime(9999))
-          .compareTo(FamilyHubState.parseDdMmYyyy(b.scheduledDate) ?? DateTime(9999)));
+      ..sort((a, b) => (parseDdMmYyyy(a.scheduledDate) ?? DateTime(9999))
+          .compareTo(parseDdMmYyyy(b.scheduledDate) ?? DateTime(9999)));
     final visits = space == AppSpace.family
         ? state.medicalVisits.where((v) => _norm(v.personName) == n).toList()
         : const <MedicalVisit>[];

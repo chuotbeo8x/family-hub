@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:family_hub/core/notifications/local_alarm_service.dart';
 import 'package:family_hub/core/state/app_state.dart';
+import 'package:family_hub/core/utils/date_format.dart';
 
 // Việc & Kế hoạch: quá hạn, lặp hằng tháng cuối tháng, nhóm việc, ai đã
 // làm, nhắc giờ, báo người được giao, quyền việc của họ, hạn đầu việc,
@@ -43,7 +44,7 @@ void main() {
 
   test('monthly on the 31st falls on the last day of short months', () {
     final t = task('m', due: '31/01/2027', rec: 'Hằng tháng');
-    final due = FamilyHubState.parseDdMmYyyy(t.dueDate);
+    final due = parseDdMmYyyy(t.dueDate);
     expect(t.occursOnDate(DateTime(2027, 4, 30), due), isTrue);
     expect(t.occursOnDate(DateTime(2027, 2, 28), due), isTrue);
     expect(t.occursOnDate(DateTime(2027, 2, 27), due), isFalse);

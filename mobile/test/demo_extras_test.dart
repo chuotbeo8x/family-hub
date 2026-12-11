@@ -4,6 +4,7 @@ import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/theme/app_theme.dart';
 import 'package:family_hub/core/widgets/hub_components.dart';
 import 'package:family_hub/features/tools/presentation/tools_screens.dart';
+import 'package:family_hub/core/utils/date_format.dart';
 
 // The large extra sample (demo_extras.dart) that "Xem thử" shows.
 void main() {
@@ -36,7 +37,7 @@ void main() {
     // Papers expired and expiring soon.
     final expiries = [
       for (final d in s.vaultDocs)
-        if (d.expiryDate.isNotEmpty) FamilyHubState.parseDdMmYyyy(d.expiryDate)!,
+        if (d.expiryDate.isNotEmpty) parseDdMmYyyy(d.expiryDate)!,
     ];
     expect(expiries.any((d) => d.isBefore(today)), isTrue);
     expect(expiries.any((d) => !d.isBefore(today) && d.difference(today).inDays < 30), isTrue);
@@ -57,7 +58,7 @@ void main() {
     expect(vx.any((v) => v.completed), isTrue);
     expect(
         vx.any((v) =>
-            !v.completed && FamilyHubState.parseDdMmYyyy(v.scheduledDate)!.isBefore(today)),
+            !v.completed && parseDdMmYyyy(v.scheduledDate)!.isBefore(today)),
         isTrue);
 
     // Sinh hoạt is over its budget this month.

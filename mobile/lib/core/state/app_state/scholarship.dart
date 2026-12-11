@@ -115,7 +115,7 @@ extension FamilyHubScholarship on FamilyHubState {
     final round = openScholarshipRound;
     if (round == null) return appL10n.scholarNoRoundThisYear;
     final d = now ?? hubNow();
-    final due = FamilyHubState.parseDdMmYyyy(round.deadline);
+    final due = parseDdMmYyyy(round.deadline);
     if (due != null && DateTime(d.year, d.month, d.day).isAfter(due)) {
       return appL10n.scholarRoundClosed(round.schoolYear, round.deadline);
     }

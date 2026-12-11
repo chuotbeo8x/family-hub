@@ -18,6 +18,7 @@ import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../scholarship/presentation/scholarship_screens.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../../core/utils/date_format.dart';
 
 // Học tập (Gia đình): pick a child, see the school card (class, homeroom
 // teacher, class group), what is coming (exams, school events), extra
@@ -211,7 +212,7 @@ class _EducationViewState extends State<EducationView> {
       final id = key.substring(5);
       final e = allExams.where((x) => x.id == id).firstOrNull;
       if (e == null) return null;
-      final past = !(FamilyHubState.parseDdMmYyyy(e.examDate) ?? DateTime(2100)).isAfter(today);
+      final past = !(parseDdMmYyyy(e.examDate) ?? DateTime(2100)).isAfter(today);
       return _detailCard(
         context,
         icon: Icons.edit_note_rounded,
@@ -416,7 +417,7 @@ class _EducationViewState extends State<EducationView> {
     bool mine(List<String> ids, String name) => _child.isEmpty || _isFor(ids, name, _child, state);
 
     final exams = state.examsForSpace(AppSpace.family).where((e) => mine(e.memberIds, e.studentName)).toList();
-    DateTime examDay(ExamSchedule e) => FamilyHubState.parseDdMmYyyy(e.examDate) ?? DateTime(2100);
+    DateTime examDay(ExamSchedule e) => parseDdMmYyyy(e.examDate) ?? DateTime(2100);
     final upcomingExams = exams.where((e) => !examDay(e).isBefore(today)).toList()
       ..sort((a, b) => examDay(a).compareTo(examDay(b)));
     final pastExams = exams.where((e) => examDay(e).isBefore(today)).toList()
@@ -573,7 +574,7 @@ class _EducationViewState extends State<EducationView> {
                   HubListGroup(children: [
                     for (final f in fees)
                       Builder(builder: (_) {
-                        final d = FamilyHubState.parseDdMmYyyy(f.dueDate);
+                        final d = parseDdMmYyyy(f.dueDate);
                         final left = d?.difference(today).inDays;
                         return HubListRow(
                           icon: Icons.payments_outlined,
@@ -865,7 +866,7 @@ void _examDetail(BuildContext context, ExamSchedule e) {
       if (e.result.isNotEmpty) HubDetailLine(Icons.grade_outlined, context.l10n.eduResult, e.result),
     ],
     note: e.notes.isEmpty ? null : e.notes,
-    primaryLabel: (FamilyHubState.parseDdMmYyyy(e.examDate) ?? DateTime(2100)).isAfter(_today())
+    primaryLabel: (parseDdMmYyyy(e.examDate) ?? DateTime(2100)).isAfter(_today())
         ? null
         : (e.result.isEmpty ? context.l10n.eduAddResult : context.l10n.eduEditResult),
     primaryIcon: Icons.grade_outlined,
@@ -1332,7 +1333,7 @@ Future<void> showSchoolEventForm(BuildContext context) {
     context: context,
     title: context.l10n.eduSchoolEvent,
     onSave: (pageCtx, _) {
-      final d = FamilyHubState.parseDdMmYyyy(date);
+      final d = parseDdMmYyyy(date);
       if (title.text.trim().isEmpty || d == null) {
         showHubSnackBar(pageCtx, pageCtx.l10n.eduEventNeeds);
         return false;

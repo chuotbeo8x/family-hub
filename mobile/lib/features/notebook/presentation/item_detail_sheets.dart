@@ -12,6 +12,7 @@ import 'health_study_forms.dart';
 import '../../events/presentation/invitation_screens.dart';
 import 'tasks_plans_views.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../../core/utils/date_format.dart';
 
 // Tapping an item opens its detail first; Sửa / Xoá live inside.
 // Shared by Sổ tay, Hôm nay and the member profile.
@@ -162,7 +163,7 @@ void showTaskDetail(
       context,
       space: task.spaceOwner == AppSpace.clan ? AppSpace.clan : AppSpace.family,
       title: task.title,
-      date: FamilyHubState.parseDdMmYyyy(task.dueDate),
+      date: parseDdMmYyyy(task.dueDate),
     ),
     onEdit: canEdit ? () => openTaskForm(context, state, existing: task) : null,
     onDelete: !(canEdit && state.canDeleteRecords(task.spaceOwner))

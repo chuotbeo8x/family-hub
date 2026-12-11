@@ -16,6 +16,7 @@ import '../../../core/widgets/usage_limit_sheet.dart';
 import '../../../core/l10n/app_locale.dart';
 import 'vault_sync_sheets.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../../core/utils/date_format.dart';
 
 typedef VaultTempShareCallback = PlatformShareFilesOverride;
 
@@ -245,10 +246,10 @@ class _VaultScreenState extends State<VaultScreen> {
     String ownerName = existing?.ownerName ?? '';
     DateTime? expiry = existing == null
         ? null
-        : FamilyHubState.parseDdMmYyyy(existing.expiryDate);
+        : parseDdMmYyyy(existing.expiryDate);
     String expiryText() => expiry == null
         ? ''
-        : '${expiry!.day.toString().padLeft(2, '0')}/${expiry!.month.toString().padLeft(2, '0')}/${expiry!.year}';
+        : formatDdMmYyyy(expiry!);
 
     await openFullScreenForm(
       context: context,
@@ -268,7 +269,7 @@ class _VaultScreenState extends State<VaultScreen> {
         }
         final now = hubNow();
         final d =
-            '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
+            formatDdMmYyyy(now);
         final docId = existing?.id ?? 'v_${now.millisecondsSinceEpoch}';
 
         String? encPath = clearPhotos ? null : existing?.encryptedFilePath;
@@ -533,7 +534,7 @@ class _VaultScreenState extends State<VaultScreen> {
               allowClear: true,
               firstDate: DateTime(hubNow().year - 5),
               lastDate: DateTime(hubNow().year + 30),
-              onChanged: (v) => setFormState(() => expiry = FamilyHubState.parseDdMmYyyy(v)),
+              onChanged: (v) => setFormState(() => expiry = parseDdMmYyyy(v)),
             ),
             if (expiry != null)
               Padding(

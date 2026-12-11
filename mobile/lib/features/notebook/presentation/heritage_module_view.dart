@@ -13,6 +13,7 @@ import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../../core/l10n/app_locale.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../../core/utils/date_format.dart';
 
 /// Filter value for every category; not shown, so it stays as it is.
 const _kAllCategories = 'Tất cả'; // l10n-ignore: filter value
@@ -413,7 +414,7 @@ class HeritageModuleView extends StatefulWidget {
         }
         final now = hubNow();
         final dateStr =
-            '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
+            formatDdMmYyyy(now);
         final autoSummary = summaryCtrl.text.trim().isNotEmpty
             ? summaryCtrl.text.trim()
             : contentCtrl.text

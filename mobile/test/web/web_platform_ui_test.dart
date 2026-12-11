@@ -41,6 +41,7 @@ import 'package:firebase_core/firebase_core.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:family_hub/core/utils/date_format.dart';
 
 final _emojiRegex = RegExp(
   r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]',
@@ -601,7 +602,7 @@ void main() {
             encryptedSize: '1 KB',
             updatedAt: '01/12/2026',
             spaceOwner: 'FAMILY',
-            expiryDate: FamilyHubState.formatDdMmYyyy(expired),
+            expiryDate: formatDdMmYyyy(expired),
           ),
         );
         state.configureEmergencyBreakGlass(
@@ -961,7 +962,7 @@ void main() {
             encryptedSize: '2 KB',
             updatedAt: '01/12/2026',
             spaceOwner: 'FAMILY',
-            expiryDate: FamilyHubState.formatDdMmYyyy(in20Days),
+            expiryDate: formatDdMmYyyy(in20Days),
           ),
         );
         state.addVaultDocument(
@@ -972,7 +973,7 @@ void main() {
             encryptedSize: '2 KB',
             updatedAt: '01/12/2026',
             spaceOwner: 'FAMILY',
-            expiryDate: FamilyHubState.formatDdMmYyyy(expired5Days),
+            expiryDate: formatDdMmYyyy(expired5Days),
           ),
         );
         state.configureEmergencyBreakGlass(

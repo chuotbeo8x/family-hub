@@ -13,6 +13,7 @@ import 'calendar_item_detail_sheet.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/utils/hub_clock.dart';
 import '../../../core/l10n/app_locale.dart';
+import '../../../core/utils/date_format.dart';
 
 /// Tab 2: Lịch Âm–Dương Hợp Nhất — Mặc định hiển thị theo Tuần (Week View)
 /// với tuỳ chọn mở rộng Tháng, bộ lọc theo Không gian & Chủ đề, tự động tổng hợp
@@ -947,12 +948,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
         final day = weekStart.add(Duration(days: idx));
         final solar = SolarDate(day: day.day, month: day.month, year: day.year);
         final lunar = VietnameseLunarCalendar.solarToLunar(solar);
-        final selected = day.year == _selectedDate.year &&
-            day.month == _selectedDate.month &&
-            day.day == _selectedDate.day;
-        final isToday = day.year == today.year &&
-            day.month == today.month &&
-            day.day == today.day;
+        final selected = isSameDay(day, _selectedDate);
+        final isToday = isSameDay(day, today);
         final items = state.unifiedEventsForDate(
           day,
           spaceFilter: _spaceFilter,
@@ -1049,12 +1046,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
               final solar =
                   SolarDate(day: day.day, month: day.month, year: day.year);
               final lunar = VietnameseLunarCalendar.solarToLunar(solar);
-              final selected = day.year == _selectedDate.year &&
-                  day.month == _selectedDate.month &&
-                  day.day == _selectedDate.day;
-              final isToday = day.year == today.year &&
-                  day.month == today.month &&
-                  day.day == today.day;
+              final selected = isSameDay(day, _selectedDate);
+              final isToday = isSameDay(day, today);
               final items = state.unifiedEventsForDate(
                 day,
                 spaceFilter: _spaceFilter,
@@ -1406,7 +1399,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final placeCtrl = TextEditingController(text: existing?.place ?? '');
     String endDate = existing?.endDate == null
         ? ''
-        : '${existing!.endDate!.day.toString().padLeft(2, '0')}/${existing.endDate!.month.toString().padLeft(2, '0')}/${existing.endDate!.year}';
+        : formatDdMmYyyy(existing!.endDate!);
     int remind = existing?.remindBefore ?? -1;
     List<String> attendeeIds = [...?existing?.attendeeIds];
     String attendeeText = existing?.attendeeNames.join(', ') ?? '';
@@ -1429,7 +1422,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         final yearlySolar = !pick.byLunar && repeatSolar;
         final annivFlag = isAnniv && chosenSpace != AppSpace.personal;
         final pickedDate = solar.toDateTime();
-        final end = FamilyHubState.parseDdMmYyyy(endDate);
+        final end = parseDdMmYyyy(endDate);
         if (end != null && end.isBefore(pickedDate)) {
           showHubSnackBar(pageCtx, pageCtx.l10n.calendarEndDateBeforeStart);
           return false;

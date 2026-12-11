@@ -12,6 +12,7 @@ import '../platform/platform_runtime.dart';
 import '../state/clan_fund_models.dart';
 import '../utils/lunar_calendar.dart';
 import 'platform_file_share.dart';
+import '../utils/date_format.dart';
 
 /// Native OS bridge for Phone Calls (`tel:`), Emergency SMS (`sms:`),
 /// and printable Genealogy Book / Anniversary Calendar PDF generation + native Android share sheet.
@@ -529,8 +530,6 @@ class NativeActionsService {
       return '${v < 0 ? '-' : ''}$b d';
     }
 
-    String day(FundEntry e) =>
-        '${e.at.day.toString().padLeft(2, '0')}/${e.at.month.toString().padLeft(2, '0')}/${e.at.year}';
     final now = DateTime.now();
     final pdf = pw.Document(title: 'Bao cao quy ${a(campaign.title)}', author: 'Gia Ký'); // l10n-ignore: brand name
     final rows = entries.where((e) => !e.isVoid).toList()
@@ -589,7 +588,7 @@ class NativeActionsService {
             data: [
               for (final e in rows)
                 [
-                  day(e),
+                  formatDdMmYyyy(e.at),
                   e.isIn ? 'Thu' : 'Chi',
                   a(e.isIn ? e.personName : e.note),
                   e.isIn && !showAmounts ? 'Da dong' : money(e.amount),
@@ -606,7 +605,7 @@ class NativeActionsService {
             pw.SizedBox(height: 4),
             for (final v in voids)
               pw.Text(
-                '${day(v)}: huy ${money(v.amount)} - ${a(v.note)} (${a(v.personName)})',
+                '${formatDdMmYyyy(v.at)}: huy ${money(v.amount)} - ${a(v.note)} (${a(v.personName)})',
                 style: const pw.TextStyle(fontSize: 9),
               ),
           ],

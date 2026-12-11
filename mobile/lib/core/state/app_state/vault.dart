@@ -18,7 +18,7 @@ extension FamilyHubVault on FamilyHubState {
   void logVaultAudit(String action) {
     final now = hubNow();
     final ts =
-        '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+        '${formatDdMm(now)} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     _vaultAuditLogs.insert(0, VaultAuditEntry(timestamp: ts, action: action));
     if (_vaultAuditLogs.length > 30) {
       _vaultAuditLogs.removeLast();
@@ -27,7 +27,7 @@ extension FamilyHubVault on FamilyHubState {
   }
 
   bool _hasFutureVaultReminder(VaultDocument doc, [DateTime? now]) {
-    final exp = FamilyHubState.parseDdMmYyyy(doc.expiryDate);
+    final exp = parseDdMmYyyy(doc.expiryDate);
     if (exp == null) return false;
     final t = now ?? hubNow();
     for (final days in FamilyHubState._vaultRemindDays) {
@@ -49,7 +49,7 @@ extension FamilyHubVault on FamilyHubState {
     if (isExploreMode) return;
     await _cancelVaultDocReminders(doc.id);
     if (!_appSettings.notifyBillsAndVehicles) return;
-    final exp = FamilyHubState.parseDdMmYyyy(doc.expiryDate);
+    final exp = parseDdMmYyyy(doc.expiryDate);
     if (exp == null) return;
     final now = hubNow();
     final payload = FamilyHubState._vaultReminderPayload(doc.id);

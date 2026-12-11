@@ -14,6 +14,7 @@ import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/l10n/app_locale.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../../core/utils/date_format.dart';
 
 // Gia dụng & thợ (DEC-014): each appliance has its warranty (reminded a
 // month ahead), the trusted repairer one tap away, photos of the warranty
@@ -21,7 +22,7 @@ import '../../../core/utils/hub_clock.dart';
 // history with what each one cost.
 
 int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-String _dmy(DateTime d) => FamilyHubState.formatDdMmYyyy(d);
+String _dmy(DateTime d) => formatDdMmYyyy(d);
 
 DateTime _today() {
   final n = hubNow();
@@ -124,7 +125,7 @@ class _AppliancesViewState extends State<AppliancesView> {
                     builder: (context, visible) => HubListGroup(children: [
                       for (final a in visible)
                         Builder(builder: (_) {
-                          final w = FamilyHubState.parseDdMmYyyy(a.warrantyUntil);
+                          final w = parseDdMmYyyy(a.warrantyUntil);
                           final inWarranty = w != null && !w.isBefore(today);
                           final isSelected = split && selectedAppliance?.id == a.id;
                           return HubListRow(
@@ -234,7 +235,7 @@ class ApplianceDetailBody extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final today = _today();
-    final w = FamilyHubState.parseDdMmYyyy(a.warrantyUntil);
+    final w = parseDdMmYyyy(a.warrantyUntil);
     final wLeft = w?.difference(today).inDays;
     final care = state.nextCareDate(a);
     final careLeft = care?.difference(today).inDays;
@@ -574,7 +575,7 @@ Future<void> showRepairForm(BuildContext context, HomeAppliance a, {bool care = 
         repairer: whoCtrl.text.trim(),
         cost: _digits(costCtrl.text),
         note: noteCtrl.text.trim(),
-        at: FamilyHubState.parseDdMmYyyy(date),
+        at: parseDdMmYyyy(date),
         isCare: care,
         toFinance: toFinance,
       );
@@ -646,8 +647,8 @@ Future<void> showApplianceForm(BuildContext context, {HomeAppliance? existing}) 
         showHubSnackBar(pageCtx, pageCtx.l10n.applianceNeedName);
         return false;
       }
-      final b = FamilyHubState.parseDdMmYyyy(bought);
-      final w = FamilyHubState.parseDdMmYyyy(warranty);
+      final b = parseDdMmYyyy(bought);
+      final w = parseDdMmYyyy(warranty);
       if (b != null && w != null && w.isBefore(b)) {
         showHubSnackBar(pageCtx, pageCtx.l10n.applianceWarrantyBeforeBought);
         return false;

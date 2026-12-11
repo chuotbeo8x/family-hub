@@ -25,6 +25,7 @@ import 'cloud_family_service.dart' show cloudSignOutStepLimit, inviteCodeAlphabe
 import 'invite_redeem_client.dart';
 import 'space_membership_client.dart';
 import '../l10n/app_locale.dart';
+import '../utils/date_format.dart';
 
 export 'invite_redeem_client.dart' show JoinResult;
 
@@ -483,16 +484,6 @@ class CloudClanService {
     return out;
   }
 
-  static int? _birthYearOf(String raw) {
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty) return null;
-    final lastPart = trimmed.split('/').last.trim();
-    if (RegExp(r'^\d{4}$').hasMatch(lastPart)) {
-      return int.tryParse(lastPart);
-    }
-    return null;
-  }
-
   String? _findMatchedPersonId({
     required List<ClanMember> candidates,
     required String? targetPersonId,
@@ -517,11 +508,11 @@ class CloudClanService {
         : fallbackName;
     final myName = normalizeVietnamese(rawName);
     if (myName.isEmpty) return null;
-    final myBirthYear = _birthYearOf(_state.userProfile.birthDate);
+    final myBirthYear = birthYearOf(_state.userProfile.birthDate);
     if (myBirthYear != null) {
       for (final m in candidates) {
         if (!m.isAlive) continue;
-        final mYear = m.birthYear ?? _birthYearOf(m.birthDate ?? '');
+        final mYear = m.birthYear ?? birthYearOf(m.birthDate);
         if (mYear == myBirthYear && normalizeVietnamese(m.name) == myName) {
           return m.id;
         }
@@ -529,7 +520,7 @@ class CloudClanService {
     }
     for (final m in candidates) {
       if (!m.isAlive) continue;
-      final mYear = m.birthYear ?? _birthYearOf(m.birthDate ?? '');
+      final mYear = m.birthYear ?? birthYearOf(m.birthDate);
       if (normalizeVietnamese(m.name) == myName &&
           (myBirthYear == null || mYear == null)) {
         return m.id;

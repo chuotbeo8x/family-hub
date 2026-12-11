@@ -22,7 +22,7 @@ extension FamilyHubHealth on FamilyHubState {
             ? appL10n.healthDueToday
             : appL10n.healthDueInDays(left));
     for (final v in _vaccines) {
-      final d = FamilyHubState.parseDdMmYyyy(v.scheduledDate);
+      final d = parseDdMmYyyy(v.scheduledDate);
       if (v.completed || d == null) continue;
       final left = d.difference(today).inDays;
       if (left > days || left < -30) continue;
@@ -36,7 +36,7 @@ extension FamilyHubHealth on FamilyHubState {
       ));
     }
     for (final v in _medicalVisits) {
-      final d = FamilyHubState.parseDdMmYyyy(v.nextVisit);
+      final d = parseDdMmYyyy(v.nextVisit);
       if (d == null) continue;
       final left = d.difference(today).inDays;
       if (left > days || left < 0) continue;
@@ -57,8 +57,8 @@ extension FamilyHubHealth on FamilyHubState {
 
   List<MedicalVisit> get medicalVisits {
     final list = [..._medicalVisits];
-    list.sort((a, b) => (FamilyHubState.parseDdMmYyyy(b.date) ?? DateTime(2000))
-        .compareTo(FamilyHubState.parseDdMmYyyy(a.date) ?? DateTime(2000)));
+    list.sort((a, b) => (parseDdMmYyyy(b.date) ?? DateTime(2000))
+        .compareTo(parseDdMmYyyy(a.date) ?? DateTime(2000)));
     return list;
   }
 
@@ -94,7 +94,7 @@ extension FamilyHubHealth on FamilyHubState {
   /// "Đưa … đi tái khám" as a task on the follow-up day.
   HouseholdTask? addRevisitTask(MedicalVisit v,
       {List<String> assigneeIds = const [], String assignee = ''}) {
-    if (FamilyHubState.parseDdMmYyyy(v.nextVisit) == null) return null;
+    if (parseDdMmYyyy(v.nextVisit) == null) return null;
     final t = HouseholdTask(
       id: _newUniqueId('task_revisit_${v.id}', _tasks.map((t) => t.id)),
       title: v.place.isNotEmpty
@@ -139,7 +139,7 @@ extension FamilyHubHealth on FamilyHubState {
         memberIds: memberIds,
         name: v.name,
         scheduledDate:
-            '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}',
+            formatDdMmYyyy(d),
         completed: pastGiven && d.isBefore(today),
         spaceOwner: AppSpace.family,
       ));

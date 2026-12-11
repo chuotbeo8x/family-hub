@@ -12,6 +12,7 @@ import '../../../core/widgets/hub_select.dart';
 import '../../inbox/presentation/conversation_screens.dart';
 import '../../members/presentation/member_profile_screen.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../../core/utils/date_format.dart';
 
 // Invitations (mời dự / ăn cỗ): the host sends one from a calendar event,
 // invitees answer Đi / Chưa chắc / Không đi with head counts, the host sees
@@ -804,7 +805,7 @@ void showInvitationForm(
   final selected = <String>{...(existing?.inviteeIds ?? defaults)};
   String deadline = existing?.deadline == null
       ? ''
-      : _ddmmyyyy(existing!.deadline!);
+      : formatDdMmYyyy(existing!.deadline!);
   int seats = existing?.seatsPerTable ?? 6;
   var kind = existing?.kind ?? invitationKindFor(title);
   final noteCtrl = TextEditingController(text: existing?.note ?? '');
@@ -823,7 +824,7 @@ void showInvitationForm(
         showHubSnackBar(pageCtx, pageCtx.l10n.invitationPickSomeone);
         return false;
       }
-      final dl = FamilyHubState.parseDdMmYyyy(deadline);
+      final dl = parseDdMmYyyy(deadline);
       if (existing == null) {
         final inv = state.createInvitation(
           eventKey: eventKey,
@@ -928,8 +929,6 @@ void showInvitationForm(
   );
 }
 
-String _ddmmyyyy(DateTime d) =>
-    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
 /// "Mời dự" from anywhere (tin nhắn, kế hoạch, việc): name and date of the
 /// event, then the usual invitation form. The event lands in the calendar.

@@ -355,7 +355,7 @@ extension FamilyHubClanFund on FamilyHubState {
     }
     for (final c in _fundCampaigns) {
       if (c.closed || c.deadline.isEmpty || hasGivenToFund(c.id, me)) continue;
-      final due = FamilyHubState.parseDdMmYyyy(c.deadline);
+      final due = parseDdMmYyyy(c.deadline);
       if (due == null) continue;
       final left = due.difference(today).inDays;
       if (left < 0 || left > 7) continue;
