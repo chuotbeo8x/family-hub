@@ -43,7 +43,7 @@ class FirebaseAuthService implements AuthService {
   fb.FirebaseAuth get _auth {
     if (_firebaseAuthOverride != null) return _firebaseAuthOverride;
     if (!FirebaseBootstrap.isReady) {
-      throw const AuthFailure(authNotReadyMessage);
+      throw AuthFailure(authNotReadyMessage);
     }
     return fb.FirebaseAuth.instance;
   }
@@ -178,9 +178,9 @@ class FirebaseAuthService implements AuthService {
         final user = _auth.currentUser;
         if (user == null) throw AuthFailure(mapFirebaseAuthCode('unknown'));
         final email = user.email ?? '';
-        if (email.isEmpty) throw const AuthFailure(setPasswordNoEmailMessage);
+        if (email.isEmpty) throw AuthFailure(setPasswordNoEmailMessage);
         if (user.providerData.any((p) => p.providerId == 'password')) {
-          throw const AuthFailure(setPasswordAlreadyMessage);
+          throw AuthFailure(setPasswordAlreadyMessage);
         }
         final cred =
             fb.EmailAuthProvider.credential(email: email, password: password);

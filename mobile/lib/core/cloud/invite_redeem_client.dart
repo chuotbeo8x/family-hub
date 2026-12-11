@@ -46,7 +46,7 @@ class FamilyInviteRedeemResponse {
   const FamilyInviteRedeemResponse({
     required this.result,
     this.familyId,
-    this.familyName = 'Gia đình',
+    this.familyName = 'Gia đình', // l10n-ignore: saved default name
     this.memberCount = 0,
     this.personId,
     this.level = 'member',
@@ -66,7 +66,7 @@ class ClanInviteRedeemResponse {
   const ClanInviteRedeemResponse({
     required this.result,
     this.clanId,
-    this.clanName = 'Dòng họ',
+    this.clanName = 'Dòng họ', // l10n-ignore: saved default name
     this.personId,
     this.level = 'member',
     this.duties = const [],
@@ -92,7 +92,7 @@ class SeniorInviteRedeemResponse {
     this.customToken,
     this.seniorUid,
     this.familyId,
-    this.familyName = 'Gia đình',
+    this.familyName = 'Gia đình', // l10n-ignore: saved default name
     this.personId,
     this.memberName,
   });
@@ -170,8 +170,8 @@ class CloudFunctionsInviteClient implements InviteRedeemClient {
     } on InviteCallFailureException {
       rethrow;
     } on TimeoutException {
-      throw const InviteCallFailureException(
-        'Chưa kết nối được. Kiểm tra mạng rồi thử lại.',
+      throw InviteCallFailureException(
+        appL10n.cloudErrNotConnected,
         code: 'deadline-exceeded',
       );
     } on FirebaseFunctionsException catch (e) {
@@ -182,13 +182,13 @@ class CloudFunctionsInviteClient implements InviteRedeemClient {
           raw.contains('failed host lookup') ||
           raw.contains('network') ||
           raw.contains('connection')) {
-        throw const InviteCallFailureException(
-          'Chưa có mạng. Kết nối rồi thử lại.',
+        throw InviteCallFailureException(
+          appL10n.cloudErrNoNetwork,
           code: 'unavailable',
         );
       }
-      throw const InviteCallFailureException(
-        'Chưa kiểm tra được mã mời. Bạn thử lại sau ít phút nhé.',
+      throw InviteCallFailureException(
+        appL10n.inviteCheckFailed,
         code: 'unknown',
       );
     }
@@ -201,18 +201,18 @@ class CloudFunctionsInviteClient implements InviteRedeemClient {
       case 'unimplemented':
       case 'not-found':
         return InviteCallFailureException(
-          'Tính năng mã mời chưa sẵn sàng. Bạn thử lại sau nhé.',
+          appL10n.inviteNotReady,
           code: e.code,
         );
       case 'unavailable':
       case 'deadline-exceeded':
         return InviteCallFailureException(
-          'Chưa kết nối được. Kiểm tra mạng rồi thử lại.',
+          appL10n.cloudErrNotConnected,
           code: e.code,
         );
       case 'unauthenticated':
         return InviteCallFailureException(
-          'Bạn cần đăng nhập lại rồi thử lại.',
+          appL10n.cloudErrSignInAgain,
           code: e.code,
         );
       case 'resource-exhausted':
@@ -223,7 +223,7 @@ class CloudFunctionsInviteClient implements InviteRedeemClient {
         );
       case 'invalid-argument':
         return InviteCallFailureException(
-          'Mã mời chưa đúng định dạng. Kiểm tra lại.',
+          appL10n.inviteBadFormat,
           code: e.code,
         );
       case 'failed-precondition':
@@ -235,12 +235,12 @@ class CloudFunctionsInviteClient implements InviteRedeemClient {
         return InviteCallFailureException(
           usable
               ? msg
-              : 'Tài khoản đang ở một gia đình hoặc dòng họ khác. Hãy rời nơi đó trước.',
+              : appL10n.inviteInOtherSpace,
           code: e.code,
         );
       default:
         return InviteCallFailureException(
-          'Chưa kiểm tra được mã mời. Bạn thử lại sau ít phút nhé.',
+          appL10n.inviteCheckFailed,
           code: e.code,
         );
     }
@@ -252,8 +252,8 @@ class CloudFunctionsInviteClient implements InviteRedeemClient {
         for (final entry in raw.entries) entry.key.toString(): entry.value,
       };
     }
-    throw const InviteCallFailureException(
-      'Có lỗi xảy ra. Bạn thử lại sau ít phút nhé.',
+    throw InviteCallFailureException(
+      appL10n.cloudErrTryLater,
       code: 'internal',
     );
   }
@@ -319,7 +319,7 @@ class CloudFunctionsInviteClient implements InviteRedeemClient {
     return FamilyInviteRedeemResponse(
       result: _parseJoinResult(data['status']),
       familyId: _nonEmptyString(data['familyId']),
-      familyName: _nonEmptyString(data['familyName']) ?? 'Gia đình',
+      familyName: _nonEmptyString(data['familyName']) ?? 'Gia đình', // l10n-ignore: saved default name
       memberCount: countRaw is num ? countRaw.toInt() : 0,
       personId: _nonEmptyString(data['personId']),
       level: _nonEmptyString(data['level']) ?? 'member',
@@ -349,7 +349,7 @@ class CloudFunctionsInviteClient implements InviteRedeemClient {
     return ClanInviteRedeemResponse(
       result: _parseJoinResult(data['status']),
       clanId: _nonEmptyString(data['clanId']),
-      clanName: _nonEmptyString(data['clanName']) ?? 'Dòng họ',
+      clanName: _nonEmptyString(data['clanName']) ?? 'Dòng họ', // l10n-ignore: saved default name
       personId: _nonEmptyString(data['personId']),
       level: _nonEmptyString(data['level']) ?? 'member',
       duties: duties,
@@ -369,7 +369,7 @@ class CloudFunctionsInviteClient implements InviteRedeemClient {
       customToken: _nonEmptyString(data['customToken']),
       seniorUid: _nonEmptyString(data['seniorUid']),
       familyId: _nonEmptyString(data['familyId']),
-      familyName: _nonEmptyString(data['familyName']) ?? 'Gia đình',
+      familyName: _nonEmptyString(data['familyName']) ?? 'Gia đình', // l10n-ignore: saved default name
       personId: _nonEmptyString(data['personId']),
       memberName: _nonEmptyString(data['memberName']),
     );
@@ -413,7 +413,7 @@ class MemoryInviteRedeemClient implements InviteRedeemClient {
   Future<({String name, int memberCount})> _readFamilySummary(
     String fid,
   ) async {
-    var name = 'Gia đình';
+    var name = 'Gia đình'; // l10n-ignore: saved default name
     var memberCount = 0;
     try {
       final fam = await _remote.getDoc('families', fid);
@@ -437,7 +437,7 @@ class MemoryInviteRedeemClient implements InviteRedeemClient {
         return rawName.trim();
       }
     } catch (_) {}
-    return 'Dòng họ';
+    return 'Dòng họ'; // l10n-ignore: saved default name
   }
 
   @override
@@ -461,7 +461,7 @@ class MemoryInviteRedeemClient implements InviteRedeemClient {
     final rawName = fam['name'];
     final familyName = rawName is String && rawName.trim().isNotEmpty
         ? rawName.trim()
-        : 'Gia đình';
+        : 'Gia đình'; // l10n-ignore: saved default name
     if (await _remote.getDoc('families/$fid/members', user.uid) != null) {
       return FamilyInvitePreview(
         status: InvitePreviewStatus.alreadyMember,
@@ -521,8 +521,8 @@ class MemoryInviteRedeemClient implements InviteRedeemClient {
       final otherMember =
           await _remote.getDoc('families/$existingFid/members', user.uid);
       if (otherMember != null) {
-        throw const InviteCallFailureException(
-          'Tài khoản đang ở một gia đình khác. Hãy rời nhà đó trước.',
+        throw InviteCallFailureException(
+          appL10n.inviteInOtherFamily,
           code: 'failed-precondition',
         );
       }
@@ -549,8 +549,8 @@ class MemoryInviteRedeemClient implements InviteRedeemClient {
     }
 
     if (invite['presetLevel'] == 'senior') {
-      throw const InviteCallFailureException(
-        'Mã này dùng để ghép máy Ông/Bà, hãy chọn mục Máy của ông bà.',
+      throw InviteCallFailureException(
+        appL10n.onboardingSeniorCode,
         code: 'failed-precondition',
       );
     }
@@ -581,7 +581,7 @@ class MemoryInviteRedeemClient implements InviteRedeemClient {
         ? displayName.trim()
         : (user.displayName?.trim().isNotEmpty == true
             ? user.displayName!.trim()
-            : (user.email ?? 'Thành viên'));
+            : (user.email ?? 'Thành viên')); // l10n-ignore: saved member name
 
     await _remote.apply([
       IncrementOp('invites', c, 'uses', 1),
@@ -632,8 +632,8 @@ class MemoryInviteRedeemClient implements InviteRedeemClient {
       final otherMember =
           await _remote.getDoc('clans/$existingCid/members', user.uid);
       if (otherMember != null) {
-        throw const InviteCallFailureException(
-          'Tài khoản đang ở một dòng họ khác. Hãy rời họ đó trước.',
+        throw InviteCallFailureException(
+          appL10n.inviteInOtherClan,
           code: 'failed-precondition',
         );
       }
@@ -680,8 +680,8 @@ class MemoryInviteRedeemClient implements InviteRedeemClient {
 
     final rawPreset = invite['presetLevel'];
     if (rawPreset != null && rawPreset != 'member' && rawPreset != 'viewer') {
-      throw const InviteCallFailureException(
-        'Mã mời dòng họ không hợp lệ.',
+      throw InviteCallFailureException(
+        appL10n.inviteClanInvalid,
         code: 'failed-precondition',
       );
     }
@@ -694,7 +694,7 @@ class MemoryInviteRedeemClient implements InviteRedeemClient {
         ? displayName.trim()
         : (user.displayName?.trim().isNotEmpty == true
             ? user.displayName!.trim()
-            : (user.email ?? 'Thành viên'));
+            : (user.email ?? 'Thành viên')); // l10n-ignore: saved member name
 
     await _remote.apply([
       IncrementOp('clanInvites', c, 'uses', 1),
@@ -768,7 +768,7 @@ class MemoryInviteRedeemClient implements InviteRedeemClient {
     final memberName =
         rawTargetName is String && rawTargetName.trim().isNotEmpty
             ? rawTargetName.trim()
-            : 'Ông Bà';
+            : 'Ông Bà'; // l10n-ignore: saved member name
     final summary = await _readFamilySummary(fid);
 
     await _remote.apply([
