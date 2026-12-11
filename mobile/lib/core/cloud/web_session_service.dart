@@ -369,7 +369,8 @@ class WebSessionService {
     String? id;
     DateTime? lastSeen;
     final saved = await store.readJson(_storeKey);
-    final savedId = saved?['uid'] == user.uid ? saved?['id'] : null;
+    final Object? savedId =
+        (saved != null && saved['uid'] == user.uid) ? saved['id'] : null;
     if (fresh == null && savedId is String && savedId.isNotEmpty) {
       id = savedId;
       Map<String, dynamic>? doc;
