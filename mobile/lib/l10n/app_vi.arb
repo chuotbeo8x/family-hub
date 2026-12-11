@@ -1829,8 +1829,8 @@
   "@financeAmountVnd": {
     "description": "Ô số tiền."
   },
-  "financeAmount": "Số tiền",
-  "@financeAmount": {
+  "commonAmount": "Số tiền",
+  "@commonAmount": {
     "description": "Ô số tiền ngắn."
   },
   "financeDescription": "Nội dung",
@@ -3831,5 +3831,585 @@
         "type": "int"
       }
     }
+  },
+  "clanFundModuleName": "Quỹ họ",
+  "@clanFundModuleName": {
+    "description": "Name of the clan fund section"
+  },
+  "clanFundTitleByCampaign": "Quỹ họ theo đợt",
+  "@clanFundTitleByCampaign": {
+    "description": "Title of the clan fund screen"
+  },
+  "clanFundAccountTitle": "Tài khoản nhận tiền",
+  "@clanFundAccountTitle": {
+    "description": "Bank account the treasurer receives money in"
+  },
+  "clanFundCreate": "Tạo đợt quỹ",
+  "@clanFundCreate": {
+    "description": "Button that creates a fund campaign"
+  },
+  "clanFundNoAccount": "Chưa có tài khoản nhận tiền. Nhập để con cháu quét mã QR chuyển khoản.",
+  "@clanFundNoAccount": {
+    "description": "Shown to the treasurer when no account is set"
+  },
+  "clanFundPendingHeading": "Chờ xác nhận ({count})",
+  "@clanFundPendingHeading": {
+    "description": "Section heading with the number of entries waiting for confirmation",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clanFundEmptyTitle": "Chưa có đợt quỹ nào",
+  "@clanFundEmptyTitle": {
+    "description": "Empty state title"
+  },
+  "clanFundEmptyHint": "Mỗi dịp (Giỗ Tổ, Khuyến học, tu sửa nhà thờ họ) là một đợt riêng.",
+  "@clanFundEmptyHint": {
+    "description": "Empty state hint"
+  },
+  "clanFundClosed": "Đã đóng sổ",
+  "@clanFundClosed": {
+    "description": "Tag on a campaign whose ledger is closed"
+  },
+  "clanFundDeadline": "hạn {date}",
+  "@clanFundDeadline": {
+    "description": "Deadline of a campaign, inside a line",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundCollectedOf": "Đã thu {amount}",
+  "@clanFundCollectedOf": {
+    "description": "Amount collected so far",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundContributorsCount": "{count, plural, other{{count} người đã đóng góp}}",
+  "@clanFundContributorsCount": {
+    "description": "Number of contributors",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clanFundContribute": "Đóng góp",
+  "@clanFundContribute": {
+    "description": "Button to contribute to a campaign; also the kind of an entry"
+  },
+  "clanFundCollected": "Đã thu",
+  "@clanFundCollected": {
+    "description": "Stat label: money collected"
+  },
+  "clanFundSpent": "Đã chi",
+  "@clanFundSpent": {
+    "description": "Stat label: money spent"
+  },
+  "clanFundBalance": "Còn lại",
+  "@clanFundBalance": {
+    "description": "Stat label: money left"
+  },
+  "clanFundGoal": "Mục tiêu {amount}",
+  "@clanFundGoal": {
+    "description": "Campaign goal",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundExpected": "Dự kiến {amount}",
+  "@clanFundExpected": {
+    "description": "Expected total of a per male heir campaign",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundPaidFor": "đã đóng cho {units}",
+  "@clanFundPaidFor": {
+    "description": "How many male heirs have been paid for",
+    "placeholders": {
+      "units": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundAmountsHidden": "Số tiền chỉ thủ quỹ và ban kiểm soát xem được.",
+  "@clanFundAmountsHidden": {
+    "description": "Shown when amounts are hidden"
+  },
+  "clanFundLedgerHeading": "Sổ cái ({count})",
+  "@clanFundLedgerHeading": {
+    "description": "Ledger heading with the number of entries",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clanFundNoEntries": "Chưa có khoản nào.",
+  "@clanFundNoEntries": {
+    "description": "Empty ledger"
+  },
+  "clanFundLedgerNote": "Sổ cái không xoá. Ghi nhầm thì huỷ bằng bút toán điều chỉnh, vẫn lưu lại.",
+  "@clanFundLedgerNote": {
+    "description": "Explains how the ledger works"
+  },
+  "clanFundRecordCashIn": "Ghi khoản thu tiền mặt",
+  "@clanFundRecordCashIn": {
+    "description": "Menu action"
+  },
+  "clanFundRecordExpense": "Ghi khoản chi",
+  "@clanFundRecordExpense": {
+    "description": "Menu action and form title"
+  },
+  "clanFundEdit": "Sửa đợt quỹ",
+  "@clanFundEdit": {
+    "description": "Menu action and form title"
+  },
+  "clanFundCarry": "Chuyển số dư sang đợt khác",
+  "@clanFundCarry": {
+    "description": "Menu action"
+  },
+  "clanFundExportPdf": "Xuất báo cáo PDF",
+  "@clanFundExportPdf": {
+    "description": "Menu action"
+  },
+  "clanFundReopen": "Mở lại đợt",
+  "@clanFundReopen": {
+    "description": "Menu action"
+  },
+  "clanFundCloseLedger": "Đóng sổ đợt này",
+  "@clanFundCloseLedger": {
+    "description": "Menu action"
+  },
+  "clanFundCarryTitle": "Chuyển {amount} sang đợt",
+  "@clanFundCarryTitle": {
+    "description": "Sheet title to choose where to move the balance",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundCarried": "Đã chuyển {amount} sang đợt {title}.",
+  "@clanFundCarried": {
+    "description": "Shown after moving the balance",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundStillPending": "{count, plural, other{Còn {count} khoản chờ xác nhận}}",
+  "@clanFundStillPending": {
+    "description": "Dialog title before closing a campaign",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clanFundCloseWarning": "Đóng sổ thì không ghi thêm được. Các khoản chờ vẫn xác nhận được sau.",
+  "@clanFundCloseWarning": {
+    "description": "Dialog message before closing a campaign"
+  },
+  "clanFundCloseAnyway": "Vẫn đóng sổ",
+  "@clanFundCloseAnyway": {
+    "description": "Dialog button"
+  },
+  "clanFundConfirm": "Xác nhận",
+  "@clanFundConfirm": {
+    "description": "Button that confirms a contribution"
+  },
+  "clanFundConfirmedOf": "Đã xác nhận khoản của {name}.",
+  "@clanFundConfirmedOf": {
+    "description": "Shown after confirming",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundReceived": "Đã nhận được tiền",
+  "@clanFundReceived": {
+    "description": "Choice: the treasurer got the money"
+  },
+  "clanFundNotReceived": "Chưa thấy tiền về",
+  "@clanFundNotReceived": {
+    "description": "Choice: the money has not arrived"
+  },
+  "clanFundAskedRecheck": "Đã báo {name} kiểm tra lại.",
+  "@clanFundAskedRecheck": {
+    "description": "Shown after rejecting a contribution",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundVoidOf": "Huỷ: {what}",
+  "@clanFundVoidOf": {
+    "description": "Title of an adjusting entry",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundPaid": "Đã đóng",
+  "@clanFundPaid": {
+    "description": "Shown instead of a hidden amount"
+  },
+  "clanFundExpense": "Khoản chi",
+  "@clanFundExpense": {
+    "description": "An expense entry; also the expense form section"
+  },
+  "clanFundVoided": "Đã huỷ",
+  "@clanFundVoided": {
+    "description": "Tag on a cancelled entry"
+  },
+  "clanFundHasReceipt": "có ảnh hoá đơn",
+  "@clanFundHasReceipt": {
+    "description": "Tag on an entry with a receipt"
+  },
+  "clanFundAdjustment": "Bút toán điều chỉnh",
+  "@clanFundAdjustment": {
+    "description": "Title of an adjusting entry"
+  },
+  "clanFundAdjustmentHint": "Huỷ một khoản ghi nhầm",
+  "@clanFundAdjustmentHint": {
+    "description": "Subtitle of an adjusting entry"
+  },
+  "clanFundPending": "Chờ xác nhận",
+  "@clanFundPending": {
+    "description": "Tag on an unconfirmed entry"
+  },
+  "clanFundHouseholdsLabel": "Số hộ",
+  "@clanFundHouseholdsLabel": {
+    "description": "Detail label: number of households"
+  },
+  "clanFundConfirmedBy": "Xác nhận",
+  "@clanFundConfirmedBy": {
+    "description": "Detail label: who confirmed"
+  },
+  "clanFundRecordedBy": "Người ghi",
+  "@clanFundRecordedBy": {
+    "description": "Detail label: who recorded"
+  },
+  "clanFundVoidedOn": "Huỷ ngày {date}",
+  "@clanFundVoidedOn": {
+    "description": "Detail label: when the entry was cancelled",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundViewReceipt": "Xem ảnh hoá đơn",
+  "@clanFundViewReceipt": {
+    "description": "Button"
+  },
+  "commonCannotOpenImage": "Không mở được ảnh.",
+  "@commonCannotOpenImage": {
+    "description": "Shown when an image fails to load"
+  },
+  "clanFundVoidEntry": "Huỷ bút toán",
+  "@clanFundVoidEntry": {
+    "description": "Button that cancels a ledger entry"
+  },
+  "clanFundVoidTitle": "Huỷ bút toán này?",
+  "@clanFundVoidTitle": {
+    "description": "Dialog title"
+  },
+  "clanFundVoidExplain": "Khoản gốc vẫn nằm trong sổ, kèm dòng huỷ và lý do.",
+  "@clanFundVoidExplain": {
+    "description": "Dialog message"
+  },
+  "clanFundVoidReason": "Lý do huỷ",
+  "@clanFundVoidReason": {
+    "description": "Field for the cancel reason"
+  },
+  "clanFundVoidDone": "Đã ghi bút toán điều chỉnh.",
+  "@clanFundVoidDone": {
+    "description": "Shown after cancelling an entry"
+  },
+  "clanFundUnitDinh": "đinh",
+  "@clanFundUnitDinh": {
+    "description": "Unit of a per male heir campaign, as in \"100.000 đ/đinh\""
+  },
+  "clanFundUnitHousehold": "hộ",
+  "@clanFundUnitHousehold": {
+    "description": "Unit of a per household campaign"
+  },
+  "clanFundHouseholdCount": "{count, plural, other{{count} hộ}}",
+  "@clanFundHouseholdCount": {
+    "description": "Number of households",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clanFundModeHousehold": "Theo hộ",
+  "@clanFundModeHousehold": {
+    "description": "How a campaign collects: per household"
+  },
+  "clanFundModeDinh": "Theo đinh",
+  "@clanFundModeDinh": {
+    "description": "How a campaign collects: per male heir"
+  },
+  "clanFundModeFree": "Tuỳ tâm",
+  "@clanFundModeFree": {
+    "description": "How a campaign collects: any amount"
+  },
+  "clanFundRecordCashTitle": "Ghi khoản thu",
+  "@clanFundRecordCashTitle": {
+    "description": "Title of the form where the treasurer records cash"
+  },
+  "clanFundContributeTo": "Đóng góp {title}",
+  "@clanFundContributeTo": {
+    "description": "Title of the contribute form",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundRecordToLedger": "Ghi vào sổ",
+  "@clanFundRecordToLedger": {
+    "description": "Save button that writes an entry into the ledger"
+  },
+  "clanFundMakeQr": "Tạo mã QR",
+  "@clanFundMakeQr": {
+    "description": "Save button that shows the transfer QR code"
+  },
+  "clanFundNeedNameAmount": "Nhập tên và số tiền.",
+  "@clanFundNeedNameAmount": {
+    "description": "Validation message"
+  },
+  "clanFundClosedNoMore": "Đợt này đã đóng sổ, không ghi thêm được.",
+  "@clanFundClosedNoMore": {
+    "description": "Shown when recording into a closed campaign"
+  },
+  "clanFundRecordedOf": "Đã ghi khoản của {name}.",
+  "@clanFundRecordedOf": {
+    "description": "Shown after recording cash",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundWhoPaid": "Ai đóng",
+  "@clanFundWhoPaid": {
+    "description": "Form section title when the treasurer records cash"
+  },
+  "clanFundPayer": "Người đóng",
+  "@clanFundPayer": {
+    "description": "Form section title when contributing"
+  },
+  "clanFundPerUnitLine": "{mode}: {amount} mỗi {unit}",
+  "@clanFundPerUnitLine": {
+    "description": "How a campaign collects and the amount per unit",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "commonFewer": "Bớt",
+  "@commonFewer": {
+    "description": "Tooltip of a minus button"
+  },
+  "clanFundTotal": "Tổng: {amount}",
+  "@clanFundTotal": {
+    "description": "Total amount to pay",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundFreeAmount": "Số tiền tuỳ tâm",
+  "@clanFundFreeAmount": {
+    "description": "Field for a contribution of any amount"
+  },
+  "clanFundScanToTransfer": "Quét mã để chuyển khoản",
+  "@clanFundScanToTransfer": {
+    "description": "Title of the QR sheet"
+  },
+  "clanFundNoAccountPayCash": "Thủ quỹ chưa nhập tài khoản nhận tiền. Đóng tiền mặt cho thủ quỹ nhé.",
+  "@clanFundNoAccountPayCash": {
+    "description": "Shown when there is no account for the QR code"
+  },
+  "clanFundCopyAccountNo": "Chép số tài khoản",
+  "@clanFundCopyAccountNo": {
+    "description": "Tooltip"
+  },
+  "clanFundTransferContent": "Nội dung chuyển khoản",
+  "@clanFundTransferContent": {
+    "description": "Label of the note to put on the transfer"
+  },
+  "clanFundCopyContent": "Chép nội dung",
+  "@clanFundCopyContent": {
+    "description": "Tooltip"
+  },
+  "clanFundClosedAskTreasurer": "Đợt này đã đóng sổ. Hỏi thủ quỹ trước khi chuyển.",
+  "@clanFundClosedAskTreasurer": {
+    "description": "Shown when the campaign closed meanwhile"
+  },
+  "clanFundTreasurerNotified": "Đã báo thủ quỹ. Khoản này vào sổ khi thủ quỹ xác nhận.",
+  "@clanFundTreasurerNotified": {
+    "description": "Shown after the person says they transferred"
+  },
+  "clanFundIHaveTransferred": "Tôi đã chuyển khoản",
+  "@clanFundIHaveTransferred": {
+    "description": "Button after transferring"
+  },
+  "clanFundCreateShort": "Tạo đợt",
+  "@clanFundCreateShort": {
+    "description": "Save button of the new campaign form"
+  },
+  "clanFundNeedTitle": "Nhập tên đợt quỹ.",
+  "@clanFundNeedTitle": {
+    "description": "Validation message"
+  },
+  "clanFundNeedPerUnit": "Nhập số tiền mỗi {unit}.",
+  "@clanFundNeedPerUnit": {
+    "description": "Validation message",
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundCampaignSection": "Đợt quỹ",
+  "@clanFundCampaignSection": {
+    "description": "Form section title"
+  },
+  "clanFundCampaignName": "Tên đợt (Giỗ Tổ, Khuyến học…)",
+  "@clanFundCampaignName": {
+    "description": "Field label"
+  },
+  "clanFundHowToPay": "Cách đóng",
+  "@clanFundHowToPay": {
+    "description": "Label of the collection mode choice"
+  },
+  "clanFundPerUnitPays": "Mỗi {unit} đóng",
+  "@clanFundPerUnitPays": {
+    "description": "Field label for the amount per unit",
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundGoalOptional": "Mục tiêu (không bắt buộc)",
+  "@clanFundGoalOptional": {
+    "description": "Field label"
+  },
+  "clanFundPickDeadline": "Chọn hạn chót",
+  "@clanFundPickDeadline": {
+    "description": "Button"
+  },
+  "clanFundDeadlineOn": "Hạn chót {date}",
+  "@clanFundDeadlineOn": {
+    "description": "Button showing the chosen deadline",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundHideAmounts": "Ẩn số tiền với người ngoài",
+  "@clanFundHideAmounts": {
+    "description": "Switch title"
+  },
+  "clanFundHideAmountsHint": "Chỉ hiện \"Tên – Đã đóng\". Thủ quỹ và ban kiểm soát vẫn thấy đủ.",
+  "@clanFundHideAmountsHint": {
+    "description": "Switch subtitle"
+  },
+  "clanFundNeedNoteAmount": "Nhập nội dung và số tiền.",
+  "@clanFundNeedNoteAmount": {
+    "description": "Validation message"
+  },
+  "clanFundOverspendTitle": "Chi vượt số còn lại?",
+  "@clanFundOverspendTitle": {
+    "description": "Dialog title"
+  },
+  "clanFundOverspendMessage": "Đợt này còn {left}, khoản chi {amount}. Số còn lại sẽ âm, cần thu thêm để bù.",
+  "@clanFundOverspendMessage": {
+    "description": "Dialog message",
+    "placeholders": {
+      "left": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundRecordAnyway": "Vẫn ghi",
+  "@clanFundRecordAnyway": {
+    "description": "Dialog button"
+  },
+  "clanFundSpentOn": "Chi cho việc gì",
+  "@clanFundSpentOn": {
+    "description": "Field label"
+  },
+  "clanFundReceiptPhoto": "Ảnh hoá đơn",
+  "@clanFundReceiptPhoto": {
+    "description": "Form section title"
+  },
+  "commonTakePhoto": "Chụp",
+  "@commonTakePhoto": {
+    "description": "Button that opens the camera"
+  },
+  "commonChoosePhoto": "Chọn ảnh",
+  "@commonChoosePhoto": {
+    "description": "Button that opens the photo library"
+  },
+  "clanFundNeedBankAccount": "Chọn ngân hàng và nhập số tài khoản.",
+  "@clanFundNeedBankAccount": {
+    "description": "Validation message"
+  },
+  "clanFundTreasurerAccount": "Tài khoản của thủ quỹ",
+  "@clanFundTreasurerAccount": {
+    "description": "Form section title"
+  },
+  "clanFundBank": "Ngân hàng",
+  "@clanFundBank": {
+    "description": "Field label"
+  },
+  "clanFundAccountNo": "Số tài khoản",
+  "@clanFundAccountNo": {
+    "description": "Field label"
+  },
+  "clanFundAccountName": "Tên chủ tài khoản",
+  "@clanFundAccountName": {
+    "description": "Field label"
+  },
+  "clanFundVietQrNote": "Mã QR theo chuẩn VietQR của Napas, quét được bằng mọi app ngân hàng.",
+  "@clanFundVietQrNote": {
+    "description": "Note under the account form"
   }
 }
