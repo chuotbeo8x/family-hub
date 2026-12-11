@@ -719,10 +719,10 @@ class CloudFamilyService {
     final pointer = await _remote.getDoc(_users, user.uid);
     final fids = _extractFamilyIds(pointer);
     // Hỏi mọi nhà cùng lúc; giữ đúng thứ tự trong danh sách của tài khoản.
-    // Tên nhà đã đọc trong lần mở app này thì không đọc lại.
+    // Lần tra đầy đủ luôn đọc lại tên nhà (người khác có thể vừa đổi), rồi
+    // nhớ lại để lúc đổi nhà khỏi phải tra lại cả danh sách.
     final found = await Future.wait([
-      for (final fid in fids)
-        _membershipOf(user, fid, knownName: _familyNames[fid]),
+      for (final fid in fids) _membershipOf(user, fid),
     ]);
     return [
       for (final m in found)
@@ -730,30 +730,22 @@ class CloudFamilyService {
     ];
   }
 
-  Future<FamilyMembership?> _membershipOf(
-    AuthUser user,
-    String fid, {
-    String? knownName,
-  }) async {
+  Future<FamilyMembership?> _membershipOf(AuthUser user, String fid) async {
     final results = await Future.wait<Map<String, dynamic>?>([
       _remote.getDoc(_members(fid), user.uid),
-      if (knownName == null)
-        _remote.getDoc(_families, fid).then<Map<String, dynamic>?>(
-              (doc) => doc,
-              onError: (Object _) => null,
-            ),
+      _remote.getDoc(_families, fid).then<Map<String, dynamic>?>(
+            (doc) => doc,
+            onError: (Object _) => null,
+          ),
     ]);
     final member = results[0];
     if (member == null) return null;
-    if (knownName != null) {
-      return FamilyMembership(fid, member, familyName: knownName);
-    }
     var familyName = 'Gia đình'; // l10n-ignore: saved default name
     final rawName = results[1]?['name'];
     if (rawName is String && rawName.trim().isNotEmpty) {
       familyName = rawName.trim();
-      _familyNames[fid] = familyName;
     }
+    _familyNames[fid] = familyName;
     return FamilyMembership(fid, member, familyName: familyName);
   }
 
