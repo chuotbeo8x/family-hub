@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/app_locale.dart';
+
 // Opening screen drawn over the app on a cold start. The system splash is a
 // plain brand colour; here the gradient blooms in while the stacked logo
 // (mark over "Gia Ký · Giữ nếp nhà · Nối dòng họ") starts blown up to fill the
@@ -110,7 +112,7 @@ class _IntroSplashState extends State<IntroSplash>
           );
         },
         child: Semantics(
-          label: 'Gia Ký, giữ nếp nhà, nối dòng họ',
+          label: context.l10n.onboardingAppLabel,
           child: Image.asset(
             'assets/brand/giaky_intro_lockup.png',
             width: _logoWidth,

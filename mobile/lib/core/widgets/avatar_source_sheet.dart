@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_locale.dart';
 import '../theme/app_theme.dart';
 import 'hub_components.dart';
 
@@ -15,28 +16,28 @@ Future<AvatarSourceChoice?> pickAvatarSource(
 }) {
   return showHubActionSheet<AvatarSourceChoice>(
     context: context,
-    title: 'Ảnh đại diện',
+    title: context.l10n.settingsProfilePhoto,
     actions: [
-      const HubSheetAction(
+      HubSheetAction(
         AvatarSourceChoice.camera,
-        'Chụp ảnh',
+        context.l10n.vaultTakePhoto,
         Icons.photo_camera_outlined,
       ),
-      const HubSheetAction(
+      HubSheetAction(
         AvatarSourceChoice.gallery,
-        'Chọn từ thư viện',
+        context.l10n.avatarFromLibrary,
         Icons.photo_library_outlined,
       ),
       if (canUseAccountPhoto)
-        const HubSheetAction(
+        HubSheetAction(
           AvatarSourceChoice.accountPhoto,
-          'Dùng ảnh tài khoản Google',
+          context.l10n.avatarUseGoogle,
           Icons.account_circle_outlined,
         ),
       if (hasAvatar)
-        const HubSheetAction(
+        HubSheetAction(
           AvatarSourceChoice.remove,
-          'Xoá ảnh',
+          context.l10n.applianceDeletePhoto,
           Icons.delete_outline_rounded,
           danger: true,
         ),
@@ -76,7 +77,7 @@ class EditableAvatar extends StatelessWidget {
     final badge = (size * 0.34).clamp(20.0, 30.0);
     return Semantics(
       button: true,
-      label: 'Đổi ảnh đại diện',
+      label: context.l10n.avatarChange,
       child: HubClickable(
         onTap: onTap,
         borderRadius: BorderRadius.circular(size),

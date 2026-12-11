@@ -16546,5 +16546,434 @@
         "type": "String"
       }
     }
+  },
+  "commonDiscardChangesTitle": "Bỏ thay đổi?",
+  "@commonDiscardChangesTitle": {
+    "description": "Shared widgets"
+  },
+  "commonDiscardChangesBody": "Những gì bạn vừa nhập chưa được lưu.",
+  "@commonDiscardChangesBody": {
+    "description": "Shared widgets"
+  },
+  "commonDiscardChanges": "Bỏ thay đổi",
+  "@commonDiscardChanges": {
+    "description": "Shared widgets"
+  },
+  "commonStay": "Ở lại",
+  "@commonStay": {
+    "description": "Shared widgets"
+  },
+  "commonDeleteThisItem": "Xoá mục này",
+  "@commonDeleteThisItem": {
+    "description": "Shared widgets"
+  },
+  "commonDeleteForeverBody": "Mục này sẽ bị xoá và không lấy lại được.",
+  "@commonDeleteForeverBody": {
+    "description": "Shared widgets"
+  },
+  "pickerClearDate": "Xoá ngày",
+  "@pickerClearDate": {
+    "description": "Shared widgets"
+  },
+  "pickerPlusSevenDays": "+7 ngày",
+  "@pickerPlusSevenDays": {
+    "description": "Shared widgets"
+  },
+  "pickerChooseTime": "Chọn giờ",
+  "@pickerChooseTime": {
+    "description": "Shared widgets"
+  },
+  "pickerClearTime": "Xoá giờ",
+  "@pickerClearTime": {
+    "description": "Shared widgets"
+  },
+  "pickerChooseTime24h": "Chọn giờ (24h)",
+  "@pickerChooseTime24h": {
+    "description": "Shared widgets"
+  },
+  "commonSolarCalendar": "Dương lịch",
+  "@commonSolarCalendar": {
+    "description": "Shared widgets"
+  },
+  "commonLunarCalendar": "Âm lịch",
+  "@commonLunarCalendar": {
+    "description": "Shared widgets"
+  },
+  "lunarPickPrevYear": "Năm trước",
+  "@lunarPickPrevYear": {
+    "description": "Shared widgets"
+  },
+  "lunarPickNextYear": "Năm sau",
+  "@lunarPickNextYear": {
+    "description": "Shared widgets"
+  },
+  "lunarPickLunarMonth": "Tháng âm",
+  "@lunarPickLunarMonth": {
+    "description": "Shared widgets"
+  },
+  "lunarPickLeapMonth": "Tháng nhuận",
+  "@lunarPickLeapMonth": {
+    "description": "Shared widgets"
+  },
+  "lunarPickLunarDay": "Ngày âm",
+  "@lunarPickLunarDay": {
+    "description": "Shared widgets"
+  },
+  "lunarPickThisDay": "Chọn ngày này",
+  "@lunarPickThisDay": {
+    "description": "Shared widgets"
+  },
+  "qrScanVaultTitle": "Quét mã dự phòng Két",
+  "@qrScanVaultTitle": {
+    "description": "Shared widgets"
+  },
+  "qrScanVaultPrompt": "Đưa mã QR dự phòng 24 ký tự vào khung.",
+  "@qrScanVaultPrompt": {
+    "description": "Shared widgets"
+  },
+  "qrScanVaultInvalid": "Mã QR này không phải Mã dự phòng Két hợp lệ.",
+  "@qrScanVaultInvalid": {
+    "description": "Shared widgets"
+  },
+  "qrScanInviteTitle": "Quét mã mời",
+  "@qrScanInviteTitle": {
+    "description": "Shared widgets"
+  },
+  "qrScanInvitePrompt": "Đưa mã QR người thân gửi vào khung.",
+  "@qrScanInvitePrompt": {
+    "description": "Shared widgets"
+  },
+  "qrScanInviteInvalid": "Mã QR này không phải mã mời Gia Ký.",
+  "@qrScanInviteInvalid": {
+    "description": "Shared widgets"
+  },
+  "qrTorch": "Bật đèn",
+  "@qrTorch": {
+    "description": "Shared widgets"
+  },
+  "qrTorchUnsupported": "Thiết bị này không hỗ trợ bật đèn.",
+  "@qrTorchUnsupported": {
+    "description": "Shared widgets"
+  },
+  "qrCameraDeniedWeb": "Gia Ký cần quyền máy ảnh trên trình duyệt để quét mã. Cho phép quyền máy ảnh trong thanh địa chỉ rồi tải lại, hoặc quay lại nhập mã bằng tay.",
+  "@qrCameraDeniedWeb": {
+    "description": "Shared widgets"
+  },
+  "qrCameraDenied": "Gia Ký cần quyền máy ảnh để quét mã. Mở Cài đặt điện thoại để cho phép, hoặc quay lại nhập mã bằng tay.",
+  "@qrCameraDenied": {
+    "description": "Shared widgets"
+  },
+  "qrCameraUnsupported": "Trình duyệt hoặc thiết bị này không hỗ trợ quét máy ảnh. Quay lại nhập mã bằng tay nhé.",
+  "@qrCameraUnsupported": {
+    "description": "Shared widgets"
+  },
+  "qrCameraFailed": "Không mở được máy ảnh. Quay lại nhập mã bằng tay nhé.",
+  "@qrCameraFailed": {
+    "description": "Shared widgets"
+  },
+  "selectTapToChoose": "Chạm để chọn...",
+  "@selectTapToChoose": {
+    "description": "Shared widgets"
+  },
+  "selectClear": "Bỏ chọn",
+  "@selectClear": {
+    "description": "Shared widgets"
+  },
+  "selectNotFound": "Không tìm thấy.",
+  "@selectNotFound": {
+    "description": "Shared widgets"
+  },
+  "provinceLivingLabel": "Tỉnh / Thành phố sinh sống",
+  "@provinceLivingLabel": {
+    "description": "Shared widgets"
+  },
+  "provinceOldGroup": "Tỉnh cũ (trước 7/2025)",
+  "@provinceOldGroup": {
+    "description": "Shared widgets"
+  },
+  "provinceChoose": "Chọn tỉnh, thành phố",
+  "@provinceChoose": {
+    "description": "Shared widgets"
+  },
+  "commonLater": "Để sau",
+  "@commonLater": {
+    "description": "Shared widgets"
+  },
+  "offlineWillUpdate": "Mất mạng · sẽ cập nhật khi có mạng",
+  "@offlineWillUpdate": {
+    "description": "Shared widgets"
+  },
+  "commonSendAgain": "Gửi lại",
+  "@commonSendAgain": {
+    "description": "Shared widgets"
+  },
+  "updateTitleWeb": "Đã có bản mới",
+  "@updateTitleWeb": {
+    "description": "Shared widgets"
+  },
+  "updateTitleApp": "Cần cập nhật app",
+  "@updateTitleApp": {
+    "description": "Shared widgets"
+  },
+  "updateBodyWeb": "Trang đang mở là bản cũ. Tải lại trang để dùng bản mới. Dữ liệu của bạn vẫn còn nguyên.",
+  "@updateBodyWeb": {
+    "description": "Shared widgets"
+  },
+  "updateBodyApp": "Bản Gia Ký trên máy đã cũ, không dùng tiếp được. Cập nhật lên bản mới trên Google Play để tiếp tục. Dữ liệu của bạn vẫn còn nguyên.",
+  "@updateBodyApp": {
+    "description": "Shared widgets"
+  },
+  "updateReloadPage": "Tải lại trang",
+  "@updateReloadPage": {
+    "description": "Shared widgets"
+  },
+  "updateOpenPlay": "Mở Google Play",
+  "@updateOpenPlay": {
+    "description": "Shared widgets"
+  },
+  "commonGotIt": "Đã hiểu",
+  "@commonGotIt": {
+    "description": "Shared widgets"
+  },
+  "clanModuleLockedBody": "Họ chưa bật gói nên chỉ xem được dữ liệu đã có. Liên hệ người quản lý app để mở.",
+  "@clanModuleLockedBody": {
+    "description": "Shared widgets"
+  },
+  "avatarFromLibrary": "Chọn từ thư viện",
+  "@avatarFromLibrary": {
+    "description": "Shared widgets"
+  },
+  "avatarUseGoogle": "Dùng ảnh tài khoản Google",
+  "@avatarUseGoogle": {
+    "description": "Shared widgets"
+  },
+  "avatarChange": "Đổi ảnh đại diện",
+  "@avatarChange": {
+    "description": "Shared widgets"
+  },
+  "commonLoadMoreRemaining": "Xem thêm (còn {count})",
+  "@commonLoadMoreRemaining": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pickerDayOption": "Ngày {day}",
+  "@pickerDayOption": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "pickerMonthOption": "Tháng {month}",
+  "@pickerMonthOption": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "pickerChooseValue": "Chọn {value}",
+  "@pickerChooseValue": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "pickerTimeMorning": "Sáng {time}",
+  "@pickerTimeMorning": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pickerTimeNoon": "Trưa {time}",
+  "@pickerTimeNoon": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pickerTimeAfternoon": "Chiều {time}",
+  "@pickerTimeAfternoon": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pickerTimeEvening": "Tối {time}",
+  "@pickerTimeEvening": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lunarPickLunarShort": "Âm {day}/{month}",
+  "@lunarPickLunarShort": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "lunarPickLunarShortLeap": "Âm {day}/{month} nhuận",
+  "@lunarPickLunarShortLeap": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "lunarPickSolarShort": "Dương {date}",
+  "@lunarPickSolarShort": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lunarPickThisYear": "Năm nay: dương {date}",
+  "@lunarPickThisYear": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lunarPickThisYearFalls": "Năm nay rơi vào dương {date}",
+  "@lunarPickThisYearFalls": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lunarPickSolarPreview": "Dương lịch: {date} ({weekday})",
+  "@lunarPickSolarPreview": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "lunarPickLunarPreview": "Âm lịch: {date}",
+  "@lunarPickLunarPreview": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lunarPickYear": "Năm {canChi} ({year})",
+  "@lunarPickYear": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "canChi": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "selectUseTyped": "Dùng \"{text}\"",
+  "@selectUseTyped": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "provinceWithFormer": "{name} (gồm {former} cũ)",
+  "@provinceWithFormer": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "former": {
+        "type": "String"
+      }
+    }
+  },
+  "provinceNowIs": "{oldName} (nay là {newName})",
+  "@provinceNowIs": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "oldName": {
+        "type": "String"
+      },
+      "newName": {
+        "type": "String"
+      }
+    }
+  },
+  "commonOptionalLabel": "{label} (tuỳ chọn)",
+  "@commonOptionalLabel": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "offlinePendingChanges": "{count, plural, other{Mất mạng · còn {count} thay đổi chưa gửi}}",
+  "@offlinePendingChanges": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clanModuleLockedTitle": "{module} có trong gói Dòng họ",
+  "@clanModuleLockedTitle": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "module": {
+        "type": "String"
+      }
+    }
+  },
+  "clanModuleViewOnly": "Chỉ xem: {module} có trong gói Dòng họ. Liên hệ người quản lý app để mở.",
+  "@clanModuleViewOnly": {
+    "description": "Shared widgets",
+    "placeholders": {
+      "module": {
+        "type": "String"
+      }
+    }
   }
 }

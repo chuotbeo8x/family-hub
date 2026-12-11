@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../l10n/app_locale.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 
@@ -140,7 +141,7 @@ void showHubSnackBar(
   Duration duration = const Duration(seconds: 3),
 }) {
   final action = onUndo ?? onAction;
-  final label = onUndo != null ? (undoLabel ?? 'Hoàn tác') : actionLabel;
+  final label = onUndo != null ? (undoLabel ?? context.l10n.commonUndo) : actionLabel;
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
   messenger
@@ -429,7 +430,7 @@ class HubWideSpaceFilterBar extends StatelessWidget {
         Tooltip(
           message: allTooltip,
           child: _WideSpaceFilterChip(
-            label: 'Tất cả',
+            label: context.l10n.commonAll,
             dense: dense,
             accent: allColor,
             selected: selectedSpace == null,
@@ -1274,7 +1275,7 @@ typedef HubFormWideLayout = ({List<Widget> main, List<Widget> side});
 Future<void> openFullScreenForm({
   required BuildContext context,
   required String title,
-  String saveLabel = 'Lưu',
+  String? saveLabel,
   Color? accentColor,
   String? deleteLabel,
   FutureOr<void> Function()? onDelete,
@@ -1296,7 +1297,7 @@ Future<void> openFullScreenForm({
         fullscreenDialog: true,
         builder: (routeCtx) => _FullScreenFormScaffold(
           title: title,
-          saveLabel: saveLabel,
+          saveLabel: saveLabel ?? context.l10n.commonSave,
           accentColor: accentColor,
           deleteLabel: deleteLabel,
           onDelete: onDelete,
@@ -1331,7 +1332,7 @@ Future<void> openFullScreenForm({
         ),
         child: _FullScreenFormScaffold(
           title: title,
-          saveLabel: saveLabel,
+          saveLabel: saveLabel ?? context.l10n.commonSave,
           accentColor: accentColor,
           deleteLabel: deleteLabel,
           onDelete: onDelete,
@@ -1348,7 +1349,7 @@ Future<void> openFullScreenForm({
       fullscreenDialog: true,
       builder: (routeCtx) => _FullScreenFormScaffold(
         title: title,
-        saveLabel: saveLabel,
+        saveLabel: saveLabel ?? context.l10n.commonSave,
         accentColor: accentColor,
         deleteLabel: deleteLabel,
         onDelete: onDelete,
@@ -1459,11 +1460,11 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
       final leave = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Bỏ thay đổi?'),
-          content: const Text('Những gì bạn vừa nhập chưa được lưu.'),
+          title: Text(ctx.l10n.commonDiscardChangesTitle),
+          content: Text(ctx.l10n.commonDiscardChangesBody),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Bỏ thay đổi')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Ở lại')),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.l10n.commonDiscardChanges)),
+            FilledButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l10n.commonStay)),
           ],
         ),
       );
@@ -1496,13 +1497,13 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
           minimumSize: const Size(double.infinity, 48),
         ),
         icon: const Icon(Icons.delete_outline_rounded, size: 20),
-        label: Text(widget.deleteLabel ?? 'Xoá mục này'),
+        label: Text(widget.deleteLabel ?? context.l10n.commonDeleteThisItem),
         onPressed: () {
           final navigator = Navigator.of(context);
           deleteWithUndo(
             context,
             state: FamilyHubScope.of(context),
-            message: 'Đã xoá.',
+            message: context.l10n.commonDeleted,
             delete: () => widget.onDelete!(),
           );
           navigator.pop();
@@ -1801,14 +1802,14 @@ Future<bool> confirmDeleteDialog(
   BuildContext context, {
   required String title,
   String? message,
-  String confirmLabel = 'Xoá vĩnh viễn',
+  String? confirmLabel,
 }) =>
     showHubDialog(
       context: context,
       title: title,
-      message: message ?? 'Mục này sẽ bị xoá và không lấy lại được.',
-      confirmLabel: confirmLabel,
-      cancelLabel: 'Giữ lại',
+      message: message ?? context.l10n.commonDeleteForeverBody,
+      confirmLabel: confirmLabel ?? context.l10n.vaultDeleteForever,
+      cancelLabel: context.l10n.commonKeep,
       danger: true,
     );
 
@@ -1925,11 +1926,14 @@ class HubMemberRow extends StatelessWidget {
 }
 
 /// "Hôm nay" / "Ngày mai" / "Còn 5 ngày" — never "Còn 0 ngày".
-String daysLeftLabel(int days) => switch (days) {
-      <= 0 => 'Hôm nay',
-      1 => 'Ngày mai',
-      _ => 'Còn $days ngày',
-    };
+String daysLeftLabel(int days, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (days) {
+    <= 0 => t.commonToday,
+    1 => t.commonTomorrow,
+    _ => t.commonDaysLeft(days),
+  };
+}
 
 /// How many rows a long list shows at first and adds per "Xem thêm".
 const kHubPageSize = 20;
@@ -1946,7 +1950,7 @@ class HubLoadMore extends StatelessWidget {
         child: Center(
           child: OutlinedButton.icon(
             icon: const Icon(Icons.expand_more_rounded, size: 18),
-            label: Text('Xem thêm (còn $remaining)'),
+            label: Text(context.l10n.commonLoadMoreRemaining(remaining)),
             onPressed: () {
               HubHaptics.selection();
               onPressed();

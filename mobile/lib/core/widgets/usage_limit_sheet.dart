@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../cloud/cloud_scope.dart';
 import '../cloud/usage_limits.dart';
 import '../state/app_state.dart';
+import '../l10n/app_locale.dart';
 import '../theme/app_theme.dart';
 import 'hub_components.dart';
 
@@ -21,7 +22,7 @@ Future<void> showUsageLimitSheet(BuildContext context, LimitHit hit) {
         Text(hit.message, style: HubText.body(ctx)),
         HubGap.md,
         HubButton(
-          label: 'Đã hiểu',
+          label: ctx.l10n.commonGotIt,
           expand: true,
           size: HubButtonSize.lg,
           onPressed: () => Navigator.of(ctx).pop(),
@@ -46,11 +47,13 @@ Future<bool> stopIfOverLimit(
 }
 
 /// Quỹ họ, Khuyến học: họ chưa bật gói Dòng họ thì chỉ xem (máy chủ chặn ghi).
-LimitHit clanModuleLockedHit(String moduleName) => LimitHit(
-      title: '$moduleName có trong gói Dòng họ',
-      message: 'Họ chưa bật gói nên chỉ xem được dữ liệu đã có. '
-          'Liên hệ người quản lý app để mở.',
-    );
+LimitHit clanModuleLockedHit(String moduleName, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return LimitHit(
+    title: t.clanModuleLockedTitle(moduleName),
+    message: t.clanModuleLockedBody,
+  );
+}
 
 /// Họ đã lên máy chủ mà chưa bật gói Dòng họ: hiện bảng báo, trả true để
 /// người gọi không mở form thêm/sửa. Chưa biết (mất mạng…) thì không chặn.
@@ -63,7 +66,7 @@ Future<bool> stopIfClanModuleLocked(
   if (cid == null || limits == null) return false;
   if (await limits.isClanPaid(cid) != false) return false;
   if (context.mounted) {
-    await showUsageLimitSheet(context, clanModuleLockedHit(moduleName));
+    await showUsageLimitSheet(context, clanModuleLockedHit(moduleName, context.l10n));
   }
   return true;
 }
@@ -117,8 +120,7 @@ class _ClanModuleLockedBannerState extends State<ClanModuleLockedBanner> {
                   HubGap.xs,
                   Expanded(
                     child: Text(
-                      'Chỉ xem: ${widget.moduleName} có trong gói Dòng họ. '
-                      'Liên hệ người quản lý app để mở.',
+                      context.l10n.clanModuleViewOnly(widget.moduleName),
                       style: HubText.bodySmall(context)
                           .copyWith(color: role.onTint),
                     ),

@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../l10n/app_locale.dart';
 import '../theme/app_theme.dart';
 import 'hub_adaptive.dart';
 
@@ -158,7 +159,7 @@ class HubLedgerPanelHeader extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'Đóng',
+            tooltip: context.l10n.commonClose,
             icon: const Icon(Icons.close_rounded),
             onPressed: onClose,
           ),

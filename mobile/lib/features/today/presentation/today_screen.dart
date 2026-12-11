@@ -1675,7 +1675,7 @@ class _TodayScreenState extends State<TodayScreen> {
                             ? nextAnniversary.member.biography
                             : '${nextAnniversary.member.branch}',
                         lunarLabel:
-                            '${nextAnniversary.member.deathAnniversaryLunar} • ${daysLeftLabel(nextAnniversary.daysUntil)}',
+                            '${nextAnniversary.member.deathAnniversaryLunar} • ${daysLeftLabel(nextAnniversary.daysUntil, context.l10n)}',
                         heritageKeyword: 'Giỗ',
                         burialMemberId: nextAnniversary.member.id,
                       );
@@ -1709,7 +1709,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                   child: StatusPill(
                                     label: nextAnniversary.daysUntil == 0
                                         ? context.l10n.commonToday
-                                        : '${daysLeftLabel(nextAnniversary.daysUntil)}',
+                                        : '${daysLeftLabel(nextAnniversary.daysUntil, context.l10n)}',
                                     backgroundColor:
                                         AppTheme.tintAmber(context),
                                     textColor: AppTheme.onTintAmber(context),
