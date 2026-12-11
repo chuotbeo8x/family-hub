@@ -21,5 +21,7 @@
   "clanLinkPersonMissing": "This person is not on the clan tree yet. Please try again in a few minutes.",
   "clanLinkPersonTaken": "Another account is already linked to this person.",
   "fundDuePendingBody": "The transfer you reported is waiting for the treasurer to confirm. The deadline is {deadline}.",
-  "anniversaryVietnamTimeNote": "Anniversary dates follow Vietnam time."
+  "anniversaryVietnamTimeNote": "Anniversary dates follow Vietnam time.",
+  "appPinLockedSeconds": "Too many wrong PIN attempts. Try again in {seconds} seconds.",
+  "appPinLockedMinutes": "Too many wrong PIN attempts. Try again in {minutes} minutes."
 }

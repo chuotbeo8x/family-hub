@@ -93,5 +93,25 @@
   "anniversaryVietnamTimeNote": "Ngày giỗ tính theo giờ Việt Nam.",
   "@anniversaryVietnamTimeNote": {
     "description": "Ghi chú dưới ngày giỗ sắp tới khi máy đặt múi giờ khác Việt Nam"
+  },
+  "appPinLockedSeconds": "Bạn đã nhập sai mã PIN nhiều lần. Thử lại sau {seconds} giây.",
+  "appPinLockedMinutes": "Bạn đã nhập sai mã PIN nhiều lần. Thử lại sau {minutes} phút.",
+  "@appPinLockedSeconds": {
+    "description": "Báo khoá nhập PIN ứng dụng, còn dưới 1 phút",
+    "placeholders": {
+      "seconds": {
+        "type": "int",
+        "example": "30"
+      }
+    }
+  },
+  "@appPinLockedMinutes": {
+    "description": "Báo khoá nhập PIN ứng dụng, còn từ 1 phút trở lên",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "example": "2"
+      }
+    }
   }
 }

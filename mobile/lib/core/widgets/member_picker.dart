@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../platform/platform_capabilities.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import 'app_pin_lock_message.dart';
 import 'hub_components.dart';
 import 'hub_select.dart';
 
@@ -817,11 +818,20 @@ Future<bool> verifySensitiveAccess(
                 errorText: errorText,
               ),
               onSubmitted: (_) {
+                final lockMsg = appPinLockMessage(ctx, state);
+                if (lockMsg != null) {
+                  setDialogState(() => errorText = lockMsg);
+                  return;
+                }
                 if (state.verifyAppPin(pinCtrl.text)) {
                   Navigator.of(ctx).pop(true);
                 } else {
                   setDialogState(
                       () => errorText = 'Mã PIN ứng dụng chưa chính xác.');
+                  final nowLocked = appPinLockMessage(ctx, state);
+                  if (nowLocked != null) {
+                    setDialogState(() => errorText = nowLocked);
+                  }
                 }
               },
             ),
@@ -852,11 +862,20 @@ Future<bool> verifySensitiveAccess(
           ),
           FilledButton(
             onPressed: () {
+              final lockMsg = appPinLockMessage(ctx, state);
+              if (lockMsg != null) {
+                setDialogState(() => errorText = lockMsg);
+                return;
+              }
               if (state.verifyAppPin(pinCtrl.text)) {
                 Navigator.of(ctx).pop(true);
               } else {
                 setDialogState(
                     () => errorText = 'Mã PIN ứng dụng chưa chính xác.');
+                final nowLocked = appPinLockMessage(ctx, state);
+                if (nowLocked != null) {
+                  setDialogState(() => errorText = nowLocked);
+                }
               }
             },
             child: const Text('Xác nhận'),
