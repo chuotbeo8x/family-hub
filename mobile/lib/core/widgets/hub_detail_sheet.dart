@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_locale.dart';
 import '../theme/app_theme.dart';
 import 'hub_components.dart';
 
@@ -36,7 +37,7 @@ Future<void> showHubDetailSheet(
   VoidCallback? onSecondary,
   VoidCallback? onEdit,
   VoidCallback? onDelete,
-  String deleteLabel = 'Xoá',
+  String? deleteLabel,
 }) {
   return showHubAdaptiveSheet<void>(
     context: context,
@@ -163,7 +164,7 @@ Future<void> showHubDetailSheet(
                         Expanded(
                           child: OutlinedButton.icon(
                             icon: const Icon(Icons.edit_outlined, size: 18),
-                            label: hubButtonLabel('Sửa'),
+                            label: hubButtonLabel(sheetCtx.l10n.commonEdit),
                             onPressed: () {
                               Navigator.pop(sheetCtx);
                               onEdit();
@@ -177,7 +178,7 @@ Future<void> showHubDetailSheet(
                             style: hubDangerOutlinedStyle(sheetCtx),
                             icon: const Icon(Icons.delete_outline_rounded,
                                 size: 18),
-                            label: hubButtonLabel(deleteLabel),
+                            label: hubButtonLabel(deleteLabel ?? sheetCtx.l10n.commonDelete),
                             onPressed: () {
                               Navigator.pop(sheetCtx);
                               onDelete();

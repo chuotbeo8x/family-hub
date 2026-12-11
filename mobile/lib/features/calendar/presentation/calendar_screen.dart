@@ -831,7 +831,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ? nextAnniv.member.biography
           : nextAnniv.member.branch,
       lunarLabel:
-          '${nextAnniv.member.deathAnniversaryLunar} • ${daysLeftLabel(nextAnniv.daysUntil)}',
+          '${nextAnniv.member.deathAnniversaryLunar} • ${daysLeftLabel(nextAnniv.daysUntil, context.l10n)}',
       heritageKeyword: 'Giỗ',
       burialMemberId: nextAnniv.member.id,
     );
@@ -907,7 +907,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ),
                 ),
                 Text(
-                  context.l10n.calendarAnniversaryDates(nextAnniv.solarDate.formatted, nextAnniv.member.deathAnniversaryLunar ?? '', daysLeftLabel(nextAnniv.daysUntil)),
+                  context.l10n.calendarAnniversaryDates(nextAnniv.solarDate.formatted, nextAnniv.member.deathAnniversaryLunar ?? '', daysLeftLabel(nextAnniv.daysUntil, context.l10n)),
                   style: TextStyle(
                     fontSize: HubFontSize.caption,
                     color: AppTheme.muted(context),

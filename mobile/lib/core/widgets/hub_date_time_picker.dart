@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_locale.dart';
 import '../utils/hub_clock.dart';
 import '../theme/app_theme.dart';
 import 'hub_components.dart';
@@ -84,8 +85,8 @@ class HubDatePickerField extends StatelessWidget {
       firstDate: minDate,
       lastDate: maxDate,
       helpText: label,
-      cancelText: 'Huỷ',
-      confirmText: 'Chọn ngày',
+      cancelText: context.l10n.commonCancel,
+      confirmText: context.l10n.commonChooseDay,
     );
     if (picked != null) {
       onChanged(formatFullDate(picked));
@@ -139,14 +140,14 @@ class HubDatePickerField extends StatelessWidget {
                     children: [
                       Expanded(
                         child: HubSelectField<int>(
-                          label: 'Ngày',
+                          label: ctx.l10n.commonDate,
                           value: day,
                           searchable: false,
                           options: List.generate(
                             maxDay,
                             (i) => HubSelectOption(
                               value: i + 1,
-                              label: 'Ngày ${(i + 1).toString().padLeft(2, '0')}',
+                              label: ctx.l10n.pickerDayOption((i + 1).toString().padLeft(2, '0')),
                             ),
                           ),
                           onChanged: (v) {
@@ -157,14 +158,14 @@ class HubDatePickerField extends StatelessWidget {
                       const SizedBox(width: HubSpacing.sm),
                       Expanded(
                         child: HubSelectField<int>(
-                          label: 'Tháng',
+                          label: ctx.l10n.calendarMonth,
                           value: month,
                           searchable: false,
                           options: List.generate(
                             12,
                             (i) => HubSelectOption(
                               value: i + 1,
-                              label: 'Tháng ${(i + 1).toString().padLeft(2, '0')}',
+                              label: ctx.l10n.pickerMonthOption((i + 1).toString().padLeft(2, '0')),
                             ),
                           ),
                           onChanged: (v) {
@@ -184,7 +185,7 @@ class HubDatePickerField extends StatelessWidget {
                               onChanged('');
                               Navigator.of(ctx).pop();
                             },
-                            child: const Text('Xoá ngày'),
+                            child: Text(ctx.l10n.pickerClearDate),
                           ),
                         ),
                         const SizedBox(width: HubSpacing.xs),
@@ -199,7 +200,7 @@ class HubDatePickerField extends StatelessWidget {
                             onChanged(formatDayMonth(day, month));
                             Navigator.of(ctx).pop();
                           },
-                          child: Text('Chọn ${formatDayMonth(day, month)}'),
+                          child: Text(ctx.l10n.pickerChooseValue(formatDayMonth(day, month))),
                         ),
                       ),
                     ],
@@ -229,7 +230,7 @@ class HubDatePickerField extends StatelessWidget {
               labelText: label,
               prefixIcon: Icon(leadingIcon, size: 20),
               suffixIcon: hasValue && allowClear
-                  ? IconButton(tooltip: 'Xoá ngày', 
+                  ? IconButton(tooltip: context.l10n.pickerClearDate,
                       icon: const Icon(Icons.close_rounded, size: 18),
                       onPressed: () => onChanged(''),
                     )
@@ -238,8 +239,7 @@ class HubDatePickerField extends StatelessWidget {
             child: Text(
               hasValue
                   ? value
-                  : (placeholder ??
-                      'Chọn ngày'),
+                  : (placeholder ?? context.l10n.commonChooseDay),
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 fontWeight: hasValue ? FontWeight.w700 : FontWeight.w500,
@@ -256,15 +256,15 @@ class HubDatePickerField extends StatelessWidget {
             spacing: 6,
             runSpacing: 4,
             children: [
-              _quickChip(context, 'Hôm nay', formatFullDate(now)),
+              _quickChip(context, context.l10n.commonToday, formatFullDate(now)),
               _quickChip(
                 context,
-                'Ngày mai',
+                context.l10n.commonTomorrow,
                 formatFullDate(now.add(const Duration(days: 1))),
               ),
               _quickChip(
                 context,
-                '+7 ngày',
+                context.l10n.pickerPlusSevenDays,
                 formatFullDate(now.add(const Duration(days: 7))),
               ),
             ],
@@ -295,7 +295,8 @@ class HubTimePickerField extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final bool allowClear;
   final bool showQuickPresets;
-  final List<({String label, String time})> presets;
+  /// Quick time chips; null uses morning, noon, afternoon and evening.
+  final List<({String label, String time})>? presets;
 
   const HubTimePickerField({
     super.key,
@@ -304,12 +305,7 @@ class HubTimePickerField extends StatelessWidget {
     required this.onChanged,
     this.allowClear = false,
     this.showQuickPresets = true,
-    this.presets = const [
-      (label: 'Sáng 07:30', time: '07:30'),
-      (label: 'Trưa 12:00', time: '12:00'),
-      (label: 'Chiều 17:30', time: '17:30'),
-      (label: 'Tối 20:30', time: '20:30'),
-    ],
+    this.presets,
   });
 
   static TimeOfDay parseTime(String raw) {
@@ -333,8 +329,8 @@ class HubTimePickerField extends StatelessWidget {
       context: context,
       initialTime: parseTime(value),
       helpText: label,
-      cancelText: 'Huỷ',
-      confirmText: 'Chọn giờ',
+      cancelText: context.l10n.commonCancel,
+      confirmText: context.l10n.pickerChooseTime,
       builder: (ctx, child) => MediaQuery(
         data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true),
         child: child ?? const SizedBox.shrink(),
@@ -348,6 +344,14 @@ class HubTimePickerField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasValue = value.trim().isNotEmpty;
+    final t = context.l10n;
+    final presets = this.presets ??
+        [
+          (label: t.pickerTimeMorning('07:30'), time: '07:30'),
+          (label: t.pickerTimeNoon('12:00'), time: '12:00'),
+          (label: t.pickerTimeAfternoon('17:30'), time: '17:30'),
+          (label: t.pickerTimeEvening('20:30'), time: '20:30'),
+        ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -359,14 +363,14 @@ class HubTimePickerField extends StatelessWidget {
               labelText: label,
               prefixIcon: const Icon(Icons.access_time_rounded, size: 20),
               suffixIcon: hasValue && allowClear
-                  ? IconButton(tooltip: 'Xoá giờ', 
+                  ? IconButton(tooltip: t.pickerClearTime,
                       icon: const Icon(Icons.close_rounded, size: 18),
                       onPressed: () => onChanged(''),
                     )
                   : const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
             ),
             child: Text(
-              hasValue ? value : 'Chọn giờ (24h)',
+              hasValue ? value : t.pickerChooseTime24h,
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 fontWeight: hasValue ? FontWeight.w700 : FontWeight.w500,

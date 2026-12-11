@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_locale.dart';
 import '../theme/app_theme.dart';
 import '../utils/lunar_calendar.dart';
 import 'hub_components.dart';
@@ -30,9 +31,15 @@ class HubDatePick {
         lunar: lunar,
       );
 
-  String get lunarText =>
-      'Âm ${lunar.day}/${lunar.month}${lunar.leap ? ' nhuận' : ''}';
-  String get solarText => 'Dương ${solar.formatted}';
+  String lunarText([AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    return lunar.leap
+        ? t.lunarPickLunarShortLeap(lunar.day, lunar.month)
+        : t.lunarPickLunarShort(lunar.day, lunar.month);
+  }
+
+  String solarText([AppLocalizations? l10n]) =>
+      (l10n ?? appL10n).lunarPickSolarShort(solar.formatted);
 }
 
 /// Form field: shows both calendars ("Âm 10/10 · Dương 18/11/2026") and
@@ -57,22 +64,23 @@ class HubLunarDateField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = value;
+    final t = context.l10n;
     final String title;
     final String? subtitle;
     if (v == null) {
-      title = 'Chọn ngày';
+      title = t.commonChooseDay;
       subtitle = null;
     } else if (lunarDayMonthOnly) {
-      title = v.lunarText;
+      title = v.lunarText(t);
       final next = nextSolarForLunarDayMonth(
           v.lunar.day, v.lunar.month, v.lunar.leap, DateTime.now());
-      subtitle = 'Năm nay: dương ${next.formatted}';
+      subtitle = t.lunarPickThisYear(next.formatted);
     } else if (v.byLunar) {
-      title = v.lunarText;
-      subtitle = v.solarText;
+      title = v.lunarText(t);
+      subtitle = v.solarText(t);
     } else {
-      title = v.solarText;
-      subtitle = v.lunarText;
+      title = v.solarText(t);
+      subtitle = v.lunarText(t);
     }
     return InkWell(
       borderRadius: HubRadius.smAll,
@@ -202,11 +210,15 @@ class _LunarPickerSheetState extends State<_LunarPickerSheet> {
     final primary = Theme.of(context).colorScheme.primary;
     final showLeap = widget.lunarDayMonthOnly ||
         lunarYearHasLeapMonth(_lYear, _lMonth);
+    final t = context.l10n;
     final preview = widget.lunarDayMonthOnly
-        ? 'Năm nay rơi vào dương ${nextSolarForLunarDayMonth(_lDay, _lMonth, _lLeap, DateTime.now()).formatted}'
+        ? t.lunarPickThisYearFalls(nextSolarForLunarDayMonth(
+                _lDay, _lMonth, _lLeap, DateTime.now())
+            .formatted)
         : (_byLunar
-            ? 'Dương lịch: ${pick.solar.formatted} (${VietnameseLunarCalendar.getWeekdayVietnamese(pick.solar.toDateTime())})'
-            : 'Âm lịch: ${pick.lunar.fullLabel}');
+            ? t.lunarPickSolarPreview(pick.solar.formatted,
+                weekdayName(pick.solar.toDateTime().weekday, t))
+            : t.lunarPickLunarPreview(pick.lunar.fullLabel));
 
     final isDialog = context.hubUsesDialogOverlay;
     return SafeArea(
@@ -226,7 +238,7 @@ class _LunarPickerSheetState extends State<_LunarPickerSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Chọn ngày',
+                      t.commonChooseDay,
                       style: HubText.title(context).copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -240,9 +252,9 @@ class _LunarPickerSheetState extends State<_LunarPickerSheet> {
             if (!widget.lunarDayMonthOnly)
               HubSegmentedBar<bool>(
                 value: _byLunar,
-                items: const [
-                  (value: false, label: 'Dương lịch', icon: null),
-                  (value: true, label: 'Âm lịch', icon: null),
+                items: [
+                  (value: false, label: t.commonSolarCalendar, icon: null),
+                  (value: true, label: t.commonLunarCalendar, icon: null),
                 ],
                 onChanged: (v) => setState(() {
                   if (v) {
@@ -267,22 +279,23 @@ class _LunarPickerSheetState extends State<_LunarPickerSheet> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     IconButton(
-                      tooltip: 'Năm trước',
+                      tooltip: t.lunarPickPrevYear,
                       icon: const Icon(Icons.chevron_left_rounded),
                       onPressed: () => setState(() => _lYear--),
                     ),
                     Text(
-                      'Năm ${VietnameseLunarCalendar.getCanChiYear(_lYear)} ($_lYear)',
+                      t.lunarPickYear(
+                          VietnameseLunarCalendar.getCanChiYear(_lYear), '$_lYear'),
                       style: HubText.title(context),
                     ),
                     IconButton(
-                      tooltip: 'Năm sau',
+                      tooltip: t.lunarPickNextYear,
                       icon: const Icon(Icons.chevron_right_rounded),
                       onPressed: () => setState(() => _lYear++),
                     ),
                   ],
                 ),
-              Text('Tháng âm', style: HubText.label(context)),
+              Text(t.lunarPickLunarMonth, style: HubText.label(context)),
               HubGap.xs,
               _Grid(
                 count: 12,
@@ -295,12 +308,12 @@ class _LunarPickerSheetState extends State<_LunarPickerSheet> {
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  title: const Text('Tháng nhuận'),
+                  title: Text(t.lunarPickLeapMonth),
                   value: _lLeap,
                   onChanged: (v) => setState(() => _lLeap = v ?? false),
                 ),
               HubGap.xs,
-              Text('Ngày âm', style: HubText.label(context)),
+              Text(t.lunarPickLunarDay, style: HubText.label(context)),
               HubGap.xs,
               _Grid(
                 count: 30,
@@ -330,7 +343,7 @@ class _LunarPickerSheetState extends State<_LunarPickerSheet> {
               style: FilledButton.styleFrom(
                   minimumSize: const Size(double.infinity, 50)),
               onPressed: () => Navigator.pop(context, _current),
-              child: const Text('Chọn ngày này'),
+              child: Text(t.lunarPickThisDay),
             ),
           ],
         ),

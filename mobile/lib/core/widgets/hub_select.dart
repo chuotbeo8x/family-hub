@@ -234,7 +234,7 @@ class HubSelectField<T> extends StatelessWidget {
                                 ),
                               )
                             : Text(
-                                placeholder ?? 'Chạm để chọn...',
+                                placeholder ?? context.l10n.selectTapToChoose,
                                 style: TextStyle(
                                   fontSize: HubFontSize.small,
                                   color: AppTheme.muted(context),
@@ -376,7 +376,7 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        widget.clearLabel ?? 'Bỏ chọn',
+                        widget.clearLabel ?? context.l10n.selectClear,
                         maxLines: 1,
                         softWrap: false,
                       ),
@@ -398,7 +398,7 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
                 HubSpacing.md, 0, HubSpacing.md, HubSpacing.sm),
             child: TextField(
               decoration: InputDecoration(
-                hintText: widget.searchHint ?? 'Tìm',
+                hintText: widget.searchHint ?? context.l10n.adminSearch,
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(
@@ -433,7 +433,7 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
                 const SizedBox(width: HubSpacing.sm),
                 Expanded(
                   child: Text(
-                    'Dùng "$trimmedQuery"',
+                    context.l10n.selectUseTyped(trimmedQuery),
                     style: TextStyle(
                       fontSize: HubFontSize.body,
                       fontWeight: FontWeight.w700,
@@ -470,7 +470,7 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
           padding: const EdgeInsets.symmetric(vertical: 28),
           child: Center(
             child: Text(
-              'Không tìm thấy.',
+              context.l10n.selectNotFound,
               style: TextStyle(color: AppTheme.muted(context)),
             ),
           ),
@@ -801,7 +801,7 @@ class _HubChip extends StatelessWidget {
 /// Reusable searchable Vietnam Province/City picker (34 provinces/cities grouped by region,
 /// with optional pre-7/2025 historical provinces and custom free-text entry for genealogy).
 class HubProvincePicker extends StatelessWidget {
-  final String label;
+  final String? label;
   final String value;
   final ValueChanged<String> onChanged;
   final String? helperText;
@@ -810,7 +810,7 @@ class HubProvincePicker extends StatelessWidget {
 
   const HubProvincePicker({
     super.key,
-    this.label = 'Tỉnh / Thành phố sinh sống',
+    this.label,
     required this.value,
     required this.onChanged,
     this.helperText,
@@ -827,7 +827,9 @@ class HubProvincePicker extends StatelessWidget {
           label: p.name,
           labelForQuery: (q) {
             final former = VietnamLocationCatalog.matchedFormerProvince(p, q);
-            return former == null ? p.name : '${p.name} (gồm $former cũ)';
+            return former == null
+                ? p.name
+                : context.l10n.provinceWithFormer(p.name, former);
           },
           group: p.region,
           icon: Icons.location_on_outlined,
@@ -850,8 +852,8 @@ class HubProvincePicker extends StatelessWidget {
         for (final h in VietnamLocationCatalog.historicalProvinces)
           HubSelectOption<String>(
             value: h.oldName,
-            label: '${h.oldName} (nay là ${h.newName})',
-            group: 'Tỉnh cũ (trước 7/2025)',
+            label: context.l10n.provinceNowIs(h.oldName, h.newName),
+            group: context.l10n.provinceOldGroup,
             icon: Icons.history_edu_outlined,
             color: AppTheme.primaryAmberDark,
             searchKeywords: [
@@ -880,8 +882,8 @@ class HubProvincePicker extends StatelessWidget {
     }
 
     return HubSelectField<String>(
-      label: label,
-      placeholder: 'Chọn tỉnh, thành phố',
+      label: label ?? context.l10n.provinceLivingLabel,
+      placeholder: context.l10n.provinceChoose,
       helperText: helperText,
       value: effectiveValue,
       options: options,

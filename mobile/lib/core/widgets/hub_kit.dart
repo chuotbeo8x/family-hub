@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../l10n/app_locale.dart';
 import '../theme/app_theme.dart';
 import 'hub_components.dart';
 
@@ -266,7 +267,7 @@ class HubListRow extends StatelessWidget {
     return Semantics(
       container: true,
       button: onTap != null,
-      hint: unread ? 'Chưa đọc' : null,
+      hint: unread ? context.l10n.inboxUnread : null,
       child: Material(
       color: highlight?.tint ?? Colors.transparent,
       child: InkWell(
@@ -452,7 +453,7 @@ Future<bool> showHubDialog({
   required String title,
   String? message,
   required String confirmLabel,
-  String cancelLabel = 'Huỷ',
+  String? cancelLabel,
   bool danger = false,
 }) async {
   final result = await showDialog<bool>(
@@ -462,7 +463,7 @@ Future<bool> showHubDialog({
       content: message == null ? null : Text(message),
       actions: [
         HubButton(
-          label: cancelLabel,
+          label: cancelLabel ?? ctx.l10n.commonCancel,
           kind: HubButtonKind.text,
           onPressed: () => Navigator.of(ctx).pop(false),
         ),
@@ -519,7 +520,7 @@ Future<void> showHubUpgradeSheet({
         ),
         HubGap.xs,
         HubButton(
-          label: 'Để sau',
+          label: ctx.l10n.commonLater,
           kind: HubButtonKind.text,
           expand: true,
           onPressed: () => Navigator.of(ctx).pop(),
@@ -574,7 +575,7 @@ class HubTextField extends StatelessWidget {
       autovalidateMode: AutovalidateMode.onUnfocus,
       style: HubText.body(context),
       decoration: InputDecoration(
-        labelText: optional ? '$label (tuỳ chọn)' : label,
+        labelText: optional ? context.l10n.commonOptionalLabel(label) : label,
         hintText: hint,
         prefixIcon: icon == null ? null : Icon(icon, size: 20),
         errorMaxLines: 2,
@@ -607,7 +608,7 @@ class HubSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Đang tải',
+      label: context.l10n.adminLoading,
       child: Container(
         width: width,
         height: height,
@@ -666,8 +667,8 @@ class HubOfflineBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final role = HubColors.neutral(context);
     final text = pendingCount > 0
-        ? 'Mất mạng · còn $pendingCount thay đổi chưa gửi'
-        : 'Mất mạng · sẽ cập nhật khi có mạng';
+        ? context.l10n.offlinePendingChanges(pendingCount)
+        : context.l10n.offlineWillUpdate;
     return Semantics(
       liveRegion: true,
       child: Container(
@@ -689,7 +690,7 @@ class HubOfflineBar extends StatelessWidget {
             ),
             if (onRetry != null)
               HubButton(
-                label: 'Gửi lại',
+                label: context.l10n.commonSendAgain,
                 kind: HubButtonKind.text,
                 size: HubButtonSize.sm,
                 onPressed: onRetry,

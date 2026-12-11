@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../l10n/app_locale.dart';
 import '../security/vault_crypto_v2.dart';
 import '../theme/app_theme.dart';
 import 'hub_components.dart';
@@ -42,10 +43,10 @@ Future<String?> scanInviteQr(BuildContext context) => Navigator.of(context)
 Future<String?> scanVaultRecoveryQr(BuildContext context) =>
     Navigator.of(context).push<String>(
       HubPageRoute<String>(
-        builder: (_) => const QrScanScreen(
-          title: 'Quét mã dự phòng Két',
-          promptText: 'Đưa mã QR dự phòng 24 ký tự vào khung.',
-          invalidMessage: 'Mã QR này không phải Mã dự phòng Két hợp lệ.',
+        builder: (ctx) => QrScanScreen(
+          title: ctx.l10n.qrScanVaultTitle,
+          promptText: ctx.l10n.qrScanVaultPrompt,
+          invalidMessage: ctx.l10n.qrScanVaultInvalid,
           parser: parseVaultRecoveryCode,
         ),
       ),
@@ -54,16 +55,17 @@ Future<String?> scanVaultRecoveryQr(BuildContext context) =>
 class QrScanScreen extends StatefulWidget {
   const QrScanScreen({
     super.key,
-    this.title = 'Quét mã mời',
-    this.promptText = 'Đưa mã QR người thân gửi vào khung.',
-    this.invalidMessage = 'Mã QR này không phải mã mời Gia Ký.',
+    this.title,
+    this.promptText,
+    this.invalidMessage,
     this.parser = inviteCodeFromQr,
     @visibleForTesting this.controller,
   });
 
-  final String title;
-  final String promptText;
-  final String invalidMessage;
+  /// Null uses the invite-code wording.
+  final String? title;
+  final String? promptText;
+  final String? invalidMessage;
   final String? Function(String raw) parser;
   final MobileScannerController? controller;
 
@@ -107,7 +109,8 @@ class _QrScanScreenState extends State<QrScanScreen> {
         Navigator.of(context).pop(code);
         return;
       }
-      setState(() => _wrong = widget.invalidMessage);
+      setState(() =>
+          _wrong = widget.invalidMessage ?? context.l10n.qrScanInviteInvalid);
     }
   }
 
@@ -118,10 +121,10 @@ class _QrScanScreenState extends State<QrScanScreen> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: Text(widget.title),
+        title: Text(widget.title ?? context.l10n.qrScanInviteTitle),
         actions: [
           IconButton(
-            tooltip: 'Bật đèn',
+            tooltip: context.l10n.qrTorch,
             icon: const Icon(Icons.flashlight_on_rounded),
             onPressed: () async {
               try {
@@ -130,7 +133,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
                 if (mounted) {
                   showHubSnackBar(
                     context,
-                    'Thiết bị này không hỗ trợ bật đèn.',
+                    context.l10n.qrTorchUnsupported,
                   );
                 }
               }
@@ -149,11 +152,11 @@ class _QrScanScreenState extends State<QrScanScreen> {
                 child: Text(
                   error.errorCode == MobileScannerErrorCode.permissionDenied
                       ? (kIsWeb
-                          ? 'Gia Ký cần quyền máy ảnh trên trình duyệt để quét mã. Cho phép quyền máy ảnh trong thanh địa chỉ rồi tải lại, hoặc quay lại nhập mã bằng tay.'
-                          : 'Gia Ký cần quyền máy ảnh để quét mã. Mở Cài đặt điện thoại để cho phép, hoặc quay lại nhập mã bằng tay.')
+                          ? ctx.l10n.qrCameraDeniedWeb
+                          : ctx.l10n.qrCameraDenied)
                       : (error.errorCode == MobileScannerErrorCode.unsupported
-                          ? 'Trình duyệt hoặc thiết bị này không hỗ trợ quét máy ảnh. Quay lại nhập mã bằng tay nhé.'
-                          : 'Không mở được máy ảnh. Quay lại nhập mã bằng tay nhé.'),
+                          ? ctx.l10n.qrCameraUnsupported
+                          : ctx.l10n.qrCameraFailed),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white, fontSize: HubFontSize.body),
                 ),
@@ -175,7 +178,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
             right: HubSpacing.lg,
             bottom: HubSpacing.xl,
             child: Text(
-              _wrong ?? widget.promptText,
+              _wrong ?? widget.promptText ?? context.l10n.qrScanInvitePrompt,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: _wrong == null ? Colors.white : const Color(0xFFFCA5A5),

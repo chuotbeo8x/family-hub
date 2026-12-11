@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../cloud/app_update_policy.dart';
+import '../l10n/app_locale.dart';
 import '../theme/app_theme.dart';
 import 'hub_components.dart';
 
@@ -104,25 +105,22 @@ class UpdateRequiredScreen extends StatelessWidget {
                   ),
                   HubGap.lg,
                   Text(
-                    web ? 'Đã có bản mới' : 'Cần cập nhật app',
+                    web ? context.l10n.updateTitleWeb : context.l10n.updateTitleApp,
                     style: HubText.display(context),
                     textAlign: TextAlign.center,
                   ),
                   HubGap.sm,
                   Text(
                     web
-                        ? 'Trang đang mở là bản cũ. Tải lại trang để dùng bản mới. '
-                            'Dữ liệu của bạn vẫn còn nguyên.'
-                        : 'Bản Gia Ký trên máy đã cũ, không dùng tiếp được. '
-                            'Cập nhật lên bản mới trên Google Play để tiếp tục. '
-                            'Dữ liệu của bạn vẫn còn nguyên.',
+                        ? context.l10n.updateBodyWeb
+                        : context.l10n.updateBodyApp,
                     style: HubText.body(context),
                     textAlign: TextAlign.center,
                   ),
                   HubGap.xl,
                   HubButton(
                     key: const ValueKey('update_required_action'),
-                    label: web ? 'Tải lại trang' : 'Mở Google Play',
+                    label: web ? context.l10n.updateReloadPage : context.l10n.updateOpenPlay,
                     icon: web
                         ? Icons.refresh_rounded
                         : Icons.open_in_new_rounded,
