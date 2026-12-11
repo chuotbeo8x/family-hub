@@ -132,10 +132,10 @@ void main() {
         );
 
     int offsetHours(String name, int month) => tz
-            .getLocation(name)
-            .timeZone(DateTime.utc(2026, month, 15).millisecondsSinceEpoch)
-            .offset ~/
-        3600000;
+        .getLocation(name)
+        .timeZone(DateTime.utc(2026, month, 15).millisecondsSinceEpoch)
+        .offset
+        .inHours;
 
     test('máy ở giờ Việt Nam giữ giờ Việt Nam', () {
       expect(pick(const Duration(hours: 7), const Duration(hours: 7)),

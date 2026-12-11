@@ -18,8 +18,8 @@ String pickDeviceTimeZoneName({
   final jan = DateTime.utc(year, 1, 15).millisecondsSinceEpoch;
   final jul = DateTime.utc(year, 7, 15).millisecondsSinceEpoch;
   bool fits(tz.Location l) =>
-      l.timeZone(jan).offset == januaryOffset.inMilliseconds &&
-      l.timeZone(jul).offset == julyOffset.inMilliseconds;
+      l.timeZone(jan).offset == januaryOffset &&
+      l.timeZone(jul).offset == julyOffset;
 
   final matches = [
     for (final l in locations)
