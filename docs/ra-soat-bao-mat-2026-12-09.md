@@ -61,10 +61,6 @@ Vài chỗ nên làm thêm, cần người dùng quyết.
 - **B-006 — ĐÃ SỬA (11/12/2026):** ảnh Khuyến học trong Storage: mọi người trong họ đọc được nếu biết
   đường dẫn, trong khi hồ sơ (Firestore) chỉ người nộp và ban khuyến học đọc. Giờ luật Storage chỉ cho
   người nộp và ban khuyến học xem ảnh hồ sơ; ảnh Bảng Vàng (`aw_*`) vẫn cả họ xem.
-- **B-007:** khoá ký APK bản dev (`mobile/android/app/familyhub-dev.jks`, mật khẩu trong
-- **B-006:** ảnh Khuyến học trong Storage: mọi người trong họ đọc được nếu biết đường dẫn, trong khi
-  hồ sơ (Firestore) chỉ người nộp và ban khuyến học đọc. Đường dẫn khó đoán nên rủi ro thấp. Có thể
-  siết luật Storage sau.
 - **B-007 — PHẦN CODE ĐÃ SỬA (11/12/2026):** bản release không còn tự dùng khoá dev khi thiếu
   `key.properties`: build dừng với lỗi rõ ràng, trừ khi bật `GIAKY_DEV_SIGNING=1` cho bản cài thử
   (workflow Build Android APK bật sẵn). Phần còn lại là việc của chủ dự án: tạo khoá upload.
