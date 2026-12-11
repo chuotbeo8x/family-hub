@@ -16975,5 +16975,91 @@
         "type": "String"
       }
     }
+  },
+  "relationPickerLabel": "Mối quan hệ *",
+  "@relationPickerLabel": {
+    "description": "Member picker and app PIN"
+  },
+  "relationCustomLabel": "Cách gọi",
+  "@relationCustomLabel": {
+    "description": "Member picker and app PIN"
+  },
+  "memberPickChoose": "Chọn người",
+  "@memberPickChoose": {
+    "description": "Member picker and app PIN"
+  },
+  "memberPickAddNew": "Thêm thành viên mới",
+  "@memberPickAddNew": {
+    "description": "Member picker and app PIN"
+  },
+  "memberPickAddAndChoose": "Thêm & chọn",
+  "@memberPickAddAndChoose": {
+    "description": "Member picker and app PIN"
+  },
+  "pinOpenPrivate": "Mở nội dung riêng tư",
+  "@pinOpenPrivate": {
+    "description": "Member picker and app PIN"
+  },
+  "pinEnterAppPin": "Nhập mã PIN của Gia Ký:",
+  "@pinEnterAppPin": {
+    "description": "Member picker and app PIN"
+  },
+  "pinAppPinField": "Mã PIN ứng dụng (4–6 số)",
+  "@pinAppPinField": {
+    "description": "Member picker and app PIN"
+  },
+  "pinWrong": "Mã PIN ứng dụng chưa chính xác.",
+  "@pinWrong": {
+    "description": "Member picker and app PIN"
+  },
+  "pinRetryBiometric": "Thử lại bằng vân tay",
+  "@pinRetryBiometric": {
+    "description": "Member picker and app PIN"
+  },
+  "pinCreateTitle": "Tạo mã PIN bảo mật ứng dụng",
+  "@pinCreateTitle": {
+    "description": "Member picker and app PIN"
+  },
+  "pinCreateBody": "Để mở Két giấy tờ và ghi chú riêng tư. Khác mã mở khoá điện thoại.",
+  "@pinCreateBody": {
+    "description": "Member picker and app PIN"
+  },
+  "pinNewField": "Nhập mã PIN mới (4–6 số)",
+  "@pinNewField": {
+    "description": "Member picker and app PIN"
+  },
+  "pinRepeatField": "Nhập lại mã PIN mới",
+  "@pinRepeatField": {
+    "description": "Member picker and app PIN"
+  },
+  "pinLengthError": "Mã PIN phải có từ 4 đến 6 chữ số.",
+  "@pinLengthError": {
+    "description": "Member picker and app PIN"
+  },
+  "pinMismatch": "Hai lần nhập mã PIN chưa khớp.",
+  "@pinMismatch": {
+    "description": "Member picker and app PIN"
+  },
+  "pinSave": "Lưu mã PIN",
+  "@pinSave": {
+    "description": "Member picker and app PIN"
+  },
+  "memberPickDone": "Xong ({count})",
+  "@memberPickDone": {
+    "description": "Member picker and app PIN",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pinBiometricReason": "Quét vân tay / khuôn mặt để {action}",
+  "@pinBiometricReason": {
+    "description": "Member picker and app PIN",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
   }
 }
