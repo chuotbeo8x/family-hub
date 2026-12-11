@@ -2517,11 +2517,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// Đang ở một nhà trên server: không cho dùng dữ liệu mẫu (dữ liệu mẫu
   /// không được lên server). Trả true khi đã chặn.
   bool _blockSampleWhileCloud(BuildContext context, FamilyHubState state,
-      {String message = context.l10n.settingsSignOutBeforeSample}) {
+      {String? message}) {
     if (!state.isAnyCloudBound) return false;
     showHubSnackBar(
       context,
-      message,
+      message ?? context.l10n.settingsSignOutBeforeSample,
       icon: Icons.info_outline_rounded,
       accentColor: AppTheme.primaryAmber,
     );
@@ -2617,7 +2617,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       accentColor: AppTheme.primaryEmerald,
       onSave: (pageCtx, setFormState) {
         if (nameCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, context.l10n.genealogyEnterFullName);
+          showHubSnackBar(pageCtx, pageCtx.l10n.genealogyEnterFullName);
           return false;
         }
         state.updateUserProfile(p.copyWith(
@@ -2638,7 +2638,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: context.l10n.settingsProfilePhoto,
+          title: pageCtx.l10n.settingsProfilePhoto,
           children: [
             Row(
               children: [
@@ -2664,8 +2664,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Expanded(
                   child: Text(
                     canEditAvatar
-                        ? context.l10n.settingsPhotoHint
-                        : context.l10n.settingsPhotoReadOnly,
+                        ? pageCtx.l10n.settingsPhotoHint
+                        : pageCtx.l10n.settingsPhotoReadOnly,
                     style: HubText.caption(pageCtx),
                   ),
                 ),
@@ -2675,31 +2675,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: context.l10n.settingsBasicInfo,
+          title: pageCtx.l10n.settingsBasicInfo,
           children: [
             TextField(
               controller: nameCtrl,
               onChanged: (_) => setFormState(() {}),
-              decoration: InputDecoration(labelText: context.l10n.genealogyFullName),
+              decoration: InputDecoration(labelText: pageCtx.l10n.genealogyFullName),
             ),
             const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: nickCtrl,
-              decoration: InputDecoration(labelText: context.l10n.settingsHomeName),
+              decoration: InputDecoration(labelText: pageCtx.l10n.settingsHomeName),
             ),
             const SizedBox(height: HubSpacing.sm),
             HubChoiceChips<PersonGender>(
-              label: context.l10n.commonGender,
+              label: pageCtx.l10n.commonGender,
               value: gender,
               options: [
-                HubSelectOption(value: PersonGender.male, label: context.l10n.commonMale),
-                HubSelectOption(value: PersonGender.female, label: context.l10n.commonFemale),
+                HubSelectOption(value: PersonGender.male, label: pageCtx.l10n.commonMale),
+                HubSelectOption(value: PersonGender.female, label: pageCtx.l10n.commonFemale),
               ],
               onChanged: (v) => setFormState(() => gender = v),
             ),
             const SizedBox(height: HubSpacing.sm),
             HubDatePickerField(
-              label: context.l10n.commonBirthDate,
+              label: pageCtx.l10n.commonBirthDate,
               value: birthCtrl.text,
               firstDate: DateTime(1920),
               lastDate: hubNow(),
@@ -2711,12 +2711,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: context.l10n.settingsContact,
+          title: pageCtx.l10n.settingsContact,
           children: [
             TextField(
               controller: phoneCtrl,
               keyboardType: TextInputType.phone,
-              decoration: InputDecoration(labelText: context.l10n.commonPhoneNumber),
+              decoration: InputDecoration(labelText: pageCtx.l10n.commonPhoneNumber),
             ),
             const SizedBox(height: HubSpacing.sm),
             TextField(
@@ -2728,7 +2728,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: HubSpacing.sm),
             HubProvincePicker(
-              label: context.l10n.settingsProvince,
+              label: pageCtx.l10n.settingsProvince,
               value: province,
               onChanged: (v) => setFormState(() => province = v),
             ),
@@ -2736,11 +2736,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: context.l10n.settingsMedicalInfo,
+          title: pageCtx.l10n.settingsMedicalInfo,
           children: [
             TextField(
               controller: bloodCtrl,
-              decoration: InputDecoration(labelText: context.l10n.commonBloodType),
+              decoration: InputDecoration(labelText: pageCtx.l10n.commonBloodType),
             ),
             const SizedBox(height: HubSpacing.sm),
             TextField(
@@ -2748,7 +2748,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               minLines: 3,
               maxLines: 6,
               decoration: InputDecoration(
-                labelText: context.l10n.settingsMedicalNotes,
+                labelText: pageCtx.l10n.settingsMedicalNotes,
                 alignLabelWithHint: true,
               ),
             ),

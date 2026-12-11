@@ -750,7 +750,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                context.l10n.genealogyLunarAnniversaryLine(member.deathAnniversaryLunar),
+                                context.l10n.genealogyLunarAnniversaryLine(member.deathAnniversaryLunar ?? ''),
                                 style: TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: HubFontSize.small,

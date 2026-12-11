@@ -568,7 +568,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                 ),
                               ),
                               Text(
-                                l10n.seniorLoveMeta(latestLove.timestampLabel, state.loveMessages.length),
+                                l10n.seniorLoveMeta(state.loveMessages.length, latestLove.timestampLabel),
                                 style: const TextStyle(
                                   fontSize: HubFontSize.small,
                                   color: AppTheme.inkMuted,

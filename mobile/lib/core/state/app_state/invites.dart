@@ -89,7 +89,7 @@ extension FamilyHubInvites on FamilyHubState {
     String? selectedTargetPersonId,
   }) {
     final newUser = isNewUser;
-    final baseProfile = newUser ? blankProfile : _userProfile;
+    final baseProfile = newUser ? FamilyHubState.blankProfile : _userProfile;
     final invite = findInviteByCode(code);
     if (invite == null) {
       return InviteRedemptionResult(

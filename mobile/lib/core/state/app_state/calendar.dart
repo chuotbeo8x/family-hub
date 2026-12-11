@@ -40,7 +40,7 @@ extension FamilyHubCalendar on FamilyHubState {
       if (ev.attendeeNames.isNotEmpty) ev.attendeeNames.join(', '),
       if (ev.endDate != null)
         appL10n.healthUntil(
-            formatDdMm(ev.endDate!)),
+            formatDdMm(ev.endDate!.toDateTime())),
       if (ev.note.isNotEmpty) ev.note,
     ].join(' • ');
     return t.isEmpty ? ev.branch : t;

@@ -1513,7 +1513,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                   iconColor: l.paidThisMonth ? AppTheme.primaryEmerald : AppTheme.accentIndigo,
                   title: l.title,
                   subtitle: [
-                    if (l.dueDay > 0) context.l10n.settingsDayOfMonth(l.dueDay),
+                    if (l.dueDay > 0) context.l10n.settingsDayOfMonth('${l.dueDay}'),
                     state.maskedVnd(l.monthlyPayment),
                     if (l.paidThisMonth) context.l10n.notebookLoanDoneThisMonth,
                   ].join(' · '),
@@ -1856,7 +1856,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
               clearLabel: pageCtx.l10n.notebookLoanNoFixedDay,
               searchable: false,
               options: [
-                for (var d = 1; d <= 31; d++) HubSelectOption(value: d, label: pageCtx.l10n.settingsDayOfMonth(d)),
+                for (var d = 1; d <= 31; d++) HubSelectOption(value: d, label: pageCtx.l10n.settingsDayOfMonth('$d')),
               ],
               onChanged: (v) => setFormState(() => dueDay = v),
             ),
@@ -2926,15 +2926,15 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                                 ),
                                 const Divider(height: 18, color: AppTheme.borderNeutral),
                                 if (note.isSensitive)
-                                  const Row(
+                                  Row(
                                     children: [
-                                      Icon(Icons.visibility_off_rounded,
+                                      const Icon(Icons.visibility_off_rounded,
                                           size: 16, color: AppTheme.accentIndigo),
-                                      SizedBox(width: HubSpacing.xs),
+                                      const SizedBox(width: HubSpacing.xs),
                                       Expanded(
                                         child: Text(
                                           '•••••••• • ${context.l10n.notebookNoteTapToOpen}',
-                                          style: TextStyle(
+                                          style: const TextStyle(
                                             fontSize: HubFontSize.small,
                                             fontWeight: FontWeight.w600,
                                             color: AppTheme.accentIndigo,

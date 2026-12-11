@@ -174,7 +174,7 @@ extension FamilyHubInbox on FamilyHubState {
                     nextAnniv.member.relation, nextAnniv.member.name)
                 : appL10n.notifAnnivInDays(nextAnniv.daysUntil,
                     nextAnniv.member.relation, nextAnniv.member.name),
-            body: appL10n.notifAnnivBody(nextAnniv.member.deathAnniversaryLunar,
+            body: appL10n.notifAnnivBody(nextAnniv.member.deathAnniversaryLunar ?? '',
                 nextAnniv.solarDate.formatted),
             createdAtIso: nowIso,
             timeLabel: daysText,
