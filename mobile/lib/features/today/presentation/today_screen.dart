@@ -1670,7 +1670,7 @@ class _TodayScreenState extends State<TodayScreen> {
                         space: AppSpace.clan,
                         date: dt,
                         title:
-                            context.l10n.todayAnniversaryOf(nextAnniversary.member.relation, nextAnniversary.member.name),
+                            context.l10n.commonAnniversaryOf(nextAnniversary.member.relation, nextAnniversary.member.name),
                         subtitle: nextAnniversary.member.biography.isNotEmpty
                             ? nextAnniversary.member.biography
                             : '${nextAnniversary.member.branch}',

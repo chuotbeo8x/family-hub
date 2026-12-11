@@ -250,7 +250,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ? FloatingActionButton.extended(
                   heroTag: 'calendar_add_event',
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Thêm sự kiện'),
+                  label: Text(context.l10n.calendarAddEvent),
                   onPressed: () {
                     HubHaptics.light();
                     _showAddOrEditEventDialog(context, state);
@@ -282,8 +282,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         HubWideSpaceFilterBar(
                           state: state,
                           selectedSpace: _spaceFilter,
-                          label: 'Lọc lịch:',
-                          allTooltip: 'Tất cả lịch',
+                          label: context.l10n.calendarFilterLabel,
+                          allTooltip: context.l10n.calendarAllCalendars,
                           onChanged: (sp) => setState(() => _spaceFilter = sp),
                           dense: true,
                         ),
@@ -304,7 +304,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         const SizedBox(height: HubSpacing.sm),
                         FilledButton.icon(
                           icon: const Icon(Icons.add_rounded, size: 18),
-                          label: const Text('Thêm sự kiện'),
+                          label: Text(context.l10n.calendarAddEvent),
                           onPressed: () {
                             HubHaptics.light();
                             _showAddOrEditEventDialog(context, state);
@@ -412,7 +412,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       HubSpaceFilterBar(
                         state: state,
                         selectedSpace: _spaceFilter,
-                        allTooltip: 'Tất cả không gian',
+                        allTooltip: context.l10n.calendarAllSpaces,
                         onChanged: (sp) => setState(() => _spaceFilter = sp),
                       ),
                       if (_spaceFilter == AppSpace.clan && !state.hasClan) ...[
@@ -495,7 +495,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           Row(
             children: [
               IconButton(
-                tooltip: 'Lùi lại',
+                tooltip: context.l10n.calendarPrevious,
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.chevron_left_rounded),
                 onPressed: () =>
@@ -506,8 +506,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   children: [
                     Text(
                       _isWeekView
-                          ? 'Tuần ${weekStart.day}/${weekStart.month} – ${weekEnd.day}/${weekEnd.month}/${weekEnd.year}'
-                          : 'Tháng ${_focusedMonth.month} / ${_focusedMonth.year}',
+                          ? context.l10n.calendarWeekRange('${weekStart.day}/${weekStart.month}', '${weekEnd.day}/${weekEnd.month}/${weekEnd.year}')
+                          : context.l10n.calendarMonthYear('${_focusedMonth.month}', '${_focusedMonth.year}'),
                       style: TextStyle(
                         fontSize: HubFontSize.body,
                         fontWeight: FontWeight.w700,
@@ -517,7 +517,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ),
                     const SizedBox(height: HubSpacing.xxs),
                     Text(
-                      '${selectedLunar.fullLabel} · tiết $selectedSolarTerm',
+                      context.l10n.calendarLunarWithTerm(selectedLunar.fullLabel, selectedSolarTerm),
                       style: TextStyle(
                         fontSize: HubFontSize.caption,
                         fontWeight: FontWeight.w700,
@@ -529,7 +529,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
               ),
               IconButton(
-                tooltip: 'Tiếp theo',
+                tooltip: context.l10n.calendarNext,
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.chevron_right_rounded),
                 onPressed: () =>
@@ -544,9 +544,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ActionChip(
                 visualDensity: VisualDensity.compact,
                 avatar: const Icon(Icons.today_rounded, size: 15),
-                label: const Text(
-                  'Hôm nay',
-                  style: TextStyle(
+                label: Text(
+                  context.l10n.commonToday,
+                  style: const TextStyle(
                     fontSize: HubFontSize.caption,
                     fontWeight: FontWeight.w700,
                   ),
@@ -556,9 +556,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
               SizedBox(
                 width: 168,
                 child: HubSegmentedBar<bool>(
-                  items: const [
-                    (value: true, label: 'Tuần', icon: null),
-                    (value: false, label: 'Tháng', icon: null),
+                  items: [
+                    (value: true, label: context.l10n.calendarWeek, icon: null),
+                    (value: false, label: context.l10n.calendarMonth, icon: null),
                   ],
                   value: _isWeekView,
                   onChanged: (v) => setState(() => _isWeekView = v),
@@ -625,7 +625,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             spacing: HubSpacing.xs,
             runSpacing: HubSpacing.xs,
             children: [
-              _typeChip(null, 'Tất cả lịch'),
+              _typeChip(null, context.l10n.calendarAllCalendars),
               for (final t in CalendarSourceType.values) _typeChip(t, t.label),
             ],
           )
@@ -635,7 +635,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
-                _typeChip(null, 'Tất cả lịch'),
+                _typeChip(null, context.l10n.calendarAllCalendars),
                 const SizedBox(width: HubSpacing.xs),
                 ...CalendarSourceType.values.map(
                   (t) => Padding(
@@ -650,10 +650,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
           const SizedBox(height: HubSpacing.xs),
           HubSegmentedBar<String>(
             value: _sideFilter ?? '',
-            items: const [
-              (value: '', label: 'Tất cả', icon: null),
-              (value: 'noi', label: 'Bên Nội', icon: null),
-              (value: 'ngoai', label: 'Bên Ngoại', icon: null),
+            items: [
+              (value: '', label: context.l10n.commonAll, icon: null),
+              (value: 'noi', label: context.l10n.calendarPaternalSide, icon: null),
+              (value: 'ngoai', label: context.l10n.calendarMaternalSide, icon: null),
             ],
             onChanged: (v) =>
                 setState(() => _sideFilter = v.isEmpty ? null : v),
@@ -682,7 +682,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SectionHeader(title: 'Quá hạn (${overdue.length})'),
+            SectionHeader(title: context.l10n.calendarOverdueTitle('${overdue.length}')),
             const SizedBox(height: HubSpacing.xs),
             for (final item in overdue)
               _buildCalendarItemCard(
@@ -701,7 +701,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       if (!isSplit) ...overdueSection,
       SectionHeader(
         title:
-            'Ngày ${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year} (${dayItems.length})',
+            context.l10n.calendarDayTitle('${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}', '${dayItems.length}'),
         trailing: Text(
           selectedLunar.shortLabel,
           style: TextStyle(
@@ -728,7 +728,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Không có lịch nào trong ngày này',
+                      context.l10n.calendarNothingThisDay,
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: HubFontSize.small,
@@ -766,8 +766,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
               label: Text(
                 dayOpen
-                    ? 'Thu gọn'
-                    : 'Xem thêm ${dayItems.length - _kDayFold} mục',
+                    ? context.l10n.calendarCollapse
+                    : context.l10n.calendarShowMoreItems(dayItems.length - _kDayFold),
               ),
               onPressed: () {
                 HubHaptics.selection();
@@ -782,9 +782,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
         key: _weekSummaryKey,
         child: SectionHeader(
           title:
-              'Tổng hợp trong tuần (${weekStart.day}/${weekStart.month} – ${weekEnd.day}/${weekEnd.month})',
+              context.l10n.calendarWeekSummary('${weekStart.day}/${weekStart.month}', '${weekEnd.day}/${weekEnd.month}'),
           trailing: StatusPill(
-            label: '${weekItems.length} mục',
+            label: context.l10n.calendarItemCount(weekItems.length),
             backgroundColor: AppTheme.tintSky(context),
             textColor: AppTheme.onTintSky(context),
             fontSize: HubFontSize.caption,
@@ -796,7 +796,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         SoftSurfaceCard(
           padding: const EdgeInsets.all(HubSpacing.md),
           child: Text(
-            'Tuần này chưa có lịch.',
+            context.l10n.calendarWeekEmpty,
             style: TextStyle(
               fontSize: HubFontSize.small,
               color: AppTheme.muted(context),
@@ -831,7 +831,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       sourceType: CalendarSourceType.anniversary,
       space: AppSpace.clan,
       date: dt,
-      title: 'Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
+      title: context.l10n.commonAnniversaryOf(nextAnniv.member.relation, nextAnniv.member.name),
       subtitle: nextAnniv.member.biography.isNotEmpty
           ? nextAnniv.member.biography
           : nextAnniv.member.branch,
@@ -904,7 +904,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
                 const SizedBox(height: HubSpacing.xxs),
                 Text(
-                  'Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
+                  context.l10n.commonAnniversaryOf(nextAnniv.member.relation, nextAnniv.member.name),
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: HubFontSize.small,
@@ -1312,7 +1312,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       if (state.isCalendarItemOverdue(item)) ...[
                         const SizedBox(width: HubSpacing.xs),
                         StatusPill(
-                          label: 'Quá hạn',
+                          label: context.l10n.commonOverdue,
                           backgroundColor: HubColors.danger(context).tint,
                           textColor: HubColors.danger(context).onTint,
                           fontSize: HubFontSize.caption,
@@ -1418,14 +1418,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Thêm sự kiện' : 'Sửa sự kiện',
-      deleteLabel: existing != null ? 'Xoá sự kiện này' : null,
+      title: existing == null ? context.l10n.calendarAddEvent : context.l10n.calendarEditEvent,
+      deleteLabel: existing != null ? context.l10n.calendarDeleteThisEvent : null,
       onDelete: existing != null
           ? () => state.removeCustomEvent(existing.id)
           : null,
       onSave: (pageCtx, _) {
         if (titleCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập tên sự kiện.');
+          showHubSnackBar(pageCtx, pageCtx.l10n.calendarEventNameRequired);
           return false;
         }
         final solar = pick.solar;
@@ -1436,11 +1436,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
         final pickedDate = solar.toDateTime();
         final end = FamilyHubState.parseDdMmYyyy(endDate);
         if (end != null && end.isBefore(pickedDate)) {
-          showHubSnackBar(pageCtx, 'Ngày kết thúc phải sau ngày bắt đầu.');
+          showHubSnackBar(pageCtx, pageCtx.l10n.calendarEndDateBeforeStart);
           return false;
         }
         if (startTime.isNotEmpty && endTime.isNotEmpty && endTime.compareTo(startTime) <= 0 && end == null) {
-          showHubSnackBar(pageCtx, 'Giờ kết thúc phải sau giờ bắt đầu.');
+          showHubSnackBar(pageCtx, pageCtx.l10n.calendarEndTimeBeforeStart);
           return false;
         }
         final endSolar = end == null || yearly || yearlySolar ? null : SolarDate.fromDateTime(end);
@@ -1503,18 +1503,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
       builder: (pageCtx, setFormState) {
         return [
           HubFormSection(
-            title: 'Thông tin sự kiện',
+            title: context.l10n.calendarEventInfo,
             children: [
               TextField(
                 controller: titleCtrl,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Tên sự kiện',
+                decoration: InputDecoration(
+                  labelText: context.l10n.calendarEventName,
                 ),
               ),
               const SizedBox(height: HubSpacing.sm),
               HubChoiceChips<AppSpace>(
-                label: 'Thuộc không gian',
+                label: context.l10n.calendarBelongsToSpace,
                 value: chosenSpace,
                 options: AppSpace.values
                     .map((sp) => HubSelectOption(
@@ -1530,7 +1530,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               if (chosenSpace != AppSpace.personal)
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Ngày giỗ'),
+                  title: Text(context.l10n.calendarIsAnniversary),
                   value: isAnniv,
                   onChanged: (v) => setFormState(() {
                     isAnniv = v;
@@ -1548,29 +1548,29 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   }),
                 ),
               HubLunarDateField(
-                label: 'Ngày',
+                label: context.l10n.calendarDate,
                 value: pick,
                 onChanged: (v) => setFormState(() => pick = v),
               ),
               if (pick.byLunar)
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Lặp lại hằng năm theo âm lịch'),
+                  title: Text(context.l10n.calendarRepeatLunarYearly),
                   value: repeatYearly,
                   onChanged: (v) => setFormState(() => repeatYearly = v),
                 )
               else
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Lặp lại hằng năm (sinh nhật, ngày cưới)'),
+                  title: Text(context.l10n.calendarRepeatYearly),
                   value: repeatSolar,
                   onChanged: (v) => setFormState(() => repeatSolar = v),
                 ),
               if (!(pick.byLunar && repeatYearly) && !repeatSolar) ...[
                 const SizedBox(height: HubSpacing.xs),
                 HubDatePickerField(
-                  label: 'Đến ngày (nếu kéo dài nhiều ngày)',
-                  placeholder: 'Trong một ngày',
+                  label: context.l10n.calendarEndDateLabel,
+                  placeholder: context.l10n.calendarSingleDay,
                   value: endDate,
                   allowClear: true,
                   onChanged: (v) => setFormState(() => endDate = v),
@@ -1580,13 +1580,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ),
           const SizedBox(height: HubSpacing.sm),
           HubFormSection(
-            title: 'Giờ và nhắc',
+            title: context.l10n.calendarTimeAndReminder,
             children: [
               Row(
                 children: [
                   Expanded(
                     child: HubTimePickerField(
-                      label: 'Từ giờ',
+                      label: context.l10n.calendarFromTime,
                       value: startTime,
                       allowClear: true,
                       showQuickPresets: false,
@@ -1597,7 +1597,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     const SizedBox(width: HubSpacing.sm),
                     Expanded(
                       child: HubTimePickerField(
-                        label: 'Đến giờ',
+                        label: context.l10n.calendarToTime,
                         value: endTime,
                         allowClear: true,
                         showQuickPresets: false,
@@ -1610,18 +1610,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
               if (startTime.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: HubSpacing.xxs),
-                  child: Text('Để trống là cả ngày.',
+                  child: Text(context.l10n.calendarAllDayHint,
                       style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(pageCtx))),
                 ),
               const SizedBox(height: HubSpacing.sm),
               HubChoiceChips<int>(
-                label: 'Nhắc trước',
+                label: context.l10n.calendarRemindBefore,
                 value: remind,
-                options: const [
-                  HubSelectOption(value: -1, label: 'Không nhắc'),
-                  HubSelectOption(value: 60, label: '1 giờ'),
-                  HubSelectOption(value: 1440, label: '1 ngày'),
-                  HubSelectOption(value: 4320, label: '3 ngày'),
+                options: [
+                  HubSelectOption(value: -1, label: context.l10n.calendarNoReminder),
+                  HubSelectOption(value: 60, label: context.l10n.calendarOneHour),
+                  HubSelectOption(value: 1440, label: context.l10n.calendarOneDay),
+                  HubSelectOption(value: 4320, label: context.l10n.calendarThreeDays),
                 ],
                 onChanged: (v) => setFormState(() => remind = v),
               ),
@@ -1629,18 +1629,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ),
           const SizedBox(height: HubSpacing.sm),
           HubFormSection(
-            title: 'Địa điểm, người dự, ghi chú',
+            title: context.l10n.calendarPlaceAttendeesNote,
             children: [
               TextField(
                 controller: placeCtrl,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(labelText: 'Địa điểm (nếu có)'),
+                decoration: InputDecoration(labelText: context.l10n.calendarPlaceOptional),
               ),
               const SizedBox(height: HubSpacing.sm),
               HubMemberPicker(
                 state: state,
                 space: chosenSpace == AppSpace.personal ? AppSpace.family : chosenSpace,
-                label: 'Ai tham gia',
+                label: context.l10n.calendarWhoAttends,
                 multiSelect: true,
                 allowClear: true,
                 selectedIds: attendeeIds,
@@ -1656,8 +1656,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 maxLines: 5,
                 minLines: 3,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Ghi chú',
+                decoration: InputDecoration(
+                  labelText: context.l10n.commonNote,
                   alignLabelWithHint: true,
                 ),
               ),

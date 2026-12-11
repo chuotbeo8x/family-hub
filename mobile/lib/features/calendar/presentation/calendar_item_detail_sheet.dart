@@ -2,6 +2,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import '../../vehicles/presentation/vehicle_screens.dart';
 import '../../../core/services/native_actions_service.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -134,7 +135,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
               if (embedded)
                 IconButton(
                   icon: const Icon(Icons.close_rounded, size: 20),
-                  tooltip: 'Đóng',
+                  tooltip: context.l10n.commonClose,
                   onPressed: onClose,
                 )
               else
@@ -152,7 +153,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
         ),
         const SizedBox(height: HubSpacing.xs),
         Text(
-          'Ngày ${item.date.day}/${item.date.month}/${item.date.year}'
+          context.l10n.commonDateLine('${item.date.day}/${item.date.month}/${item.date.year}') +
           '${item.lunarLabel != null ? " • ${item.lunarLabel}" : ""}',
           style: TextStyle(
             fontSize: HubFontSize.small,
@@ -175,28 +176,28 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                   child: Text(customEv.place,
                       style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.ink(context))),
                 ),
-                const Text('Chỉ đường',
-                    style: TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w700, color: AppTheme.primaryEmerald)),
+                Text(context.l10n.calendarDirections,
+                    style: const TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w700, color: AppTheme.primaryEmerald)),
               ],
             ),
           ),
         ],
         if (customEv != null && customEv.attendeeNames.isNotEmpty) ...[
           const SizedBox(height: HubSpacing.xs),
-          Text('Người dự: ${customEv.attendeeNames.join(', ')}',
+          Text(context.l10n.calendarAttendees(customEv.attendeeNames.join(', ')),
               style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.ink(context))),
         ],
         if (customEv != null && customEv.remindBefore != null) ...[
           const SizedBox(height: HubSpacing.xxs),
           Text(
-            'Nhắc trước ${customEv.remindBefore! >= 1440 ? '${customEv.remindBefore! ~/ 1440} ngày' : '${customEv.remindBefore! ~/ 60} giờ'}',
+            customEv.remindBefore! >= 1440 ? context.l10n.calendarRemindDaysBefore(customEv.remindBefore! ~/ 1440) : context.l10n.calendarRemindHoursBefore(customEv.remindBefore! ~/ 60),
             style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
           ),
         ],
         if (item.amountVnd != null) ...[
           const SizedBox(height: HubSpacing.xs),
           Text(
-            'Số tiền dự kiến: ${state.maskMoney(formatVnd(item.amountVnd!))}',
+            context.l10n.calendarExpectedAmount(state.maskMoney(formatVnd(item.amountVnd!))),
             style: TextStyle(
               fontSize: HubFontSize.small,
               fontWeight: FontWeight.w700,
@@ -241,7 +242,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                       Text(
                         burialMember.burialPlace.isNotEmpty
                             ? burialMember.burialPlace
-                            : 'Vị trí mộ phần đã lưu',
+                            : context.l10n.calendarSavedGravePlace,
                         style: TextStyle(
                           fontSize: HubFontSize.small,
                           fontWeight: FontWeight.w700,
@@ -273,8 +274,8 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                     ? Icons.undo_rounded
                     : Icons.check_circle_rounded),
                 label: Text(item.isCompleted
-                    ? 'Đánh dấu chưa xong'
-                    : 'Đánh dấu đã hoàn thành'),
+                    ? context.l10n.calendarMarkNotDone
+                    : context.l10n.calendarMarkDone),
                 onPressed: () {
                   HubHaptics.light();
                   state.toggleTaskCompleted(item.sourceId);
@@ -287,8 +288,8 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                     ? Icons.undo_rounded
                     : Icons.check_circle_rounded),
                 label: Text(item.isCompleted
-                    ? 'Đánh dấu chưa trả'
-                    : 'Đánh dấu đã trả'),
+                    ? context.l10n.calendarMarkUnpaid
+                    : context.l10n.calendarMarkPaid),
                 onPressed: () {
                   HubHaptics.light();
                   state.toggleRecurringBillPaid(item.sourceId);
@@ -299,8 +300,8 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
               FilledButton.icon(
                 icon: const Icon(Icons.check_circle_rounded),
                 label: Text(item.isCompleted
-                    ? 'Hoàn tác kỳ này'
-                    : 'Xác nhận đã đóng kỳ này'),
+                    ? context.l10n.calendarUndoThisPeriod
+                    : context.l10n.calendarConfirmPaidThisPeriod),
                 onPressed: () {
                   HubHaptics.light();
                   state.toggleLoanPaid(item.sourceId);
@@ -311,8 +312,8 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
               FilledButton.icon(
                 icon: const Icon(Icons.vaccines_rounded),
                 label: Text(item.isCompleted
-                    ? 'Đánh dấu chưa tiêm'
-                    : 'Đánh dấu đã tiêm'),
+                    ? context.l10n.calendarMarkNotVaccinated
+                    : context.l10n.calendarMarkVaccinated),
                 onPressed: () {
                   HubHaptics.light();
                   state.toggleVaccine(item.sourceId);
@@ -322,7 +323,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
             if (isVehicleInsp)
               FilledButton.icon(
                 icon: const Icon(Icons.directions_car_outlined),
-                label: const Text('Xem xe'),
+                label: Text(context.l10n.calendarViewVehicle),
                 onPressed: () {
                   if (!embedded) onClose?.call();
                   openVehicle(hostContext, item.sourceId);
@@ -332,7 +333,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
               const SizedBox(height: HubSpacing.xs),
               FilledButton.icon(
                 icon: const Icon(Icons.directions_rounded, size: 19),
-                label: const Text('Chỉ đường tới mộ'),
+                label: Text(context.l10n.calendarDirectionsToGrave),
                 onPressed: () async {
                   await NativeActionsService.openGoogleMapsNavigation(
                     lat: burialMember.burialLat,
@@ -349,11 +350,11 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
               const SizedBox(height: HubSpacing.xs),
               TextButton.icon(
                 icon: const Icon(Icons.auto_stories_outlined, size: 19),
-                label: const Text('Gán văn khấn cho dịp này'),
+                label: Text(context.l10n.calendarAssignPrayer),
                 onPressed: () async {
                   final pick = await showHubSelectSheet<String>(
                     context: context,
-                    title: 'Chọn bài văn khấn',
+                    title: context.l10n.calendarChoosePrayer,
                     selectedValue: null,
                     options: [
                       for (final a in state.allPrayerArticles())
@@ -362,7 +363,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                           label: a.title,
                           subtitle: a.occasions.isEmpty
                               ? null
-                              : 'Đang dùng cho: ${a.occasions.map(state.occasionLabel).join(', ')}',
+                              : context.l10n.calendarPrayerUsedFor(a.occasions.map(state.occasionLabel).join(', ')),
                         ),
                     ],
                   );
@@ -372,7 +373,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                   if (!embedded) onClose?.call();
                   if (hostContext.mounted) {
                     showHubSnackBar(hostContext,
-                        'Đã gán văn khấn cho ${state.occasionLabel(occasionKey)}.',
+                        hostContext.l10n.calendarPrayerAssigned(state.occasionLabel(occasionKey)),
                         icon: Icons.check_rounded);
                   }
                 },
@@ -382,7 +383,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
               const SizedBox(height: HubSpacing.xs),
               FilledButton.tonalIcon(
                 icon: const Icon(Icons.auto_stories_rounded, size: 19),
-                label: const Text('Đọc văn khấn'),
+                label: Text(context.l10n.calendarReadPrayer),
                 onPressed: () {
                   if (!embedded) onClose?.call();
                   HeritageModuleView.openArticleReader(
@@ -398,7 +399,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
               OutlinedButton.icon(
                 icon: const Icon(Icons.groups_rounded, size: 19),
                 label: Text(
-                  'Lời mời · ${invitationStatusLine(state, invitation)}',
+                  context.l10n.calendarInvitationLine(invitationStatusLine(state, invitation)),
                 ),
                 onPressed: () {
                   if (!embedded) onClose?.call();
@@ -409,7 +410,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
               const SizedBox(height: HubSpacing.xs),
               OutlinedButton.icon(
                 icon: const Icon(Icons.group_add_rounded, size: 19),
-                label: const Text('Mời mọi người'),
+                label: Text(context.l10n.calendarInviteEveryone),
                 onPressed: () {
                   if (!embedded) onClose?.call();
                   showInvitationForm(
@@ -429,7 +430,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.edit_rounded, size: 18),
-                      label: hubButtonLabel('Sửa'),
+                      label: hubButtonLabel(context.l10n.commonEdit),
                       onPressed: () {
                         final found = state.customEvents
                             .where((e) => e.id == item.sourceId)
@@ -446,12 +447,12 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                     child: OutlinedButton.icon(
                       style: hubDangerOutlinedStyle(context),
                       icon: const Icon(Icons.delete_rounded, size: 18),
-                      label: hubButtonLabel('Xoá'),
+                      label: hubButtonLabel(context.l10n.commonDelete),
                       onPressed: () {
                         deleteWithUndo(
                           hostContext,
                           state: state,
-                          message: 'Đã xoá lịch.',
+                          message: hostContext.l10n.calendarDeleted,
                           delete: () => state.removeCustomEvent(item.sourceId),
                         );
                         onClose?.call();
@@ -465,7 +466,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
               const SizedBox(height: HubSpacing.xs),
               TextButton.icon(
                 icon: const Icon(Icons.calendar_month_rounded, size: 18),
-                label: const Text('Xem ngày này trên Lịch tuần'),
+                label: Text(context.l10n.calendarViewDayInWeek),
                 onPressed: () {
                   if (!embedded) onClose?.call();
                   onJumpToDateOnCalendar!();
