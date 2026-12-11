@@ -13,9 +13,11 @@ import '../storage/local_database.dart';
 import 'cloud_member_info.dart';
 import 'remote_store.dart';
 import 'sync_diff.dart';
+import 'sync_merge.dart';
 import 'sync_routes.dart';
 import 'sync_space.dart';
 
+export 'sync_merge.dart' show SyncConflict, SyncConflictKind;
 export 'sync_space.dart'
     show
         ItemWriteCheck,
@@ -35,34 +37,9 @@ const _debounce = Duration(milliseconds: 800);
 /// Tên bản ghi duy nhất của route singleDoc (giống sync_diff.dart).
 const _singleDocId = 'value';
 
-dynamic _deepCopy(dynamic v) {
-  if (v is Map) {
-    return <String, dynamic>{
-      for (final e in v.entries) e.key.toString(): _deepCopy(e.value),
-    };
-  }
-  if (v is List) return [for (final x in v) _deepCopy(x)];
-  return v;
-}
+dynamic _deepCopy(dynamic v) => syncDeepCopy(v);
 
-bool _deepEq(dynamic a, dynamic b) {
-  if (identical(a, b)) return true;
-  if (a is Map && b is Map) {
-    if (a.length != b.length) return false;
-    for (final e in a.entries) {
-      if (!b.containsKey(e.key) || !_deepEq(e.value, b[e.key])) return false;
-    }
-    return true;
-  }
-  if (a is List && b is List) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (!_deepEq(a[i], b[i])) return false;
-    }
-    return true;
-  }
-  return a == b;
-}
+bool _deepEq(dynamic a, dynamic b) => syncDeepEq(a, b);
 
 bool _validId(String id) =>
     id.isNotEmpty && !id.contains('/') && id != '.' && id != '..';
@@ -385,6 +362,22 @@ class SyncEngine {
   /// cùng dạng với bản đã chiếu của không gian đó.
   Map<String, dynamic> _shadow = {};
 
+  /// Giờ máy này sửa một bản ghi mà chưa gửi được, theo `đường dẫn|mã`.
+  /// Dùng để biết bản server mới hay lần sửa trên máy, cái nào sau.
+  final Map<String, DateTime> _editAt = {};
+
+  /// Lần dữ liệu trên máy đổi gần nhất.
+  DateTime? _lastLocalChangeAt;
+
+  /// Mục bị xoá ở máy khác lúc máy này đang sửa dở: giữ trên máy, chưa gửi,
+  /// chờ người dùng chọn. Khoá là `route|mã`.
+  final Set<String> _heldDeletes = {};
+
+  final ValueNotifier<List<SyncConflict>> _conflicts = ValueNotifier(const []);
+
+  /// Các báo về mục bị sửa hay xoá ở máy khác, chờ người dùng xem.
+  ValueListenable<List<SyncConflict>> get conflicts => _conflicts;
+
   /// Đã tải và trộn dữ liệu server lần đầu chưa.
   bool _pulled = false;
 
@@ -576,7 +569,10 @@ class SyncEngine {
     if (gen != _gen || _spaceId != spaceId) return;
     await _runProvinceMigrationIfNeeded(gen, spaceId);
     if (gen != _gen || _spaceId != spaceId) return;
-    _localSub = _state.localChanges.listen((_) => _schedulePush());
+    _localSub = _state.localChanges.listen((_) {
+      _lastLocalChangeAt = DateTime.now();
+      _schedulePush();
+    });
     await _push();
   }
 
@@ -620,6 +616,10 @@ class SyncEngine {
     _held.clear();
     _hold = 0;
     _spaceId = null;
+    _editAt.clear();
+    _lastLocalChangeAt = null;
+    _heldDeletes.clear();
+    _conflicts.value = const [];
     // Lần gửi cuối có thể đã hẹn thêm một lần gửi.
     _debounceTimer?.cancel();
     _debounceTimer = null;
@@ -1016,6 +1016,7 @@ class SyncEngine {
       }
     }
     final after = _writableOnly(_space.project(_state.toJson()));
+    _dropHeldDeletes(after);
     if (!_pulled) {
       // Chưa tải được: chỉ gửi các route có trong shadow đã lưu (máy đã
       // biết bản server); route chưa biết chờ lần tải đầu.
@@ -1029,6 +1030,10 @@ class SyncEngine {
       basePath: _base,
       routes: _space.routes,
     );
+    final stamp = _lastLocalChangeAt ?? DateTime.now();
+    for (final op in ops) {
+      _editAt['${op.path}|${op.id}'] = stamp;
+    }
     final uid = _pulled ? _state.authAccount.cloudUid : null;
     final myServer = uid == null ? null : _members?[uid];
     final localName = _state.userProfile.fullName.trim();
@@ -1077,6 +1082,9 @@ class SyncEngine {
       // lặp, mà route có ô đếm thì không bao giờ lớn tới vậy).
       for (final (chunk, doneKeys) in _chunks(ops)) {
         await _remote.apply(chunk, deviceId: _deviceId);
+        for (final op in chunk) {
+          _editAt.remove('${op.path}|${op.id}');
+        }
         sentSome = true;
         pushedAny = true;
         await _logDeletes(chunk);
@@ -2189,6 +2197,11 @@ class SyncEngine {
           }
           if (rem == null) {
             if (li != -1 && !r.upsertOnly) {
+              if (_hasUnsentEdit(r, l, s)) {
+                // Máy khác xoá lúc máy này đang sửa dở: giữ lại và hỏi.
+                _holdDelete(r, c.id, l);
+                continue;
+              }
               list.removeAt(li);
               localChanged = true;
             } else if (key == 'clanEdges' && s != null && !r.upsertOnly) {
@@ -2196,9 +2209,18 @@ class SyncEngine {
             }
             continue;
           }
-          final n = (r.counterFields.isNotEmpty && l != null && s != null)
-              ? _withCounters(r, base: rem, local: l, shadow: s, remote: rem)
-              : rem;
+          _releaseHeldDelete(key, c.id);
+          final Map<String, dynamic> n;
+          if (l != null && s != null) {
+            final base = _mergeEdited(r, c, local: l, shadow: s, remote: rem)
+                as Map<String, dynamic>;
+            n = r.counterFields.isNotEmpty
+                ? _withCounters(r, base: base, local: l, shadow: s, remote: rem)
+                : base;
+          } else {
+            n = rem;
+          }
+          if (!_deepEq(n, rem)) pendingLeft = true;
           if (li == -1) {
             list.insert(insertAt++, n);
           } else {
@@ -2213,6 +2235,7 @@ class SyncEngine {
             Map<String, dynamic>.from(_deepCopy(json[key]) as Map? ?? const {});
         final sMap =
             Map<String, dynamic>.from(_shadow[key] as Map? ?? const {});
+        final oldS = Map<String, dynamic>.from(sMap);
         for (final c in changes) {
           final rem = c.data == null ? null : _unwrap(_strip(c.data!));
           if (c.data != null && !_mapValueInScope(_space.scope, r, rem)) {
@@ -2235,9 +2258,22 @@ class SyncEngine {
             continue;
           }
           if (c.data == null) {
-            if (!r.upsertOnly && map.remove(c.id) != null) localChanged = true;
+            if (r.upsertOnly || !map.containsKey(c.id)) continue;
+            if (_hasUnsentEdit(r, map[c.id], oldS[c.id],
+                hasShadow: oldS.containsKey(c.id))) {
+              _holdDelete(r, c.id, map[c.id]);
+              continue;
+            }
+            map.remove(c.id);
+            localChanged = true;
           } else {
-            map[c.id] = _deepCopy(rem);
+            _releaseHeldDelete(key, c.id);
+            final n = map.containsKey(c.id) && oldS.containsKey(c.id)
+                ? _mergeEdited(r, c,
+                    local: map[c.id], shadow: oldS[c.id], remote: rem)
+                : _deepCopy(rem);
+            if (!_deepEq(n, rem)) pendingLeft = true;
+            map[c.id] = n;
             localChanged = true;
           }
         }
@@ -2245,6 +2281,11 @@ class SyncEngine {
         newLocal = map;
       case RouteShape.singleDoc:
         final subKey = _space.scope.name;
+        final oldSv = _shadow[key];
+        final hadShadow = r.spaceSubKey
+            ? (oldSv is Map && oldSv.containsKey(subKey))
+            : _shadow.containsKey(key);
+        final oldS = _singleValue(_space.scope, r, oldSv);
         for (final c in changes) {
           if (c.id != _singleDocId || c.data == null) continue;
           final rem = _unwrap(_strip(c.data!));
@@ -2254,13 +2295,17 @@ class SyncEngine {
             if (!_deepEq(l, rem)) pendingLeft = true;
             continue;
           }
+          final v = hadShadow
+              ? _mergeEdited(r, c, local: l, shadow: oldS, remote: rem)
+              : _deepCopy(rem);
+          if (!_deepEq(v, rem)) pendingLeft = true;
           newLocal = r.spaceSubKey
               ? {
                   if (json[key] is Map)
                     ...Map<String, dynamic>.from(json[key] as Map),
-                  subKey: _deepCopy(rem),
+                  subKey: v,
                 }
-              : _deepCopy(rem);
+              : v;
           localChanged = true;
         }
     }
@@ -2310,6 +2355,158 @@ class SyncEngine {
     // gửi lại để hai bên khớp nhau.
     if (pendingLeft) _schedulePush();
     return true;
+  }
+
+  // ------------------------------------------------ Hai máy cùng sửa (Gói 7)
+
+  /// Máy này có phần sửa chưa gửi trên bản ghi: khác bản server lần trước.
+  /// Collection máy này không được gửi thì phần sửa không bao giờ lên server,
+  /// nên không tính.
+  bool _hasUnsentEdit(
+    SyncRoute r,
+    Object? local,
+    Object? shadow, {
+    bool? hasShadow,
+  }) {
+    if (local == null || !(hasShadow ?? shadow != null)) return false;
+    if (!_writable(r.collection)) return false;
+    return !_deepEq(local, shadow);
+  }
+
+  /// Trộn bản server mới [remote] với phần máy này sửa mà chưa gửi. Máy khác
+  /// sửa sau thì báo cho người dùng.
+  Object? _mergeEdited(
+    SyncRoute r,
+    RemoteChange c, {
+    required Object? local,
+    required Object? shadow,
+    required Object? remote,
+  }) {
+    if (!_writable(r.collection)) return _deepCopy(remote);
+    final m = syncMergeEdited(
+      local: local,
+      shadow: shadow,
+      remote: remote,
+      remoteNewer: syncRemoteIsNewer(
+        c.data?['_at'],
+        _editAt['$_base/${r.collection}|${c.id}'],
+      ),
+      skipFields: r.counterFields.toSet(),
+    );
+    if (m.localLost) {
+      _addConflict(SyncConflict(
+        kind: SyncConflictKind.editedElsewhere,
+        routeKey: r.jsonKey,
+        id: c.id,
+        label: syncItemLabel(remote),
+      ));
+    }
+    return m.value;
+  }
+
+  void _holdDelete(SyncRoute r, String id, Object? local) {
+    _heldDeletes.add('${r.jsonKey}|$id');
+    _addConflict(SyncConflict(
+      kind: SyncConflictKind.deletedElsewhere,
+      routeKey: r.jsonKey,
+      id: id,
+      label: syncItemLabel(local),
+    ));
+  }
+
+  /// Bản ghi đang giữ lại vừa có lại trên server (ví dụ người khác tạo lại):
+  /// không cần hỏi nữa.
+  void _releaseHeldDelete(String key, String id) {
+    if (!_heldDeletes.remove('$key|$id')) return;
+    _removeConflict(key, id, SyncConflictKind.deletedElsewhere);
+  }
+
+  void _addConflict(SyncConflict c) {
+    final list = [
+      for (final x in _conflicts.value)
+        if (x != c) x,
+      c,
+    ];
+    _conflicts.value = List.unmodifiable(list);
+  }
+
+  void _removeConflict(String key, String id, SyncConflictKind kind) {
+    final list = [
+      for (final x in _conflicts.value)
+        if (!(x.routeKey == key && x.id == id && x.kind == kind)) x,
+    ];
+    if (list.length != _conflicts.value.length) {
+      _conflicts.value = List.unmodifiable(list);
+    }
+  }
+
+  /// Bỏ các bản ghi đang giữ lại khỏi dữ liệu sắp gửi: chưa gửi cho tới khi
+  /// người dùng chọn.
+  void _dropHeldDeletes(Map<String, dynamic> after) {
+    if (_heldDeletes.isEmpty) return;
+    for (final h in _heldDeletes) {
+      final sep = h.lastIndexOf('|');
+      final key = h.substring(0, sep);
+      final id = h.substring(sep + 1);
+      final r = _routeFor(key);
+      final v = after[key];
+      if (r == null || v == null) continue;
+      if (v is List) {
+        after[key] = [
+          for (final x in v)
+            if (_idOf(r, x) != id) x,
+        ];
+      } else if (v is Map) {
+        after[key] = {
+          for (final e in v.entries)
+            if (e.key.toString() != id) e.key.toString(): e.value,
+        };
+      }
+    }
+  }
+
+  /// Người dùng đã xem báo "vừa được người khác sửa".
+  void dismissConflict(SyncConflict c) =>
+      _removeConflict(c.routeKey, c.id, c.kind);
+
+  /// Mục bị xoá ở máy khác: giữ lại, tạo lại cho cả nhà.
+  void keepDeleted(SyncConflict c) {
+    _heldDeletes.remove('${c.routeKey}|${c.id}');
+    _removeConflict(c.routeKey, c.id, SyncConflictKind.deletedElsewhere);
+    _schedulePush();
+  }
+
+  /// Mục bị xoá ở máy khác: xoá theo trên máy này.
+  void dropDeleted(SyncConflict c) {
+    _heldDeletes.remove('${c.routeKey}|${c.id}');
+    _removeConflict(c.routeKey, c.id, SyncConflictKind.deletedElsewhere);
+    final r = _routeFor(c.routeKey);
+    if (r == null || _spaceId == null) return;
+    final cur = _workingJson()[c.routeKey];
+    Object? next;
+    if (cur is List) {
+      next = [
+        for (final x in cur)
+          if (_idOf(r, x) != c.id) _deepCopy(x),
+      ];
+    } else if (cur is Map) {
+      next = <String, dynamic>{
+        for (final e in cur.entries)
+          if (e.key.toString() != c.id) e.key.toString(): _deepCopy(e.value),
+      };
+    }
+    if (next == null || _deepEq(next, cur)) return;
+    try {
+      _state.applyRemoteJson(
+        {c.routeKey: next},
+        scope: _space.scope,
+        preserveLocalSelfAvatar:
+            _space.scope == SyncScope.family && _hasPendingLocalSelfAvatar,
+      );
+    } catch (_) {
+      return;
+    }
+    _saveAll();
   }
 
   /// Khi xoá một người trong `clanPersons`, `mergeRemote` có thể tự gỡ
