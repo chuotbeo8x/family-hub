@@ -647,13 +647,13 @@ class _FamilyHubAppState extends State<FamilyHubApp>
         (msg['title'] ?? notifMap?['title'])?.toString().trim() ?? '';
     final rawBody =
         (msg['body'] ?? notifMap?['body'])?.toString().trim() ?? '';
+    final t = _navKey.currentContext?.l10n ?? appL10n;
     final title = rawTitle.isNotEmpty
         ? rawTitle
         : (isEmergency
-            ? 'Cảnh báo SOS khẩn cấp'
-            : (isMessage ? 'Tin nhắn mới' : 'Thông báo Gia Ký'));
-    final body =
-        rawBody.isNotEmpty ? rawBody : 'Mở ứng dụng để xem chi tiết.';
+            ? t.notifSosTitle
+            : (isMessage ? t.msgNew : t.notifDefaultTitle));
+    final body = rawBody.isNotEmpty ? rawBody : t.notifDefaultBody;
 
     final seed = dedupKey.isNotEmpty
         ? dedupKey
@@ -976,7 +976,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
           final season = _state.activeSeasonalTheme;
           return MaterialApp(
             navigatorKey: _navKey,
-            title: 'Gia Ký',
+            title: 'Gia Ký', // l10n-ignore: brand name
             debugShowCheckedModeBanner: false,
             locale: kAppLocale,
             supportedLocales: kAppSupportedLocales,
@@ -1118,34 +1118,34 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                 if (!isDialog) ...[
                   const HubSheetHandle(),
                   const SizedBox(height: HubSpacing.md),
-                  const Text(
-                    'Chuyển không gian',
-                    style: TextStyle(
+                  Text(
+                    ctx.l10n.spaceSwitchTitle,
+                    style: const TextStyle(
                       fontSize: HubFontSize.heading,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -0.3,
                     ),
                   ),
                 ] else
-                  const Row(
+                  Row(
                     children: [
                       Flexible(
                         child: Text(
-                          'Chuyển không gian',
-                          style: TextStyle(
+                          ctx.l10n.spaceSwitchTitle,
+                          style: const TextStyle(
                             fontSize: HubFontSize.heading,
                             fontWeight: FontWeight.w700,
                             letterSpacing: -0.3,
                           ),
                         ),
                       ),
-                      Spacer(),
-                      CloseButton(),
+                      const Spacer(),
+                      const CloseButton(),
                     ],
                   ),
                 const SizedBox(height: HubSpacing.xxs),
                 Text(
-                  'Mỗi không gian có dữ liệu riêng.',
+                  ctx.l10n.spaceSwitchHint,
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     color: AppTheme.muted(ctx),
@@ -1180,8 +1180,8 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Dòng họ', style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.body, color: AppTheme.ink(ctx))),
-                            Text('Chưa vào dòng họ nào. Nhập mã mời hoặc tạo mới.', style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(ctx))),
+                            Text(ctx.l10n.commonClan, style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.body, color: AppTheme.ink(ctx))),
+                            Text(ctx.l10n.spaceNoClanYet, style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(ctx))),
                           ],
                         ),
                       ),
@@ -1197,7 +1197,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.add_home_work_rounded, size: 18),
-                      label: hubButtonLabel('Tạo mới'),
+                      label: hubButtonLabel(ctx.l10n.spaceCreateNew),
                       onPressed: () {
                         Navigator.pop(ctx);
                         showCreateSpaceSheet(context, state);
@@ -1208,7 +1208,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-                      label: hubButtonLabel('Nhập mã mời'),
+                      label: hubButtonLabel(ctx.l10n.onboardingEnterCodeTitle),
                       onPressed: () {
                         Navigator.pop(ctx);
                         showRedeemInviteSheet(context, state);
@@ -1236,8 +1236,8 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
         state.activeSpaceInstanceId(space) == instance.id;
     final cfg = instance.settings;
     final color = cfg.accentColor;
-    final displayTitle = (space == AppSpace.personal && cfg.name == 'Sổ Cá Nhân')
-        ? 'Sổ Cá Nhân (${state.userProfile.fullName})'
+    final displayTitle = (space == AppSpace.personal && cfg.name == 'Sổ Cá Nhân') // l10n-ignore: saved default name
+        ? ctx.l10n.spacePersonalBookNamed(state.userProfile.fullName)
         : (space == AppSpace.clan && cfg.clanBranch.isNotEmpty)
             ? '${cfg.name} (${cfg.clanBranch})'
             : cfg.name;
@@ -1267,7 +1267,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
             if (parentContext.mounted) {
               showHubSnackBar(
                 parentContext,
-                'Đã chuyển sang "$displayTitle".',
+                parentContext.l10n.spaceSwitchedTo(displayTitle),
                 icon: Icons.home_rounded,
               );
             }
@@ -1275,7 +1275,8 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
             if (parentContext.mounted) {
               showHubSnackBar(
                 parentContext,
-                'Chưa chuyển nhà được lúc này. ${cloudErrorMessage(e)}',
+                parentContext.l10n.spaceSwitchFailed(
+                    cloudErrorMessage(e, parentContext.l10n)),
                 icon: Icons.info_outline_rounded,
                 accentColor: AppTheme.primaryAmber,
               );
@@ -1317,7 +1318,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
               child: Icon(Icons.check_circle_rounded, color: color, size: 22),
             ),
           IconButton(
-            tooltip: 'Cài đặt ${space.shortLabel}',
+            tooltip: ctx.l10n.spaceSettingsFor(space.shortLabel),
             icon: Icon(Icons.settings_outlined,
                 size: 20, color: AppTheme.muted(ctx)),
             onPressed: () {
@@ -1365,8 +1366,8 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
     showHubSnackBar(
       context,
       next
-          ? 'Đã ẩn số tiền và số điện thoại.'
-          : 'Đã hiện lại số tiền và số điện thoại.',
+          ? context.l10n.privacyHiddenSnack
+          : context.l10n.privacyShownSnack,
       icon: next ? Icons.visibility_off_rounded : Icons.visibility_rounded,
       accentColor: next ? const Color(0xFFFBBF24) : const Color(0xFF34D399),
       duration: const Duration(seconds: 2),
@@ -1388,27 +1389,27 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
         final confirm = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text(
-              'Về giao diện thường?',
-              style: TextStyle(fontWeight: FontWeight.w700),
+            title: Text(
+              ctx.l10n.seniorExitTitle,
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
-            content: const Text(
-              'Giao diện đầy đủ cho con cháu.',
-              style: TextStyle(fontSize: HubFontSize.body, height: 1.45),
+            content: Text(
+              ctx.l10n.seniorExitBody,
+              style: const TextStyle(fontSize: HubFontSize.body, height: 1.45),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text(
-                  'Ở lại',
-                  style: TextStyle(fontSize: HubFontSize.body),
+                child: Text(
+                  ctx.l10n.commonStay,
+                  style: const TextStyle(fontSize: HubFontSize.body),
                 ),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text(
-                  'Về giao diện thường',
-                  style: TextStyle(fontSize: HubFontSize.body),
+                child: Text(
+                  ctx.l10n.seniorExitButton,
+                  style: const TextStyle(fontSize: HubFontSize.body),
                 ),
               ),
             ],
@@ -1427,11 +1428,11 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: const Text(
-              'CHẾ ĐỘ NGƯỜI CAO TUỔI',
+            child: Text(
+              context.l10n.seniorModeBadge,
               maxLines: 1,
               softWrap: false,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: HubFontSize.caption,
                 color: AppTheme.royalIndigo,
                 fontWeight: FontWeight.w700,
@@ -1443,11 +1444,11 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: const Text(
-              'Sổ tay gia đình',
+            child: Text(
+              context.l10n.notebookFamilyTitle,
               maxLines: 1,
               softWrap: false,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: HubFontSize.heading,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.inkPrimary,
@@ -1474,7 +1475,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
               fontWeight: FontWeight.w700,
               color: Colors.white,
             ),
-            child: hubButtonLabel('Về giao diện thường'),
+            child: hubButtonLabel(context.l10n.seniorExitButton),
           ),
         ),
       );
@@ -1677,8 +1678,8 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
               if (showPrivacyBtn) ...[
                 _HeaderIconPill(
                   tooltip: privacyOn
-                      ? 'Tắt chế độ riêng tư'
-                      : 'Ẩn số tiền và số điện thoại',
+                      ? context.l10n.privacyTurnOff
+                      : context.l10n.privacyHideAmounts,
                   icon: privacyOn
                       ? Icons.visibility_off_rounded
                       : Icons.visibility_outlined,
@@ -1698,7 +1699,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                   clipBehavior: Clip.none,
                   children: [
                     _HeaderIconPill(
-                      tooltip: 'Hộp thư & Thông báo',
+                      tooltip: context.l10n.navInboxTooltip,
                       icon: unread > 0
                           ? Icons.notifications_active_rounded
                           : Icons.notifications_outlined,
@@ -1742,7 +1743,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
               Padding(
                 padding: const EdgeInsets.only(right: HubSpacing.md),
                 child: _HeaderIconPill(
-                  tooltip: 'Cài đặt',
+                  tooltip: context.l10n.settingsTitle,
                   icon: Icons.settings_rounded,
                   color: AppTheme.ink(context),
                   bgColor: AppTheme.cardColor(context),
@@ -1785,7 +1786,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                 const SizedBox(width: HubSpacing.xs),
                 Expanded(
                   child: Text(
-                    'Bạn đang xem thử dữ liệu mẫu',
+                    context.l10n.trialBanner,
                     style: TextStyle(
                       fontSize: HubFontSize.caption,
                       fontWeight: FontWeight.w700,
@@ -1808,7 +1809,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                     HubHaptics.selection();
                     await state.exitExploreMode();
                   },
-                  child: hubButtonLabel('Thoát dùng thử'),
+                  child: hubButtonLabel(context.l10n.accountExitTrial),
                 ),
               ],
             ),
@@ -1833,7 +1834,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                 const SizedBox(width: HubSpacing.xs),
                 Expanded(
                   child: Text(
-                    'Đang xem như ${state.actingDisplayName}',
+                    context.l10n.actingAs(state.actingDisplayName),
                     style: TextStyle(
                       fontSize: HubFontSize.caption,
                       fontWeight: FontWeight.w700,
@@ -1849,7 +1850,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                     minimumSize: const Size(0, 28),
                   ),
                   onPressed: () => state.setActingMember(null),
-                  child: const Text('Thoát'),
+                  child: Text(context.l10n.commonExit),
                 ),
               ],
             ),
@@ -1927,7 +1928,7 @@ class _SidebarBrand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Gia Ký, giữ nếp nhà, nối dòng họ',
+      label: context.l10n.onboardingAppLabel,
       child: ExcludeSemantics(
         child: Align(
           alignment: Alignment.centerLeft,
@@ -2006,17 +2007,17 @@ class _WideNavigationSidebar extends StatelessWidget {
       (
         icon: Icons.wb_sunny_rounded,
         outline: Icons.wb_sunny_outlined,
-        label: 'Hôm nay',
+        label: context.l10n.commonToday,
       ),
       (
         icon: Icons.calendar_month_rounded,
         outline: Icons.calendar_month_outlined,
-        label: 'Lịch',
+        label: context.l10n.navCalendar,
       ),
       (
         icon: Icons.auto_stories_rounded,
         outline: Icons.auto_stories_outlined,
-        label: 'Sổ tay',
+        label: context.l10n.navNotebook,
       ),
       (
         icon: spaceIcon,
@@ -2063,7 +2064,7 @@ class _WideNavigationSidebar extends StatelessWidget {
                       horizontal: HubSpacing.xxs,
                     ),
                     child: Text(
-                      'Không gian đang mở',
+                      context.l10n.navActiveSpace,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -2186,7 +2187,7 @@ class _WideNavigationSidebar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Tooltip(
-                    message: 'Hộp thư & Thông báo',
+                    message: context.l10n.navInboxTooltip,
                     child: HubClickable(
                       borderRadius: HubRadius.smAll,
                       onTap: onOpenInbox,
@@ -2208,7 +2209,7 @@ class _WideNavigationSidebar extends StatelessWidget {
                             const SizedBox(width: HubSpacing.sm),
                             Expanded(
                               child: Text(
-                                'Hộp thư',
+                                context.l10n.navInbox,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -2246,7 +2247,7 @@ class _WideNavigationSidebar extends StatelessWidget {
                   ),
                   const SizedBox(height: HubSpacing.xxs),
                   Tooltip(
-                    message: 'Cài đặt',
+                    message: context.l10n.settingsTitle,
                     child: HubClickable(
                       borderRadius: HubRadius.smAll,
                       onTap: onOpenSettings,
@@ -2265,7 +2266,7 @@ class _WideNavigationSidebar extends StatelessWidget {
                             const SizedBox(width: HubSpacing.sm),
                             Expanded(
                               child: Text(
-                                'Cài đặt',
+                                context.l10n.settingsTitle,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -2284,8 +2285,8 @@ class _WideNavigationSidebar extends StatelessWidget {
                     const SizedBox(height: HubSpacing.xxs),
                     Tooltip(
                       message: privacyOn
-                          ? 'Tắt chế độ riêng tư'
-                          : 'Ẩn số tiền và số điện thoại',
+                          ? context.l10n.privacyTurnOff
+                          : context.l10n.privacyHideAmounts,
                       child: HubClickable(
                         borderRadius: HubRadius.smAll,
                         onTap: onTogglePrivacy,
@@ -2314,7 +2315,7 @@ class _WideNavigationSidebar extends StatelessWidget {
                               const SizedBox(width: HubSpacing.sm),
                               Expanded(
                                 child: Text(
-                                  privacyOn ? 'Đang ẩn riêng tư' : 'Ẩn số tiền',
+                                  privacyOn ? context.l10n.privacyHiding : context.l10n.privacyHideShort,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -2344,7 +2345,7 @@ class _WideNavigationSidebar extends StatelessWidget {
                           const SizedBox(width: HubSpacing.xs),
                           Expanded(
                             child: Text(
-                              'Giữ để gọi SOS',
+                              context.l10n.sosHoldToCall,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -2493,9 +2494,9 @@ class _RefinedBottomDock extends StatelessWidget {
     final dark = AppTheme.isDark(context);
     final activeFg = _readableAccent(dark);
     final items = [
-      (icon: Icons.wb_sunny_rounded, outline: Icons.wb_sunny_outlined, label: 'Hôm nay'),
-      (icon: Icons.calendar_month_rounded, outline: Icons.calendar_month_outlined, label: 'Lịch'),
-      (icon: Icons.auto_stories_rounded, outline: Icons.auto_stories_outlined, label: 'Sổ tay'),
+      (icon: Icons.wb_sunny_rounded, outline: Icons.wb_sunny_outlined, label: context.l10n.commonToday),
+      (icon: Icons.calendar_month_rounded, outline: Icons.calendar_month_outlined, label: context.l10n.navCalendar),
+      (icon: Icons.auto_stories_rounded, outline: Icons.auto_stories_outlined, label: context.l10n.navNotebook),
       (icon: spaceIcon, outline: spaceIcon, label: spaceLabel),
     ];
 
@@ -2621,7 +2622,7 @@ class SessionExpiredBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Text(
-      'Bạn cần đăng nhập lại',
+      context.l10n.accountSessionExpired,
       style: TextStyle(
         fontSize: HubFontSize.caption,
         fontWeight: FontWeight.w700,
@@ -2635,7 +2636,7 @@ class SessionExpiredBanner extends StatelessWidget {
         minimumSize: const Size(0, 32),
       ),
       onPressed: () => reSignInExpiredSession(context, cloud, state),
-      child: hubButtonLabel('Đăng nhập lại'),
+      child: hubButtonLabel(context.l10n.accountSignInAgain),
     );
     final scaled =
         MediaQuery.textScalerOf(context).scale(HubFontSize.small) > 18;

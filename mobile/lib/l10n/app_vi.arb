@@ -17061,5 +17061,150 @@
         "type": "String"
       }
     }
+  },
+  "notifSosTitle": "Cảnh báo SOS khẩn cấp",
+  "@notifSosTitle": {
+    "description": "App shell"
+  },
+  "notifDefaultTitle": "Thông báo Gia Ký",
+  "@notifDefaultTitle": {
+    "description": "App shell"
+  },
+  "notifDefaultBody": "Mở ứng dụng để xem chi tiết.",
+  "@notifDefaultBody": {
+    "description": "App shell"
+  },
+  "spaceSwitchTitle": "Chuyển không gian",
+  "@spaceSwitchTitle": {
+    "description": "App shell"
+  },
+  "spaceSwitchHint": "Mỗi không gian có dữ liệu riêng.",
+  "@spaceSwitchHint": {
+    "description": "App shell"
+  },
+  "spaceNoClanYet": "Chưa vào dòng họ nào. Nhập mã mời hoặc tạo mới.",
+  "@spaceNoClanYet": {
+    "description": "App shell"
+  },
+  "spaceCreateNew": "Tạo mới",
+  "@spaceCreateNew": {
+    "description": "App shell"
+  },
+  "privacyHiddenSnack": "Đã ẩn số tiền và số điện thoại.",
+  "@privacyHiddenSnack": {
+    "description": "App shell"
+  },
+  "privacyShownSnack": "Đã hiện lại số tiền và số điện thoại.",
+  "@privacyShownSnack": {
+    "description": "App shell"
+  },
+  "seniorExitTitle": "Về giao diện thường?",
+  "@seniorExitTitle": {
+    "description": "App shell"
+  },
+  "seniorExitBody": "Giao diện đầy đủ cho con cháu.",
+  "@seniorExitBody": {
+    "description": "App shell"
+  },
+  "seniorExitButton": "Về giao diện thường",
+  "@seniorExitButton": {
+    "description": "App shell"
+  },
+  "seniorModeBadge": "CHẾ ĐỘ NGƯỜI CAO TUỔI",
+  "@seniorModeBadge": {
+    "description": "App shell"
+  },
+  "privacyTurnOff": "Tắt chế độ riêng tư",
+  "@privacyTurnOff": {
+    "description": "App shell"
+  },
+  "privacyHideAmounts": "Ẩn số tiền và số điện thoại",
+  "@privacyHideAmounts": {
+    "description": "App shell"
+  },
+  "navInboxTooltip": "Hộp thư & Thông báo",
+  "@navInboxTooltip": {
+    "description": "App shell"
+  },
+  "trialBanner": "Bạn đang xem thử dữ liệu mẫu",
+  "@trialBanner": {
+    "description": "App shell"
+  },
+  "commonExit": "Thoát",
+  "@commonExit": {
+    "description": "App shell"
+  },
+  "navCalendar": "Lịch",
+  "@navCalendar": {
+    "description": "App shell"
+  },
+  "navNotebook": "Sổ tay",
+  "@navNotebook": {
+    "description": "App shell"
+  },
+  "navActiveSpace": "Không gian đang mở",
+  "@navActiveSpace": {
+    "description": "App shell"
+  },
+  "navInbox": "Hộp thư",
+  "@navInbox": {
+    "description": "App shell"
+  },
+  "privacyHiding": "Đang ẩn riêng tư",
+  "@privacyHiding": {
+    "description": "App shell"
+  },
+  "privacyHideShort": "Ẩn số tiền",
+  "@privacyHideShort": {
+    "description": "App shell"
+  },
+  "sosHoldToCall": "Giữ để gọi SOS",
+  "@sosHoldToCall": {
+    "description": "App shell"
+  },
+  "spacePersonalBookNamed": "Sổ Cá Nhân ({name})",
+  "@spacePersonalBookNamed": {
+    "description": "App shell",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "spaceSwitchedTo": "Đã chuyển sang \"{name}\".",
+  "@spaceSwitchedTo": {
+    "description": "App shell",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "spaceSwitchFailed": "Chưa chuyển nhà được lúc này. {reason}",
+  "@spaceSwitchFailed": {
+    "description": "App shell",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "spaceSettingsFor": "Cài đặt {space}",
+  "@spaceSettingsFor": {
+    "description": "App shell",
+    "placeholders": {
+      "space": {
+        "type": "String"
+      }
+    }
+  },
+  "actingAs": "Đang xem như {name}",
+  "@actingAs": {
+    "description": "App shell",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }
