@@ -641,3 +641,18 @@ String taskRecurrenceLabel(String value, [AppLocalizations? l10n]) {
     _ => value,
   };
 }
+
+/// Family ways categories, saved in Vietnamese. Show them with
+/// [heritageCategoryLabel]; an unknown value is shown as saved.
+const kHeritageCategories = ['Văn cúng', 'Gia phong', 'Kinh nghiệm', 'Ký ức']; // l10n-ignore: saved value
+
+String heritageCategoryLabel(String value, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (value) {
+    'Văn cúng' => t.heritageCatPrayer, // l10n-ignore: saved value
+    'Gia phong' => t.heritageCatFamilyRules, // l10n-ignore: saved value
+    'Kinh nghiệm' => t.heritageCatKnowHow, // l10n-ignore: saved value
+    'Ký ức' => t.heritageCatMemories, // l10n-ignore: saved value
+    _ => value,
+  };
+}
