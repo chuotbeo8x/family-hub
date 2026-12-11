@@ -11,6 +11,15 @@ plugins {
 val keyProps = Properties()
 val keyPropsFile = rootProject.file("key.properties")
 if (keyPropsFile.exists()) keyPropsFile.inputStream().use { keyProps.load(it) }
+val hasUploadKey = keyPropsFile.exists()
+
+// Bản release ký bằng khoá dev chỉ khi bật rõ ràng: biến môi trường
+// GIAKY_DEV_SIGNING=1 (workflow Build Android APK dùng cho bản cài thử)
+// hoặc -PgiakyDevSigning=true. Không bật mà thiếu key.properties thì
+// build release dừng với lỗi rõ ràng (B-007), tránh lỡ tay đưa bản ký
+// khoá dev lên Google Play.
+val allowDevRelease = System.getenv("GIAKY_DEV_SIGNING") == "1" ||
+    project.findProperty("giakyDevSigning")?.toString() == "true"
 
 android {
     namespace = "com.giaky.familyhub"
@@ -36,7 +45,7 @@ android {
     // Khoá dev cố định: APK nào cũng cùng SHA-1 (đăng nhập Google qua Firebase).
     // Bản lên Google Play ký bằng khoá upload riêng, khai trong
     // android/key.properties (không đưa lên git). Chưa có file đó thì
-    // bản release vẫn ký bằng khoá dev như trước.
+    // bản release chỉ ký bằng khoá dev khi bật allowDevRelease (xem trên).
     signingConfigs {
         create("dev") {
             storeFile = file("familyhub-dev.jks")
@@ -44,7 +53,7 @@ android {
             keyAlias = "familyhub"
             keyPassword = "familyhub-dev"
         }
-        if (keyPropsFile.exists()) {
+        if (hasUploadKey) {
             create("upload") {
                 storeFile = rootProject.file(keyProps.getProperty("storeFile"))
                 storePassword = keyProps.getProperty("storePassword")
@@ -59,9 +68,11 @@ android {
             signingConfig = signingConfigs.getByName("dev")
         }
         release {
-            signingConfig = signingConfigs.getByName(
-                if (keyPropsFile.exists()) "upload" else "dev"
-            )
+            signingConfig = when {
+                hasUploadKey -> signingConfigs.getByName("upload")
+                allowDevRelease -> signingConfigs.getByName("dev")
+                else -> null
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -72,6 +83,23 @@ android {
                 abiFilters += "arm64-v8a"
             }
         }
+    }
+}
+
+// Chặn build release (APK và AAB) khi chưa có khoá upload mà cũng không bật
+// khoá dev, thay vì âm thầm ký bằng khoá dev hoặc ra bản chưa ký.
+gradle.taskGraph.whenReady {
+    val buildsRelease = allTasks.any {
+        it.path == ":app:assembleRelease" || it.path == ":app:bundleRelease"
+    }
+    if (buildsRelease && !hasUploadKey && !allowDevRelease) {
+        throw GradleException(
+            "Thiếu mobile/android/key.properties (khoá upload Google Play), " +
+                "xem docs/phat-hanh-google-play.md, Việc 1. " +
+                "Chỉ cần bản cài thử ký bằng khoá dev thì chạy với " +
+                "GIAKY_DEV_SIGNING=1. / Missing key.properties for the release " +
+                "upload key; set GIAKY_DEV_SIGNING=1 for a dev-signed test build."
+        )
     }
 }
 
