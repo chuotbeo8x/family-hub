@@ -13,6 +13,20 @@ val keyPropsFile = rootProject.file("key.properties")
 if (keyPropsFile.exists()) keyPropsFile.inputStream().use { keyProps.load(it) }
 val hasUploadKey = keyPropsFile.exists()
 
+// Khoá ký bản cài thử (dev): không nằm trong repo. Đọc từ
+// android/dev-key.properties trên máy (không đưa lên git) hoặc biến môi
+// trường GIAKY_TEST_KEYSTORE_FILE + GIAKY_TEST_STORE_PASSWORD (workflow lấy
+// từ GitHub Secrets). Cách tạo khoá: docs/doi-khoa-ky-thu.md.
+val devKeyProps = Properties()
+val devKeyPropsFile = rootProject.file("dev-key.properties")
+if (devKeyPropsFile.exists()) devKeyPropsFile.inputStream().use { devKeyProps.load(it) }
+fun devKey(name: String, env: String): String? =
+    devKeyProps.getProperty(name)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(env)?.takeIf { it.isNotBlank() }
+val devStoreFile = devKey("storeFile", "GIAKY_TEST_KEYSTORE_FILE")
+val devStorePassword = devKey("storePassword", "GIAKY_TEST_STORE_PASSWORD")
+val hasDevKey = devStoreFile != null && devStorePassword != null
+
 // Bản release ký bằng khoá dev chỉ khi bật rõ ràng: biến môi trường
 // GIAKY_DEV_SIGNING=1 (workflow Build Android APK dùng cho bản cài thử)
 // hoặc -PgiakyDevSigning=true. Không bật mà thiếu key.properties thì
@@ -42,16 +56,19 @@ android {
         resourceConfigurations += listOf("vi", "en")
     }
 
-    // Khoá dev cố định: APK nào cũng cùng SHA-1 (đăng nhập Google qua Firebase).
+    // Khoá dev: APK cài thử nào cũng cùng SHA-1 (đăng nhập Google qua Firebase).
     // Bản lên Google Play ký bằng khoá upload riêng, khai trong
     // android/key.properties (không đưa lên git). Chưa có file đó thì
     // bản release chỉ ký bằng khoá dev khi bật allowDevRelease (xem trên).
     signingConfigs {
-        create("dev") {
-            storeFile = file("familyhub-dev.jks")
-            storePassword = "familyhub-dev"
-            keyAlias = "familyhub"
-            keyPassword = "familyhub-dev"
+        if (hasDevKey) {
+            create("dev") {
+                storeFile = rootProject.file(devStoreFile!!)
+                storePassword = devStorePassword
+                keyAlias = devKey("keyAlias", "GIAKY_TEST_KEY_ALIAS") ?: "giaky-test"
+                keyPassword = devKey("keyPassword", "GIAKY_TEST_KEY_PASSWORD")
+                    ?: devStorePassword
+            }
         }
         if (hasUploadKey) {
             create("upload") {
@@ -65,12 +82,14 @@ android {
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("dev")
+            // Chưa có khoá dev trên máy thì dùng khoá debug mặc định của
+            // Android (chạy được, nhưng đăng nhập Google cần SHA-1 của nó).
+            if (hasDevKey) signingConfig = signingConfigs.getByName("dev")
         }
         release {
             signingConfig = when {
                 hasUploadKey -> signingConfigs.getByName("upload")
-                allowDevRelease -> signingConfigs.getByName("dev")
+                allowDevRelease && hasDevKey -> signingConfigs.getByName("dev")
                 else -> null
             }
             isMinifyEnabled = true
@@ -99,6 +118,14 @@ gradle.taskGraph.whenReady {
                 "Chỉ cần bản cài thử ký bằng khoá dev thì chạy với " +
                 "GIAKY_DEV_SIGNING=1. / Missing key.properties for the release " +
                 "upload key; set GIAKY_DEV_SIGNING=1 for a dev-signed test build."
+        )
+    }
+    if (buildsRelease && !hasUploadKey && allowDevRelease && !hasDevKey) {
+        throw GradleException(
+            "Thiếu khoá ký bản cài thử: tạo mobile/android/dev-key.properties " +
+                "hoặc đặt GIAKY_TEST_KEYSTORE_FILE và GIAKY_TEST_STORE_PASSWORD, " +
+                "xem docs/doi-khoa-ky-thu.md. / Missing the test signing key, " +
+                "see docs/doi-khoa-ky-thu.md."
         )
     }
 }

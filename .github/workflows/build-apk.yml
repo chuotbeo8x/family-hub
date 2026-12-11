@@ -20,6 +20,20 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      # Khoá ký bản cài thử nằm trong GitHub Secrets, không nằm trong repo.
+      # Cách tạo và thêm secret: docs/doi-khoa-ky-thu.md.
+      - name: Lấy khoá ký bản cài thử từ Secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.GIAKY_TEST_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.GIAKY_TEST_STORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ]; then
+            echo "::error::Chưa có secret GIAKY_TEST_KEYSTORE_BASE64 hoặc GIAKY_TEST_STORE_PASSWORD, xem docs/doi-khoa-ky-thu.md"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/giaky-test.jks"
+          echo "GIAKY_TEST_KEYSTORE_FILE=$RUNNER_TEMP/giaky-test.jks" >> "$GITHUB_ENV"
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -55,14 +69,16 @@ jobs:
         working-directory: mobile
         run: flutter test
 
-      # Bản cài thử: ký bằng khoá dev trong repo (cùng SHA-1 đã khai trên Firebase).
-      # Không dùng file này để lên Google Play; bản lên Play build AAB bằng khoá
-      # upload riêng (docs/phat-hanh-google-play.md). Thiếu GIAKY_DEV_SIGNING thì
-      # build release sẽ dừng vì chưa có key.properties.
+      # Bản cài thử: ký bằng khoá dev lấy từ Secrets (cùng SHA-1 đã khai trên
+      # Firebase). Không dùng file này để lên Google Play; bản lên Play build AAB
+      # bằng khoá upload riêng (docs/phat-hanh-google-play.md). Thiếu
+      # GIAKY_DEV_SIGNING thì build release sẽ dừng vì chưa có key.properties.
       - name: Build APK (Release arm64-v8a, ký khoá dev để cài thử)
         working-directory: mobile
         env:
           GIAKY_DEV_SIGNING: '1'
+          GIAKY_TEST_STORE_PASSWORD: ${{ secrets.GIAKY_TEST_STORE_PASSWORD }}
+          GIAKY_TEST_KEY_ALIAS: ${{ secrets.GIAKY_TEST_KEY_ALIAS }}
         run: flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=build/debug-info
 
       - name: Upload APK Artifact
