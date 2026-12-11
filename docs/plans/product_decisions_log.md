@@ -465,3 +465,38 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - Chỉ sửa tháng nhuận, không thêm cài đặt: không giúp các nhà cúng tiên thường.
   - Ngày 30 tháng thiếu thành mùng 1 tháng sau: giỗ không làm sau ngày mất.
 - **Đặc tả:** `docs/features/lich-gio-theo-nep-nha.md`.
+
+## DEC-037: SOS biết ai đã nhận
+- **Trạng thái:** Đã chốt hướng (11/12/2026), đặc tả chờ duyệt.
+- **Bối cảnh:** SOS báo cho cả nhà nhưng không ai biết ai đã lo; người gửi không biết có ai nhận chưa. Life360 và FallCall Lite không nói tới việc người nhà thấy ai đã nhận; có phàn nàn báo không tới đều. Tài liệu tìm hiểu: Claude Doc "Gia Ký: tìm hiểu 5 hướng nâng cấp còn lại (Đợt 5)".
+- **Quyết định:** người dùng chọn làm theo đề xuất, **cách B**: nút "Tôi đang xử lý", cả nhà và người gửi thấy ai đã nhận; 3 phút chưa ai nhận thì máy người gửi gợi ý gọi người kế tiếp.
+- **Phương án đã loại (để sau):** máy chủ tự nhắc lần hai (cách C); chia sẻ vị trí liên tục.
+- **Đặc tả:** `docs/features/sos-biet-ai-da-nhan.md`.
+
+## DEC-038: Gom nhắc buổi sáng thành một thông báo
+- **Trạng thái:** Đã chốt hướng (11/12/2026), đặc tả chờ duyệt.
+- **Bối cảnh:** nhắc 7:30 đang gửi một thông báo cho mỗi giỗ, mỗi hạn xe, tách theo nhà và họ. NNGroup khuyên gộp khi nhiều thông báo cùng lúc; Cozi gửi một bản tóm tắt mỗi sáng.
+- **Quyết định:** người dùng chọn **cách B**: mỗi người một thông báo buổi sáng, gộp mọi nhà và họ; một việc thì giữ câu cũ.
+- **Phương án đã loại (để sau):** chọn giờ nhận (cách C); thư tóm tắt tuần.
+- **Đặc tả:** `docs/features/gom-nhac-trong-ngay.md`.
+
+## DEC-039: Danh sách máy đăng nhập web
+- **Trạng thái:** Đã chốt hướng (11/12/2026), đặc tả chờ duyệt.
+- **Bối cảnh:** đăng nhập web bằng mã QR đã có, nhưng không xem được máy nào đang đăng nhập và chỉ đăng xuất được mọi phiên cùng lúc. Zalo và WhatsApp đều có danh sách thiết bị để đăng xuất từng máy.
+- **Quyết định:** người dùng chọn **cách A**: danh sách máy web, đăng xuất từng máy (máy tự thoát khi dòng của nó bị xoá), bỏ không 30 ngày tự thoát.
+- **Phương án đã loại (để sau):** chặn ở luật dữ liệu theo từng phiên (cách B, tăng lượt đọc); báo khi có máy mới (cách C).
+- **Đặc tả:** `docs/features/may-dang-nhap-web.md`.
+
+## DEC-040: Quỹ họ, ảnh tóm tắt để gửi nhóm
+- **Trạng thái:** Đã chốt hướng (11/12/2026), đặc tả chờ duyệt.
+- **Bối cảnh:** quỹ họ đã có mã VietQR điền sẵn, thủ quỹ xác nhận, bản PDF. Người lớn trong họ thường chỉ đọc nhóm Zalo. MoMo Quỹ Nhóm cho mọi người xem số dư nhưng giữ tiền trong ví; Gia Ký chỉ ghi sổ.
+- **Quyết định:** người dùng chọn **làm bản nhỏ để thử, cách A**: ảnh tóm tắt một trang (tổng thu, chi, còn lại, số người đóng, 5 khoản chi lớn) để chia sẻ.
+- **Phương án đã loại (để sau):** bảng theo từng nhà (cách C); trang web chỉ xem (cách B, rủi ro lộ liên kết).
+- **Đặc tả:** `docs/features/quy-ho-anh-tom-tat.md`.
+
+## DEC-041: Bật tiếng Anh, nhắc theo giờ nơi ở
+- **Trạng thái:** Đã chốt hướng (11/12/2026), đặc tả chờ duyệt.
+- **Bối cảnh:** tệp tiếng Anh đã dịch gần đủ nhưng app chỉ bật tiếng Việt; báo thức trên máy cố định giờ Việt Nam. Ngày âm phải tính theo giờ Việt Nam (lệch giờ làm lệch ngày đầu tháng).
+- **Quyết định:** người dùng chọn **làm bản nhỏ để thử, cách B**: chọn ngôn ngữ trong Cài đặt (mặc định Tiếng Việt), nhắc trên máy theo giờ nơi ở, ngày giỗ và ngày âm vẫn theo Việt Nam kèm dòng giải thích giờ Việt Nam.
+- **Phương án đã loại (để sau):** máy chủ gửi nhắc theo giờ từng người (cách C); mục Hôm nay theo ngày nơi ở.
+- **Đặc tả:** `docs/features/tieng-anh-mui-gio.md`.
