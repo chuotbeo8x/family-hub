@@ -18,6 +18,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../core/auth/auth_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/cloud/web_login_client.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/qr_scan_screen.dart';
@@ -155,7 +156,7 @@ class WebQrLoginPage extends StatelessWidget {
                               child: Row(
                                 children: [
                                   Semantics(
-                                    label: 'Gia Ký, phiên bản máy tính',
+                                    label: context.l10n.webQrAppLabel,
                                     child: ExcludeSemantics(
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -188,8 +189,8 @@ class WebQrLoginPage extends StatelessWidget {
                                             .withValues(alpha: 0.28),
                                       ),
                                     ),
-                                    child: const Text(
-                                      'Bản máy tính',
+                                    child: Text(
+                                      context.l10n.webQrDesktop,
                                       style: TextStyle(
                                         color: Colors.white,
                                         fontSize: 12,
@@ -207,7 +208,7 @@ class WebQrLoginPage extends StatelessWidget {
                                         Icons.arrow_back_rounded,
                                         size: 18,
                                       ),
-                                      label: const Text('Quay lại'),
+                                      label: Text(context.l10n.commonBack),
                                       onPressed: onBack,
                                     ),
                                 ],
@@ -267,7 +268,7 @@ class WebQrLoginPage extends StatelessWidget {
                                           CrossAxisAlignment.stretch,
                                       children: [
                                         Text(
-                                          'Đăng nhập bằng điện thoại',
+                                          context.l10n.commonSignInWithPhone,
                                           textAlign: TextAlign.center,
                                           style: Theme.of(context)
                                               .textTheme
@@ -278,7 +279,7 @@ class WebQrLoginPage extends StatelessWidget {
                                         ),
                                         const SizedBox(height: 6),
                                         Text(
-                                          'Quét mã QR bằng app Gia Ký để vào sổ gia đình & gia phả.',
+                                          context.l10n.webQrScanHint,
                                           textAlign: TextAlign.center,
                                           style: TextStyle(
                                             fontSize: HubFontSize.small,
@@ -318,7 +319,7 @@ class WebQrLoginPage extends StatelessWidget {
                                   const SizedBox(width: 6),
                                   Flexible(
                                     child: Text(
-                                      'Kết nối an toàn · Dữ liệu đồng bộ trực tiếp từ tài khoản trên điện thoại của bạn',
+                                      context.l10n.webQrSecure,
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontSize: HubFontSize.small,
@@ -358,7 +359,7 @@ class _WebQrGuideColumn extends StatelessWidget {
       children: [
         if (wide) ...[
           Text(
-            'Đăng nhập bằng điện thoại',
+            context.l10n.commonSignInWithPhone,
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.4,
@@ -366,7 +367,7 @@ class _WebQrGuideColumn extends StatelessWidget {
           ),
           const SizedBox(height: HubSpacing.xs),
           Text(
-            'Gìn giữ nếp nhà, kết nối nhiều thế hệ — xem lịch giỗ, việc nhà và gia phả rộng rãi ngay trên máy tính.',
+            context.l10n.webQrTagline,
             style: TextStyle(
               fontSize: HubFontSize.body,
               color: muted,
@@ -375,12 +376,9 @@ class _WebQrGuideColumn extends StatelessWidget {
           ),
           const SizedBox(height: HubSpacing.lg),
         ],
-        const _Step(n: 1, text: 'Mở app Gia Ký trên điện thoại.'),
-        const _Step(n: 2, text: 'Vào Cài đặt, bấm nút ⋮ ở mục Tài khoản.'),
-        const _Step(
-          n: 3,
-          text: 'Chọn Đăng nhập máy tính, rồi quét mã QR.',
-        ),
+        _Step(n: 1, text: context.l10n.webQrStep1),
+        _Step(n: 2, text: context.l10n.webQrStep2),
+        _Step(n: 3, text: context.l10n.webQrStep3),
         const SizedBox(height: HubSpacing.sm),
         Container(
           padding: const EdgeInsets.symmetric(
@@ -405,7 +403,7 @@ class _WebQrGuideColumn extends StatelessWidget {
               const SizedBox(width: HubSpacing.xs),
               Expanded(
                 child: Text(
-                  'Mã tự đổi sau 2 phút. Chưa có tài khoản thì cài app Gia Ký trên điện thoại trước.',
+                  context.l10n.webQrRefreshNote,
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     color: muted,
@@ -486,7 +484,7 @@ class _WebQrLoginPanelState extends State<WebQrLoginPanel> {
     } on WebLoginFailure catch (e) {
       if (mounted) setState(() => _error = e.messageVi);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Chưa tạo được mã. Thử lại.');
+      if (mounted) setState(() => _error = context.l10n.webQrCreateFailed);
     }
   }
 
@@ -548,11 +546,11 @@ class _WebQrLoginPanelState extends State<WebQrLoginPanel> {
     Widget qrArea;
     String? statusText;
     if (_signingIn) {
-      qrArea = const _QrBox(
+      qrArea = _QrBox(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          CircularProgressIndicator(),
-          SizedBox(height: HubSpacing.sm),
-          Text('Đang đăng nhập...'),
+          const CircularProgressIndicator(),
+          const SizedBox(height: HubSpacing.sm),
+          Text(context.l10n.webQrSigningIn),
         ]),
       );
     } else if (_error != null || _stopped) {
@@ -561,25 +559,25 @@ class _WebQrLoginPanelState extends State<WebQrLoginPanel> {
           Icon(Icons.qr_code_2_rounded, size: 56, color: muted),
           const SizedBox(height: HubSpacing.xs),
           Text(
-            _error ?? 'Mã đã hết hạn.',
+            _error ?? context.l10n.webQrExpired,
             textAlign: TextAlign.center,
             style: TextStyle(color: muted),
           ),
           const SizedBox(height: HubSpacing.sm),
           FilledButton.icon(
             icon: const Icon(Icons.refresh_rounded),
-            label: hubButtonLabel('Tạo mã mới'),
+            label: hubButtonLabel(context.l10n.webQrNewCode),
             onPressed: () => _newSession(byUser: true),
           ),
         ]),
       );
     } else if (s == null) {
       qrArea = const _QrBox(child: CircularProgressIndicator());
-      statusText = 'Đang tạo mã QR...';
+      statusText = context.l10n.webQrCreating;
     } else {
       qrArea = _QrBox(
         child: Semantics(
-          label: 'Mã QR đăng nhập',
+          label: context.l10n.webQrCodeLabel,
           child: QrImageView(
             key: const ValueKey('web_login_qr'),
             data: webLoginQrPayload(s.id),
@@ -588,7 +586,7 @@ class _WebQrLoginPanelState extends State<WebQrLoginPanel> {
           ),
         ),
       );
-      statusText = 'Đang chờ quét từ điện thoại...';
+      statusText = context.l10n.webQrWaiting;
     }
 
     if (!widget.showGuide) {
@@ -634,7 +632,7 @@ class _WebQrLoginPanelState extends State<WebQrLoginPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Đăng nhập bằng điện thoại',
+          context.l10n.commonSignInWithPhone,
           style: Theme.of(context)
               .textTheme
               .titleLarge
@@ -643,12 +641,12 @@ class _WebQrLoginPanelState extends State<WebQrLoginPanel> {
         const SizedBox(height: HubSpacing.md),
         Center(child: qrArea),
         const SizedBox(height: HubSpacing.md),
-        const _Step(n: 1, text: 'Mở app Gia Ký trên điện thoại.'),
-        const _Step(n: 2, text: 'Vào Cài đặt, bấm nút ⋮ ở mục Tài khoản.'),
-        const _Step(n: 3, text: 'Chọn Đăng nhập máy tính, rồi quét mã này.'),
+        _Step(n: 1, text: context.l10n.webQrStep1),
+        _Step(n: 2, text: context.l10n.webQrStep2),
+        _Step(n: 3, text: context.l10n.webQrStep3Short),
         const SizedBox(height: HubSpacing.xs),
         Text(
-          'Mã tự đổi sau 2 phút. Chưa có tài khoản thì cài app trên điện thoại trước.',
+          context.l10n.webQrRefreshNoteShort,
           style: TextStyle(fontSize: HubFontSize.small, color: muted),
         ),
       ],
@@ -721,10 +719,10 @@ Future<void> approveWebLoginFromPhone(
 ) async {
   final id = await Navigator.of(context).push<String>(
     HubPageRoute<String>(
-      builder: (_) => const QrScanScreen(
-        title: 'Đăng nhập máy tính',
-        promptText: 'Đưa mã QR trên màn hình máy tính vào khung.',
-        invalidMessage: 'Mã này không phải mã đăng nhập Gia Ký trên máy tính.',
+      builder: (_) => QrScanScreen(
+        title: context.l10n.accountWebLogin,
+        promptText: context.l10n.webQrScanPrompt,
+        invalidMessage: context.l10n.webQrInvalid,
         parser: webLoginIdFromQr,
       ),
     ),
@@ -746,18 +744,18 @@ Future<void> approveWebLoginId(
       showHubSnackBar(
         context,
         peek.status == WebLoginStatus.expired
-            ? 'Mã đã hết hạn. Tải lại trang trên máy tính rồi quét lại.'
-            : 'Mã không còn dùng được. Tải lại trang trên máy tính rồi quét lại.',
+            ? context.l10n.webQrPhoneExpired
+            : context.l10n.webQrPhoneUnusable,
       );
       return;
     }
-    final device = peek.device.isEmpty ? 'máy tính' : peek.device;
+    final device = peek.device.isEmpty ? context.l10n.webQrComputer : peek.device;
     final ok = await showHubDialog(
       context: context,
-      title: 'Đăng nhập trên $device?',
+      title: context.l10n.webQrApproveTitle(device),
       message:
-          'Máy đó sẽ vào được tài khoản của bạn. Chỉ đồng ý khi bạn đang ngồi trước máy đó.',
-      confirmLabel: 'Đồng ý',
+          context.l10n.webQrApproveMessage,
+      confirmLabel: context.l10n.commonAgree,
     );
     if (!ok || !context.mounted) return;
     final status = await client.approve(id);
@@ -765,8 +763,8 @@ Future<void> approveWebLoginId(
     showHubSnackBar(
       context,
       status == WebLoginStatus.approved
-          ? 'Đã cho máy tính đăng nhập.'
-          : 'Mã không còn dùng được. Tải lại trang trên máy tính rồi quét lại.',
+          ? context.l10n.webQrApproved
+          : context.l10n.webQrPhoneUnusable,
     );
   } on WebLoginFailure catch (e) {
     if (context.mounted) showHubSnackBar(context, e.messageVi);

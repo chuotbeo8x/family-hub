@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/cloud/cloud_family_service.dart';
 import 'package:family_hub/core/cloud/cloud_scope.dart';
+import 'package:family_hub/core/l10n/app_locale.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
@@ -782,7 +783,7 @@ void main() {
     testWidgets('Máy có dữ liệu gia đình: hỏi trước; Huỷ thì giữ nguyên',
         (t) async {
       final (_, d) = await setup(t);
-      expect(find.text(replaceLocalDataMessage), findsOneWidget);
+      expect(find.text(appL10n.accountReplaceLocalData), findsOneWidget);
       await t.tap(find.descendant(
           of: find.byType(AlertDialog), matching: find.text('Huỷ')));
       await _settle(t);

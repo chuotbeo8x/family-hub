@@ -11,6 +11,7 @@ import '../../../core/cloud/cloud_family_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/cloud/invite_redeem_client.dart';
 import '../../../core/state/app_state.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
@@ -199,8 +200,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         showHubSnackBar(
           navigator.context,
           clanResumeFailed
-              ? 'Đã vào gia đình, nhưng chưa tải được dòng họ lúc này.'
-              : 'Đã vào lại nhà ${found.familyName}',
+              ? navigator.context.l10n.onboardingClanResumeFailed
+              : navigator.context.l10n.onboardingFamilyBack(found.familyName),
         );
       }
       return;
@@ -222,8 +223,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         showHubSnackBar(
           navigator.context,
           clanName.isNotEmpty
-              ? 'Đã vào lại dòng họ $clanName'
-              : 'Đã vào lại dòng họ',
+              ? navigator.context.l10n.onboardingClanBackNamed(clanName)
+              : navigator.context.l10n.onboardingClanBack,
         );
       }
       return;
@@ -248,7 +249,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _explore(FamilyHubState state) async {
     HubHaptics.selection();
     if (state.isAnyCloudBound) {
-      showHubSnackBar(context, 'Đăng xuất trước khi dùng dữ liệu mẫu.');
+      showHubSnackBar(context, context.l10n.onboardingSignOutForDemo);
       return;
     }
     await state.enterExploreMode();
@@ -263,9 +264,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       try {
         final ok = await showHubDialog(
           context: context,
-          title: 'Thoát và đăng xuất?',
-          message: 'Bạn sẽ về màn chào. Đăng nhập lại lúc nào cũng được.',
-          confirmLabel: 'Thoát và đăng xuất',
+          title: context.l10n.onboardingExitTitle,
+          message: context.l10n.onboardingExitMessage,
+          confirmLabel: context.l10n.onboardingExitConfirm,
         );
         if (!ok || !mounted) return;
         try {
@@ -320,7 +321,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _submitAboutYou(FamilyHubState state) {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
-      setState(() => _nameError = 'Nhập họ và tên.');
+      setState(() => _nameError = context.l10n.genealogyEnterFullName);
       return;
     }
     setState(() => _nameError = null);
@@ -339,7 +340,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   String get _suggestedHouseName {
     final short = _shortName(_nameCtrl.text);
-    return short.isEmpty ? 'Nhà của tôi' : 'Nhà $short';
+    return short.isEmpty
+        ? context.l10n.onboardingMyHome
+        : context.l10n.onboardingHomeNamed(short);
   }
 
   Future<void> _finishSolo(FamilyHubState state) => _once(() async {
@@ -388,7 +391,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           if (mounted) {
             showHubSnackBar(
               context,
-              'Chưa tạo được nhà trên mạng. ${cloudErrorMessage(e)}',
+              context.l10n.onboardingCreateHomeFailed(cloudErrorMessage(e, context.l10n)),
             );
           }
           return;
@@ -404,7 +407,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 .then<void>((_) {}, onError: (Object _) {}),
           );
         }
-        _doneMessage = 'Đã tạo nhà $houseName';
+        _doneMessage = context.l10n.onboardingHomeCreated(houseName);
         _go(OnboardingStep.inviteFamily);
       });
 
@@ -414,12 +417,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     String? added;
     await openFullScreenForm(
       context: context,
-      title: 'Thêm người chưa dùng app',
-      saveLabel: 'Thêm',
+      title: context.l10n.onboardingAddPersonTitle,
+      saveLabel: context.l10n.commonAdd,
       onSave: (pageCtx, setFormState) {
         final name = nameCtrl.text.trim();
         if (name.isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập họ và tên.');
+          showHubSnackBar(pageCtx, pageCtx.l10n.genealogyEnterFullName);
           return false;
         }
         state.addSpaceMember(
@@ -427,7 +430,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           SpaceMember(
             id: 'sm_${DateTime.now().millisecondsSinceEpoch}',
             name: name,
-            relation: relation.trim().isEmpty ? 'Thành viên' : relation.trim(),
+            relation: relation.trim().isEmpty ? 'Thành viên' : relation.trim(), // l10n-ignore: saved value
             role: SpaceAccessLevel.member.shortLabelFor(AppSpace.family),
           ),
         );
@@ -436,12 +439,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Con nhỏ, ông bà hay người chưa có điện thoại',
+          title: pageCtx.l10n.onboardingAddPersonHint,
           children: [
             TextField(
               controller: nameCtrl,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Họ và tên'),
+              decoration: InputDecoration(labelText: pageCtx.l10n.genealogyFullName),
             ),
             const SizedBox(height: HubSpacing.sm),
             HubRelationPicker(
@@ -455,7 +458,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
     // nameCtrl không dispose ngay: trang form còn đang đóng (hiệu ứng).
     if (added != null && mounted) {
-      showHubSnackBar(context, 'Đã thêm $added vào nhà.');
+      showHubSnackBar(context, context.l10n.onboardingPersonAdded(added!));
     }
   }
 
@@ -473,11 +476,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   String? _previewError(InvitePreviewStatus status) => switch (status) {
         InvitePreviewStatus.ok || InvitePreviewStatus.alreadyMember => null,
-        InvitePreviewStatus.notFound => joinResultMessage(JoinResult.notFound),
-        InvitePreviewStatus.expired => joinResultMessage(JoinResult.expired),
-        InvitePreviewStatus.used => joinResultMessage(JoinResult.used),
+        InvitePreviewStatus.notFound => joinResultMessage(JoinResult.notFound, context.l10n),
+        InvitePreviewStatus.expired => joinResultMessage(JoinResult.expired, context.l10n),
+        InvitePreviewStatus.used => joinResultMessage(JoinResult.used, context.l10n),
         InvitePreviewStatus.senior =>
-          'Mã này dùng để ghép máy Ông/Bà, hãy chọn mục Máy của ông bà.',
+          context.l10n.onboardingSeniorCode,
       };
 
   Future<void> _checkCode(FamilyHubState state) => _once(() async {
@@ -486,7 +489,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (cloud == null || user == null) return;
         final code = _codeCtrl.text.trim().toUpperCase();
         if (code.isEmpty) {
-          setState(() => _codeError = 'Nhập mã mời.');
+          setState(() => _codeError = context.l10n.clanEnterCode);
           return;
         }
         final FamilyInvitePreview preview;
@@ -541,15 +544,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (outcome.result != JoinResult.joined &&
         outcome.result != JoinResult.alreadyMember) {
       setState(() {
-        _codeError = joinResultMessage(outcome.result);
+        _codeError = joinResultMessage(outcome.result, context.l10n);
         _step = OnboardingStep.enterCode;
       });
       return;
     }
     HubHaptics.medium();
     _doneMessage = outcome.result == JoinResult.alreadyMember
-        ? 'Đã vào lại nhà ${outcome.familyName}'
-        : 'Đã vào nhà ${outcome.familyName} (${outcome.memberCount} thành viên)';
+        ? context.l10n.onboardingFamilyBack(outcome.familyName)
+        : context.l10n.onboardingJoinedFamily(outcome.familyName, outcome.memberCount);
     await _goPermissionsOrFinish(state);
   }
 
@@ -740,7 +743,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Semantics(
-                label: 'Gia Ký, giữ nếp nhà, nối dòng họ',
+                label: context.l10n.onboardingAppLabel,
                 child: ExcludeSemantics(
                   child: Row(
                     children: [
@@ -754,8 +757,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
               ),
               const SizedBox(height: HubSpacing.md),
-              const Text(
-                'Gìn giữ nếp nhà,\nkết nối nhiều thế hệ',
+              Text(
+                context.l10n.onboardingHeadline,
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 25,
@@ -766,7 +769,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
               const SizedBox(height: HubSpacing.xs),
               Text(
-                'Ghi lại việc nhà, ngày giỗ, gia phả. Cả nhà cùng xem, ông bà cũng dùng được.',
+                context.l10n.onboardingIntro,
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.9),
                   fontSize: HubFontSize.small,
@@ -786,7 +789,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final webQr = isWebBuild ? cloud?.webLogin : null;
     return [
       _primaryButton(
-        'Bắt đầu',
+        context.l10n.commonStart,
         cloud != null
             ? () => _startCloudSignIn(cloud, state)
             : () => _openAboutYou(_AboutYouPurpose.solo),
@@ -796,8 +799,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _OnboardingChoiceCard(
           icon: Icons.elderly_rounded,
           color: AppTheme.primaryEmerald,
-          title: 'Máy của ông bà',
-          subtitle: 'Nhập mã con cháu gửi. Chữ to, dễ bấm. Không cần mật khẩu.',
+          title: context.l10n.inviteSeniorDevice,
+          subtitle: context.l10n.onboardingSeniorHint,
           onTap: () => _startCloudSenior(cloud, state),
         ),
         if (webQr != null) ...[
@@ -805,8 +808,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           _OnboardingChoiceCard(
             icon: Icons.qr_code_2_rounded,
             color: AppTheme.primaryEmerald,
-            title: 'Đăng nhập bằng điện thoại',
-            subtitle: 'Quét mã QR bằng app Gia Ký, không cần mật khẩu.',
+            title: context.l10n.commonSignInWithPhone,
+            subtitle: context.l10n.onboardingPhoneLoginHint,
             onTap: () => _once(() async {
               final outcome = await Navigator.of(context).push<SignInOutcome>(
                 HubPageRoute<SignInOutcome>(
@@ -824,7 +827,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       Center(
         child: TextButton.icon(
           icon: const Icon(Icons.explore_outlined, size: 19),
-          label: hubButtonLabel('Dùng thử với dữ liệu mẫu'),
+          label: hubButtonLabel(context.l10n.onboardingTryDemo),
           onPressed: () => _explore(state),
         ),
       ),
@@ -837,32 +840,34 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       key: const ValueKey('onboarding_choose_flow'),
       header: _stepHeader(
         context,
-        title: name.isEmpty ? 'Xin chào' : 'Xin chào, $name',
-        subtitle: 'Tài khoản này chưa ở nhà nào.',
+        title: name.isEmpty
+              ? context.l10n.onboardingHello
+              : context.l10n.onboardingHelloName(name),
+        subtitle: context.l10n.onboardingNoFamilyYet,
         onBack: _handleBackToWelcome,
       ),
       children: [
         _OnboardingChoiceCard(
           icon: Icons.add_home_work_rounded,
           color: AppTheme.primaryEmerald,
-          title: 'Tạo nhà mới',
-          subtitle: 'Bạn làm quản trị, mời cả nhà.',
+          title: context.l10n.onboardingCreateHome,
+          subtitle: context.l10n.onboardingCreateHomeHint,
           onTap: () => _openAboutYou(_AboutYouPurpose.create),
         ),
         const SizedBox(height: HubSpacing.sm),
         _OnboardingChoiceCard(
           icon: Icons.vpn_key_rounded,
           color: AppTheme.primaryEmerald,
-          title: 'Tôi có mã mời',
-          subtitle: 'Người thân gửi mã 6 ký tự.',
+          title: context.l10n.onboardingHaveCode,
+          subtitle: context.l10n.onboardingHaveCodeHint,
           onTap: _openEnterCode,
         ),
         const SizedBox(height: HubSpacing.sm),
         _OnboardingChoiceCard(
           icon: Icons.person_rounded,
           color: AppTheme.primaryEmerald,
-          title: 'Dùng một mình trước',
-          subtitle: 'Mời người thân sau cũng được.',
+          title: context.l10n.onboardingSolo,
+          subtitle: context.l10n.onboardingSoloHint,
           onTap: () {
             HubHaptics.selection();
             _chooseSolo();
@@ -872,7 +877,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Center(
           child: TextButton(
             onPressed: _signOutToWelcome,
-            child: hubButtonLabel('Đăng xuất'),
+            child: hubButtonLabel(context.l10n.accountSignOut),
           ),
         ),
       ],
@@ -885,8 +890,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       key: const ValueKey('onboarding_step1'),
       header: _stepHeader(
         context,
-        stepLabel: creating ? 'Bước 1/2' : null,
-        title: 'Bạn là ai',
+        stepLabel: creating ? context.l10n.onboardingStep(1, 2) : null,
+        title: context.l10n.onboardingWhoAreYou,
         onBack: () => _go(_cloudUser != null
             ? OnboardingStep.choose
             : OnboardingStep.welcome),
@@ -901,33 +906,33 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           },
           onSubmitted: (_) => _submitAboutYou(state),
           decoration: InputDecoration(
-            labelText: 'Họ và tên',
+            labelText: context.l10n.genealogyFullName,
             prefixIcon: const Icon(Icons.person_rounded),
             errorText: _nameError,
           ),
         ),
         const SizedBox(height: HubSpacing.sm),
         HubChoiceChips<PersonGender>(
-          label: 'Giới tính',
+          label: context.l10n.commonGender,
           value: _gender,
-          options: const [
+          options: [
             HubSelectOption(
               value: PersonGender.male,
-              label: 'Nam',
+              label: context.l10n.commonMale,
               icon: Icons.male_rounded,
             ),
             HubSelectOption(
               value: PersonGender.female,
-              label: 'Nữ',
+              label: context.l10n.commonFemale,
               icon: Icons.female_rounded,
             ),
           ],
           onChanged: (v) => setState(() => _gender = v),
         ),
         const SizedBox(height: HubSpacing.sm),
-        _mutedText(context, 'Ngày sinh, quê quán: thêm sau trong Hồ sơ.'),
+        _mutedText(context, context.l10n.onboardingProfileLater),
         const SizedBox(height: HubSpacing.lg),
-        _primaryButton('Tiếp tục', () => _submitAboutYou(state)),
+        _primaryButton(context.l10n.commonContinue, () => _submitAboutYou(state)),
       ],
     );
   }
@@ -937,8 +942,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       key: const ValueKey('onboarding_step2'),
       header: _stepHeader(
         context,
-        stepLabel: 'Bước 2/2',
-        title: 'Nhà của bạn',
+        stepLabel: context.l10n.onboardingStep(2, 2),
+        title: context.l10n.onboardingYourHome,
         onBack: () => _go(OnboardingStep.aboutYou),
       ),
       children: [
@@ -948,16 +953,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _createHouse(state),
           decoration: InputDecoration(
-            labelText: 'Tên nhà',
+            labelText: context.l10n.onboardingHomeName,
             hintText: _suggestedHouseName,
             prefixIcon: const Icon(Icons.home_rounded),
           ),
         ),
         const SizedBox(height: HubSpacing.sm),
         _mutedText(context,
-            'Để trống thì dùng "$_suggestedHouseName". Đổi tên sau cũng được.'),
+            context.l10n.onboardingDefaultNameHint(_suggestedHouseName)),
         const SizedBox(height: HubSpacing.lg),
-        _primaryButton('Tạo nhà', () => _createHouse(state),
+        _primaryButton(context.l10n.onboardingCreateHomeButton, () => _createHouse(state),
             icon: Icons.check_circle_rounded),
       ],
     );
@@ -968,8 +973,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       key: const ValueKey('onboarding_invite'),
       header: _stepHeader(
         context,
-        title: 'Mời người thân',
-        subtitle: 'Gửi mã cho người thân để họ vào cùng nhà.',
+        title: context.l10n.onboardingInviteTitle,
+        subtitle: context.l10n.onboardingInviteHint,
       ),
       children: [
         const FamilyInviteSection(embedded: true),
@@ -978,17 +983,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
             icon: const Icon(Icons.person_add_alt_rounded, size: 19),
-            label: hubButtonLabel('Thêm người chưa dùng app'),
+            label: hubButtonLabel(context.l10n.onboardingAddPersonTitle),
             onPressed: () => _addPersonWithoutApp(state),
           ),
         ),
         _mutedText(
           context,
-          'Thêm con nhỏ, ông bà trước rồi chọn ở ô "Gắn với hồ sơ" để mã đó dành riêng cho họ.',
+          context.l10n.onboardingInviteTargetHint,
         ),
         const SizedBox(height: HubSpacing.lg),
         _primaryButton(
-          'Xong, vào nhà',
+          context.l10n.onboardingDoneEnter,
           () => _goPermissionsOrFinish(state),
           icon: Icons.home_rounded,
         ),
@@ -1001,8 +1006,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       key: const ValueKey('onboarding_enter_code'),
       header: _stepHeader(
         context,
-        title: 'Nhập mã mời',
-        subtitle: 'Người thân gửi cho bạn mã 6 ký tự.',
+        title: context.l10n.onboardingEnterCodeTitle,
+        subtitle: context.l10n.onboardingEnterCodeHint,
         onBack: () => _go(OnboardingStep.choose),
       ),
       children: [
@@ -1031,14 +1036,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           },
           onSubmitted: (_) => _checkCode(state),
           decoration: InputDecoration(
-            labelText: 'Mã mời',
+            labelText: context.l10n.commonInviteCode,
             counterText: '',
             errorText: _codeError,
             errorMaxLines: 3,
           ),
         ),
         const SizedBox(height: HubSpacing.lg),
-        _primaryButton('Tiếp tục', () => _checkCode(state)),
+        _primaryButton(context.l10n.commonContinue, () => _checkCode(state)),
       ],
     );
   }
@@ -1050,7 +1055,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
         child: Text(
-          p?.familyName ?? 'Gia đình',
+          p?.familyName ?? context.l10n.commonFamily,
           maxLines: 1,
           style: TextStyle(
             fontSize: HubFontSize.display,
@@ -1062,19 +1067,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (p?.adminName != null) ...[
         const SizedBox(height: HubSpacing.xs),
         _infoLine(
-            context, Icons.verified_user_rounded, 'Quản trị: ${p!.adminName}'),
+            context, Icons.verified_user_rounded, context.l10n.onboardingAdminLine(p!.adminName!)),
       ],
       if (p?.targetName != null) ...[
         const SizedBox(height: HubSpacing.xs),
         _infoLine(
-            context, Icons.person_rounded, 'Mã này dành cho: ${p!.targetName}'),
+            context, Icons.person_rounded, context.l10n.onboardingCodeFor(p!.targetName!)),
       ],
     ];
     return _page(
       key: const ValueKey('onboarding_preview'),
       header: _stepHeader(
         context,
-        title: 'Bạn sắp vào',
+        title: context.l10n.onboardingAboutToJoin,
         onBack: () => _go(OnboardingStep.enterCode),
       ),
       children: [
@@ -1086,7 +1091,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ),
         const SizedBox(height: HubSpacing.lg),
-        _primaryButton('Vào nhà', () => _join(state), icon: Icons.home_rounded),
+        _primaryButton(context.l10n.accountEnterFamily, () => _join(state), icon: Icons.home_rounded),
         const SizedBox(height: HubSpacing.sm),
         Center(
           child: TextButton(
@@ -1094,7 +1099,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               _codeCtrl.clear();
               _openEnterCode();
             },
-            child: hubButtonLabel('Không phải nhà này? Nhập mã khác'),
+            child: hubButtonLabel(context.l10n.onboardingWrongHome),
           ),
         ),
       ],
@@ -1140,7 +1145,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 children: [
                   if (onBack != null)
                     IconButton(
-                      tooltip: 'Quay lại',
+                      tooltip: context.l10n.commonBack,
                       onPressed: onBack,
                       icon: const Icon(Icons.arrow_back_rounded),
                     ),
