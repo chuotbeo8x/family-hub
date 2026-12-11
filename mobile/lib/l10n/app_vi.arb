@@ -20995,5 +20995,283 @@
         "type": "String"
       }
     }
+  },
+  "vehicleBatteryRentDue": "Tiền thuê pin",
+  "@vehicleBatteryRentDue": {
+    "description": "Vehicle deadline."
+  },
+  "vehicleInspectionNewDue": "Hạn mới {date}",
+  "@vehicleInspectionNewDue": {
+    "description": "Log note.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleOdoBelowLog": "Nhật ký đã có lần ghi ở {logged} km, cao hơn {km} km.",
+  "@vehicleOdoBelowLog": {
+    "description": "Odometer check.",
+    "placeholders": {
+      "logged": {
+        "type": "String"
+      },
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleOdoJump": "Đồng hồ đang là {odo} km, số mới cao hơn {diff} km.",
+  "@vehicleOdoJump": {
+    "description": "Odometer check.",
+    "placeholders": {
+      "odo": {
+        "type": "String"
+      },
+      "diff": {
+        "type": "String"
+      }
+    }
+  },
+  "applianceRepairExpense": "Sửa {issue}: {name}",
+  "@applianceRepairExpense": {
+    "description": "Expense title.",
+    "placeholders": {
+      "issue": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "applianceCareExpense": "{issue}: {name}",
+  "@applianceCareExpense": {
+    "description": "Expense title.",
+    "placeholders": {
+      "issue": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarNoRoundThisYear": "Ban khuyến học chưa mở đợt năm nay.",
+  "@scholarNoRoundThisYear": {
+    "description": "Reason."
+  },
+  "scholarRoundClosed": "Đợt {year} đã hết hạn nộp ({date}).",
+  "@scholarRoundClosed": {
+    "description": "Reason.",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarAlreadySubmitted": "{name} đã được nộp thành tích này trong đợt rồi.",
+  "@scholarAlreadySubmitted": {
+    "description": "Reason.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarApprovedTitle": "{name} đã lên Bảng vàng",
+  "@scholarApprovedTitle": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarReturnedTitle": "Hồ sơ khuyến học của {name} được trả lại",
+  "@scholarReturnedTitle": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarApprovedReward": "{title} · thưởng {amount}",
+  "@scholarApprovedReward": {
+    "description": "Inbox body.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarReturnedBody": "Mở để sửa và nộp lại.",
+  "@scholarReturnedBody": {
+    "description": "Inbox body."
+  },
+  "scholarReturnedBodyReason": "Lý do: {reason}. Mở để sửa và nộp lại.",
+  "@scholarReturnedBodyReason": {
+    "description": "Inbox body.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarFundClosed": "Đợt quỹ {title} đã đóng sổ. Mở lại đợt hoặc đổi quỹ của đợt khuyến học.",
+  "@scholarFundClosed": {
+    "description": "Reason.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarCeremonyToday": "Lễ trao khuyến học hôm nay",
+  "@scholarCeremonyToday": {
+    "description": "Inbox title."
+  },
+  "scholarCeremonyInDays": "Lễ trao khuyến học còn {days} ngày",
+  "@scholarCeremonyInDays": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "scholarCeremonyBody": "{names} được nhận thưởng ngày {date}.",
+  "@scholarCeremonyBody": {
+    "description": "Inbox body.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarAwardExpense": "Khuyến học: {name} – {title}",
+  "@scholarAwardExpense": {
+    "description": "Fund expense.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarAwardUndo": "Huỷ trao khuyến học {name}",
+  "@scholarAwardUndo": {
+    "description": "Fund correction reason.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scholarAwardDelete": "Xoá khuyến học {name}",
+  "@scholarAwardDelete": {
+    "description": "Fund correction reason.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fundNotReceived": "Chưa nhận được tiền",
+  "@fundNotReceived": {
+    "description": "Default rejection reason."
+  },
+  "fundCarryOutNote": "Chuyển số dư sang đợt {title}",
+  "@fundCarryOutNote": {
+    "description": "Fund entry note.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "fundCarryInName": "Số dư đợt {title}",
+  "@fundCarryInName": {
+    "description": "Fund entry name.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "fundRejectTitle": "Thủ quỹ chưa nhận được khoản {amount}",
+  "@fundRejectTitle": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "fundCheckAgain": "Kiểm tra lại",
+  "@fundCheckAgain": {
+    "description": "Inbox time line."
+  },
+  "fundOkTitle": "Thủ quỹ đã nhận {amount}",
+  "@fundOkTitle": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "fundOkBody": "{title} · {by} xác nhận",
+  "@fundOkBody": {
+    "description": "Inbox body.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "by": {
+        "type": "String"
+      }
+    }
+  },
+  "fundRecorded": "Đã vào sổ",
+  "@fundRecorded": {
+    "description": "Inbox time line."
+  },
+  "fundDueTitle": "Quỹ họ: {title}",
+  "@fundDueTitle": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "fundDueToday": "Hôm nay là hạn đóng góp.",
+  "@fundDueToday": {
+    "description": "Inbox body."
+  },
+  "fundDueInDays": "Còn {days} ngày tới hạn đóng góp ({date}).",
+  "@fundDueInDays": {
+    "description": "Inbox body.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
   }
 }

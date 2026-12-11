@@ -94,7 +94,7 @@ class _AppliancesViewState extends State<AppliancesView> {
                   HubListGroup(children: [
                     for (final d in due)
                       HubListRow(
-                        icon: d.what == 'Hết bảo hành' // l10n-ignore: value from app_state
+                        icon: d.kind == 'warranty'
                             ? Icons.verified_user_outlined
                             : Icons.cleaning_services_outlined,
                         iconColor: d.daysLeft < 0
