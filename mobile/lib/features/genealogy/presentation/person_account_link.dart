@@ -175,7 +175,7 @@ SelfClaimOutcome submitSelfClaim(FamilyHubState state, String personId) {
     requesterName: state.userProfile.fullName.trim(),
     requesterPhone: state.userProfile.phone.trim(),
     matchReason:
-        'Tự chọn là "${target.name}" trên cây gia phả — chờ quản trị duyệt',
+        appL10n.personClaimReason(target.name),
   );
   return SelfClaimOutcome.sent;
 }

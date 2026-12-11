@@ -17206,5 +17206,177 @@
         "type": "String"
       }
     }
+  },
+  "financeCatDescClanPerHead": "Các hộ, các đinh đóng theo đợt",
+  "@financeCatDescClanPerHead": {
+    "description": "Finance category description"
+  },
+  "financeCatDescMerit": "Con cháu công đức, cúng dường",
+  "@financeCatDescMerit": {
+    "description": "Finance category description"
+  },
+  "financeCatDescSponsor": "Ủng hộ riêng cho một việc",
+  "@financeCatDescSponsor": {
+    "description": "Finance category description"
+  },
+  "financeCatDescClanOtherIncome": "Khoản thu khác của họ",
+  "@financeCatDescClanOtherIncome": {
+    "description": "Finance category description"
+  },
+  "financeCatDescRites": "Mâm cỗ, lễ vật, hương hoa",
+  "@financeCatDescRites": {
+    "description": "Finance category description"
+  },
+  "financeCatDescShrine": "Nhà thờ tổ, mộ phần",
+  "@financeCatDescShrine": {
+    "description": "Finance category description"
+  },
+  "financeCatDescStudyAward": "Phần thưởng, giấy khen",
+  "@financeCatDescStudyAward": {
+    "description": "Finance category description"
+  },
+  "financeCatDescClanCeremony": "Thăm hỏi, phúng viếng, mừng",
+  "@financeCatDescClanCeremony": {
+    "description": "Finance category description"
+  },
+  "financeCatDescClanMeeting": "Nước, thuê bàn ghế, in ấn",
+  "@financeCatDescClanMeeting": {
+    "description": "Finance category description"
+  },
+  "financeCatDescClanOtherExpense": "Khoản chi khác của họ",
+  "@financeCatDescClanOtherExpense": {
+    "description": "Finance category description"
+  },
+  "financeCatDescSalary": "Lương, thu nhập chính",
+  "@financeCatDescSalary": {
+    "description": "Finance category description"
+  },
+  "financeCatDescSharedFund": "Vợ chồng, con cái góp quỹ chung",
+  "@financeCatDescSharedFund": {
+    "description": "Finance category description"
+  },
+  "financeCatDescBonus": "Thưởng, quà, lì xì",
+  "@financeCatDescBonus": {
+    "description": "Finance category description"
+  },
+  "financeCatDescOtherIncome": "Bán đồ, cho thuê, lãi…",
+  "@financeCatDescOtherIncome": {
+    "description": "Finance category description"
+  },
+  "financeCatDescLiving": "Chợ, ăn uống, mua sắm hằng ngày",
+  "@financeCatDescLiving": {
+    "description": "Finance category description"
+  },
+  "financeCatDescBills": "Điện, nước, internet, phí dịch vụ",
+  "@financeCatDescBills": {
+    "description": "Finance category description"
+  },
+  "financeCatDescHealth": "Thuốc men, khám bệnh",
+  "@financeCatDescHealth": {
+    "description": "Finance category description"
+  },
+  "financeCatDescStudy": "Học phí, sách vở, học thêm",
+  "@financeCatDescStudy": {
+    "description": "Finance category description"
+  },
+  "financeCatDescShopping": "Quần áo, đồ dùng",
+  "@financeCatDescShopping": {
+    "description": "Finance category description"
+  },
+  "financeCatDescDebt": "Kỳ vay, trả góp",
+  "@financeCatDescDebt": {
+    "description": "Finance category description"
+  },
+  "financeCatDescVehicle": "Xăng, sạc điện, thuê pin, bảo dưỡng, gửi xe",
+  "@financeCatDescVehicle": {
+    "description": "Finance category description"
+  },
+  "financeCatDescCeremony": "Đám cưới, đám giỗ, thăm hỏi",
+  "@financeCatDescCeremony": {
+    "description": "Finance category description"
+  },
+  "financeCatDescPersonal": "Sở thích, chi riêng",
+  "@financeCatDescPersonal": {
+    "description": "Finance category description"
+  },
+  "financeCatDescPlan": "Du lịch, sửa nhà, việc lớn có kế hoạch",
+  "@financeCatDescPlan": {
+    "description": "Finance category description"
+  },
+  "financeCatDescOtherExpense": "Khoản chi khác",
+  "@financeCatDescOtherExpense": {
+    "description": "Finance category description"
+  },
+  "careNoteFromVisit": "Theo đơn khám {date}",
+  "@careNoteFromVisit": {
+    "description": "Prefilled medicine note",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clanFundRejectNoMoney": "Thủ quỹ chưa thấy tiền về tài khoản",
+  "@clanFundRejectNoMoney": {
+    "description": "Reason saved when a payment is sent back"
+  },
+  "clanFundNoteQrTransfer": "Chuyển khoản qua mã QR",
+  "@clanFundNoteQrTransfer": {
+    "description": "Note saved on a QR payment"
+  },
+  "personClaimReason": "Tự chọn là \"{name}\" trên cây gia phả — chờ quản trị duyệt",
+  "@personClaimReason": {
+    "description": "Reason saved on a self-claim request",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "kinshipFallbackRelative": "Họ hàng",
+  "@kinshipFallbackRelative": {
+    "description": "Shown when the exact kinship is unknown"
+  },
+  "spouseHusband": "Chồng",
+  "@spouseHusband": {
+    "description": "Spouse label"
+  },
+  "spouseHusbandNth": "Chồng thứ {n}",
+  "@spouseHusbandNth": {
+    "description": "Spouse label",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "spouseWife": "Vợ",
+  "@spouseWife": {
+    "description": "Spouse label"
+  },
+  "spouseWifeFirst": "Vợ cả",
+  "@spouseWifeFirst": {
+    "description": "Spouse label"
+  },
+  "spouseWifeSecond": "Vợ hai",
+  "@spouseWifeSecond": {
+    "description": "Spouse label"
+  },
+  "spouseWifeThird": "Vợ ba",
+  "@spouseWifeThird": {
+    "description": "Spouse label"
+  },
+  "spouseWifeFourth": "Vợ tư",
+  "@spouseWifeFourth": {
+    "description": "Spouse label"
+  },
+  "spouseWifeNth": "Vợ thứ {n}",
+  "@spouseWifeNth": {
+    "description": "Spouse label",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
   }
 }

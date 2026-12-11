@@ -200,7 +200,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
           return false;
         }
         final resolvedRel =
-            relation.trim().isEmpty ? 'Người thân' : relation.trim();
+            relation.trim().isEmpty ? 'Người thân' : relation.trim(); // l10n-ignore: saved value
         if (existing == null) {
           state.addSeniorContact(SeniorContact(
             id: 'sc_${hubNow().millisecondsSinceEpoch}',

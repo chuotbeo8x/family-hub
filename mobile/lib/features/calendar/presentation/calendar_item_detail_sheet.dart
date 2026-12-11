@@ -78,7 +78,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
     // its kind of occasion.
     final occasionKey = FamilyHubState.specificOccasionKey(item) ??
         item.heritageKeyword ??
-        (item.sourceType == CalendarSourceType.anniversary ? 'Giỗ' : null);
+        (item.sourceType == CalendarSourceType.anniversary ? 'Giỗ' : null); // l10n-ignore: saved value
     final matchedHeritage = state.prayerForCalendarItem(item);
     final burialMember = item.burialMemberId != null
         ? state.genealogy.findMember(item.burialMemberId!)

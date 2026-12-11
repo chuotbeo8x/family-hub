@@ -136,7 +136,7 @@ void showMedicineEditor(
   );
   List<String> times = [for (final d in group) d.timeLabel];
   if (times.isEmpty) times = [''];
-  String mealTiming = existing?.mealTiming ?? 'Sau ăn';
+  String mealTiming = existing?.mealTiming ?? 'Sau ăn'; // l10n-ignore: saved value
   bool alarmEnabled = existing?.alarmEnabled ?? true;
   bool everyDay = existing == null || existing.repeatDays.isEmpty;
   Set<int> days = {...?existing?.repeatDays};

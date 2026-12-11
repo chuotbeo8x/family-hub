@@ -306,7 +306,7 @@ Future<void> _runDeleteSpaceConfirmation({
   if (!context.mounted) return;
 
   final localName = state.spaceSettings(space).name.trim();
-  final defaultName = isFamily ? 'Gia đình' : 'Dòng họ';
+  final defaultName = isFamily ? 'Gia đình' : 'Dòng họ'; // l10n-ignore: saved default name
   final expectedName = (serverName != null && serverName.isNotEmpty)
       ? serverName
       : (localName.isNotEmpty ? localName : defaultName);

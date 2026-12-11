@@ -832,7 +832,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           : nextAnniv.member.branch,
       lunarLabel:
           '${nextAnniv.member.deathAnniversaryLunar} • ${daysLeftLabel(nextAnniv.daysUntil, context.l10n)}',
-      heritageKeyword: 'Giỗ',
+      heritageKeyword: 'Giỗ', // l10n-ignore: saved value
       burialMemberId: nextAnniv.member.id,
     );
     final selected = isSplit && activeDetailId == annivItem.id;

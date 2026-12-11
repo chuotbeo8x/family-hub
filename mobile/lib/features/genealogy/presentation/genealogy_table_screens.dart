@@ -63,8 +63,8 @@ void openGenealogyImport(BuildContext context, GenealogyState state) {
             onPressed: () async {
               await Clipboard.setData(ClipboardData(
                 text: '${genealogyTableColumns.join('\t')}\n'
-                    '1\tNguyễn Văn A\tNam\t1\tChi 1\t\t\t\t1920\t1990\t15/3\t\t\n'
-                    '2\tNguyễn Văn B\tNam\t2\tChi 1\t1\t\t1\t1950\t\t\t\t\n',
+                    '1\tNguyễn Văn A\tNam\t1\tChi 1\t\t\t\t1920\t1990\t15/3\t\t\n' // l10n-ignore: sample import format
+                    '2\tNguyễn Văn B\tNam\t2\tChi 1\t1\t\t1\t1950\t\t\t\t\n', // l10n-ignore: sample import format
               ));
               if (ctx.mounted) showHubSnackBar(ctx, context.l10n.genealogyImportTemplateCopied);
             },

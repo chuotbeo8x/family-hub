@@ -104,9 +104,9 @@ List<NotificationEntry> groupNotifications(List<HubNotification> items) {
 }
 
 const _titlePrefixes = [
-  'Nhắc uống thuốc: ',
-  'Hóa đơn chưa thanh toán: ',
-  'Việc cần làm: ',
+  'Nhắc uống thuốc: ', // l10n-ignore: reads saved titles
+  'Hóa đơn chưa thanh toán: ', // l10n-ignore: reads saved titles
+  'Việc cần làm: ', // l10n-ignore: reads saved titles
 ];
 
 /// Title without the prefix that repeats the kind of notification (the icon

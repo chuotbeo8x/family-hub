@@ -56,7 +56,7 @@ String kinshipCall(FamilyHubState state, String from, String to) =>
       members: state.genealogy.members,
       edges: state.genealogy.edges,
       persons: {for (final p in state.allPersons) p.id: p},
-      fallbackRelation: 'Họ hàng',
+      fallbackRelation: appL10n.kinshipFallbackRelative,
     );
 
 class KinshipLookupScreen extends StatefulWidget {

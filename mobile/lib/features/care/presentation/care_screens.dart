@@ -364,12 +364,12 @@ class _VitalsScreenState extends State<VitalsScreen> {
               state.addTask(HouseholdTask(
                 id: 'task_vital_${hubNow().millisecondsSinceEpoch}',
                 title: context.l10n.careMeasureTaskTitle(vitalKindLabel(_kind, context.l10n).toLowerCase(), widget.personName),
-                assignee: 'Chưa giao',
+                assignee: 'Chưa giao', // l10n-ignore: saved value
                 dueDate: _day(hubNow()),
                 dueTime: hhmm,
-                recurrence: 'Hằng ngày',
+                recurrence: 'Hằng ngày', // l10n-ignore: saved value
                 remindBefore: 0,
-                category: 'Việc nhà',
+                category: 'Việc nhà', // l10n-ignore: saved value
                 spaceOwner: AppSpace.family,
               ));
               showHubSnackBar(context, context.l10n.careDailyReminderAdded(hhmm));
@@ -598,7 +598,7 @@ void showMedicalVisitDetail(BuildContext context, FamilyHubState state, MedicalV
               state,
               memberIds: v.personId.isEmpty ? const [] : [v.personId],
               memberName: v.personName,
-              note: 'Theo đơn khám ${v.date}',
+              note: context.l10n.careNoteFromVisit(v.date),
             )
         : null,
     secondaryLabel: canEdit && hasNext ? context.l10n.careCreateRevisitTask : null,
@@ -752,7 +752,7 @@ Future<void> showDietTagsForm(BuildContext context, {String? personId}) {
   var ids = personId == null ? <String>[] : [personId];
   var tags = [...(personId == null ? const <String>[] : state.dietTags[personId] ?? const <String>[])];
   final addCtrl = TextEditingController();
-  const suggestions = ['Ăn nhạt', 'Kiêng mỡ', 'Kiêng đường', 'Ăn chay', 'Dị ứng tôm', 'Dị ứng sữa', 'Dị ứng lạc'];
+  const suggestions = ['Ăn nhạt', 'Kiêng mỡ', 'Kiêng đường', 'Ăn chay', 'Dị ứng tôm', 'Dị ứng sữa', 'Dị ứng lạc']; // l10n-ignore: saved tags matched against dish names
   return openFullScreenForm(
     context: context,
     title: context.l10n.commonDietTitle,

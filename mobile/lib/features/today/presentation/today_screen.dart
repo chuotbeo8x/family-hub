@@ -178,17 +178,17 @@ class _TodayScreenState extends State<TodayScreen> {
 
   Color _careTagColor(String tag) {
     switch (tag) {
-      case 'Thời tiết':
+      case 'Thời tiết': // l10n-ignore: saved value
         return AppTheme.accentSky;
-      case 'Giỗ chạp':
+      case 'Giỗ chạp': // l10n-ignore: saved value
         return AppTheme.primaryAmberDark;
-      case 'Ngày lễ':
+      case 'Ngày lễ': // l10n-ignore: saved value
         return AppTheme.loveRose;
-      case 'Sinh nhật':
+      case 'Sinh nhật': // l10n-ignore: saved value
         return const Color(0xFF9333EA);
-      case 'Sức khoẻ':
+      case 'Sức khoẻ': // l10n-ignore: saved value
         return AppTheme.primaryEmeraldDark;
-      case 'Ở xa':
+      case 'Ở xa': // l10n-ignore: saved value
         return AppTheme.accentIndigo;
       default:
         return AppTheme.loveRoseDark;
@@ -1676,7 +1676,7 @@ class _TodayScreenState extends State<TodayScreen> {
                             : '${nextAnniversary.member.branch}',
                         lunarLabel:
                             '${nextAnniversary.member.deathAnniversaryLunar} • ${daysLeftLabel(nextAnniversary.daysUntil, context.l10n)}',
-                        heritageKeyword: 'Giỗ',
+                        heritageKeyword: 'Giỗ', // l10n-ignore: saved value
                         burialMemberId: nextAnniversary.member.id,
                       );
                       showUnifiedCalendarItemDetailSheet(

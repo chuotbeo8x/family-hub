@@ -1007,7 +1007,7 @@ class _TuViScreenState extends State<TuViScreen> {
     final ho = hoangOc(age);
     final tamTai = isTamTai(p.year, ly);
     final good = HubColors.success(context), bad = HubColors.danger(context), mid = HubColors.warning(context);
-    final starRole = sn.level == 'Tốt' ? good : (sn.level == 'Xấu' ? bad : mid);
+    final starRole = sn.level == 'Tốt' ? good : (sn.level == 'Xấu' ? bad : mid); // l10n-ignore: saved value
     final t = context.l10n;
     Widget line(String label, String value, {HubColorRole? role}) => Padding(
           padding: const EdgeInsets.only(top: HubSpacing.xxs),

@@ -196,7 +196,7 @@ class _VaultScreenState extends State<VaultScreen> {
   void _selectSplitDoc(FamilyHubState state, VaultDocument doc) {
     final targetKey = _docContentKey(doc);
     if (_selectedDocId == doc.id && _loadedDocKey == targetKey) return;
-    state.logVaultAudit('Mở ${doc.title}');
+    state.logVaultAudit('Mở ${doc.title}'); // l10n-ignore: saved audit log, changes with app_state
     setState(() {
       _selectedDocId = doc.id;
       _prepareSplitDoc(state, doc, immediate: true);
@@ -211,7 +211,7 @@ class _VaultScreenState extends State<VaultScreen> {
       title: context.l10n.vaultUnlockTitle,
     );
     if (!mounted || !ok) return;
-    state.logVaultAudit('Mở khoá Két giấy tờ');
+    state.logVaultAudit('Mở khoá Két giấy tờ'); // l10n-ignore: saved audit log, changes with app_state
     showHubSnackBar(context, context.l10n.vaultUnlocked);
   }
 
@@ -446,31 +446,31 @@ class _VaultScreenState extends State<VaultScreen> {
                   color: const Color(0xFF2563EB),
                 ),
                 HubSelectOption(
-                  value: 'Hộ chiếu',
+                  value: 'Hộ chiếu', // l10n-ignore: saved value
                   label: pageCtx.l10n.vaultTypePassport,
                   icon: Icons.flight_takeoff_rounded,
                   color: const Color(0xFF2563EB),
                 ),
                 HubSelectOption(
-                  value: 'Bằng lái',
+                  value: 'Bằng lái', // l10n-ignore: saved value
                   label: pageCtx.l10n.vaultOptLicense,
                   icon: Icons.badge_outlined,
                   color: AppTheme.primaryAmber,
                 ),
                 HubSelectOption(
-                  value: 'Bảo hiểm',
+                  value: 'Bảo hiểm', // l10n-ignore: saved value
                   label: pageCtx.l10n.vaultOptInsurance,
                   icon: Icons.health_and_safety_outlined,
                   color: AppTheme.primaryEmerald,
                 ),
                 HubSelectOption(
-                  value: 'Hợp đồng thuê nhà',
+                  value: 'Hợp đồng thuê nhà', // l10n-ignore: saved value
                   label: pageCtx.l10n.vaultTypeLease,
                   icon: Icons.key_outlined,
                   color: AppTheme.loveRose,
                 ),
                 HubSelectOption(
-                  value: 'Sổ Đỏ',
+                  value: 'Sổ Đỏ', // l10n-ignore: saved value
                   label: pageCtx.l10n.vaultOptLandTitle,
                   subtitle: pageCtx.l10n.vaultOptLandTitleHint,
                   icon: Icons.home_work_outlined,
@@ -484,14 +484,14 @@ class _VaultScreenState extends State<VaultScreen> {
                   color: AppTheme.primaryEmerald,
                 ),
                 HubSelectOption(
-                  value: 'Giấy tờ xe',
+                  value: 'Giấy tờ xe', // l10n-ignore: saved value
                   label: pageCtx.l10n.vaultOptVehicle,
                   subtitle: pageCtx.l10n.vaultOptVehicleHint,
                   icon: Icons.directions_car_outlined,
                   color: AppTheme.primaryAmber,
                 ),
                 HubSelectOption(
-                  value: 'Khác',
+                  value: 'Khác', // l10n-ignore: saved value
                   label: pageCtx.l10n.vaultOptImportant,
                   icon: Icons.description_outlined,
                   color: AppTheme.inkMuted,
@@ -674,7 +674,7 @@ class _VaultScreenState extends State<VaultScreen> {
     VaultDocument item,
   ) async {
     if (!PlatformCapabilities.canAccessVault) return;
-    state.logVaultAudit('Mở ${item.title}');
+    state.logVaultAudit('Mở ${item.title}'); // l10n-ignore: saved audit log, changes with app_state
     final result = await _decryptDocumentPages(state, item);
     final pages = result.pages;
     if (!mounted) {
@@ -808,7 +808,7 @@ class _VaultScreenState extends State<VaultScreen> {
                             await Clipboard.setData(
                               ClipboardData(text: item.docNumber),
                             );
-                            state.logVaultAudit('Chép số ${item.title}');
+                            state.logVaultAudit('Chép số ${item.title}'); // l10n-ignore: saved audit log, changes with app_state
                             if (ctx.mounted) {
                               showHubSnackBar(ctx, ctx.l10n.vaultNumberCopied);
                             }
@@ -864,7 +864,7 @@ class _VaultScreenState extends State<VaultScreen> {
                           title: item.title,
                           pages: pages,
                           onBeforeShare: () =>
-                              state.logVaultAudit('Gửi ảnh ${item.title}'),
+                              state.logVaultAudit('Gửi ảnh ${item.title}'), // l10n-ignore: saved audit log, changes with app_state
                           shareFiles: widget.shareTempFiles,
                           tempDirectoryResolver: widget.tempDirectoryResolver,
                         );
@@ -1246,7 +1246,7 @@ class _VaultScreenState extends State<VaultScreen> {
                       await Clipboard.setData(
                         ClipboardData(text: item.docNumber),
                       );
-                      state.logVaultAudit('Chép số ${item.title}');
+                      state.logVaultAudit('Chép số ${item.title}'); // l10n-ignore: saved audit log, changes with app_state
                       if (mounted) {
                         showHubSnackBar(
                           this.context,
@@ -1328,7 +1328,7 @@ class _VaultScreenState extends State<VaultScreen> {
                           title: item.title,
                           pages: pagesSnapshot,
                           onBeforeShare: () =>
-                              state.logVaultAudit('Gửi ảnh ${item.title}'),
+                              state.logVaultAudit('Gửi ảnh ${item.title}'), // l10n-ignore: saved audit log, changes with app_state
                           shareFiles: widget.shareTempFiles,
                           tempDirectoryResolver: widget.tempDirectoryResolver,
                         );
@@ -1454,7 +1454,7 @@ class _VaultScreenState extends State<VaultScreen> {
                     HubHaptics.light();
                     _decryptGen++;
                     _wipeDecryptedBuffers();
-                    state.logVaultAudit('Khoá Két giấy tờ');
+                    state.logVaultAudit('Khoá Két giấy tờ'); // l10n-ignore: saved audit log, changes with app_state
                     state.lockSecurityNow();
                   },
                 ),

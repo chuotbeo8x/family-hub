@@ -421,7 +421,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                     name: mar.person.name,
                     status: mar.status,
                     label: allMarriages.length > 1
-                        ? spouseOrdinal(mar.index, allMarriages.length, female: mar.person.isFemale)
+                        ? spouseOrdinal(mar.index, allMarriages.length, female: mar.person.isFemale, l10n: context.l10n)
                         : null,
                     colors: spouseColors(context, mar.index),
                     selected: selectedMemberId != null &&

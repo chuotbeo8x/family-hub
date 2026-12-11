@@ -602,7 +602,7 @@ class _PendingRow extends StatelessWidget {
           state.confirmFundEntry(entry.id);
           showHubSnackBar(context, context.l10n.clanFundConfirmedOf(entry.personName), icon: Icons.check_rounded);
         } else if (pick == 'no') {
-          state.rejectFundEntry(entry.id, reason: 'Thủ quỹ chưa thấy tiền về tài khoản');
+          state.rejectFundEntry(entry.id, reason: context.l10n.clanFundRejectNoMoney);
           showHubSnackBar(context, context.l10n.clanFundAskedRecheck(entry.personName), icon: Icons.info_outline_rounded);
         }
       },
@@ -967,7 +967,7 @@ Future<void> showFundQrSheet(
                       personId: state.actorPersonIdFor(AppSpace.clan),
                       amount: amount,
                       units: units,
-                      note: 'Chuyển khoản qua mã QR',
+                      note: ctx.l10n.clanFundNoteQrTransfer,
                       byTransfer: true,
                     );
                     Navigator.pop(ctx);

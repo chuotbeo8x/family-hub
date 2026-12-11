@@ -715,7 +715,7 @@ class _EducationViewState extends State<EducationView> {
 /// "Nguyễn Minh An" → "An"; "Bé Bắp" stays.
 String _shortName(String full) {
   final t = full.trim();
-  if (t.toLowerCase().startsWith('bé ')) return t;
+  if (t.toLowerCase().startsWith('bé ')) return t; // l10n-ignore: reads typed name
   final parts = t.split(RegExp(r'\s+'));
   return parts.isEmpty ? t : parts.last;
 }
