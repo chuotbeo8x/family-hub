@@ -1,0 +1,425 @@
+part of '../app_state.dart';
+
+/// Thuốc: lịch uống, đánh dấu đã uống, báo thức trên máy.
+extension FamilyHubMedicine on FamilyHubState {
+  List<MedicineDose> get medicineDoses => List.unmodifiable(_medicineDoses);
+  List<MedicineDose> medicinesForSpace([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    return _medicineDoses.where((d) => d.spaceOwner == target).toList();
+  }
+
+  DateTime _timeFromLabel(String label) {
+    final now = hubNow();
+    final parts = label.split(':');
+    final h = int.tryParse(parts[0]) ?? 8;
+    final m = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+    return DateTime(
+        now.year, now.month, now.day, h.clamp(0, 23), m.clamp(0, 59));
+  }
+
+  Future<void> _scheduleInitialAlarms() async {
+    if (isExploreMode || !_appSettings.notifyMedicine) return;
+    for (final dose in List<MedicineDose>.from(_medicineDoses)) {
+      if (dose.alarmEnabled) await _rescheduleDose(dose);
+    }
+  }
+  List<MedTake> get medTakes => List.unmodifiable(_medTakes);
+
+  /// Doses due on [day] (inside their course, on their weekday), by time.
+  List<MedicineDose> dosesOn(DateTime day, {AppSpace? space}) => _medicineDoses
+      .where((d) => (space == null || d.spaceOwner == space) && d.activeOn(day))
+      .toList()
+    ..sort((a, b) => a.minuteOfDay.compareTo(b.minuteOfDay));
+
+  List<MedicineDose> dosesToday({AppSpace? space, DateTime? now}) =>
+      dosesOn(now ?? hubNow(), space: space);
+
+  /// Due today, an hour past their time and not ticked.
+  List<MedicineDose> missedDoses({DateTime? now, AppSpace? space}) {
+    final t = now ?? hubNow();
+    final minute = t.hour * 60 + t.minute;
+    return dosesOn(t, space: space)
+        .where((d) =>
+            !d.takenOnDay(t) && minute >= d.minuteOfDay + FamilyHubState.medMissedAfterMinutes)
+        .toList();
+  }
+
+  /// Ticks of a medicine (all its times) in the last [days] days.
+  List<MedTake> medLogFor(String groupKey, {int days = 7, DateTime? now}) {
+    final t = now ?? hubNow();
+    final from = MedicineDose.dayKey(t.subtract(Duration(days: days - 1)));
+    return _medTakes
+        .where((m) => m.groupKey == groupKey && m.day.compareTo(from) >= 0)
+        .toList()
+      ..sort((a, b) => b.atIso.compareTo(a.atIso));
+  }
+
+  /// Doses of a medicine due over the last [days] days, and how many were
+  /// ticked ("6/7 lần").
+  ({int due, int taken}) medAdherence(String groupKey,
+      {int days = 7, DateTime? now}) {
+    final t = now ?? hubNow();
+    final doses = _medicineDoses.where((d) => d.groupKey == groupKey).toList();
+    var due = 0, taken = 0;
+    for (var i = 0; i < days; i++) {
+      final day = DateTime(t.year, t.month, t.day).subtract(Duration(days: i));
+      final key = MedicineDose.dayKey(day);
+      for (final d in doses) {
+        if (!d.activeOn(day)) continue;
+        if (i == 0 && t.hour * 60 + t.minute < d.minuteOfDay)
+          continue; // not yet
+        due++;
+        if (_medTakes.any((m) => m.alarmId == d.alarmId && m.day == key))
+          taken++;
+      }
+    }
+    return (due: due, taken: taken);
+  }
+
+  /// One entry per medicine: its doses (one per time), first dose as the
+  /// face of the group.
+  List<List<MedicineDose>> medicineGroups([AppSpace? space]) {
+    final map = <String, List<MedicineDose>>{};
+    for (final d in _medicineDoses) {
+      if (space != null && d.spaceOwner != space) continue;
+      map.putIfAbsent(d.groupKey, () => []).add(d);
+    }
+    return [
+      for (final g in map.values)
+        g..sort((a, b) => a.minuteOfDay.compareTo(b.minuteOfDay)),
+    ];
+  }
+
+  /// What the person using the phone has today, by time: events (theirs
+  /// or the family's), visits, shots, tasks given to them. Medicines are
+  /// shown on their own.
+  List<({String time, String title, String detail, IconData icon})>
+      seniorAgendaToday([DateTime? now]) {
+    final t = now ?? hubNow();
+    final day = SolarDate.fromDateTime(t);
+    final me = actingDisplayName.toLowerCase();
+    final out = <({String time, String title, String detail, IconData icon})>[];
+    bool mine(List<String> names) =>
+        names.isEmpty ||
+        names.any((n) => n.toLowerCase() == me || n == 'Cả nhà');
+    for (final ev in _customEvents) {
+      if (ev.spaceOwner == AppSpace.clan ||
+          !ev.occursOn(day) ||
+          !mine(ev.attendeeNames)) continue;
+      out.add((
+        time: ev.startTime,
+        title: ev.title,
+        detail: [
+          if (ev.place.isNotEmpty) ev.place,
+          if (ev.note.isNotEmpty) ev.note
+        ].join(' · '),
+        icon: Icons.event_rounded,
+      ));
+    }
+    final key = FamilyHubState.formatDdMmYyyy(t);
+    for (final v in _medicalVisits) {
+      if (v.nextVisit == key && v.personName.toLowerCase() == me) {
+        out.add((
+          time: '',
+          title: appL10n.seniorAgendaRecheck,
+          detail: v.place,
+          icon: Icons.local_hospital_outlined
+        ));
+      }
+    }
+    for (final v in _vaccines) {
+      if (!v.completed &&
+          v.scheduledDate == key &&
+          v.memberName.toLowerCase() == me) {
+        out.add((
+          time: '',
+          title: appL10n.seniorAgendaVaccine(v.name),
+          detail: v.clinicNote,
+          icon: Icons.vaccines_outlined
+        ));
+      }
+    }
+    for (final task in todayTasks(now: t)) {
+      if (task.isCompletedAt(t) || !isTaskAssignedToActingMember(task))
+        continue;
+      out.add((
+        time: task.dueTime ?? '',
+        title: task.title,
+        detail: task.note,
+        icon: Icons.task_alt_rounded
+      ));
+    }
+    out.sort((a, b) => (a.time.isEmpty ? '99' : a.time)
+        .compareTo(b.time.isEmpty ? '99' : b.time));
+    return out;
+  }
+
+  /// Senior screen: today's doses of the person using the phone, or all
+  /// of today's doses when none are theirs.
+  List<MedicineDose> seniorDosesToday() {
+    final all = dosesToday();
+    final me = actingDisplayName.toLowerCase();
+    final mine = all
+        .where((d) =>
+            d.memberName.toLowerCase() == me ||
+            d.memberIds.contains(actorPersonIdFor(d.spaceOwner)))
+        .toList();
+    return mine.isEmpty ? all : mine;
+  }
+
+  /// Health editing: anyone above "Cần chăm sóc".
+  bool canEditHealth([AppSpace? space]) =>
+      currentAccessLevel(space ?? _activeSpace) != SpaceAccessLevel.viewer;
+
+  /// The person being cared for ticks their own doses; family members tick
+  /// anyone's.
+  bool canMarkDose(MedicineDose d) {
+    if (canEditHealth(d.spaceOwner)) return true;
+    final me = actingMemberForSpace(d.spaceOwner);
+    if (me == null) return false;
+    return d.memberIds.contains(me.id) ||
+        d.memberIds.contains(me.effectivePersonId) ||
+        d.memberName.toLowerCase() == me.name.toLowerCase();
+  }
+
+  bool _courseOver(MedicineDose d, DateTime now) {
+    final end = FamilyHubState.parseDdMmYyyy(d.endDate);
+    return end != null && DateTime(now.year, now.month, now.day).isAfter(end);
+  }
+
+  /// Daily alarm for a dose, or none when off or the course is over.
+  Future<void> _rescheduleDose(MedicineDose d) async {
+    await alarmService.cancelReminder(d.alarmId);
+    if (isExploreMode ||
+        !d.alarmEnabled ||
+        !_appSettings.notifyMedicine ||
+        _courseOver(d, hubNow())) {
+      return;
+    }
+    await alarmService.scheduleMedicineReminder(
+      id: d.alarmId,
+      title: '${d.title} (${d.memberName})',
+      body: '${d.mealTiming} • ${d.dosage}',
+      time: _timeFromLabel(d.timeLabel),
+    );
+  }
+
+  int _nextAlarmId() {
+    // Ngẫu nhiên: hai máy cùng tạo liều thì ít khi trùng mã nhắc. Khoảng
+    // này không đụng FamilyHubState._taskAlarmId (từ 700000000) và FamilyHubState._eventAlarmId (800000000).
+    final rnd = math.Random();
+    int id;
+    do {
+      id = 1000 + rnd.nextInt(600000000 - 1000);
+    } while (_medicineDoses.any((d) => d.alarmId == id));
+    return id;
+  }
+
+  Future<void> addMedicineDose({
+    required String title,
+    required String timeLabel,
+    required String dosage,
+    required String memberName,
+    AppSpace? spaceOwner,
+    bool alarmEnabled = true,
+    String mealTiming = 'Sau ăn',
+    List<int> repeatDays = const [],
+    List<String> memberIds = const [],
+  }) =>
+      saveMedicine(
+        title: title,
+        times: [timeLabel],
+        dosage: dosage,
+        memberName: memberName,
+        memberIds: memberIds,
+        spaceOwner: spaceOwner,
+        alarmEnabled: alarmEnabled,
+        mealTiming: mealTiming,
+        repeatDays: repeatDays,
+      );
+
+  /// Adds or edits a medicine taken at one or more [times] a day. The old
+  /// doses of [groupKey] are replaced; times kept keep their alarm and
+  /// today's tick.
+  Future<String> saveMedicine({
+    String? groupKey,
+    required String title,
+    required List<String> times,
+    required String dosage,
+    required String memberName,
+    List<String> memberIds = const [],
+    AppSpace? spaceOwner,
+    bool alarmEnabled = true,
+    String mealTiming = 'Sau ăn',
+    List<int> repeatDays = const [],
+    String startDate = '',
+    String endDate = '',
+    double pillsPerDose = 1,
+  }) async {
+    final old = groupKey == null
+        ? <MedicineDose>[]
+        : _medicineDoses.where((d) => d.groupKey == groupKey).toList();
+    final gid = old.isNotEmpty
+        ? (old.first.groupId.isNotEmpty
+            ? old.first.groupId
+            : 'mg_${old.first.alarmId}')
+        : 'mg_${hubNow().microsecondsSinceEpoch}';
+    final uniqueTimes = {for (final t in times) t.trim()}
+        .where((t) => t.isNotEmpty)
+        .toList()
+      ..sort();
+    final kept = <MedicineDose>[];
+    for (final t in uniqueTimes) {
+      final prev = old.where((d) => d.timeLabel == t).firstOrNull;
+      final base = prev ??
+          MedicineDose(
+            alarmId: _nextAlarmId(),
+            title: title,
+            timeLabel: t,
+            dosage: dosage,
+            memberName: memberName,
+          );
+      final d = base.copyWith(
+        title: title.trim(),
+        timeLabel: t,
+        dosage: dosage.trim(),
+        memberName: memberName.trim(),
+        memberIds: memberIds,
+        spaceOwner: prev?.spaceOwner ?? spaceOwner ?? _activeSpace,
+        alarmEnabled: alarmEnabled,
+        mealTiming: mealTiming,
+        repeatDays: repeatDays,
+        groupId: gid,
+        startDate: startDate,
+        endDate: endDate,
+        pillsPerDose: pillsPerDose,
+      );
+      kept.add(d);
+      // Placeholders above take an id the loop must not hand out twice.
+      if (prev == null) _medicineDoses.add(d);
+    }
+    for (final d in old) {
+      if (!kept.any((k) => k.alarmId == d.alarmId)) {
+        _medicineDoses.removeWhere((x) => x.alarmId == d.alarmId);
+        await alarmService.cancelReminder(d.alarmId);
+      }
+    }
+    if (!isExploreMode &&
+        alarmEnabled &&
+        _appSettings.notifyMedicine &&
+        kept.isNotEmpty) {
+      await requestNotificationPermissionIfNeeded();
+    }
+    for (final d in kept) {
+      final i = _medicineDoses.indexWhere((x) => x.alarmId == d.alarmId);
+      _medicineDoses[i] = d;
+      await _rescheduleDose(d);
+    }
+    // A count kept on an old dose moves to the group.
+    if (old.isNotEmpty && medicineStockForGroup(gid) == null) {
+      for (final d in old) {
+        final st = medicineStockFor(d.alarmId);
+        if (st != null) {
+          _medicineStocks.removeWhere((x) => x.alarmId == st.alarmId);
+          _medicineStocks.add(MedicineStock(
+              alarmId: kept.first.alarmId,
+              pillsLeft: st.pillsLeft,
+              perDay: st.perDay,
+              countedAtIso: st.countedAtIso));
+          break;
+        }
+      }
+    }
+    _commit();
+    return gid;
+  }
+
+  Future<void> removeMedicine(String groupKey) async {
+    final ids = _medicineDoses
+        .where((d) => d.groupKey == groupKey)
+        .map((d) => d.alarmId)
+        .toSet();
+    // Xoá hết trong một lần (đồng bộ) rồi mới huỷ nhắc: hoàn tác chụp ảnh
+    // ngay sau lệnh xoá, nên mọi liều phải biến mất trước lần await đầu tiên.
+    _medicineDoses.removeWhere((d) => ids.contains(d.alarmId));
+    _medicineStocks.removeWhere((x) => ids.contains(x.alarmId));
+    _commit();
+    for (final id in ids) {
+      await alarmService.cancelReminder(id);
+    }
+  }
+
+  Future<void> updateMedicineDose(MedicineDose updated) async {
+    final idx = _medicineDoses.indexWhere((d) => d.alarmId == updated.alarmId);
+    if (idx == -1) return;
+    _medicineDoses[idx] = updated;
+    if (!isExploreMode && updated.alarmEnabled && _appSettings.notifyMedicine) {
+      await requestNotificationPermissionIfNeeded();
+    }
+    await _rescheduleDose(updated);
+    _commit();
+  }
+
+  Future<void> toggleMedicineAlarmEnabled(int alarmId) async {
+    final idx = _medicineDoses.indexWhere((d) => d.alarmId == alarmId);
+    if (idx == -1) return;
+    final current = _medicineDoses[idx];
+    // Muting or unmuting a medicine applies to all its times.
+    final next = !current.alarmEnabled;
+    if (!isExploreMode && next && _appSettings.notifyMedicine) {
+      await requestNotificationPermissionIfNeeded();
+    }
+    for (var i = 0; i < _medicineDoses.length; i++) {
+      if (_medicineDoses[i].groupKey == current.groupKey) {
+        _medicineDoses[i] = _medicineDoses[i].copyWith(alarmEnabled: next);
+        await _rescheduleDose(_medicineDoses[i]);
+      }
+    }
+    _commit();
+  }
+
+  Future<void> removeMedicineDose(int alarmId) async {
+    _medicineDoses.removeWhere((d) => d.alarmId == alarmId);
+    _medicineStocks.removeWhere((x) => x.alarmId == alarmId);
+    await alarmService.cancelReminder(alarmId);
+    _commit();
+  }
+
+  /// Ticks today's dose (logged with who and when) or takes the tick back.
+  /// The daily alarm stays: it is for tomorrow too.
+  Future<void> toggleMedicineTaken(int alarmId) async {
+    final idx = _medicineDoses.indexWhere((d) => d.alarmId == alarmId);
+    if (idx == -1) return;
+    final current = _medicineDoses[idx];
+    if (!canMarkDose(current)) return;
+    final now = hubNow();
+    final today = MedicineDose.dayKey(now);
+    final nextTaken = !current.taken;
+    final hh = now.hour.toString().padLeft(2, '0');
+    final mm = now.minute.toString().padLeft(2, '0');
+
+    _medicineDoses[idx] = current.copyWith(
+      takenOn: nextTaken ? today : '',
+      takenAtLabel: nextTaken ? '$hh:$mm' : null,
+      clearTakenAt: !nextTaken,
+      takenBy: nextTaken ? actingDisplayName : '',
+    );
+    if (nextTaken) {
+      _medTakes.add(MedTake(
+        alarmId: alarmId,
+        groupKey: current.groupKey,
+        day: today,
+        atIso: now.toIso8601String(),
+        byName: actingDisplayName,
+        pills: current.pillsPerDose,
+      ));
+      // Keep about two months of log.
+      final cutoff =
+          MedicineDose.dayKey(now.subtract(const Duration(days: 60)));
+      _medTakes.removeWhere((m) => m.day.compareTo(cutoff) < 0);
+    } else {
+      _medTakes.removeWhere((m) => m.alarmId == alarmId && m.day == today);
+    }
+    _commit();
+  }
+}
