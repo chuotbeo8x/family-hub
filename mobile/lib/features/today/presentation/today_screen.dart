@@ -446,7 +446,8 @@ class _TodayScreenState extends State<TodayScreen> {
                                     runSpacing: 4,
                                     children: [
                                       StatusPill(
-                                        label: c.contextTag,
+                                        label: careTagLabel(
+                                            c.contextTag, context.l10n),
                                         backgroundColor:
                                             tagColor.withValues(alpha: 0.12),
                                         textColor: tagColor,
@@ -2216,7 +2217,7 @@ class _TodayScreenState extends State<TodayScreen> {
                       HubGap.xxs,
                       Text(
                         [
-                          c.contextTag,
+                          careTagLabel(c.contextTag, context.l10n),
                           if (c.distanceKm != null && c.distanceKm! >= 30)
                             context.l10n.todayDistanceKm('${c.distanceKm!.round()}'),
                           if (c.contacted) context.l10n.todayCalled,

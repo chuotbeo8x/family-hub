@@ -20075,5 +20075,191 @@
   "notifMuteCare": "Tắt nhắc hỏi thăm",
   "@notifMuteCare": {
     "description": "Settings switch label from the inbox."
+  },
+  "careTagCheckIn": "Hỏi thăm",
+  "@careTagCheckIn": {
+    "description": "Care suggestion tag."
+  },
+  "careTagWeather": "Thời tiết",
+  "@careTagWeather": {
+    "description": "Care suggestion tag."
+  },
+  "careTagBirthday": "Sinh nhật",
+  "@careTagBirthday": {
+    "description": "Care suggestion tag."
+  },
+  "careTagAnniversary": "Giỗ chạp",
+  "@careTagAnniversary": {
+    "description": "Care suggestion tag."
+  },
+  "careTagHoliday": "Ngày lễ",
+  "@careTagHoliday": {
+    "description": "Care suggestion tag."
+  },
+  "careTagStudy": "Học tập",
+  "@careTagStudy": {
+    "description": "Care suggestion tag."
+  },
+  "careTagHealth": "Sức khoẻ",
+  "@careTagHealth": {
+    "description": "Care suggestion tag."
+  },
+  "careTagFar": "Ở xa",
+  "@careTagFar": {
+    "description": "Care suggestion tag."
+  },
+  "careTagNearHome": "Gần quê",
+  "@careTagNearHome": {
+    "description": "Care suggestion tag."
+  },
+  "careTagContacted": "Đã hỏi thăm",
+  "@careTagContacted": {
+    "description": "Care suggestion tag."
+  },
+  "careReasonCold": "Ở {place} hôm nay rét đậm {temp}°C",
+  "@careReasonCold": {
+    "description": "Care suggestion reason.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "temp": {
+        "type": "int"
+      }
+    }
+  },
+  "careReasonHeat": "Ở {place} hôm nay nắng nóng {temp}°C",
+  "@careReasonHeat": {
+    "description": "Care suggestion reason.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "temp": {
+        "type": "int"
+      }
+    }
+  },
+  "careReasonCondition": "Ở {place} hôm nay đang có {condition}",
+  "@careReasonCondition": {
+    "description": "Care suggestion reason.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "condition": {
+        "type": "String"
+      }
+    }
+  },
+  "careReasonBirthdayToday": "Hôm nay là sinh nhật {name}",
+  "@careReasonBirthdayToday": {
+    "description": "Care suggestion reason.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "careReasonBirthdayInDays": "Còn {days} ngày nữa là sinh nhật {name}",
+  "@careReasonBirthdayInDays": {
+    "description": "Care suggestion reason.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "careReasonAnnivToday": "Hôm nay giỗ {relation}",
+  "@careReasonAnnivToday": {
+    "description": "Care suggestion reason.",
+    "placeholders": {
+      "relation": {
+        "type": "String"
+      }
+    }
+  },
+  "careReasonAnnivInDays": "Còn {days} ngày tới giỗ {relation}",
+  "@careReasonAnnivInDays": {
+    "description": "Care suggestion reason.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "relation": {
+        "type": "String"
+      }
+    }
+  },
+  "careReasonHoliday": "Hôm nay là {title}",
+  "@careReasonHoliday": {
+    "description": "Care suggestion reason.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "careReasonExamToday": "Hôm nay {name} có kỳ thi {exam}",
+  "@careReasonExamToday": {
+    "description": "Care suggestion reason.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "exam": {
+        "type": "String"
+      }
+    }
+  },
+  "careReasonExamInDays": "Còn {days} ngày tới kỳ thi {exam}",
+  "@careReasonExamInDays": {
+    "description": "Care suggestion reason.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "exam": {
+        "type": "String"
+      }
+    }
+  },
+  "careReasonPendingMeds": "Còn {count} cữ thuốc hôm nay chưa đánh dấu uống",
+  "@careReasonPendingMeds": {
+    "description": "Care suggestion reason.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "careReasonDaysSince": "Đã {days} ngày chưa hỏi thăm",
+  "@careReasonDaysSince": {
+    "description": "Care suggestion reason.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "careReasonTimeToAsk": "Đến lúc hỏi thăm",
+  "@careReasonTimeToAsk": {
+    "description": "Care suggestion reason."
+  },
+  "careReasonNearHome": "Bạn đang ở gần khu vực của {name}, ghé thăm nhé",
+  "@careReasonNearHome": {
+    "description": "Care suggestion reason.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "careReasonContactedToday": "Đã hỏi thăm hôm nay",
+  "@careReasonContactedToday": {
+    "description": "Care suggestion reason."
   }
 }
