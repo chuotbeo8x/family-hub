@@ -334,6 +334,7 @@ void main() {
       expect(doc['quietStart'], '22:00');
       expect(doc['quietEnd'], '06:30');
       expect(doc['timezoneOffsetMinutes'], isA<int>());
+      expect(doc['language'], 'vi');
       expect((doc['updatedAtIso'] as String).isNotEmpty, isTrue);
 
       await _await(t, cloud.clanSync!.stop());
@@ -806,7 +807,25 @@ void main() {
         'quietStart': '22:00',
         'quietEnd': '06:30',
         'timezoneOffsetMinutes': 420,
+        'language': 'vi',
       });
+      expect(
+        DeviceNotificationPrefs.fromAppSettings(
+          legacy,
+          timezoneOffsetMinutes: 420,
+          language: 'en',
+        ).toMap()['language'],
+        'en',
+      );
+      expect(
+        prefs ==
+            DeviceNotificationPrefs.fromAppSettings(
+              legacy,
+              timezoneOffsetMinutes: 420,
+              language: 'en',
+            ),
+        isFalse,
+      );
 
       final alarms = MockLocalAlarmService();
       String? tappedPayload;

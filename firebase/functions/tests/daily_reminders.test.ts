@@ -880,4 +880,52 @@ describe('Cloud Functions daily_reminders.ts', () => {
     expect(later.sent[0].data?.clanId).toBe('C6');
     expect((await db.collection('users/u_de/pendingPushes').get()).size).toBe(0);
   });
+
+  test('nhắc hạn xe theo ngôn ngữ từng máy, kể cả tin hẹn gửi sau giờ yên lặng', async () => {
+    await db.doc('families/F1/members/u_hung').set({ personId: 'm5', name: 'Nguyễn Hùng', level: 'admin' });
+    await db.doc('families/F1/members/u_anna').set({ personId: 'm9', name: 'Anna', level: 'member' });
+    await db.doc('users/u_hung/devices/d1').set({ fcmToken: 'tok_hung', platform: 'android' });
+    await db.doc('users/u_anna/devices/d1').set({ fcmToken: 'tok_anna', platform: 'ios', language: 'en' });
+    // Máy thứ hai của Anna ở múi giờ UTC+1, lúc chạy là 01:30 nên đang yên lặng.
+    await db.doc('users/u_anna/devices/d2').set({
+      fcmToken: 'tok_anna_eu',
+      platform: 'android',
+      language: 'en',
+      quietHoursEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '06:30',
+      timezoneOffsetMinutes: 60,
+    });
+    await db.doc('families/F1/vehicles/veh_moto').set({
+      id: 'veh_moto',
+      name: 'Honda Lead',
+      plate: '29B1-567.89',
+      kind: 'moto',
+      insuranceDue: '13/12/2026', // 7 ngày
+      spaceOwner: 'family',
+    });
+
+    const messaging = new FakeMessaging();
+    const res = await runDailyRemindersForDate(
+      db,
+      messaging,
+      new Date('2026-12-06T00:30:00.000Z'),
+    );
+    expect(res.sent).toBe(1);
+    expect(messaging.sent).toHaveLength(2);
+    const en = messaging.sent.find((m) => m.tokens.includes('tok_anna'))!;
+    const vi = messaging.sent.find((m) => m.tokens.includes('tok_hung'))!;
+    expect(en.notification).toEqual({
+      title: 'Vehicle Insurance expiring soon: Honda Lead',
+      body: '7 days left (due 13/12/2026) · Plate 29B1-567.89',
+    });
+    expect(vi.notification).toEqual({
+      title: 'Bảo hiểm xe sắp hết hạn: Honda Lead',
+      body: 'Còn 7 ngày (hạn 13/12/2026) · Biển số 29B1-567.89',
+    });
+
+    const pending = await db.collection('users/u_anna/pendingPushes').get();
+    expect(pending.size).toBe(1);
+    expect(pending.docs[0].get('title')).toBe('Vehicle Insurance expiring soon: Honda Lead');
+  });
 });

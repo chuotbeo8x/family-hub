@@ -328,6 +328,58 @@ describe('sendPushToUids', () => {
     expect(res.successCount).toBe(3);
   });
 
+  test('text: mỗi máy nhận câu theo ngôn ngữ của máy, thiếu hoặc lạ thì tiếng Việt', async () => {
+    const db = new FakeDb();
+    db.addDevice('u1', 'd1', { fcmToken: 'tok_vi' });
+    db.addDevice('u2', 'd2', { fcmToken: 'tok_en', language: 'en' });
+    db.addDevice('u3', 'd3', { fcmToken: 'tok_en_us', language: 'en-US' });
+    db.addDevice('u4', 'd4', { fcmToken: 'tok_fr', language: 'fr' });
+    const fcm = new FakeMessaging();
+    const seen: string[] = [];
+    const res = await sendPushToUids(
+      db.asFirestore(),
+      fcm,
+      params({
+        uids: ['u1', 'u2', 'u3', 'u4'],
+        text: (lang, device) => {
+          seen.push(`${String(device.fcmToken)}:${lang}`);
+          return lang === 'en'
+            ? { title: 'New task', body: 'Hung gave you a task' }
+            : { title: 'Việc mới', body: 'Anh Hùng giao cho bạn một việc' };
+        },
+      }),
+    );
+    expect(seen.sort()).toEqual([
+      'tok_en:en',
+      'tok_en_us:en',
+      'tok_fr:vi',
+      'tok_vi:vi',
+    ]);
+    expect(fcm.sent).toHaveLength(2);
+    const byTitle = new Map(fcm.sent.map((m) => [m.notification?.title, m]));
+    expect(byTitle.get('New task')?.tokens.sort()).toEqual(['tok_en', 'tok_en_us']);
+    expect(byTitle.get('New task')?.notification?.body).toBe('Hung gave you a task');
+    expect(byTitle.get('Việc mới')?.tokens.sort()).toEqual(['tok_fr', 'tok_vi']);
+    expect(res.attemptedTokens).toBe(4);
+  });
+
+  test('máy cùng nội dung nhưng khác tiêu đề vẫn gửi riêng', async () => {
+    const db = new FakeDb();
+    db.addDevice('u1', 'd1', { fcmToken: 'tok_a', language: 'vi' });
+    db.addDevice('u2', 'd2', { fcmToken: 'tok_b', language: 'en' });
+    const fcm = new FakeMessaging();
+    await sendPushToUids(
+      db.asFirestore(),
+      fcm,
+      params({
+        uids: ['u1', 'u2'],
+        text: (lang) => ({ title: lang === 'en' ? 'Hi' : 'Chào', body: 'Gia Ký' }),
+      }),
+    );
+    expect(fcm.sent).toHaveLength(2);
+    expect(fcm.sent.map((m) => m.notification?.title).sort()).toEqual(['Chào', 'Hi']);
+  });
+
   test('thông báo thường: ưu tiên normal trên Android và web, không bắt bấm mới tắt', async () => {
     const db = new FakeDb();
     db.addDevice('u1', 'd1', { fcmToken: 'tok_1' });

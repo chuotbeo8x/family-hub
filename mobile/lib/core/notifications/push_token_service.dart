@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
+import '../l10n/app_locale.dart';
 import '../platform/platform_capabilities.dart';
 import '../state/settings_models.dart';
 import '../sync/remote_store.dart';
@@ -32,6 +33,7 @@ class DeviceNotificationPrefs {
     required this.quietStart,
     required this.quietEnd,
     required this.timezoneOffsetMinutes,
+    required this.language,
   });
 
   final bool notifyMessages;
@@ -46,9 +48,14 @@ class DeviceNotificationPrefs {
   final String quietEnd;
   final int timezoneOffsetMinutes;
 
+  /// Ngôn ngữ của app trên máy (ví dụ `vi`), để máy chủ gửi thông báo
+  /// đúng ngôn ngữ.
+  final String language;
+
   factory DeviceNotificationPrefs.fromAppSettings(
     AppSettings s, {
     int? timezoneOffsetMinutes,
+    String? language,
   }) =>
       DeviceNotificationPrefs(
         notifyMessages: s.notifyMessages,
@@ -63,6 +70,7 @@ class DeviceNotificationPrefs {
         quietEnd: s.quietEnd,
         timezoneOffsetMinutes:
             timezoneOffsetMinutes ?? DateTime.now().timeZoneOffset.inMinutes,
+        language: language ?? kAppLocale.languageCode,
       );
 
   Map<String, dynamic> toMap() => {
@@ -77,6 +85,7 @@ class DeviceNotificationPrefs {
         'quietStart': quietStart,
         'quietEnd': quietEnd,
         'timezoneOffsetMinutes': timezoneOffsetMinutes,
+        'language': language,
       };
 
   @override
@@ -93,7 +102,8 @@ class DeviceNotificationPrefs {
           quietHoursEnabled == other.quietHoursEnabled &&
           quietStart == other.quietStart &&
           quietEnd == other.quietEnd &&
-          timezoneOffsetMinutes == other.timezoneOffsetMinutes;
+          timezoneOffsetMinutes == other.timezoneOffsetMinutes &&
+          language == other.language;
 
   @override
   int get hashCode => Object.hash(
@@ -108,6 +118,7 @@ class DeviceNotificationPrefs {
         quietStart,
         quietEnd,
         timezoneOffsetMinutes,
+        language,
       );
 }
 
