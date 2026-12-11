@@ -4868,8 +4868,8 @@
   "@inviteValid30Min": {
     "description": "How long a grandparent code lasts"
   },
-  "inviteCopyCode": "Sao chép mã",
-  "@inviteCopyCode": {
+  "commonCopyCode": "Sao chép mã",
+  "@commonCopyCode": {
     "description": "Tooltip"
   },
   "inviteShareCode": "Chia sẻ mã",
@@ -13195,5 +13195,496 @@
   "vaultAddDoc": "Thêm giấy tờ",
   "@vaultAddDoc": {
     "description": "Button"
+  },
+  "vaultSyncChuaCapNhat": "Chưa cập nhật được Két giấy tờ.",
+  "@vaultSyncChuaCapNhat": {
+    "description": "Safe sync"
+  },
+  "vaultSyncErrorRetry": "Chưa cập nhật được, bấm menu để thử lại.",
+  "@vaultSyncErrorRetry": {
+    "description": "Safe sync"
+  },
+  "vaultSyncNotSaved": "Chưa lưu Két lên tài khoản.",
+  "@vaultSyncNotSaved": {
+    "description": "Safe sync"
+  },
+  "vaultSyncChangeDesc": "Chỉ bọc lại khoá bảo vệ bằng mật khẩu mới; Mã dự phòng 24 ký tự vẫn giữ nguyên giá trị.",
+  "@vaultSyncChangeDesc": {
+    "description": "Safe sync"
+  },
+  "vaultSyncUnlockMethod": "Cách mở khoá",
+  "@vaultSyncUnlockMethod": {
+    "description": "Safe sync"
+  },
+  "vaultSyncNeedNetworkToEnable": "Cần có mạng để kiểm tra Két trên tài khoản trước khi bật.",
+  "@vaultSyncNeedNetworkToEnable": {
+    "description": "Safe sync"
+  },
+  "vaultSyncNeedUnlockAccount": "Cần mở khoá Két trên tài khoản bằng Mật khẩu Két hoặc Mã dự phòng.",
+  "@vaultSyncNeedUnlockAccount": {
+    "description": "Safe sync"
+  },
+  "vaultSyncNeedUnlock": "Cần mở khoá bằng Mật khẩu Két hoặc Mã dự phòng.",
+  "@vaultSyncNeedUnlock": {
+    "description": "Safe sync"
+  },
+  "vaultSyncNow": "Cập nhật ngay",
+  "@vaultSyncNow": {
+    "description": "Safe sync"
+  },
+  "commonPasteCode": "Dán mã",
+  "@commonPasteCode": {
+    "description": "Safe sync"
+  },
+  "vaultSyncUseBackupCode": "Dùng Mã dự phòng 24 ký tự",
+  "@vaultSyncUseBackupCode": {
+    "description": "Safe sync"
+  },
+  "vaultSyncResetDesc": "Dùng Mã dự phòng 24 ký tự đã nhận khi lưu Két lên tài khoản để đặt mật khẩu Két mới.",
+  "@vaultSyncResetDesc": {
+    "description": "Safe sync"
+  },
+  "vaultSyncPassMismatch": "Hai lần nhập mật khẩu Két chưa khớp.",
+  "@vaultSyncPassMismatch": {
+    "description": "Safe sync"
+  },
+  "vaultSyncNewPassMismatch": "Hai lần nhập mật khẩu mới chưa khớp.",
+  "@vaultSyncNewPassMismatch": {
+    "description": "Safe sync"
+  },
+  "commonShowPassword": "Hiện mật khẩu",
+  "@commonShowPassword": {
+    "description": "Safe sync"
+  },
+  "commonFinish": "Hoàn tất",
+  "@commonFinish": {
+    "description": "Safe sync"
+  },
+  "vaultSyncBackupDesc": "Hãy chép giấy hoặc chụp mã QR cất vào nơi an toàn. Quên mật khẩu Két và làm mất Mã dự phòng thì không ai lấy lại được Két.",
+  "@vaultSyncBackupDesc": {
+    "description": "Safe sync"
+  },
+  "vaultSyncConfirmSaved": "Hãy xác nhận bạn đã lưu Mã dự phòng trước khi đóng.",
+  "@vaultSyncConfirmSaved": {
+    "description": "Safe sync"
+  },
+  "vaultSyncDeviceOnly": "Khoá chỉ lưu trên thiết bị của bạn.",
+  "@vaultSyncDeviceOnly": {
+    "description": "Safe sync"
+  },
+  "vaultSyncNoNetwork": "Không có kết nối mạng. Vui lòng thử lại khi có mạng.",
+  "@vaultSyncNoNetwork": {
+    "description": "Safe sync"
+  },
+  "vaultSyncOnAccount": "Két đang lưu trên tài khoản, mã hoá đầu cuối",
+  "@vaultSyncOnAccount": {
+    "description": "Safe sync"
+  },
+  "vaultSyncSaveToAccount": "Lưu Két lên tài khoản",
+  "@vaultSyncSaveToAccount": {
+    "description": "Safe sync"
+  },
+  "vaultSyncPerAccount": "Lưu Két riêng theo tài khoản",
+  "@vaultSyncPerAccount": {
+    "description": "Safe sync"
+  },
+  "vaultSyncSaveNewPass": "Lưu mật khẩu mới",
+  "@vaultSyncSaveNewPass": {
+    "description": "Safe sync"
+  },
+  "vaultSyncBackupCodeTitle": "Mã dự phòng 24 ký tự",
+  "@vaultSyncBackupCodeTitle": {
+    "description": "Safe sync"
+  },
+  "vaultSyncE2eDesc": "Mã hoá đầu-cuối bằng Mật khẩu Két riêng trước khi lưu lên tài khoản.",
+  "@vaultSyncE2eDesc": {
+    "description": "Safe sync"
+  },
+  "vaultSyncOfflineSnack": "Mất mạng, sẽ tự cập nhật khi có mạng lại.",
+  "@vaultSyncOfflineSnack": {
+    "description": "Safe sync"
+  },
+  "vaultSyncPassword": "Mật khẩu Két",
+  "@vaultSyncPassword": {
+    "description": "Safe sync"
+  },
+  "vaultSyncPasswordMin": "Mật khẩu Két (tối thiểu 8 ký tự)",
+  "@vaultSyncPasswordMin": {
+    "description": "Safe sync"
+  },
+  "vaultSyncCurrentPass": "Mật khẩu Két hiện tại",
+  "@vaultSyncCurrentPass": {
+    "description": "Safe sync"
+  },
+  "vaultSyncNewPassMin": "Mật khẩu Két mới (tối thiểu 8 ký tự)",
+  "@vaultSyncNewPassMin": {
+    "description": "Safe sync"
+  },
+  "vaultSyncSetupDesc": "Mật khẩu Két độc lập với mật khẩu Google và tài khoản đăng nhập. Khoá mã hoá không bao giờ rời khỏi thiết bị.",
+  "@vaultSyncSetupDesc": {
+    "description": "Safe sync"
+  },
+  "vaultSyncUnlockHere": "Mở khoá Két trên máy này",
+  "@vaultSyncUnlockHere": {
+    "description": "Safe sync"
+  },
+  "vaultSyncUnlockOnAccount": "Mở khoá Két trên tài khoản",
+  "@vaultSyncUnlockOnAccount": {
+    "description": "Safe sync"
+  },
+  "vaultSyncUnlockAndLoad": "Mở khoá và tải Két",
+  "@vaultSyncUnlockAndLoad": {
+    "description": "Safe sync"
+  },
+  "vaultSyncEnterBackupCode": "Nhập Mã dự phòng 24 ký tự",
+  "@vaultSyncEnterBackupCode": {
+    "description": "Safe sync"
+  },
+  "vaultSyncEnterPass": "Nhập Mật khẩu Két",
+  "@vaultSyncEnterPass": {
+    "description": "Safe sync"
+  },
+  "vaultSyncUnlockDesc": "Nhập Mật khẩu Két bạn đã đặt trước đây hoặc dùng Mã dự phòng 24 ký tự để giải mã Két về máy.",
+  "@vaultSyncUnlockDesc": {
+    "description": "Safe sync"
+  },
+  "vaultSyncAccountHasSafeDesc": "Nhập Mật khẩu Két hoặc Mã dự phòng 24 ký tự để mở Két trên máy này.",
+  "@vaultSyncAccountHasSafeDesc": {
+    "description": "Safe sync"
+  },
+  "vaultSyncRepeatPass": "Nhập lại mật khẩu Két",
+  "@vaultSyncRepeatPass": {
+    "description": "Safe sync"
+  },
+  "vaultSyncRepeatNewPass": "Nhập lại mật khẩu Két mới",
+  "@vaultSyncRepeatNewPass": {
+    "description": "Safe sync"
+  },
+  "commonScanQr": "Quét mã QR",
+  "@commonScanQr": {
+    "description": "Safe sync"
+  },
+  "vaultSyncLossWarning": "Quên mật khẩu Két và làm mất Mã dự phòng thì không ai lấy lại được Két.",
+  "@vaultSyncLossWarning": {
+    "description": "Safe sync"
+  },
+  "vaultSyncForgotPass": "Quên mật khẩu Két? Đặt lại bằng Mã dự phòng",
+  "@vaultSyncForgotPass": {
+    "description": "Safe sync"
+  },
+  "vaultSyncSetupTitle": "Thiết lập Mật khẩu Két",
+  "@vaultSyncSetupTitle": {
+    "description": "Safe sync"
+  },
+  "vaultSyncOptions": "Tuỳ chọn lưu Két",
+  "@vaultSyncOptions": {
+    "description": "Safe sync"
+  },
+  "vaultSyncAccountHasSafe": "Tài khoản đã có Két",
+  "@vaultSyncAccountHasSafe": {
+    "description": "Safe sync"
+  },
+  "vaultSyncSavedConfirm": "Tôi đã lưu Mã dự phòng ở nơi an toàn",
+  "@vaultSyncSavedConfirm": {
+    "description": "Safe sync"
+  },
+  "vaultSyncCreateKey": "Tạo khoá và lưu lên tài khoản",
+  "@vaultSyncCreateKey": {
+    "description": "Safe sync"
+  },
+  "vaultSyncNeedBackupCode": "Vui lòng nhập Mã dự phòng 24 ký tự.",
+  "@vaultSyncNeedBackupCode": {
+    "description": "Safe sync"
+  },
+  "vaultSyncNeedCurrentPass": "Vui lòng nhập Mật khẩu Két hiện tại.",
+  "@vaultSyncNeedCurrentPass": {
+    "description": "Safe sync"
+  },
+  "vaultSyncNeedPass": "Vui lòng nhập Mật khẩu Két.",
+  "@vaultSyncNeedPass": {
+    "description": "Safe sync"
+  },
+  "vaultSyncNeedOrScanCode": "Vui lòng nhập hoặc quét Mã dự phòng 24 ký tự.",
+  "@vaultSyncNeedOrScanCode": {
+    "description": "Safe sync"
+  },
+  "vaultSyncUpdating": "Đang cập nhật giấy tờ đã mã hoá...",
+  "@vaultSyncUpdating": {
+    "description": "Safe sync"
+  },
+  "vaultSyncOfflineSubtitle": "Đang mất mạng, thay đổi Két sẽ tự gửi khi có mạng.",
+  "@vaultSyncOfflineSubtitle": {
+    "description": "Safe sync"
+  },
+  "vaultSyncUpdated": "Đã cập nhật Két giấy tờ.",
+  "@vaultSyncUpdated": {
+    "description": "Safe sync"
+  },
+  "vaultSyncUnlockedUpdated": "Đã mở khoá và cập nhật Két giấy tờ.",
+  "@vaultSyncUnlockedUpdated": {
+    "description": "Safe sync"
+  },
+  "vaultSyncCodeCopied": "Đã sao chép Mã dự phòng.",
+  "@vaultSyncCodeCopied": {
+    "description": "Safe sync"
+  },
+  "vaultSyncPassReset": "Đã đặt lại mật khẩu Két.",
+  "@vaultSyncPassReset": {
+    "description": "Safe sync"
+  },
+  "vaultSyncPassChanged": "Đã đổi mật khẩu Két.",
+  "@vaultSyncPassChanged": {
+    "description": "Safe sync"
+  },
+  "vaultSyncSignInHint": "Đăng nhập tài khoản ở Cài đặt để sao lưu Két mã hoá sang máy mới.",
+  "@vaultSyncSignInHint": {
+    "description": "Safe sync"
+  },
+  "vaultSyncResetPass": "Đặt lại mật khẩu Két",
+  "@vaultSyncResetPass": {
+    "description": "Safe sync"
+  },
+  "vaultSyncResetWithCode": "Đặt lại mật khẩu bằng Mã dự phòng",
+  "@vaultSyncResetWithCode": {
+    "description": "Safe sync"
+  },
+  "vaultSyncChangePass": "Đổi mật khẩu Két",
+  "@vaultSyncChangePass": {
+    "description": "Safe sync"
+  },
+  "commonHidePassword": "Ẩn mật khẩu",
+  "@commonHidePassword": {
+    "description": "Safe sync"
+  },
+  "vaultSyncPassTooShort": "Mật khẩu Két cần tối thiểu {count} ký tự.",
+  "@vaultSyncPassTooShort": {
+    "description": "Validation",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultSyncNewPassTooShort": "Mật khẩu Két mới cần tối thiểu {count} ký tự.",
+  "@vaultSyncNewPassTooShort": {
+    "description": "Validation",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultSyncUpdatedAt": "Đã cập nhật lúc {time} · Chỉ tài khoản của bạn đọc được.",
+  "@vaultSyncUpdatedAt": {
+    "description": "Sync subtitle",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultErrMissingField": "Thiếu trường dữ liệu mã hoá Két v2.",
+  "@vaultErrMissingField": {
+    "description": "Safe error"
+  },
+  "vaultErrNonceLength": "Độ dài nonce phải đúng 12 byte.",
+  "@vaultErrNonceLength": {
+    "description": "Safe error"
+  },
+  "vaultErrTagLength": "Độ dài thẻ xác thực phải đúng 16 byte.",
+  "@vaultErrTagLength": {
+    "description": "Safe error"
+  },
+  "vaultErrFileTooShort": "Tệp mã hoá Két v2 bị hỏng hoặc quá ngắn.",
+  "@vaultErrFileTooShort": {
+    "description": "Safe error"
+  },
+  "vaultErrBadSalt": "Muối khoá Két không hợp lệ.",
+  "@vaultErrBadSalt": {
+    "description": "Safe error"
+  },
+  "vaultErrBadKeyPackage": "Gói khoá Két v2 không hợp lệ.",
+  "@vaultErrBadKeyPackage": {
+    "description": "Safe error"
+  },
+  "vaultErrSaltLength": "Độ dài muối phải lớn hơn 0.",
+  "@vaultErrSaltLength": {
+    "description": "Safe error"
+  },
+  "vaultErrEmptySecret": "Mật khẩu hoặc mã bí mật không được rỗng.",
+  "@vaultErrEmptySecret": {
+    "description": "Safe error"
+  },
+  "vaultErrEmptyDeriveSalt": "Muối suy khoá không được rỗng.",
+  "@vaultErrEmptyDeriveSalt": {
+    "description": "Safe error"
+  },
+  "vaultErrIterations": "Số vòng PBKDF2 phải lớn hơn 0.",
+  "@vaultErrIterations": {
+    "description": "Safe error"
+  },
+  "vaultErrDekLength": "Khoá DEK phải dài đúng 32 byte.",
+  "@vaultErrDekLength": {
+    "description": "Safe error"
+  },
+  "vaultErrKekLength": "Khoá KEK phải dài đúng 32 byte.",
+  "@vaultErrKekLength": {
+    "description": "Safe error"
+  },
+  "vaultErrDecryptedDekLength": "Khoá DEK giải mã có độ dài không hợp lệ.",
+  "@vaultErrDecryptedDekLength": {
+    "description": "Safe error"
+  },
+  "vaultErrEncryptKeyLength": "Khoá mã hoá phải dài đúng 32 byte.",
+  "@vaultErrEncryptKeyLength": {
+    "description": "Safe error"
+  },
+  "vaultErrDecryptKeyLength": "Khoá giải mã phải dài đúng 32 byte.",
+  "@vaultErrDecryptKeyLength": {
+    "description": "Safe error"
+  },
+  "vaultErrDecryptNonce": "Nonce giải mã không hợp lệ.",
+  "@vaultErrDecryptNonce": {
+    "description": "Safe error"
+  },
+  "vaultErrGcmTag": "Thẻ xác thực GCM không hợp lệ.",
+  "@vaultErrGcmTag": {
+    "description": "Safe error"
+  },
+  "vaultErrDecryptFailed": "Giải mã thất bại: sai khoá, sai ngữ cảnh hoặc dữ liệu đã bị sửa.",
+  "@vaultErrDecryptFailed": {
+    "description": "Safe error"
+  },
+  "vaultErrBadJson": "Dữ liệu JSON Két không hợp lệ.",
+  "@vaultErrBadJson": {
+    "description": "Safe error"
+  },
+  "vaultErrReadJson": "Không đọc được nội dung JSON Két.",
+  "@vaultErrReadJson": {
+    "description": "Safe error"
+  },
+  "vaultErrEnterBackupCode": "Vui lòng nhập Mã dự phòng.",
+  "@vaultErrEnterBackupCode": {
+    "description": "Safe error"
+  },
+  "vaultErrNotUnlocked": "Két bảo mật v2 chưa được mở khoá.",
+  "@vaultErrNotUnlocked": {
+    "description": "Safe error"
+  },
+  "vaultErrNonceMismatch": "Nonce của tệp Két v2 không khớp thông tin đã lưu.",
+  "@vaultErrNonceMismatch": {
+    "description": "Safe error"
+  },
+  "vaultErrKeyClash": "Khoá tệp Két v2 bị trùng với tệp v1 cũ.",
+  "@vaultErrKeyClash": {
+    "description": "Safe error"
+  },
+  "vaultErrReread": "Không đọc lại được tệp Két v2 sau khi ghi.",
+  "@vaultErrReread": {
+    "description": "Safe error"
+  },
+  "vaultErrRereadNonce": "Nonce đọc lại từ tệp Két v2 không khớp.",
+  "@vaultErrRereadNonce": {
+    "description": "Safe error"
+  },
+  "vaultErrRereadContent": "Nội dung giải mã từ tệp Két v2 không khớp bản gốc.",
+  "@vaultErrRereadContent": {
+    "description": "Safe error"
+  },
+  "vaultErrWrongPassOrCode": "Mật khẩu Két hiện tại hoặc Mã dự phòng chưa đúng.",
+  "@vaultErrWrongPassOrCode": {
+    "description": "Safe error"
+  },
+  "vaultErrWrongCode": "Mã dự phòng 24 ký tự chưa đúng. Vui lòng kiểm tra lại.",
+  "@vaultErrWrongCode": {
+    "description": "Safe error"
+  },
+  "vaultErrBadUid": "Mã tài khoản không hợp lệ.",
+  "@vaultErrBadUid": {
+    "description": "Safe error"
+  },
+  "vaultErrDemoMode": "Chế độ dùng thử không lưu Két lên tài khoản.",
+  "@vaultErrDemoMode": {
+    "description": "Safe error"
+  },
+  "vaultErrSessionStopped": "Phiên đồng bộ Két đã bị dừng.",
+  "@vaultErrSessionStopped": {
+    "description": "Safe error"
+  },
+  "vaultErrAccountHasSafe": "Tài khoản này đã có Két. Hãy dùng Mở khoá Két để tải giấy tờ về, đừng tạo khoá mới đè lên.",
+  "@vaultErrAccountHasSafe": {
+    "description": "Safe error"
+  },
+  "vaultErrEnterPassOrCode": "Vui lòng nhập Mật khẩu Két hoặc Mã dự phòng 24 ký tự.",
+  "@vaultErrEnterPassOrCode": {
+    "description": "Safe error"
+  },
+  "vaultErrNoCloudSafe": "Tài khoản này chưa lưu Két lên mạng.",
+  "@vaultErrNoCloudSafe": {
+    "description": "Safe error"
+  },
+  "vaultErrWrongPass": "Mật khẩu Két chưa đúng. Vui lòng kiểm tra lại hoặc dùng Mã dự phòng 24 ký tự.",
+  "@vaultErrWrongPass": {
+    "description": "Safe error"
+  },
+  "vaultErrCodeFormat": "Mã dự phòng 24 ký tự chưa đúng định dạng.",
+  "@vaultErrCodeFormat": {
+    "description": "Safe error"
+  },
+  "vaultErrLocalNonce": "Nonce của tệp Két cục bộ không khớp thông tin giấy tờ.",
+  "@vaultErrLocalNonce": {
+    "description": "Safe error"
+  },
+  "vaultErrDownloadNonce": "Nonce tệp ảnh tải về không khớp thông tin giấy tờ.",
+  "@vaultErrDownloadNonce": {
+    "description": "Safe error"
+  },
+  "vaultErrRewrapPathClash": "Đường dẫn tệp Két mã hoá lại bị trùng tệp cũ.",
+  "@vaultErrRewrapPathClash": {
+    "description": "Safe error"
+  },
+  "vaultErrRewrapVerify": "Nội dung xác minh sau khi mã hoá lại tệp Két không khớp bản gốc.",
+  "@vaultErrRewrapVerify": {
+    "description": "Safe error"
+  },
+  "vaultBiometricReason": "Dùng vân tay hoặc khuôn mặt để mở",
+  "@vaultBiometricReason": {
+    "description": "Safe error"
+  },
+  "vaultErrInvalidData": "Dữ liệu mã hoá không hợp lệ ({field}).",
+  "@vaultErrInvalidData": {
+    "description": "Safe error",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultErrBadDecryptParam": "Tham số giải mã không hợp lệ: {detail}",
+  "@vaultErrBadDecryptParam": {
+    "description": "Safe error",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultErrV1Missing": "Không tìm thấy tệp Két v1 cũ để nâng cấp: {file}",
+  "@vaultErrV1Missing": {
+    "description": "Safe error",
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultErrDocDecrypt": "Không thể giải mã thông tin giấy tờ \"{id}\".",
+  "@vaultErrDocDecrypt": {
+    "description": "Safe error",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
   }
 }

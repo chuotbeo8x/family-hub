@@ -10,6 +10,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../l10n/app_locale.dart';
 import '../auth/auth_service.dart';
 import '../media/storage_backend.dart';
 import '../security/vault_crypto_service.dart';
@@ -84,8 +85,8 @@ Map<String, dynamic> _computeChangePassphrase(Map<String, dynamic> args) {
     }
   }
   if (dek == null) {
-    throw const VaultCryptoException(
-      'Mật khẩu Két hiện tại hoặc Mã dự phòng chưa đúng.',
+    throw VaultCryptoException(
+      appL10n.vaultErrWrongPassOrCode,
     );
   }
   final newKek = cryptoV2.deriveKek(
@@ -115,8 +116,8 @@ Map<String, dynamic> _computeResetPassphrase(Map<String, dynamic> args) {
   try {
     dek = cryptoV2.unlockWithRecoveryCode(bundle, parsedRecovery, aad: aad);
   } on VaultCryptoException {
-    throw const VaultCryptoException(
-      'Mã dự phòng 24 ký tự chưa đúng. Vui lòng kiểm tra lại.',
+    throw VaultCryptoException(
+      appL10n.vaultErrWrongCode,
     );
   }
   final newKek = cryptoV2.deriveKek(
@@ -261,7 +262,7 @@ class CloudVaultSyncService {
   String _validateUid(String rawUid) {
     final uid = rawUid.trim();
     if (uid.isEmpty || uid.contains('/') || uid == '.' || uid == '..') {
-      throw ArgumentError.value(rawUid, 'uid', 'Mã tài khoản không hợp lệ.');
+      throw ArgumentError.value(rawUid, 'uid', appL10n.vaultErrBadUid);
     }
     return uid;
   }
@@ -277,7 +278,7 @@ class CloudVaultSyncService {
 
   void _requireNotExplore() {
     if (_state.isExploreMode) {
-      throw StateError('Chế độ dùng thử không lưu Két lên tài khoản.');
+      throw StateError(appL10n.vaultErrDemoMode);
     }
   }
 
@@ -448,13 +449,15 @@ class CloudVaultSyncService {
     return _enqueue(() async {
       _requireNotExplore();
       if (gen != _gen) {
-        throw StateError('Phiên đồng bộ Két đã bị dừng.');
+        throw StateError(appL10n.vaultErrSessionStopped);
       }
       final cleanUid = _validateUid(uid);
 
       if (!VaultCryptoV2.isValidPassphrase(vaultPassphrase)) {
-        throw const VaultCryptoException(
-          'Mật khẩu Két cần tối thiểu ${VaultCryptoV2.minPassphraseLength} ký tự.',
+        throw VaultCryptoException(
+          appL10n.vaultSyncPassTooShort(
+          VaultCryptoV2.minPassphraseLength,
+        ),
         );
       }
 
@@ -463,12 +466,12 @@ class CloudVaultSyncService {
 
       try {
         if (await hasRemoteVault(cleanUid)) {
-          throw const VaultCryptoException(
-            'Tài khoản này đã có Két. Hãy dùng Mở khoá Két để tải giấy tờ về, đừng tạo khoá mới đè lên.',
+          throw VaultCryptoException(
+            appL10n.vaultErrAccountHasSafe,
           );
         }
         if (gen != _gen) {
-          throw StateError('Phiên đồng bộ Két đã bị dừng.');
+          throw StateError(appL10n.vaultErrSessionStopped);
         }
 
         final existingDek =
@@ -484,7 +487,7 @@ class CloudVaultSyncService {
           iterations: _pbkdf2Iterations,
         );
         if (gen != _gen) {
-          throw StateError('Phiên đồng bộ Két đã bị dừng.');
+          throw StateError(appL10n.vaultErrSessionStopped);
         }
 
         final createdDek = createdRaw['dek'] as Uint8List;
@@ -521,8 +524,8 @@ class CloudVaultSyncService {
           } catch (_) {}
           if (existsOnServer) {
             if (gen == _gen) _remoteVaultExists = true;
-            throw const VaultCryptoException(
-              'Tài khoản này đã có Két. Hãy dùng Mở khoá Két để tải giấy tờ về, đừng tạo khoá mới đè lên.',
+            throw VaultCryptoException(
+              appL10n.vaultErrAccountHasSafe,
             );
           }
           rethrow;
@@ -535,8 +538,8 @@ class CloudVaultSyncService {
         }
         if (confirmedBundle.saltBase64 != createdBundle.saltBase64) {
           if (gen == _gen) _remoteVaultExists = true;
-          throw const VaultCryptoException(
-            'Tài khoản này đã có Két. Hãy dùng Mở khoá Két để tải giấy tờ về, đừng tạo khoá mới đè lên.',
+          throw VaultCryptoException(
+            appL10n.vaultErrAccountHasSafe,
           );
         }
 
@@ -633,8 +636,8 @@ class CloudVaultSyncService {
       final pass = vaultPassphrase ?? '';
       final rec = recoveryCode?.trim() ?? '';
       if (pass.isEmpty && rec.isEmpty) {
-        throw const VaultCryptoException(
-          'Vui lòng nhập Mật khẩu Két hoặc Mã dự phòng 24 ký tự.',
+        throw VaultCryptoException(
+          appL10n.vaultErrEnterPassOrCode,
         );
       }
 
@@ -645,8 +648,8 @@ class CloudVaultSyncService {
         final bundle = await fetchRemoteKeyBundle(cleanUid);
         if (gen != _gen) return false;
         if (bundle == null) {
-          throw const VaultCryptoException(
-            'Tài khoản này chưa lưu Két lên mạng.',
+          throw VaultCryptoException(
+            appL10n.vaultErrNoCloudSafe,
           );
         }
 
@@ -663,15 +666,15 @@ class CloudVaultSyncService {
               iterations: bundle.iterations,
             );
           } on VaultCryptoException {
-            throw const VaultCryptoException(
-              'Mật khẩu Két chưa đúng. Vui lòng kiểm tra lại hoặc dùng Mã dự phòng 24 ký tự.',
+            throw VaultCryptoException(
+              appL10n.vaultErrWrongPass,
             );
           }
         } else {
           final parsedRec = parseRecoveryInput(rec);
           if (!VaultCryptoV2.isValidRecoveryCode(parsedRec)) {
-            throw const VaultCryptoException(
-              'Mã dự phòng 24 ký tự chưa đúng định dạng.',
+            throw VaultCryptoException(
+              appL10n.vaultErrCodeFormat,
             );
           }
           try {
@@ -685,8 +688,8 @@ class CloudVaultSyncService {
               iterations: bundle.iterations,
             );
           } on VaultCryptoException {
-            throw const VaultCryptoException(
-              'Mã dự phòng 24 ký tự chưa đúng. Vui lòng kiểm tra lại.',
+            throw VaultCryptoException(
+              appL10n.vaultErrWrongCode,
             );
           }
         }
@@ -764,15 +767,17 @@ class CloudVaultSyncService {
       if (gen != _gen) return;
       final cleanUid = _validateUid(uid);
       if (!VaultCryptoV2.isValidPassphrase(newPassphrase)) {
-        throw const VaultCryptoException(
-          'Mật khẩu Két mới cần tối thiểu ${VaultCryptoV2.minPassphraseLength} ký tự.',
+        throw VaultCryptoException(
+          appL10n.vaultSyncNewPassTooShort(
+          VaultCryptoV2.minPassphraseLength,
+        ),
         );
       }
       final bundle = await fetchRemoteKeyBundle(cleanUid);
       if (gen != _gen) return;
       if (bundle == null) {
-        throw const VaultCryptoException(
-          'Tài khoản này chưa lưu Két lên mạng.',
+        throw VaultCryptoException(
+          appL10n.vaultErrNoCloudSafe,
         );
       }
 
@@ -844,21 +849,23 @@ class CloudVaultSyncService {
       if (gen != _gen) return;
       final cleanUid = _validateUid(uid);
       if (!VaultCryptoV2.isValidPassphrase(newPassphrase)) {
-        throw const VaultCryptoException(
-          'Mật khẩu Két mới cần tối thiểu ${VaultCryptoV2.minPassphraseLength} ký tự.',
+        throw VaultCryptoException(
+          appL10n.vaultSyncNewPassTooShort(
+          VaultCryptoV2.minPassphraseLength,
+        ),
         );
       }
       final bundle = await fetchRemoteKeyBundle(cleanUid);
       if (gen != _gen) return;
       if (bundle == null) {
-        throw const VaultCryptoException(
-          'Tài khoản này chưa lưu Két lên mạng.',
+        throw VaultCryptoException(
+          appL10n.vaultErrNoCloudSafe,
         );
       }
       final parsedRec = parseRecoveryInput(recoveryCode);
       if (!VaultCryptoV2.isValidRecoveryCode(parsedRec)) {
-        throw const VaultCryptoException(
-          'Mã dự phòng 24 ký tự chưa đúng định dạng.',
+        throw VaultCryptoException(
+          appL10n.vaultErrCodeFormat,
         );
       }
 
@@ -1127,8 +1134,8 @@ class CloudVaultSyncService {
     // Xác minh cấu trúc wire bytes trước khi tải nguyên trạng lên Storage.
     final parsed = VaultEncryptedBytes.fromWireBytes(wireBytes);
     if (parsed.nonceBase64 != expectedNonce) {
-      throw const VaultCryptoException(
-        'Nonce của tệp Két cục bộ không khớp thông tin giấy tờ.',
+      throw VaultCryptoException(
+        appL10n.vaultErrLocalNonce,
       );
     }
     await _storage.putBytes(
@@ -1732,7 +1739,7 @@ class CloudVaultSyncService {
     );
     if (plain == null) {
       throw VaultCryptoException(
-        'Không thể giải mã thông tin giấy tờ "$docId".',
+        appL10n.vaultErrDocDecrypt(docId),
       );
     }
 
@@ -1905,8 +1912,8 @@ class CloudVaultSyncService {
     // Xác minh toàn vẹn AES-256-GCM trước khi ghi xuống kho tệp cục bộ.
     final parsed = VaultEncryptedBytes.fromWireBytes(wireBytes);
     if (expectedNonce != null && parsed.nonceBase64 != expectedNonce) {
-      throw const VaultCryptoException(
-        'Nonce tệp ảnh tải về không khớp thông tin giấy tờ.',
+      throw VaultCryptoException(
+        appL10n.vaultErrDownloadNonce,
       );
     }
     _crypto.cryptoV2.decryptBytes(
@@ -1977,8 +1984,8 @@ class CloudVaultSyncService {
           dek: toDek,
         );
         if (re.encryptedFilePath == oldRef) {
-          throw const VaultCryptoException(
-            'Đường dẫn tệp Két mã hoá lại bị trùng tệp cũ.',
+          throw VaultCryptoException(
+            appL10n.vaultErrRewrapPathClash,
           );
         }
         newRefsCreated.add(re.encryptedFilePath);
@@ -1990,8 +1997,8 @@ class CloudVaultSyncService {
           dek: toDek,
         );
         if (verifiedPlain == null || !_bytesEqual(verifiedPlain, plain)) {
-          throw const VaultCryptoException(
-            'Nội dung xác minh sau khi mã hoá lại tệp Két không khớp bản gốc.',
+          throw VaultCryptoException(
+            appL10n.vaultErrRewrapVerify,
           );
         }
 

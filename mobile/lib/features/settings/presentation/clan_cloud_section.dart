@@ -738,7 +738,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
             ),
           ),
           IconButton.filledTonal(
-            tooltip: context.l10n.inviteCopyCode,
+            tooltip: context.l10n.commonCopyCode,
             icon: const Icon(Icons.copy_rounded, size: 20),
             onPressed: () => _copyInvite(invite),
           ),

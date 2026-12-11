@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/cloud/cloud_vault_sync_service.dart';
 import '../../../core/media/storage_backend.dart';
@@ -58,7 +59,7 @@ String _friendlyVaultSyncError(Object error) {
     return error.message;
   }
   if (error is StorageNetworkException) {
-    return 'Không có kết nối mạng. Vui lòng thử lại khi có mạng.';
+    return appL10n.vaultSyncNoNetwork;
   }
   return cloudErrorMessage(error);
 }
@@ -74,13 +75,13 @@ void _showVaultSyncResultSnackBar(
       showHubSnackBar(
         context,
         unlocked
-            ? 'Đã mở khoá và cập nhật Két giấy tờ.'
-            : 'Đã cập nhật Két giấy tờ.',
+            ? context.l10n.vaultSyncUnlockedUpdated
+            : context.l10n.vaultSyncUpdated,
       );
     case VaultSyncStatus.offline:
       showHubSnackBar(
         context,
-        'Mất mạng, sẽ tự cập nhật khi có mạng lại.',
+        context.l10n.vaultSyncOfflineSnack,
       );
     case VaultSyncStatus.error:
       final err = vaultSync.lastError;
@@ -88,12 +89,12 @@ void _showVaultSyncResultSnackBar(
         context,
         err != null
             ? _friendlyVaultSyncError(err)
-            : 'Chưa cập nhật được Két giấy tờ.',
+            : context.l10n.vaultSyncChuaCapNhat,
       );
     case VaultSyncStatus.needsUnlock:
       showHubSnackBar(
         context,
-        'Cần mở khoá Két trên tài khoản bằng Mật khẩu Két hoặc Mã dự phòng.',
+        context.l10n.vaultSyncNeedUnlockAccount,
       );
     case VaultSyncStatus.syncing:
     case VaultSyncStatus.off:
@@ -163,13 +164,14 @@ class _EnableVaultSyncSheetState extends State<_EnableVaultSyncSheet> {
     if (!VaultCryptoV2.isValidPassphrase(p1)) {
       setState(() {
         _errorText =
-            'Mật khẩu Két cần tối thiểu ${VaultCryptoV2.minPassphraseLength} ký tự.';
+            context.l10n.vaultSyncPassTooShort(
+                VaultCryptoV2.minPassphraseLength);
       });
       return;
     }
     if (p1 != p2) {
       setState(() {
-        _errorText = 'Hai lần nhập mật khẩu Két chưa khớp.';
+        _errorText = context.l10n.vaultSyncPassMismatch;
       });
       return;
     }
@@ -215,12 +217,12 @@ class _EnableVaultSyncSheetState extends State<_EnableVaultSyncSheet> {
             const HubSheetHandle(),
             const SizedBox(height: HubSpacing.md),
             Text(
-              'Thiết lập Mật khẩu Két',
+              context.l10n.vaultSyncSetupTitle,
               style: HubText.heading(context),
             ),
             const SizedBox(height: HubSpacing.xs),
             Text(
-              'Mật khẩu Két độc lập với mật khẩu Google và tài khoản đăng nhập. Khoá mã hoá không bao giờ rời khỏi thiết bị.',
+              context.l10n.vaultSyncSetupDesc,
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 color: AppTheme.muted(context),
@@ -230,7 +232,7 @@ class _EnableVaultSyncSheetState extends State<_EnableVaultSyncSheet> {
             const SizedBox(height: HubSpacing.sm),
             _vaultRedWarningBox(
               context,
-              'Quên mật khẩu Két và làm mất Mã dự phòng thì không ai lấy lại được Két.',
+              context.l10n.vaultSyncLossWarning,
             ),
             const SizedBox(height: HubSpacing.md),
             TextField(
@@ -238,9 +240,9 @@ class _EnableVaultSyncSheetState extends State<_EnableVaultSyncSheet> {
               obscureText: _obscurePass,
               enabled: !_busy,
               decoration: InputDecoration(
-                labelText: 'Mật khẩu Két (tối thiểu 8 ký tự)',
+                labelText: context.l10n.vaultSyncPasswordMin,
                 suffixIcon: IconButton(
-                  tooltip: _obscurePass ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+                  tooltip: _obscurePass ? context.l10n.commonShowPassword : context.l10n.commonHidePassword,
                   icon: Icon(
                     _obscurePass
                         ? Icons.visibility_outlined
@@ -257,9 +259,9 @@ class _EnableVaultSyncSheetState extends State<_EnableVaultSyncSheet> {
               obscureText: _obscureConfirm,
               enabled: !_busy,
               decoration: InputDecoration(
-                labelText: 'Nhập lại mật khẩu Két',
+                labelText: context.l10n.vaultSyncRepeatPass,
                 suffixIcon: IconButton(
-                  tooltip: _obscureConfirm ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+                  tooltip: _obscureConfirm ? context.l10n.commonShowPassword : context.l10n.commonHidePassword,
                   icon: Icon(
                     _obscureConfirm
                         ? Icons.visibility_outlined
@@ -295,7 +297,7 @@ class _EnableVaultSyncSheetState extends State<_EnableVaultSyncSheet> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : hubButtonLabel('Tạo khoá và lưu lên tài khoản'),
+                  : hubButtonLabel(context.l10n.vaultSyncCreateKey),
             ),
           ],
         ),
@@ -325,7 +327,7 @@ Future<void> showRecoveryCodeBackupSheet({
           if (!didPop && !savedConfirmed) {
             setSheetState(() {
               warnText =
-                  'Hãy xác nhận bạn đã lưu Mã dự phòng trước khi đóng.';
+                  ctx.l10n.vaultSyncConfirmSaved;
             });
           }
         },
@@ -344,13 +346,13 @@ Future<void> showRecoveryCodeBackupSheet({
               const HubSheetHandle(),
               const SizedBox(height: HubSpacing.md),
               Text(
-                'Mã dự phòng 24 ký tự',
+                ctx.l10n.vaultSyncBackupCodeTitle,
                 style: HubText.heading(ctx),
               ),
               const SizedBox(height: HubSpacing.xs),
               _vaultRedWarningBox(
                 ctx,
-                'Hãy chép giấy hoặc chụp mã QR cất vào nơi an toàn. Quên mật khẩu Két và làm mất Mã dự phòng thì không ai lấy lại được Két.',
+                ctx.l10n.vaultSyncBackupDesc,
               ),
               const SizedBox(height: HubSpacing.md),
               Center(
@@ -404,11 +406,11 @@ Future<void> showRecoveryCodeBackupSheet({
                   minimumSize: const Size(double.infinity, 48),
                 ),
                 icon: const Icon(Icons.copy_rounded, size: 18),
-                label: hubButtonLabel('Sao chép mã'),
+                label: hubButtonLabel(ctx.l10n.commonCopyCode),
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: recoveryCode));
                   if (ctx.mounted) {
-                    showHubSnackBar(ctx, 'Đã sao chép Mã dự phòng.');
+                    showHubSnackBar(ctx, ctx.l10n.vaultSyncCodeCopied);
                   }
                 },
               ),
@@ -417,9 +419,9 @@ Future<void> showRecoveryCodeBackupSheet({
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
                 value: savedConfirmed,
-                title: const Text(
-                  'Tôi đã lưu Mã dự phòng ở nơi an toàn',
-                  style: TextStyle(
+                title: Text(
+                  ctx.l10n.vaultSyncSavedConfirm,
+                  style: const TextStyle(
                     fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w600,
                   ),
@@ -448,13 +450,13 @@ Future<void> showRecoveryCodeBackupSheet({
                 onPressed: () {
                   if (!savedConfirmed) {
                     setSheetState(() {
-                      warnText = 'Hãy xác nhận bạn đã lưu Mã dự phòng trước khi đóng.';
+                      warnText = ctx.l10n.vaultSyncConfirmSaved;
                     });
                     return;
                   }
                   Navigator.of(ctx).pop();
                 },
-                child: hubButtonLabel('Hoàn tất'),
+                child: hubButtonLabel(ctx.l10n.commonFinish),
               ),
             ],
           ),
@@ -536,12 +538,12 @@ class _UnlockRemoteVaultSheetState extends State<_UnlockRemoteVaultSheet> {
   Future<void> _submit() async {
     if (_busy) return;
     if (!_useRecovery && _passCtrl.text.isEmpty) {
-      setState(() => _errorText = 'Vui lòng nhập Mật khẩu Két.');
+      setState(() => _errorText = context.l10n.vaultSyncNeedPass);
       return;
     }
     if (_useRecovery && _recCtrl.text.trim().isEmpty) {
       setState(
-        () => _errorText = 'Vui lòng nhập hoặc quét Mã dự phòng 24 ký tự.',
+        () => _errorText = context.l10n.vaultSyncNeedOrScanCode,
       );
       return;
     }
@@ -588,12 +590,12 @@ class _UnlockRemoteVaultSheetState extends State<_UnlockRemoteVaultSheet> {
             const HubSheetHandle(),
             const SizedBox(height: HubSpacing.md),
             Text(
-              'Mở khoá Két trên máy này',
+              context.l10n.vaultSyncUnlockHere,
               style: HubText.heading(context),
             ),
             const SizedBox(height: HubSpacing.xs),
             Text(
-              'Nhập Mật khẩu Két bạn đã đặt trước đây hoặc dùng Mã dự phòng 24 ký tự để giải mã Két về máy.',
+              context.l10n.vaultSyncUnlockDesc,
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 color: AppTheme.muted(context),
@@ -602,17 +604,17 @@ class _UnlockRemoteVaultSheetState extends State<_UnlockRemoteVaultSheet> {
             ),
             const SizedBox(height: HubSpacing.sm),
             HubChoiceChips<bool>(
-              label: 'Cách mở khoá',
+              label: context.l10n.vaultSyncUnlockMethod,
               value: _useRecovery,
-              options: const [
+              options: [
                 HubSelectOption(
                   value: false,
-                  label: 'Mật khẩu Két',
+                  label: context.l10n.vaultSyncPassword,
                   icon: Icons.password_rounded,
                 ),
                 HubSelectOption(
                   value: true,
-                  label: 'Dùng Mã dự phòng 24 ký tự',
+                  label: context.l10n.vaultSyncUseBackupCode,
                   icon: Icons.qr_code_2_rounded,
                 ),
               ],
@@ -631,9 +633,9 @@ class _UnlockRemoteVaultSheetState extends State<_UnlockRemoteVaultSheet> {
                 obscureText: _obscurePass,
                 enabled: !_busy,
                 decoration: InputDecoration(
-                  labelText: 'Nhập Mật khẩu Két',
+                  labelText: context.l10n.vaultSyncEnterPass,
                   suffixIcon: IconButton(
-                    tooltip: _obscurePass ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+                    tooltip: _obscurePass ? context.l10n.commonShowPassword : context.l10n.commonHidePassword,
                     icon: Icon(
                       _obscurePass
                           ? Icons.visibility_outlined
@@ -653,7 +655,7 @@ class _UnlockRemoteVaultSheetState extends State<_UnlockRemoteVaultSheet> {
                       ? null
                       : () => Navigator.of(context).pop('reset_with_recovery'),
                   child: hubButtonLabel(
-                    'Quên mật khẩu Két? Đặt lại bằng Mã dự phòng',
+                    context.l10n.vaultSyncForgotPass,
                   ),
                 ),
               ),
@@ -662,8 +664,8 @@ class _UnlockRemoteVaultSheetState extends State<_UnlockRemoteVaultSheet> {
                 controller: _recCtrl,
                 enabled: !_busy,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
-                  labelText: 'Nhập Mã dự phòng 24 ký tự',
+                decoration: InputDecoration(
+                  labelText: context.l10n.vaultSyncEnterBackupCode,
                   hintText: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX',
                 ),
                 onSubmitted: (_) => _submit(),
@@ -677,7 +679,7 @@ class _UnlockRemoteVaultSheetState extends State<_UnlockRemoteVaultSheet> {
                         minimumSize: const Size(0, 46),
                       ),
                       icon: const Icon(Icons.content_paste_rounded, size: 18),
-                      label: hubButtonLabel('Dán mã'),
+                      label: hubButtonLabel(context.l10n.commonPasteCode),
                       onPressed: _busy
                           ? null
                           : () async {
@@ -702,7 +704,7 @@ class _UnlockRemoteVaultSheetState extends State<_UnlockRemoteVaultSheet> {
                         minimumSize: const Size(0, 46),
                       ),
                       icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-                      label: hubButtonLabel('Quét mã QR'),
+                      label: hubButtonLabel(context.l10n.commonScanQr),
                       onPressed: _busy
                           ? null
                           : () async {
@@ -743,7 +745,7 @@ class _UnlockRemoteVaultSheetState extends State<_UnlockRemoteVaultSheet> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : hubButtonLabel('Mở khoá và tải Két'),
+                  : hubButtonLabel(context.l10n.vaultSyncUnlockAndLoad),
             ),
           ],
         ),
@@ -770,7 +772,7 @@ Future<bool> showChangeVaultPassphraseSheet({
   );
 
   if (ok == true && context.mounted) {
-    showHubSnackBar(context, 'Đã đổi mật khẩu Két.');
+    showHubSnackBar(context, context.l10n.vaultSyncPassChanged);
   }
   return ok == true;
 }
@@ -811,20 +813,21 @@ class _ChangeVaultPassphraseSheetState
     if (_busy) return;
     if (_oldCtrl.text.isEmpty) {
       setState(
-        () => _errorText = 'Vui lòng nhập Mật khẩu Két hiện tại.',
+        () => _errorText = context.l10n.vaultSyncNeedCurrentPass,
       );
       return;
     }
     if (!VaultCryptoV2.isValidPassphrase(_newCtrl.text)) {
       setState(
         () => _errorText =
-            'Mật khẩu Két mới cần tối thiểu ${VaultCryptoV2.minPassphraseLength} ký tự.',
+            context.l10n.vaultSyncNewPassTooShort(
+            VaultCryptoV2.minPassphraseLength),
       );
       return;
     }
     if (_newCtrl.text != _confirmCtrl.text) {
       setState(
-        () => _errorText = 'Hai lần nhập mật khẩu mới chưa khớp.',
+        () => _errorText = context.l10n.vaultSyncNewPassMismatch,
       );
       return;
     }
@@ -871,12 +874,12 @@ class _ChangeVaultPassphraseSheetState
             const HubSheetHandle(),
             const SizedBox(height: HubSpacing.md),
             Text(
-              'Đổi mật khẩu Két',
+              context.l10n.vaultSyncChangePass,
               style: HubText.heading(context),
             ),
             const SizedBox(height: HubSpacing.xs),
             Text(
-              'Chỉ bọc lại khoá bảo vệ bằng mật khẩu mới; Mã dự phòng 24 ký tự vẫn giữ nguyên giá trị.',
+              context.l10n.vaultSyncChangeDesc,
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 color: AppTheme.muted(context),
@@ -889,9 +892,9 @@ class _ChangeVaultPassphraseSheetState
               obscureText: _obscureOld,
               enabled: !_busy,
               decoration: InputDecoration(
-                labelText: 'Mật khẩu Két hiện tại',
+                labelText: context.l10n.vaultSyncCurrentPass,
                 suffixIcon: IconButton(
-                  tooltip: _obscureOld ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+                  tooltip: _obscureOld ? context.l10n.commonShowPassword : context.l10n.commonHidePassword,
                   icon: Icon(
                     _obscureOld
                         ? Icons.visibility_outlined
@@ -908,9 +911,9 @@ class _ChangeVaultPassphraseSheetState
               obscureText: _obscureNew,
               enabled: !_busy,
               decoration: InputDecoration(
-                labelText: 'Mật khẩu Két mới (tối thiểu 8 ký tự)',
+                labelText: context.l10n.vaultSyncNewPassMin,
                 suffixIcon: IconButton(
-                  tooltip: _obscureNew ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+                  tooltip: _obscureNew ? context.l10n.commonShowPassword : context.l10n.commonHidePassword,
                   icon: Icon(
                     _obscureNew
                         ? Icons.visibility_outlined
@@ -926,8 +929,8 @@ class _ChangeVaultPassphraseSheetState
               controller: _confirmCtrl,
               obscureText: _obscureNew,
               enabled: !_busy,
-              decoration: const InputDecoration(
-                labelText: 'Nhập lại mật khẩu Két mới',
+              decoration: InputDecoration(
+                labelText: context.l10n.vaultSyncRepeatNewPass,
               ),
               onSubmitted: (_) => _submit(),
             ),
@@ -954,7 +957,7 @@ class _ChangeVaultPassphraseSheetState
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : hubButtonLabel('Lưu mật khẩu mới'),
+                  : hubButtonLabel(context.l10n.vaultSyncSaveNewPass),
             ),
           ],
         ),
@@ -981,7 +984,7 @@ Future<bool> showResetVaultPassphraseSheet({
   );
 
   if (ok == true && context.mounted) {
-    showHubSnackBar(context, 'Đã đặt lại mật khẩu Két.');
+    showHubSnackBar(context, context.l10n.vaultSyncPassReset);
   }
   return ok == true;
 }
@@ -1021,20 +1024,21 @@ class _ResetVaultPassphraseSheetState
     if (_busy) return;
     if (_recCtrl.text.trim().isEmpty) {
       setState(
-        () => _errorText = 'Vui lòng nhập Mã dự phòng 24 ký tự.',
+        () => _errorText = context.l10n.vaultSyncNeedBackupCode,
       );
       return;
     }
     if (!VaultCryptoV2.isValidPassphrase(_newCtrl.text)) {
       setState(
         () => _errorText =
-            'Mật khẩu Két mới cần tối thiểu ${VaultCryptoV2.minPassphraseLength} ký tự.',
+            context.l10n.vaultSyncNewPassTooShort(
+            VaultCryptoV2.minPassphraseLength),
       );
       return;
     }
     if (_newCtrl.text != _confirmCtrl.text) {
       setState(
-        () => _errorText = 'Hai lần nhập mật khẩu mới chưa khớp.',
+        () => _errorText = context.l10n.vaultSyncNewPassMismatch,
       );
       return;
     }
@@ -1081,12 +1085,12 @@ class _ResetVaultPassphraseSheetState
             const HubSheetHandle(),
             const SizedBox(height: HubSpacing.md),
             Text(
-              'Đặt lại mật khẩu bằng Mã dự phòng',
+              context.l10n.vaultSyncResetWithCode,
               style: HubText.heading(context),
             ),
             const SizedBox(height: HubSpacing.xs),
             Text(
-              'Dùng Mã dự phòng 24 ký tự đã nhận khi lưu Két lên tài khoản để đặt mật khẩu Két mới.',
+              context.l10n.vaultSyncResetDesc,
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 color: AppTheme.muted(context),
@@ -1098,8 +1102,8 @@ class _ResetVaultPassphraseSheetState
               controller: _recCtrl,
               enabled: !_busy,
               textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(
-                labelText: 'Nhập Mã dự phòng 24 ký tự',
+              decoration: InputDecoration(
+                labelText: context.l10n.vaultSyncEnterBackupCode,
                 hintText: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX',
               ),
             ),
@@ -1112,7 +1116,7 @@ class _ResetVaultPassphraseSheetState
                       minimumSize: const Size(0, 46),
                     ),
                     icon: const Icon(Icons.content_paste_rounded, size: 18),
-                    label: hubButtonLabel('Dán mã'),
+                    label: hubButtonLabel(context.l10n.commonPasteCode),
                     onPressed: _busy
                         ? null
                         : () async {
@@ -1136,7 +1140,7 @@ class _ResetVaultPassphraseSheetState
                       minimumSize: const Size(0, 46),
                     ),
                     icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-                    label: hubButtonLabel('Quét mã QR'),
+                    label: hubButtonLabel(context.l10n.commonScanQr),
                     onPressed: _busy
                         ? null
                         : () async {
@@ -1158,9 +1162,9 @@ class _ResetVaultPassphraseSheetState
               obscureText: _obscureNew,
               enabled: !_busy,
               decoration: InputDecoration(
-                labelText: 'Mật khẩu Két mới (tối thiểu 8 ký tự)',
+                labelText: context.l10n.vaultSyncNewPassMin,
                 suffixIcon: IconButton(
-                  tooltip: _obscureNew ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+                  tooltip: _obscureNew ? context.l10n.commonShowPassword : context.l10n.commonHidePassword,
                   icon: Icon(
                     _obscureNew
                         ? Icons.visibility_outlined
@@ -1176,8 +1180,8 @@ class _ResetVaultPassphraseSheetState
               controller: _confirmCtrl,
               obscureText: _obscureNew,
               enabled: !_busy,
-              decoration: const InputDecoration(
-                labelText: 'Nhập lại mật khẩu Két mới',
+              decoration: InputDecoration(
+                labelText: context.l10n.vaultSyncRepeatNewPass,
               ),
               onSubmitted: (_) => _submit(),
             ),
@@ -1204,7 +1208,7 @@ class _ResetVaultPassphraseSheetState
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : hubButtonLabel('Đặt lại mật khẩu Két'),
+                  : hubButtonLabel(context.l10n.vaultSyncResetPass),
             ),
           ],
         ),
@@ -1256,21 +1260,21 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
   ) async {
     final action = await showHubActionSheet<String>(
       context: context,
-      title: 'Lưu Két lên tài khoản',
-      actions: const [
+      title: context.l10n.vaultSyncSaveToAccount,
+      actions: [
         HubSheetAction(
           'sync',
-          'Cập nhật ngay',
+          context.l10n.vaultSyncNow,
           Icons.sync_rounded,
         ),
         HubSheetAction(
           'change_pass',
-          'Đổi mật khẩu Két',
+          context.l10n.vaultSyncChangePass,
           Icons.password_rounded,
         ),
         HubSheetAction(
           'reset_pass',
-          'Đặt lại mật khẩu bằng Mã dự phòng',
+          context.l10n.vaultSyncResetWithCode,
           Icons.vpn_key_outlined,
         ),
       ],
@@ -1306,21 +1310,21 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
   String _syncSubtitle(VaultSyncStatus status, DateTime? lastSynced) {
     switch (status) {
       case VaultSyncStatus.synced:
-        if (lastSynced == null) return 'Khoá chỉ lưu trên thiết bị của bạn.';
+        if (lastSynced == null) return context.l10n.vaultSyncDeviceOnly;
         final t = lastSynced.toLocal();
         final hh = t.hour.toString().padLeft(2, '0');
         final mm = t.minute.toString().padLeft(2, '0');
-        return 'Đã cập nhật lúc $hh:$mm · Chỉ tài khoản của bạn đọc được.';
+        return context.l10n.vaultSyncUpdatedAt('$hh:$mm');
       case VaultSyncStatus.syncing:
-        return 'Đang cập nhật giấy tờ đã mã hoá...';
+        return context.l10n.vaultSyncUpdating;
       case VaultSyncStatus.offline:
-        return 'Đang mất mạng, thay đổi Két sẽ tự gửi khi có mạng.';
+        return context.l10n.vaultSyncOfflineSubtitle;
       case VaultSyncStatus.error:
-        return 'Chưa cập nhật được, bấm menu để thử lại.';
+        return context.l10n.vaultSyncErrorRetry;
       case VaultSyncStatus.needsUnlock:
-        return 'Cần mở khoá bằng Mật khẩu Két hoặc Mã dự phòng.';
+        return context.l10n.vaultSyncNeedUnlock;
       case VaultSyncStatus.off:
-        return 'Chưa lưu Két lên tài khoản.';
+        return context.l10n.vaultSyncNotSaved;
     }
   }
 
@@ -1358,7 +1362,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Lưu Két riêng theo tài khoản',
+                      context.l10n.vaultSyncPerAccount,
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: HubFontSize.small,
@@ -1367,7 +1371,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                     ),
                     const SizedBox(height: HubSpacing.xxs),
                     Text(
-                      'Đăng nhập tài khoản ở Cài đặt để sao lưu Két mã hoá sang máy mới.',
+                      context.l10n.vaultSyncSignInHint,
                       style: TextStyle(
                         fontSize: HubFontSize.caption,
                         color: AppTheme.muted(context),
@@ -1418,7 +1422,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Tài khoản đã có Két',
+                              context.l10n.vaultSyncAccountHasSafe,
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: HubFontSize.small,
@@ -1427,7 +1431,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                             ),
                             const SizedBox(height: HubSpacing.xxs),
                             Text(
-                              'Nhập Mật khẩu Két hoặc Mã dự phòng 24 ký tự để mở Két trên máy này.',
+                              context.l10n.vaultSyncAccountHasSafeDesc,
                               style: TextStyle(
                                 fontSize: HubFontSize.caption,
                                 color: AppTheme.muted(context),
@@ -1444,7 +1448,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                       minimumSize: const Size(double.infinity, 48),
                     ),
                     icon: const Icon(Icons.vpn_key_rounded, size: 18),
-                    label: hubButtonLabel('Mở khoá Két trên tài khoản'),
+                    label: hubButtonLabel(context.l10n.vaultSyncUnlockOnAccount),
                     onPressed: () => showUnlockRemoteVaultSheet(
                       context: context,
                       vaultSync: vaultSync,
@@ -1484,7 +1488,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Két đang lưu trên tài khoản, mã hoá đầu cuối',
+                          context.l10n.vaultSyncOnAccount,
                           maxLines: 1,
                           softWrap: false,
                           overflow: TextOverflow.ellipsis,
@@ -1506,7 +1510,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Tuỳ chọn lưu Két',
+                    tooltip: context.l10n.vaultSyncOptions,
                     icon: Icon(
                       Icons.more_vert_rounded,
                       color: AppTheme.muted(context),
@@ -1541,7 +1545,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Lưu Két riêng theo tài khoản',
+                            context.l10n.vaultSyncPerAccount,
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: HubFontSize.small,
@@ -1550,7 +1554,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                           ),
                           const SizedBox(height: HubSpacing.xxs),
                           Text(
-                            'Mã hoá đầu-cuối bằng Mật khẩu Két riêng trước khi lưu lên tài khoản.',
+                            context.l10n.vaultSyncE2eDesc,
                             style: TextStyle(
                               fontSize: HubFontSize.caption,
                               color: AppTheme.muted(context),
@@ -1567,7 +1571,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                     minimumSize: const Size(double.infinity, 48),
                   ),
                   icon: const Icon(Icons.shield_outlined, size: 18),
-                  label: hubButtonLabel('Lưu Két lên tài khoản'),
+                  label: hubButtonLabel(context.l10n.vaultSyncSaveToAccount),
                   onPressed: () async {
                     if (_checkingRemote) return;
                     _checkingRemote = true;
@@ -1578,7 +1582,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                       if (context.mounted) {
                         showHubSnackBar(
                           context,
-                          'Cần có mạng để kiểm tra Két trên tài khoản trước khi bật.',
+                          context.l10n.vaultSyncNeedNetworkToEnable,
                         );
                       }
                       return;
