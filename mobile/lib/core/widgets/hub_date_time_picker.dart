@@ -4,6 +4,7 @@ import '../utils/hub_clock.dart';
 import '../theme/app_theme.dart';
 import 'hub_components.dart';
 import 'hub_select.dart';
+import '../utils/date_format.dart';
 
 /// Unified Vietnamese Date Picker Field replacing all free-text `dd/mm/yyyy` and `dd/mm` TextFields.
 /// - When [dayMonthOnly] is false: opens Material 3 DatePicker (`dd/MM/yyyy`) with quick presets.
@@ -34,15 +35,10 @@ class HubDatePickerField extends StatelessWidget {
     this.showQuickChips = false,
   });
 
-  static String formatFullDate(DateTime dt) {
-    final d = dt.day.toString().padLeft(2, '0');
-    final m = dt.month.toString().padLeft(2, '0');
-    return '$d/$m/${dt.year}';
-  }
+  static String formatFullDate(DateTime dt) => formatDdMmYyyy(dt);
 
-  static String formatDayMonth(int day, int month) {
-    return '${day.toString().padLeft(2, '0')}/${month.toString().padLeft(2, '0')}';
-  }
+  static String formatDayMonth(int day, int month) =>
+      '${twoDigits(day)}/${twoDigits(month)}';
 
   static DateTime? parseDate(String raw) {
     final clean = raw.trim();
@@ -321,7 +317,7 @@ class HubTimePickerField extends StatelessWidget {
   }
 
   static String formatTime(TimeOfDay t) =>
-      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+      formatHhMm(t.hour, t.minute);
 
   Future<void> _pick(BuildContext context) async {
     HubHaptics.selection();

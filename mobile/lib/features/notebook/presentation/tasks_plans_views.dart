@@ -389,8 +389,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
     String whenHistory(String iso) {
       final d = DateTime.tryParse(iso);
       if (d == null) return '';
-      String two(int v) => v.toString().padLeft(2, '0');
-      return '${two(d.day)}/${two(d.month)} ${two(d.hour)}:${two(d.minute)}';
+      return '${formatDdMm(d)} ${formatHhMm(d.hour, d.minute)}';
     }
 
     final lines = <HubDetailLine>[
@@ -918,7 +917,6 @@ class PlansModuleView extends StatefulWidget {
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
     String startDate = existing?.startDate ?? '';
     String endDate = existing?.endDate ?? '';
-    int money(TextEditingController c) => int.tryParse(c.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
     openFullScreenForm(
       context: context,
@@ -954,7 +952,7 @@ class PlansModuleView extends StatefulWidget {
             endDate: endDate,
             leader: leader,
             leaderId: leaderId,
-            budgetVnd: money(budgetCtrl),
+            budgetVnd: parseDigits(budgetCtrl.text),
             note: noteCtrl.text.trim(),
             spaceOwner: targetSpace,
           ));
@@ -966,8 +964,8 @@ class PlansModuleView extends StatefulWidget {
             leader: leader,
             leaderId: leaderId,
             clearLeader: leaderId == null,
-            budgetVnd: money(budgetCtrl),
-            spentVnd: money(spentCtrl),
+            budgetVnd: parseDigits(budgetCtrl.text),
+            spentVnd: parseDigits(spentCtrl.text),
             note: noteCtrl.text.trim(),
           ));
         }
@@ -1340,8 +1338,8 @@ class _PlanCard extends StatelessWidget {
               Text(
                 plan.budgetVnd > 0
                     ? context.l10n.notebookSpentOfBudget(
-                        state.maskMoney(formatVnd(plan.spentVnd)), state.maskMoney(formatVnd(plan.budgetVnd)))
-                    : context.l10n.notebookSpentAmount(state.maskMoney(formatVnd(plan.spentVnd))),
+                        state.maskedVnd(plan.spentVnd), state.maskedVnd(plan.budgetVnd))
+                    : context.l10n.notebookSpentAmount(state.maskedVnd(plan.spentVnd)),
                 style: TextStyle(
                   fontSize: HubFontSize.caption,
                   fontWeight: FontWeight.w600,
@@ -1465,7 +1463,7 @@ void _openPlanExpenseForm(BuildContext context, FamilyHubState state, FamilyPlan
     saveLabel: context.l10n.notebookRecordSpend,
     accentColor: AppTheme.accentViolet,
     onSave: (pageCtx, _) {
-      final amount = int.tryParse(amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      final amount = parseDigits(amountCtrl.text);
       if (amount <= 0) {
         showHubSnackBar(pageCtx, pageCtx.l10n.financeEnterAmount);
         return false;
@@ -1732,13 +1730,13 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
                         Expanded(
                           child: Text(
                             plan.budgetVnd > 0
-                                ? context.l10n.notebookBudgetAmount(state.maskMoney(formatVnd(plan.budgetVnd)))
+                                ? context.l10n.notebookBudgetAmount(state.maskedVnd(plan.budgetVnd))
                                 : context.l10n.notebookNoBudget,
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ),
                         Text(
-                          context.l10n.notebookSpentAmount(state.maskMoney(formatVnd(plan.spentVnd))),
+                          context.l10n.notebookSpentAmount(state.maskedVnd(plan.spentVnd)),
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: plan.budgetVnd > 0 && plan.spentVnd > plan.budgetVnd

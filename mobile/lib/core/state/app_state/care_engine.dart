@@ -408,7 +408,7 @@ extension FamilyHubCareEngine on FamilyHubState {
       }
 
       final tsLabel = lastDt != null
-          ? '${lastDt.hour.toString().padLeft(2, '0')}:${lastDt.minute.toString().padLeft(2, '0')} • ${lastDt.day}/${lastDt.month}'
+          ? '${formatHhMm(lastDt.hour, lastDt.minute)} • ${lastDt.day}/${lastDt.month}'
           : null;
 
       results.add(CareSuggestion(

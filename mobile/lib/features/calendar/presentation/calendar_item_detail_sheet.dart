@@ -9,7 +9,6 @@ import '../../../core/widgets/hub_components.dart';
 import '../../events/presentation/invitation_screens.dart';
 import '../../notebook/presentation/heritage_module_view.dart';
 import '../../../core/widgets/hub_select.dart';
-import '../../../core/utils/money_format.dart';
 import '../../../core/utils/hub_clock.dart';
 
 
@@ -197,7 +196,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
         if (item.amountVnd != null) ...[
           const SizedBox(height: HubSpacing.xs),
           Text(
-            context.l10n.calendarExpectedAmount(state.maskMoney(formatVnd(item.amountVnd!))),
+            context.l10n.calendarExpectedAmount(state.maskedVnd(item.amountVnd!)),
             style: TextStyle(
               fontSize: HubFontSize.small,
               fontWeight: FontWeight.w700,

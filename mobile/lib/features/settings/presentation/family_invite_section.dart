@@ -13,12 +13,11 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../onboarding/presentation/sign_in_screen.dart'
     show cloudErrorMessage;
-
-String _two(int n) => n.toString().padLeft(2, '0');
+import '../../../core/utils/date_format.dart';
 
 /// "Valid until dd/mm/yyyy" for an invite code (family and clan).
 String inviteExpiryText(DateTime d, [AppLocalizations? l10n]) =>
-    (l10n ?? appL10n).inviteExpiresOn('${_two(d.day)}/${_two(d.month)}/${d.year}');
+    (l10n ?? appL10n).inviteExpiresOn(formatDdMmYyyy(d));
 
 /// Không gian > Gia đình: mời người vào nhà (chỉ quản trị, khi nhà đã lên
 /// máy chủ và phiên còn hạn). Tách khỏi thẻ tài khoản (L-001).

@@ -10,6 +10,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
 import '../data/genealogy_state.dart';
 import '../data/genealogy_table.dart';
+import '../../../core/utils/date_format.dart';
 
 /// Shares or downloads the tree as a CSV file that Excel and Google Sheets open.
 Future<void> exportGenealogyToExcel(BuildContext context, GenealogyState state) async {
@@ -106,8 +107,7 @@ void openGenealogyImport(BuildContext context, GenealogyState state) {
 String _when(String iso) {
   final d = DateTime.tryParse(iso);
   if (d == null) return '';
-  String two(int v) => v.toString().padLeft(2, '0');
-  return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
+  return '${formatDdMmYyyy(d)} ${formatHhMm(d.hour, d.minute)}';
 }
 
 /// Who changed the tree, newest first.

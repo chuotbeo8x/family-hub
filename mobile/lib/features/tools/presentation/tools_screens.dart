@@ -99,13 +99,9 @@ class _ToolTile extends StatelessWidget {
   }
 }
 
-int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-
 // =========================================================================
 // CHIA TIỀN
 // =========================================================================
-
-String _vnd(FamilyHubState state, int v) => state.maskMoney(formatVnd(v));
 
 class SplitScreen extends StatelessWidget {
   const SplitScreen({super.key});
@@ -141,11 +137,11 @@ class SplitScreen extends StatelessWidget {
                     HubListRow(
                       icon: r.settled ? Icons.check_circle_rounded : Icons.call_split_rounded,
                       iconColor: r.settled ? HubColors.success(context).fg : AppTheme.primaryEmerald,
-                      title: '${r.title} · ${_vnd(state, r.total)}',
+                      title: '${r.title} · ${state.maskedVnd(r.total)}',
                       subtitle: context.l10n.toolsDatePeople(formatDdMmYyyy(r.at), r.shares.length),
                       meta: r.settled
                           ? context.l10n.toolsSettled
-                          : context.l10n.toolsPaidOfTotal(_vnd(state, r.advancedTotal), _vnd(state, r.total)),
+                          : context.l10n.toolsPaidOfTotal(state.maskedVnd(r.advancedTotal), state.maskedVnd(r.total)),
                       onTap: () => openSplitDetail(context, r.id),
                     ),
                   ]),
@@ -187,12 +183,12 @@ class SplitDetailScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(_vnd(state, r.total), style: HubText.display(context)),
+                      Text(state.maskedVnd(r.total), style: HubText.display(context)),
                       Text(
                         r.missing > 0
                             ? context.l10n.toolsSummaryLineMissing(
-                                formatDdMmYyyy(r.at), _vnd(state, r.advancedTotal), _vnd(state, r.missing))
-                            : context.l10n.toolsSummaryLine(formatDdMmYyyy(r.at), _vnd(state, r.advancedTotal)),
+                                formatDdMmYyyy(r.at), state.maskedVnd(r.advancedTotal), state.maskedVnd(r.missing))
+                            : context.l10n.toolsSummaryLine(formatDdMmYyyy(r.at), state.maskedVnd(r.advancedTotal)),
                         style: HubText.caption(context),
                       ),
                     ],
@@ -224,7 +220,7 @@ class SplitDetailScreen extends StatelessWidget {
                                 : context.l10n.toolsNameShares(r.shares[i].name, _w(r.shares[i].weight)),
                             style: HubText.title(context).copyWith(fontWeight: FontWeight.w700),
                           ),
-                          Text(context.l10n.toolsMustPay(_vnd(state, r.shares[i].amount)), style: HubText.caption(context)),
+                          Text(context.l10n.toolsMustPay(state.maskedVnd(r.shares[i].amount)), style: HubText.caption(context)),
                           Builder(builder: (_) {
                             final b = r.shares[i].balance;
                             if (b == 0) {
@@ -232,7 +228,7 @@ class SplitDetailScreen extends StatelessWidget {
                                   style: HubText.caption(context).copyWith(color: ok.fg));
                             }
                             return Text(
-                              b > 0 ? context.l10n.toolsGetsBack(_vnd(state, b)) : context.l10n.toolsPayMore(_vnd(state, -b)),
+                              b > 0 ? context.l10n.toolsGetsBack(state.maskedVnd(b)) : context.l10n.toolsPayMore(state.maskedVnd(-b)),
                               style: HubText.bodySmall(context).copyWith(
                                   fontWeight: FontWeight.w700, color: b > 0 ? ok.fg : danger.fg),
                             );
@@ -261,7 +257,7 @@ class SplitDetailScreen extends StatelessWidget {
             Text(context.l10n.toolsEnterAdvanced, style: HubText.bodySmall(context))
           else if (r.overpaid > 0)
             Text(
-                context.l10n.toolsOverpaid(_vnd(state, r.overpaid)),
+                context.l10n.toolsOverpaid(state.maskedVnd(r.overpaid)),
                 style: HubText.bodySmall(context).copyWith(color: HubColors.danger(context).fg))
           else if (transfers.isEmpty)
             Text(r.missing > 0 ? context.l10n.toolsNoTransfersYet : context.l10n.toolsAllSettled,
@@ -273,13 +269,13 @@ class SplitDetailScreen extends StatelessWidget {
                   icon: Icons.east_rounded,
                   iconColor: AppTheme.primaryEmerald,
                   title: context.l10n.toolsTransferLine(t.from, t.to),
-                  trailing: Text(_vnd(state, t.amount),
+                  trailing: Text(state.maskedVnd(t.amount),
                       style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
                 ),
             ]),
           if (r.missing > 0 && r.advancedTotal > 0) ...[
             HubGap.xs,
-            Text(context.l10n.toolsMissingHint(_vnd(state, r.missing)),
+            Text(context.l10n.toolsMissingHint(state.maskedVnd(r.missing)),
                 style: HubText.caption(context)),
           ],
           HubGap.lg,
@@ -317,7 +313,7 @@ class SplitDetailScreen extends StatelessWidget {
         ],
       ),
     );
-    if (ok == true) state.setSplitTotal(r.id, _digits(ctrl.text));
+    if (ok == true) state.setSplitTotal(r.id, parseDigits(ctrl.text));
   }
 
   Future<void> _editWeight(BuildContext context, FamilyHubState state, SplitRecord r, int i) {
@@ -417,7 +413,7 @@ class _AdvancedFieldState extends State<_AdvancedField> {
   }
 
   void _save() {
-    final v = _digits(_ctrl.text);
+    final v = parseDigits(_ctrl.text);
     if (v != widget.initial) widget.onDone(v);
   }
 
@@ -453,7 +449,7 @@ Future<void> showSplitForm(BuildContext context) {
     title: context.l10n.toolsNewSplit,
     saveLabel: context.l10n.commonCreate,
     onSave: (pageCtx, _) {
-      final total = _digits(totalCtrl.text);
+      final total = parseDigits(totalCtrl.text);
       final names = parseNames(namesCtrl.text);
       if (total <= 0 || names.isEmpty) {
         showHubSnackBar(pageCtx, pageCtx.l10n.toolsNeedTotalAndNames);
@@ -465,7 +461,7 @@ Future<void> showSplitForm(BuildContext context) {
       return false;
     },
     builder: (ctx, setForm) {
-      final total = _digits(totalCtrl.text);
+      final total = parseDigits(totalCtrl.text);
       final names = parseNames(namesCtrl.text);
       return [
         HubFormSection(

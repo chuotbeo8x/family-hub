@@ -24,7 +24,6 @@ String _cleanName(String s) => s.replaceAll(RegExp(r'\s*\(.*?\)'), '').trim();
 
 String _shortDay(String ddmmyyyy) => ddmmyyyy.length >= 5 ? ddmmyyyy.substring(0, 5) : ddmmyyyy;
 
-String _hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
 /// Everyone with health records in [space], by name.
 List<String> healthPeople(FamilyHubState state, AppSpace space) {
@@ -396,7 +395,7 @@ void showMedicineGroupDetail(BuildContext context, FamilyHubState state, Medicin
   final dueToday = dose.activeOn(now);
   String fmtLog(MedTake m) {
     final at = DateTime.tryParse(m.atIso) ?? now;
-    return '${formatDdMm(at)} ${_hhmm(at)}'
+    return '${formatDdMm(at)} ${formatHhMm(at.hour, at.minute)}'
         '${m.byName.isNotEmpty ? ' · ${m.byName}' : ''}';
   }
   final l10n = context.l10n;

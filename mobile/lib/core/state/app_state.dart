@@ -3159,12 +3159,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final days = DateTime(t.year, t.month, t.day)
         .difference(DateTime(at.year, at.month, at.day))
         .inDays;
-    String two(int x) => x.toString().padLeft(2, '0');
-    final hm = '${two(at.hour)}:${two(at.minute)}';
+    final hm = formatHhMm(at.hour, at.minute);
     if (days == 0) return appL10n.notifTimeToday(hm);
     if (days == 1) return appL10n.notifTimeYesterday(hm);
-    if (at.year == t.year) return '${two(at.day)}/${two(at.month)}, $hm';
-    return '${two(at.day)}/${two(at.month)}/${at.year}';
+    if (at.year == t.year) return '${formatDdMm(at)}, $hm';
+    return formatDdMmYyyy(at);
   }
 
   /// "Thứ Năm 03/12/2026 · 25/10 âm"

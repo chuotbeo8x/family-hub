@@ -10,7 +10,6 @@ import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/member_picker.dart';
 import 'calendar_item_detail_sheet.dart';
-import '../../../core/utils/money_format.dart';
 import '../../../core/utils/hub_clock.dart';
 import '../../../core/l10n/app_locale.dart';
 import '../../../core/utils/date_format.dart';
@@ -1340,7 +1339,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       [
                         if (item.lunarLabel != null) item.lunarLabel!,
                         if (item.amountVnd != null)
-                          state.maskMoney(formatVnd(item.amountVnd!)),
+                          state.maskedVnd(item.amountVnd!),
                       ].join(' • '),
                       style: TextStyle(
                         fontSize: HubFontSize.caption,

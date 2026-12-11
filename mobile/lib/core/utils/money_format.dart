@@ -38,3 +38,8 @@ String formatVndShort(num amount, [AppLocalizations? l10n]) {
   if (abs >= 1000) return '$sign${t.commonMoneyThousands((abs / 1000).round())}';
   return '$sign$abs$vndSign';
 }
+
+/// Ô nhập số tiền, số km…: bỏ mọi ký tự không phải chữ số rồi đọc ra số
+/// ("1.500.000 đ" → 1500000). Trống hoặc không có số thì 0.
+int parseDigits(String s) =>
+    int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;

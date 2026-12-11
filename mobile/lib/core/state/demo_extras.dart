@@ -8,7 +8,7 @@ part of 'app_state.dart';
 
 String _timeLabel(DateTime at, DateTime now) {
   final hm =
-      '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+      formatHhMm(at.hour, at.minute);
   final today = DateTime(now.year, now.month, now.day);
   final day = DateTime(at.year, at.month, at.day);
   final diff = today.difference(day).inDays;

@@ -20,8 +20,6 @@ import '../../../core/utils/date_format.dart';
 // kiêng ăn & đi chợ từ thực đơn, lịch học thêm; hạn giấy tờ, bảo dưỡng
 // theo km, gia dụng & thợ (DEC-014); Sổ Vàng Khuyến Học (DEC-016).
 
-int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-
 /// "2 viên", "1,5 viên": whole counts use the plural form.
 String pillCountText(double v, [AppLocalizations? l10n]) {
   final t = l10n ?? appL10n;
@@ -182,7 +180,7 @@ Future<void> showMedicineStockForm(BuildContext context, MedicineDose d) {
     context: context,
     title: context.l10n.careCountPills,
     onSave: (pageCtx, _) {
-      final pills = _digits(pillsCtrl.text);
+      final pills = parseDigits(pillsCtrl.text);
       final per = _num(perCtrl.text) ?? 0;
       if (pills <= 0 || per <= 0) {
         showHubSnackBar(pageCtx, pageCtx.l10n.careStockMissing);
@@ -192,7 +190,7 @@ Future<void> showMedicineStockForm(BuildContext context, MedicineDose d) {
       return true;
     },
     builder: (ctx, setForm) {
-      final pills = _digits(pillsCtrl.text);
+      final pills = parseDigits(pillsCtrl.text);
       final per = _num(perCtrl.text) ?? 0;
       return [
         HubFormSection(
@@ -358,7 +356,7 @@ class _VitalsScreenState extends State<VitalsScreen> {
             onPressed: () async {
               final t = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 7, minute: 0));
               if (t == null || !context.mounted) return;
-              final hhmm = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+              final hhmm = formatHhMm(t.hour, t.minute);
               state.addTask(HouseholdTask(
                 id: 'task_vital_${hubNow().millisecondsSinceEpoch}',
                 title: context.l10n.careMeasureTaskTitle(vitalKindLabel(_kind, context.l10n).toLowerCase(), widget.personName),
@@ -422,7 +420,7 @@ class _VitalsScreenState extends State<VitalsScreen> {
                     icon: w == null ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded,
                     iconColor: w == null ? HubColors.success(context).fg : HubColors.danger(context).fg,
                     title: r.display,
-                    subtitle: '${formatDdMmYyyy(r.at)} ${r.at.hour.toString().padLeft(2, '0')}:${r.at.minute.toString().padLeft(2, '0')}'
+                    subtitle: '${formatDdMmYyyy(r.at)} ${formatHhMm(r.at.hour, r.at.minute)}'
                         '${r.note.isEmpty ? '' : ' · ${r.note}'}',
                     meta: w,
                     onTap: () => showHubDetailSheet(
@@ -647,7 +645,7 @@ Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}
         note: noteCtrl.text.trim(),
         prescriptionPhoto: photo,
         nextVisit: next,
-        cost: _digits(costCtrl.text),
+        cost: parseDigits(costCtrl.text),
       ), toFinance: toFinance);
       return true;
     },
@@ -708,7 +706,7 @@ Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}
             onChanged: (_) => setForm(() {}),
             decoration: InputDecoration(labelText: ctx.l10n.careCostLabel, suffixText: vndSign),
           ),
-          if (_digits(costCtrl.text) > 0 && (existing == null || existing.cost != _digits(costCtrl.text)))
+          if (parseDigits(costCtrl.text) > 0 && (existing == null || existing.cost != parseDigits(costCtrl.text)))
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               title: Text(ctx.l10n.careLogToMoney),

@@ -18,7 +18,7 @@ extension FamilyHubVault on FamilyHubState {
   void logVaultAudit(String action) {
     final now = hubNow();
     final ts =
-        '${formatDdMm(now)} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+        '${formatDdMm(now)} ${formatHhMm(now.hour, now.minute)}';
     _vaultAuditLogs.insert(0, VaultAuditEntry(timestamp: ts, action: action));
     if (_vaultAuditLogs.length > 30) {
       _vaultAuditLogs.removeLast();
