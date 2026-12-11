@@ -3,16 +3,16 @@ import 'lunar_calendar.dart';
 // DEC-015: fill a sample prayer with today's context.
 
 const prayerPlaceholders = [
-  'Ngày Âm lịch hôm nay',
-  'Năm Can Chi',
-  'Họ tên gia chủ',
-  'Địa chỉ nhà',
+  'Ngày Âm lịch hôm nay', // l10n-ignore: saved value
+  'Năm Can Chi', // l10n-ignore: saved value
+  'Họ tên gia chủ', // l10n-ignore: saved value
+  'Địa chỉ nhà', // l10n-ignore: saved value
 ];
 
 /// "ngày mùng 5 tháng 10" / "ngày 20 tháng 10 nhuận".
 String lunarDayPhrase(LunarDate l) {
-  final day = l.day <= 10 ? 'mùng ${l.day}' : '${l.day}';
-  return 'ngày $day tháng ${l.month}${l.leap ? ' nhuận' : ''}';
+  final day = l.day <= 10 ? 'mùng ${l.day}' : '${l.day}'; // l10n-ignore: prayer text stays Vietnamese
+  return 'ngày $day tháng ${l.month}${l.leap ? ' nhuận' : ''}'; // l10n-ignore: prayer text stays Vietnamese
 }
 
 /// Values for the placeholders; empty when unknown.
@@ -24,10 +24,10 @@ Map<String, String> prayerValues({
   final lunar =
       VietnameseLunarCalendar.solarToLunar(SolarDate.fromDateTime(now));
   return {
-    'Ngày Âm lịch hôm nay': lunarDayPhrase(lunar),
-    'Năm Can Chi': VietnameseLunarCalendar.getCanChiYear(lunar.year),
-    'Họ tên gia chủ': householder.trim(),
-    'Địa chỉ nhà': address.trim(),
+    'Ngày Âm lịch hôm nay': lunarDayPhrase(lunar), // l10n-ignore: saved value
+    'Năm Can Chi': VietnameseLunarCalendar.getCanChiYear(lunar.year), // l10n-ignore: saved value
+    'Họ tên gia chủ': householder.trim(), // l10n-ignore: saved value
+    'Địa chỉ nhà': address.trim(), // l10n-ignore: saved value
   };
 }
 
