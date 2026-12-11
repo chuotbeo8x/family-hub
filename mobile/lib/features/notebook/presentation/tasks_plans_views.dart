@@ -1078,7 +1078,7 @@ class _PlansModuleViewState extends State<PlansModuleView> {
 
   Future<void> _pickTemplate({required bool isSplit}) async {
     final state = widget.state;
-    final templates = planTemplatesFor(state.activeSpace);
+    final templates = planTemplatesFor(state.activeSpace, context.l10n);
     final pick = await showHubSelectSheet<String>(
       context: context,
       title: context.l10n.notebookFromTemplate,
@@ -1114,7 +1114,7 @@ class _PlansModuleViewState extends State<PlansModuleView> {
         final running = plans.where((p) => !state.isPlanFinished(p, now)).toList();
         final finished = plans.where((p) => state.isPlanFinished(p, now)).toList();
         final canAdd = state.canAddTaskIn(state.activeSpace);
-        final hasTemplates = planTemplatesFor(state.activeSpace).isNotEmpty;
+        final hasTemplates = planTemplatesFor(state.activeSpace, context.l10n).isNotEmpty;
         final selectedPlan = plans.where((p) => p.id == _selectedPlanId).firstOrNull ??
             (running.isNotEmpty ? running.first : finished.firstOrNull);
 

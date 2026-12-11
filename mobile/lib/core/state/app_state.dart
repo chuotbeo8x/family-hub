@@ -9197,7 +9197,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         end = next.solarDate.toDateTime();
         final s0 = end.subtract(Duration(days: t.days));
         start = s0.isBefore(start) ? start : s0;
-        title = 'Chuẩn bị giỗ ${next.member.relation} (${next.member.name})';
+        title = appL10n.planTplGioTitleFor(
+            next.member.relation, next.member.name);
       }
     }
     String fmt(DateTime d) =>
