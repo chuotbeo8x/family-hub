@@ -463,7 +463,7 @@ class MemberProfileBody extends StatelessWidget {
                       iconColor: AppTheme.primaryEmerald,
                       title: v.name,
                       subtitle: v.completed
-                          ? l10n.memberProfileVaccineDone(v.scheduledDate)
+                          ? l10n.commonVaccinatedOn(v.scheduledDate)
                           : l10n.memberProfileVaccinePlanned(v.scheduledDate),
                       trailing: v.completed ? const _DoneMark() : null,
                       onTap: () => showVaccineDetail(context, state, v),

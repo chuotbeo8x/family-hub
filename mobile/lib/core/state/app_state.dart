@@ -10631,7 +10631,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           category: NotificationCategory.care,
           title: '${a.warning}: ${a.reading.personName}',
           body:
-              '${vitalKindLabels[a.reading.kind]} ${a.reading.display}. Gọi hỏi thăm.',
+              '${vitalKindLabel(a.reading.kind)} ${a.reading.display}. Gọi hỏi thăm.', // l10n-ignore: notification text, moves with app_state (Q3)
           createdAtIso: a.reading.atIso,
           timeLabel: '${a.reading.at.day}/${a.reading.at.month}',
         ));
@@ -13545,7 +13545,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final at = now ?? hubNow();
     final out = <({VitalReading reading, String warning})>[];
     for (final p in vitalPeople) {
-      for (final kind in vitalKindLabels.keys) {
+      for (final kind in vitalKinds) {
         final list = vitalsFor(p.personId, kind: kind);
         if (list.isEmpty) continue;
         final r = list.first;
@@ -13587,7 +13587,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           senderPersonId: actorPersonIdFor(AppSpace.family),
           senderName: actingDisplayName,
           content:
-              '$w: $personName đo ${vitalKindLabels[kind]!.toLowerCase()} ${r.display}. Mọi người gọi hỏi thăm nhé.',
+              '$w: $personName đo ${vitalKindLabel(kind).toLowerCase()} ${r.display}. Mọi người gọi hỏi thăm nhé.', // l10n-ignore: notification text, moves with app_state (Q3)
           createdAtIso: r.atIso,
           timeLabel: 'Vừa xong',
           channel: MessageChannelType.familyChat,
