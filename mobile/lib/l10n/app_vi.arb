@@ -157,5 +157,579 @@
   "seniorInviteTooManyTries": "Bạn đã nhập sai mã nhiều lần. Thử lại sau một giờ.",
   "@seniorInviteTooManyTries": {
     "description": "Báo khi nhập sai mã ghép máy ông bà quá nhiều lần"
+  },
+  "commonToday": "Hôm nay",
+  "@commonToday": {
+    "description": "Chữ \"Hôm nay\" dùng chung (nhãn ngày, chip)."
+  },
+  "commonCall": "Gọi",
+  "@commonCall": {
+    "description": "Nút gọi điện ngắn."
+  },
+  "commonUndo": "Hoàn tác",
+  "@commonUndo": {
+    "description": "Nút hoàn tác một thao tác vừa làm."
+  },
+  "commonViewAll": "Xem tất cả",
+  "@commonViewAll": {
+    "description": "Nút xem toàn bộ danh sách."
+  },
+  "commonOpenSettings": "Mở cài đặt",
+  "@commonOpenSettings": {
+    "description": "Nút mở phần cài đặt của máy."
+  },
+  "todayCountTasks": "{count, plural, other{{count} việc}}",
+  "@todayCountTasks": {
+    "description": "Số việc sắp tới (Hôm nay, câu trống lịch).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todayCountEvents": "{count, plural, other{{count} sự kiện}}",
+  "@todayCountEvents": {
+    "description": "Số sự kiện sắp tới.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todayCountAnniversaries": "{count, plural, other{{count} ngày giỗ}}",
+  "@todayCountAnniversaries": {
+    "description": "Số ngày giỗ sắp tới.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todayEmptySchedule": "Hôm nay trống lịch.",
+  "@todayEmptySchedule": {
+    "description": "Câu khi hôm nay không có lịch."
+  },
+  "todayEmptyScheduleWithUpcoming": "Hôm nay trống lịch. 7 ngày tới có {counts}.",
+  "@todayEmptyScheduleWithUpcoming": {
+    "description": "Câu khi hôm nay trống lịch; counts là \"2 việc, 1 sự kiện\".",
+    "placeholders": {
+      "counts": {
+        "type": "String"
+      }
+    }
+  },
+  "todayPhoneNumberOf": "Số điện thoại {name}: {phone}",
+  "@todayPhoneNumberOf": {
+    "description": "Báo số điện thoại khi máy không gọi được.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "todayWeatherUpdated": "Đã cập nhật thời tiết.",
+  "@todayWeatherUpdated": {
+    "description": "Báo nhanh sau khi lấy lại thời tiết."
+  },
+  "todayLocationOnWeatherPending": "Đã bật vị trí, chưa lấy được dữ liệu thời tiết lúc này.",
+  "@todayLocationOnWeatherPending": {
+    "description": "Bật vị trí xong nhưng chưa có thời tiết."
+  },
+  "todayLocationBlocked": "Quyền vị trí đang bị chặn. Mở Cài đặt để bật.",
+  "@todayLocationBlocked": {
+    "description": "Quyền vị trí bị chặn hẳn."
+  },
+  "todayLocationServiceOff": "Hãy bật dịch vụ vị trí (GPS) trên máy để xem thời tiết.",
+  "@todayLocationServiceOff": {
+    "description": "Máy đang tắt GPS."
+  },
+  "todayLocationNotAllowed": "Chưa bật quyền vị trí.",
+  "@todayLocationNotAllowed": {
+    "description": "Người dùng chưa cho phép vị trí."
+  },
+  "todayLoveMessageTitle": "Gửi lời yêu thương",
+  "@todayLoveMessageTitle": {
+    "description": "Tiêu đề màn gửi lời hỏi thăm."
+  },
+  "todayLoveMessageSave": "Gửi hộp thư",
+  "@todayLoveMessageSave": {
+    "description": "Nút gửi lời hỏi thăm vào Hộp thư."
+  },
+  "todayLoveMessageSms": "Nhắn tin tới {phone}",
+  "@todayLoveMessageSms": {
+    "description": "Nút nhắn tin SMS tới số điện thoại.",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "todayLoveMessageEmpty": "Nhập lời hỏi thăm.",
+  "@todayLoveMessageEmpty": {
+    "description": "Báo khi bấm gửi mà chưa viết gì."
+  },
+  "todayLoveMessageSent": "Đã gửi lời chúc vào Hộp thư của {name}.",
+  "@todayLoveMessageSent": {
+    "description": "Báo sau khi gửi lời chúc.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todayLoveRecipient": "Người nhận",
+  "@todayLoveRecipient": {
+    "description": "Tiêu đề nhóm người nhận."
+  },
+  "todayLoveMessageContent": "Nội dung lời hỏi thăm",
+  "@todayLoveMessageContent": {
+    "description": "Tiêu đề ô nội dung lời hỏi thăm."
+  },
+  "todayLoveMessageHint": "Viết vài lời hỏi thăm...",
+  "@todayLoveMessageHint": {
+    "description": "Chữ mờ trong ô viết lời hỏi thăm."
+  },
+  "todayLoveMessageSuggestion": "Gợi ý, bấm để dùng",
+  "@todayLoveMessageSuggestion": {
+    "description": "Nhãn trên câu gợi ý."
+  },
+  "todayCareShowHidden": "Hiện lại người đã ẩn",
+  "@todayCareShowHidden": {
+    "description": "Nút hiện lại người đã ẩn khỏi Nhịp cầu yêu thương."
+  },
+  "todayCareShownAll": "Đã hiện lại tất cả.",
+  "@todayCareShownAll": {
+    "description": "Báo sau khi hiện lại người đã ẩn."
+  },
+  "todayCareAllRecent": "Mọi người đều mới được hỏi thăm.",
+  "@todayCareAllRecent": {
+    "description": "Khi không còn ai cần hỏi thăm."
+  },
+  "todayCareContacted": "Đã liên hệ",
+  "@todayCareContacted": {
+    "description": "Nhãn người đã được liên hệ."
+  },
+  "todayCareSendMessage": "Gửi lời nhắn",
+  "@todayCareSendMessage": {
+    "description": "Nút gửi lời nhắn tới người thân."
+  },
+  "todayCareVisitedShort": "Đã thăm/gọi",
+  "@todayCareVisitedShort": {
+    "description": "Chip đánh dấu đã thăm hoặc gọi."
+  },
+  "todayCareSnoozeShort": "Nhắc sau 3 ngày",
+  "@todayCareSnoozeShort": {
+    "description": "Chip tạm hoãn nhắc 3 ngày."
+  },
+  "todayCareSnoozed": "Đã tạm hoãn nhắc {name} trong 3 ngày.",
+  "@todayCareSnoozed": {
+    "description": "Báo sau khi tạm hoãn nhắc.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todayCareHidePerson": "Ẩn người này",
+  "@todayCareHidePerson": {
+    "description": "Chip ẩn người khỏi danh sách hỏi thăm."
+  },
+  "todayCareHidden": "Đã ẩn {name}.",
+  "@todayCareHidden": {
+    "description": "Báo sau khi ẩn một người.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todayLoveHistoryTitle": "Lịch sử lời chúc đã gửi",
+  "@todayLoveHistoryTitle": {
+    "description": "Tiêu đề danh sách lời chúc đã gửi."
+  },
+  "todayLoveHistoryTo": "Tới {recipient} • {time}",
+  "@todayLoveHistoryTo": {
+    "description": "Dòng người nhận và thời điểm gửi.",
+    "placeholders": {
+      "recipient": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "todayLoveDeleteTooltip": "Xoá lời chúc",
+  "@todayLoveDeleteTooltip": {
+    "description": "Gợi ý nút xoá lời chúc."
+  },
+  "todayLoveDeleted": "Đã xoá lời chúc.",
+  "@todayLoveDeleted": {
+    "description": "Báo sau khi xoá lời chúc."
+  },
+  "todayCareTitle": "Nhịp cầu yêu thương",
+  "@todayCareTitle": {
+    "description": "Tên mục nhắc hỏi thăm người thân."
+  },
+  "todayMedicinesTitle": "Lịch uống thuốc hôm nay",
+  "@todayMedicinesTitle": {
+    "description": "Tiêu đề bảng thuốc hôm nay."
+  },
+  "todayMedicinesEmpty": "Chưa có cữ thuốc nào.",
+  "@todayMedicinesEmpty": {
+    "description": "Khi chưa có cữ thuốc nào."
+  },
+  "todayMedicineAlarmOff": "Tạm tắt chuông",
+  "@todayMedicineAlarmOff": {
+    "description": "Gợi ý nút tắt chuông nhắc thuốc."
+  },
+  "todayMedicineAlarmOn": "Bật chuông nhắc",
+  "@todayMedicineAlarmOn": {
+    "description": "Gợi ý nút bật chuông nhắc thuốc."
+  },
+  "todayOpenHealthNotebook": "Mở Y tế trong Sổ tay",
+  "@todayOpenHealthNotebook": {
+    "description": "Nút mở phần Y tế."
+  },
+  "todayGreetingMorning": "Chào buổi sáng",
+  "@todayGreetingMorning": {
+    "description": "Lời chào theo giờ."
+  },
+  "todayGreetingNoon": "Chào buổi trưa",
+  "@todayGreetingNoon": {
+    "description": "Lời chào buổi trưa."
+  },
+  "todayGreetingAfternoon": "Chào buổi chiều",
+  "@todayGreetingAfternoon": {
+    "description": "Lời chào buổi chiều."
+  },
+  "todayGreetingEvening": "Chào buổi tối",
+  "@todayGreetingEvening": {
+    "description": "Lời chào buổi tối."
+  },
+  "todayTapToUpdateWeather": "Bấm để cập nhật thời tiết",
+  "@todayTapToUpdateWeather": {
+    "description": "Khi chưa có thời tiết."
+  },
+  "todayPendingTasks": "{count, plural, other{{count} việc hôm nay}}",
+  "@todayPendingTasks": {
+    "description": "Số việc còn lại hôm nay.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todayLunarLine": "{day}/{month} ÂL • Năm {canChi} • Tiết {solarTerm}",
+  "@todayLunarLine": {
+    "description": "Dòng âm lịch hôm nay. Tên năm và tiết khí giữ tiếng Việt.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "canChi": {
+        "type": "String"
+      },
+      "solarTerm": {
+        "type": "String"
+      }
+    }
+  },
+  "todayLunarLineLeap": "{day}/{month} nhuận ÂL • Năm {canChi} • Tiết {solarTerm}",
+  "@todayLunarLineLeap": {
+    "description": "Dòng âm lịch hôm nay khi là tháng nhuận.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "canChi": {
+        "type": "String"
+      },
+      "solarTerm": {
+        "type": "String"
+      }
+    }
+  },
+  "todayAuspiciousHours": "Giờ Hoàng đạo: {hours}",
+  "@todayAuspiciousHours": {
+    "description": "Giờ tốt trong ngày.",
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "todayPrayerTexts": "Văn khấn",
+  "@todayPrayerTexts": {
+    "description": "Nút mở văn khấn. Nội dung bài khấn không dịch."
+  },
+  "todayTombVisit": "Tảo mộ",
+  "@todayTombVisit": {
+    "description": "Nút mở hành trình tảo mộ."
+  },
+  "todayWeatherCareNote": "Thời tiết {place} đang {condition} — nhớ giữ ấm & nhắc Ông Bà cẩn thận khi ra ngoài.",
+  "@todayWeatherCareNote": {
+    "description": "Lời nhắc theo thời tiết.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "condition": {
+        "type": "String"
+      }
+    }
+  },
+  "todayUrgentTitle": "Cần làm ngay ({count})",
+  "@todayUrgentTitle": {
+    "description": "Tiêu đề mục việc gấp.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "todayMarkTaken": "Đã uống",
+  "@todayMarkTaken": {
+    "description": "Nút đánh dấu đã uống thuốc."
+  },
+  "todayMarkPaid": "Đã đóng",
+  "@todayMarkPaid": {
+    "description": "Nút đánh dấu đã đóng tiền."
+  },
+  "todayUrgentMore": "và {count} việc khác trong Hộp thư.",
+  "@todayUrgentMore": {
+    "description": "Còn việc gấp khác trong Hộp thư.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "todayInvitationsTitle": "Lời mời cần trả lời",
+  "@todayInvitationsTitle": {
+    "description": "Tiêu đề mục lời mời."
+  },
+  "todayTakeMedicine": "Uống thuốc",
+  "@todayTakeMedicine": {
+    "description": "Nhãn ô uống thuốc."
+  },
+  "todayAnniversaryOf": "Giỗ {relation} ({name})",
+  "@todayAnniversaryOf": {
+    "description": "Tiêu đề ngày giỗ sắp tới.",
+    "placeholders": {
+      "relation": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todayAnniversaryShort": "Giỗ {relation}",
+  "@todayAnniversaryShort": {
+    "description": "Tiêu đề ngắn ngày giỗ.",
+    "placeholders": {
+      "relation": {
+        "type": "String"
+      }
+    }
+  },
+  "todayClanAnniversaries": "Lịch giỗ họ",
+  "@todayClanAnniversaries": {
+    "description": "Khi chưa có ngày giỗ sắp tới."
+  },
+  "todayViewWeek": "Xem lịch tuần",
+  "@todayViewWeek": {
+    "description": "Nút xem lịch tuần."
+  },
+  "todayTasksTitle": "Việc hôm nay ({count})",
+  "@todayTasksTitle": {
+    "description": "Tiêu đề mục việc hôm nay.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "todayAddTask": "+ Thêm việc",
+  "@todayAddTask": {
+    "description": "Nút thêm việc."
+  },
+  "todayFilterAll": "Tất cả ({count})",
+  "@todayFilterAll": {
+    "description": "Chip lọc tất cả việc.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "todayFilterMine": "Của tôi ({count})",
+  "@todayFilterMine": {
+    "description": "Chip lọc việc của tôi.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "todayTasksOf": "Việc của {name}",
+  "@todayTasksOf": {
+    "description": "Tiêu đề việc của người đang xem.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todayNoTasksFor": "Hôm nay {name} không có việc.",
+  "@todayNoTasksFor": {
+    "description": "Khi người đó không có việc hôm nay.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todayOverdue": "Quá hạn {date}",
+  "@todayOverdue": {
+    "description": "Nhãn việc quá hạn.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "todayMedicineReminderTitle": "Nhắc uống thuốc hôm nay",
+  "@todayMedicineReminderTitle": {
+    "description": "Tiêu đề mục nhắc thuốc."
+  },
+  "todayMedicinesTaken": "{taken}/{total} đã uống",
+  "@todayMedicinesTaken": {
+    "description": "Số cữ thuốc đã uống.",
+    "placeholders": {
+      "taken": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "todayScheduleTitle": "Lịch hôm nay ({count})",
+  "@todayScheduleTitle": {
+    "description": "Tiêu đề mục lịch hôm nay.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "todayViewSchedule": "Xem lịch",
+  "@todayViewSchedule": {
+    "description": "Nút mở Lịch."
+  },
+  "todayPlanStepsTitle": "Việc của kế hoạch ({count})",
+  "@todayPlanStepsTitle": {
+    "description": "Tiêu đề mục bước của kế hoạch.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "todayNext7Days": "7 ngày tới ({count})",
+  "@todayNext7Days": {
+    "description": "Tiêu đề mục 7 ngày tới.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "todayViewAllCount": "Xem tất cả ({count})",
+  "@todayViewAllCount": {
+    "description": "Nút xem tất cả kèm số.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "todayDistanceKm": "cách {km} km",
+  "@todayDistanceKm": {
+    "description": "Khoảng cách tới người thân.",
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "todayCalled": "đã gọi",
+  "@todayCalled": {
+    "description": "Nhãn đã gọi."
+  },
+  "todayCareVisited": "Đã thăm hoặc gọi",
+  "@todayCareVisited": {
+    "description": "Lựa chọn đánh dấu đã thăm hoặc gọi."
+  },
+  "todayCareRemindIn3Days": "Nhắc lại sau 3 ngày",
+  "@todayCareRemindIn3Days": {
+    "description": "Lựa chọn nhắc lại sau 3 ngày."
+  },
+  "todayCareWillRemind": "Sẽ nhắc lại {name} sau 3 ngày.",
+  "@todayCareWillRemind": {
+    "description": "Báo sau khi hẹn nhắc lại.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todayTextMessage": "Nhắn tin",
+  "@todayTextMessage": {
+    "description": "Nút nhắn tin."
+  },
+  "todayKitchenTitle": "Bếp nhà",
+  "@todayKitchenTitle": {
+    "description": "Tiêu đề mục bếp."
+  },
+  "todayWeeklyMenu": "Thực đơn tuần",
+  "@todayWeeklyMenu": {
+    "description": "Nút mở thực đơn tuần."
+  },
+  "todayToolsTitle": "Tiện ích",
+  "@todayToolsTitle": {
+    "description": "Tiêu đề mục tiện ích."
+  },
+  "todayAllSpacesTooltip": "Tất cả hôm nay",
+  "@todayAllSpacesTooltip": {
+    "description": "Gợi ý nút xem mọi không gian."
+  },
+  "todayFilterLabel": "Lọc hôm nay:",
+  "@todayFilterLabel": {
+    "description": "Nhãn bộ lọc không gian."
+  },
+  "todayMedicineTakenAt": "Đã uống lúc {time} • Đã tắt chuông",
+  "@todayMedicineTakenAt": {
+    "description": "Dòng cữ thuốc đã uống.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "commonMoreOptions": "Thêm lựa chọn",
+  "@commonMoreOptions": {
+    "description": "Gợi ý nút ba chấm mở thêm lựa chọn."
   }
 }
