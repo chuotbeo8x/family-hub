@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/cloud/sos_alert_service.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/theme/app_theme.dart';
@@ -39,10 +40,10 @@ class IncomingSosAlertScreen extends StatelessWidget {
     );
   }
 
-  String _formatTime(String atIso) {
+  String _formatTime(String atIso, AppLocalizations l10n) {
     final dt = DateTime.tryParse(atIso)?.toLocal();
     if (dt == null) {
-      return atIso.trim().isNotEmpty ? atIso.trim() : 'Vừa xong';
+      return atIso.trim().isNotEmpty ? atIso.trim() : l10n.sosIncomingJustNow;
     }
     final hh = dt.hour.toString().padLeft(2, '0');
     final mm = dt.minute.toString().padLeft(2, '0');
@@ -95,33 +96,34 @@ class IncomingSosAlertScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final sender =
-        alert.senderName.trim().isNotEmpty ? alert.senderName.trim() : 'Người thân';
+        alert.senderName.trim().isNotEmpty ? alert.senderName.trim() : l10n.sosIncomingDefaultSender;
     final hasGps = alert.lat != null && alert.lng != null;
     final home = alert.homeAddress.trim();
     final calledPhone = alert.calledPhone.trim();
     final calledName = alert.calledName.trim();
     final hasMapTarget = hasGps || home.isNotEmpty;
-    final timeText = _formatTime(alert.atIso);
+    final timeText = _formatTime(alert.atIso, l10n);
 
     final String gpsLine;
     if (hasGps) {
       final coords =
           '${alert.lat!.toStringAsFixed(5)}, ${alert.lng!.toStringAsFixed(5)}';
       if (alert.locationIsOld) {
-        gpsLine = '$coords (vị trí lấy trước đó, có thể đã đổi)';
+        gpsLine = l10n.sosIncomingLocationOld(coords);
       } else if (alert.accuracyM != null) {
-        gpsLine = '$coords (sai số ~${alert.accuracyM!.round()}m)';
+        gpsLine = l10n.sosIncomingLocationAccuracy(coords, alert.accuracyM!.round());
       } else {
         gpsLine = coords;
       }
     } else {
-      gpsLine = 'Chưa lấy được vị trí GPS';
+      gpsLine = l10n.sosIncomingNoGps;
     }
 
     final battery = alert.batteryPercent;
     final batteryLine =
-        battery != null ? 'Pin còn $battery%' : 'Chưa rõ mức pin';
+        battery != null ? l10n.sosBatteryLeft(battery) : l10n.sosIncomingBatteryUnknown;
 
     return Scaffold(
       backgroundColor: _red,
@@ -142,19 +144,19 @@ class IncomingSosAlertScreen extends StatelessWidget {
                     color: _darkRed,
                     borderRadius: HubRadius.pillAll,
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.sos_rounded, color: Colors.white, size: 18),
-                      SizedBox(width: HubSpacing.xs),
+                      const Icon(Icons.sos_rounded, color: Colors.white, size: 18),
+                      const SizedBox(width: HubSpacing.xs),
                       Flexible(
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            'CẢNH BÁO SOS KHẨN CẤP',
+                            l10n.sosIncomingHeader,
                             maxLines: 1,
                             softWrap: false,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: HubFontSize.caption,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 0.6,
@@ -169,7 +171,7 @@ class IncomingSosAlertScreen extends StatelessWidget {
               ),
               const SizedBox(height: HubSpacing.md),
               Text(
-                '$sender vừa bấm SOS',
+                l10n.sosIncomingTitle(sender),
                 style: const TextStyle(
                   fontSize: 28,
                   height: 1.2,
@@ -179,7 +181,7 @@ class IncomingSosAlertScreen extends StatelessWidget {
               ),
               const SizedBox(height: HubSpacing.xs),
               Text(
-                'Lúc $timeText',
+                l10n.sosIncomingAt(timeText),
                 style: TextStyle(
                   fontSize: HubFontSize.title,
                   fontWeight: FontWeight.w600,
@@ -204,7 +206,7 @@ class IncomingSosAlertScreen extends StatelessWidget {
                       iconColor: battery != null && battery <= 20
                           ? _red
                           : AppTheme.inkPrimary,
-                      label: 'Mức pin',
+                      label: l10n.sosIncomingBattery,
                       value: batteryLine,
                       emphasize: battery != null && battery <= 20,
                     ),
@@ -215,7 +217,7 @@ class IncomingSosAlertScreen extends StatelessWidget {
                           : Icons.location_off_rounded,
                       iconColor:
                           hasGps ? AppTheme.primaryEmeraldDark : _darkRed,
-                      label: 'Vị trí GPS',
+                      label: l10n.sosIncomingGps,
                       value: gpsLine,
                     ),
                     if (home.isNotEmpty) ...[
@@ -223,7 +225,7 @@ class IncomingSosAlertScreen extends StatelessWidget {
                       _InfoRow(
                         icon: Icons.home_rounded,
                         iconColor: AppTheme.inkPrimary,
-                        label: 'Địa chỉ nhà',
+                        label: l10n.commonHomeAddress,
                         value: home,
                       ),
                     ],
@@ -232,7 +234,7 @@ class IncomingSosAlertScreen extends StatelessWidget {
                       _InfoRow(
                         icon: Icons.phone_in_talk_rounded,
                         iconColor: _red,
-                        label: 'Số đã gọi trước',
+                        label: l10n.sosIncomingCalledFirst,
                         value: calledName.isNotEmpty
                             ? '$calledName ($calledPhone)'
                             : calledPhone,
@@ -265,7 +267,7 @@ class IncomingSosAlertScreen extends StatelessWidget {
                         const Icon(Icons.call_rounded, size: 24),
                         const SizedBox(width: HubSpacing.xs),
                         Flexible(
-                          child: _singleLineLabel('Gọi $calledPhone'),
+                          child: _singleLineLabel(l10n.sosCallTarget(calledPhone)),
                         ),
                       ],
                     ),
@@ -296,7 +298,7 @@ class IncomingSosAlertScreen extends StatelessWidget {
                         const Icon(Icons.map_rounded, size: 22),
                         const SizedBox(width: HubSpacing.xs),
                         Flexible(
-                          child: _singleLineLabel('Mở Google Maps'),
+                          child: _singleLineLabel(l10n.sosIncomingOpenMaps),
                         ),
                       ],
                     ),
@@ -317,7 +319,7 @@ class IncomingSosAlertScreen extends StatelessWidget {
                   ),
                   onPressed:
                       onClosePressed ?? () => Navigator.of(context).maybePop(),
-                  child: _singleLineLabel('Đóng'),
+                  child: _singleLineLabel(l10n.commonClose),
                 ),
               ),
             ],

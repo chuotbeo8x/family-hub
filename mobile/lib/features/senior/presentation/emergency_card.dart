@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -12,36 +13,37 @@ import 'sos_screen.dart';
 
 /// Lines of the card, in reading order. Empty values are left out.
 List<({String label, String value})> emergencyCardLines(FamilyHubState state,
-    {bool includeAddress = true}) {
+    {bool includeAddress = true, AppLocalizations? l10n}) {
   final p = state.userProfile;
   final cfg = state.appSettings;
   final out = <({String label, String value})>[];
+  final t = l10n ?? appL10n;
   void add(String label, String value) {
     if (value.trim().isNotEmpty) out.add((label: label, value: value.trim()));
   }
 
-  add('Họ tên', p.fullName);
-  if (p.birthDate.trim().isNotEmpty) add('Ngày sinh', p.birthDate);
+  add(t.commonFullName, p.fullName);
+  if (p.birthDate.trim().isNotEmpty) add(t.emergencyCardBirthDate, p.birthDate);
   if (cfg.cardShowMedical) {
-    add('Nhóm máu', p.bloodType);
-    add('Bệnh, dị ứng', p.medicalNotes);
+    add(t.emergencyCardBloodType, p.bloodType);
+    add(t.emergencyCardMedical, p.medicalNotes);
   }
   if (cfg.cardShowMedicines) {
     final meds = state.medicinesForPerson(state.actorPersonIdFor(AppSpace.family));
     if (meds.isNotEmpty) {
-      add('Thuốc đang dùng',
+      add(t.emergencyCardMedicines,
           meds.map((m) => m.dosage.isEmpty ? m.title : '${m.title}: ${m.dosage}').join('; '));
     }
   }
   final contacts = state.sosContacts;
   if (contacts.isNotEmpty) {
     for (final c in contacts) {
-      add('Báo cho', '${c.name} · ${c.phone}');
+      add(t.emergencyCardNotify, '${c.name} · ${c.phone}');
     }
   } else if (p.emergencyContactName.trim().isNotEmpty) {
-    add('Báo cho', '${p.emergencyContactName} · ${p.emergencyContactPhone}');
+    add(t.emergencyCardNotify, '${p.emergencyContactName} · ${p.emergencyContactPhone}');
   }
-  if (includeAddress && cfg.cardShowAddress) add('Địa chỉ nhà', p.homeAddress);
+  if (includeAddress && cfg.cardShowAddress) add(t.commonHomeAddress, p.homeAddress);
   return out;
 }
 
@@ -55,7 +57,7 @@ class EmergencyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
-    final lines = emergencyCardLines(state, includeAddress: includeAddress);
+    final lines = emergencyCardLines(state, includeAddress: includeAddress, l10n: context.l10n);
     const red = Color(0xFFB91C1C);
     final labelSize = large ? 15.0 : 13.0;
     final valueSize = large ? 22.0 : 17.0;
@@ -74,7 +76,7 @@ class EmergencyCard extends StatelessWidget {
             children: [
               const Icon(Icons.medical_information_rounded, color: red),
               const SizedBox(width: HubSpacing.xs),
-              Text('THẺ KHẨN CẤP',
+              Text(context.l10n.emergencyCardHeader,
                   style: TextStyle(
                       fontSize: labelSize + 2,
                       fontWeight: FontWeight.w800,
@@ -84,7 +86,7 @@ class EmergencyCard extends StatelessWidget {
           ),
           const SizedBox(height: HubSpacing.sm),
           if (lines.length <= 1)
-            Text('Chưa có thông tin. Thêm nhóm máu, bệnh, người cần báo ở Cài đặt > Cá nhân.',
+            Text(context.l10n.emergencyCardEmpty,
                 style: TextStyle(fontSize: labelSize, color: AppTheme.inkBody))
           else
             for (final l in lines)
@@ -117,7 +119,7 @@ Future<void> openEmergencyCard(BuildContext context) => Navigator.of(context).pu
           backgroundColor: const Color(0xFFFFF5F5),
           appBar: AppBar(
             backgroundColor: const Color(0xFFFFF5F5),
-            title: const Text('Thẻ khẩn cấp'),
+            title: Text(ctx.l10n.emergencyCardTitle),
           ),
           body: ListView(
             padding: ctx.hubUsesSplitView
@@ -202,7 +204,7 @@ class _SosHeaderButtonState extends State<SosHeaderButton>
       final quick = _hold.value < 0.25;
       _hold.reverse();
       if (quick) {
-        showHubSnackBar(context, 'Giữ nút SOS khoảng 1 giây để gọi khẩn cấp.',
+        showHubSnackBar(context, context.l10n.sosHoldHint,
             icon: Icons.sos_rounded, accentColor: const Color(0xFFFCA5A5));
       }
     }
@@ -212,7 +214,7 @@ class _SosHeaderButtonState extends State<SosHeaderButton>
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'SOS khẩn cấp, giữ 1 giây',
+      label: context.l10n.sosButtonSemantics,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: GestureDetector(

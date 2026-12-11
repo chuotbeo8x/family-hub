@@ -218,8 +218,8 @@
       }
     }
   },
-  "todayPhoneNumberOf": "Số điện thoại {name}: {phone}",
-  "@todayPhoneNumberOf": {
+  "commonPhoneNumberOf": "Số điện thoại {name}: {phone}",
+  "@commonPhoneNumberOf": {
     "description": "Báo số điện thoại khi máy không gọi được.",
     "placeholders": {
       "name": {
@@ -1157,5 +1157,566 @@
         "type": "String"
       }
     }
+  },
+  "commonFullName": "Họ tên",
+  "@commonFullName": {
+    "description": "Nhãn ô họ tên."
+  },
+  "commonPhoneNumber": "Số điện thoại",
+  "@commonPhoneNumber": {
+    "description": "Nhãn ô số điện thoại."
+  },
+  "commonHomeAddress": "Địa chỉ nhà",
+  "@commonHomeAddress": {
+    "description": "Nhãn địa chỉ nhà."
+  },
+  "commonSave": "Lưu",
+  "@commonSave": {
+    "description": "Nút lưu."
+  },
+  "emergencyCardBirthDate": "Ngày sinh",
+  "@emergencyCardBirthDate": {
+    "description": "Dòng ngày sinh trên Thẻ khẩn cấp."
+  },
+  "emergencyCardBloodType": "Nhóm máu",
+  "@emergencyCardBloodType": {
+    "description": "Dòng nhóm máu trên Thẻ khẩn cấp."
+  },
+  "emergencyCardMedical": "Bệnh, dị ứng",
+  "@emergencyCardMedical": {
+    "description": "Dòng bệnh và dị ứng trên Thẻ khẩn cấp."
+  },
+  "emergencyCardMedicines": "Thuốc đang dùng",
+  "@emergencyCardMedicines": {
+    "description": "Dòng thuốc đang dùng trên Thẻ khẩn cấp."
+  },
+  "emergencyCardNotify": "Báo cho",
+  "@emergencyCardNotify": {
+    "description": "Dòng người cần báo trên Thẻ khẩn cấp."
+  },
+  "emergencyCardHeader": "THẺ KHẨN CẤP",
+  "@emergencyCardHeader": {
+    "description": "Tiêu đề viết hoa trên Thẻ khẩn cấp."
+  },
+  "emergencyCardEmpty": "Chưa có thông tin. Thêm nhóm máu, bệnh, người cần báo ở Cài đặt > Cá nhân.",
+  "@emergencyCardEmpty": {
+    "description": "Thẻ khẩn cấp chưa có thông tin."
+  },
+  "emergencyCardTitle": "Thẻ khẩn cấp",
+  "@emergencyCardTitle": {
+    "description": "Tên màn Thẻ khẩn cấp."
+  },
+  "sosHoldHint": "Giữ nút SOS khoảng 1 giây để gọi khẩn cấp.",
+  "@sosHoldHint": {
+    "description": "Nhắc khi bấm nút SOS quá nhanh."
+  },
+  "sosButtonSemantics": "SOS khẩn cấp, giữ 1 giây",
+  "@sosButtonSemantics": {
+    "description": "Nhãn đọc màn hình của nút SOS."
+  },
+  "sosIncomingJustNow": "Vừa xong",
+  "@sosIncomingJustNow": {
+    "description": "Giờ báo SOS khi không đọc được giờ."
+  },
+  "sosIncomingDefaultSender": "Người thân",
+  "@sosIncomingDefaultSender": {
+    "description": "Tên người báo SOS khi không có tên."
+  },
+  "sosIncomingLocationOld": "{coords} (vị trí lấy trước đó, có thể đã đổi)",
+  "@sosIncomingLocationOld": {
+    "description": "Toạ độ cũ của người báo SOS.",
+    "placeholders": {
+      "coords": {
+        "type": "String"
+      }
+    }
+  },
+  "sosIncomingLocationAccuracy": "{coords} (sai số ~{meters}m)",
+  "@sosIncomingLocationAccuracy": {
+    "description": "Toạ độ kèm sai số.",
+    "placeholders": {
+      "coords": {
+        "type": "String"
+      },
+      "meters": {
+        "type": "int"
+      }
+    }
+  },
+  "sosIncomingNoGps": "Chưa lấy được vị trí GPS",
+  "@sosIncomingNoGps": {
+    "description": "Báo SOS không có vị trí."
+  },
+  "sosBatteryLeft": "Pin còn {percent}%",
+  "@sosBatteryLeft": {
+    "description": "Mức pin còn lại.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "sosIncomingBatteryUnknown": "Chưa rõ mức pin",
+  "@sosIncomingBatteryUnknown": {
+    "description": "Không biết mức pin."
+  },
+  "sosIncomingHeader": "CẢNH BÁO SOS KHẨN CẤP",
+  "@sosIncomingHeader": {
+    "description": "Nhãn viết hoa trên màn nhận SOS."
+  },
+  "sosIncomingTitle": "{sender} vừa bấm SOS",
+  "@sosIncomingTitle": {
+    "description": "Tiêu đề màn nhận SOS.",
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      }
+    }
+  },
+  "sosIncomingAt": "Lúc {time}",
+  "@sosIncomingAt": {
+    "description": "Giờ người thân bấm SOS.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "sosIncomingBattery": "Mức pin",
+  "@sosIncomingBattery": {
+    "description": "Nhãn mức pin trên màn nhận SOS."
+  },
+  "sosIncomingGps": "Vị trí GPS",
+  "@sosIncomingGps": {
+    "description": "Nhãn vị trí trên màn nhận SOS."
+  },
+  "sosIncomingCalledFirst": "Số đã gọi trước",
+  "@sosIncomingCalledFirst": {
+    "description": "Số người báo SOS đã gọi trước."
+  },
+  "sosCallTarget": "Gọi {name}",
+  "@sosCallTarget": {
+    "description": "Nút gọi một người hoặc một số.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sosIncomingOpenMaps": "Mở Google Maps",
+  "@sosIncomingOpenMaps": {
+    "description": "Nút mở bản đồ tới chỗ người báo SOS."
+  },
+  "sosLogCallTest": "thử: mở gọi {name}",
+  "@sosLogCallTest": {
+    "description": "Nhật ký SOS khi thử gọi.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sosCallTestNote": "Đây là thử. Lúc thật sẽ mở bàn phím gọi {name}.",
+  "@sosCallTestNote": {
+    "description": "Ghi chú khi thử gọi.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sosLogCallFailed": "không mở được cuộc gọi {name}",
+  "@sosLogCallFailed": {
+    "description": "Nhật ký SOS khi không mở được cuộc gọi.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sosLogCallOpened": "đã mở bàn phím gọi {name}",
+  "@sosLogCallOpened": {
+    "description": "Nhật ký SOS khi đã mở bàn phím gọi.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sosCallFailedNote": "Không mở được bàn phím gọi {name} ({phone}).",
+  "@sosCallFailedNote": {
+    "description": "Ghi chú khi không mở được bàn phím gọi.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "sosLogSmsOpened": "{count, plural, other{đã mở tin nhắn cho {count} người}}",
+  "@sosLogSmsOpened": {
+    "description": "Nhật ký SOS khi đã mở tin nhắn.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sosLogSmsFailed": "không mở được tin nhắn",
+  "@sosLogSmsFailed": {
+    "description": "Nhật ký SOS khi không mở được tin nhắn."
+  },
+  "sosCall115": "Gọi cấp cứu 115",
+  "@sosCall115": {
+    "description": "Nút gọi cấp cứu 115."
+  },
+  "sosTextLocation": "Nhắn vị trí cho người thân",
+  "@sosTextLocation": {
+    "description": "Nút nhắn vị trí cho người thân."
+  },
+  "sosTitle": "Khẩn cấp",
+  "@sosTitle": {
+    "description": "Tên màn Khẩn cấp."
+  },
+  "sosNoLocation": "Chưa lấy được vị trí",
+  "@sosNoLocation": {
+    "description": "Chưa có vị trí trên màn Khẩn cấp."
+  },
+  "sosLocationReady": "Đã có vị trí, gửi kèm báo khẩn & tin nhắn",
+  "@sosLocationReady": {
+    "description": "Đã có vị trí."
+  },
+  "sosLocationReadyAccuracy": "Đã có vị trí (sai số ~{meters}m), gửi kèm báo khẩn & tin nhắn",
+  "@sosLocationReadyAccuracy": {
+    "description": "Đã có vị trí kèm sai số.",
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      }
+    }
+  },
+  "sosReadTo115": "ĐỌC CHO TỔNG ĐÀI 115",
+  "@sosReadTo115": {
+    "description": "Tiêu đề khung địa chỉ để đọc cho tổng đài."
+  },
+  "sosNoHomeAddress": "Chưa có địa chỉ nhà (thêm ở Cài đặt > Cá nhân > Thông tin khẩn cấp)",
+  "@sosNoHomeAddress": {
+    "description": "Chưa có địa chỉ nhà trên màn Khẩn cấp."
+  },
+  "sosTestBadge": "ĐANG THỬ · KHÔNG GỬI HAY GỌI AI",
+  "@sosTestBadge": {
+    "description": "Nhãn chế độ thử SOS."
+  },
+  "seniorLoveInboxTitle": "Hộp thư yêu thương từ con cháu",
+  "@seniorLoveInboxTitle": {
+    "description": "Tiêu đề hộp thư lời chúc."
+  },
+  "seniorContactAddTitle": "Thêm số gọi nhanh",
+  "@seniorContactAddTitle": {
+    "description": "Tiêu đề thêm số gọi nhanh."
+  },
+  "seniorContactEditTitle": "Sửa số gọi nhanh",
+  "@seniorContactEditTitle": {
+    "description": "Tiêu đề sửa số gọi nhanh."
+  },
+  "seniorContactDelete": "Xoá số liên hệ này",
+  "@seniorContactDelete": {
+    "description": "Nút xoá số gọi nhanh."
+  },
+  "seniorContactMissing": "Nhập đầy đủ họ tên và số điện thoại.",
+  "@seniorContactMissing": {
+    "description": "Báo thiếu tên hoặc số."
+  },
+  "seniorContactPickSection": "Chọn người thân",
+  "@seniorContactPickSection": {
+    "description": "Mục chọn người thân."
+  },
+  "seniorContactPickLabel": "Chọn người thân trong nhà / gia phả",
+  "@seniorContactPickLabel": {
+    "description": "Ô chọn người thân."
+  },
+  "seniorContactSection": "Người thân",
+  "@seniorContactSection": {
+    "description": "Mục thông tin người thân."
+  },
+  "seniorContactRelation": "Mối quan hệ",
+  "@seniorContactRelation": {
+    "description": "Nhãn ô mối quan hệ."
+  },
+  "seniorGenealogyLargeTitle": "Cây gia phả đại tộc (chữ lớn)",
+  "@seniorGenealogyLargeTitle": {
+    "description": "Tiêu đề cây gia phả chữ lớn."
+  },
+  "seniorScholarshipTitle": "Sổ vàng quỹ khuyến học",
+  "@seniorScholarshipTitle": {
+    "description": "Tiêu đề sổ vàng khuyến học."
+  },
+  "seniorSosBannerTitle": "BÁO ĐỘNG KHẨN CẤP (SOS)",
+  "@seniorSosBannerTitle": {
+    "description": "Tiêu đề nút SOS lớn."
+  },
+  "seniorSosBannerCall": "Gọi 115 & gửi vị trí cho con cháu",
+  "@seniorSosBannerCall": {
+    "description": "Dòng phụ nút SOS khi gọi được."
+  },
+  "seniorSosBannerCard": "Mở Thẻ khẩn cấp & số người thân",
+  "@seniorSosBannerCard": {
+    "description": "Dòng phụ nút SOS khi không gọi được."
+  },
+  "seniorTodayHeader": "HÔM NAY",
+  "@seniorTodayHeader": {
+    "description": "Nhãn viết hoa của thẻ lịch hôm nay."
+  },
+  "seniorYearTerm": "Năm {canChi} • Tiết {solarTerm}",
+  "@seniorYearTerm": {
+    "description": "Năm can chi và tiết khí.",
+    "placeholders": {
+      "canChi": {
+        "type": "String"
+      },
+      "solarTerm": {
+        "type": "String"
+      }
+    }
+  },
+  "seniorLunarDate": "Ngày {day} tháng {month} âm lịch",
+  "@seniorLunarDate": {
+    "description": "Ngày âm hôm nay.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "seniorLunarDateLeap": "Ngày {day} tháng {month} nhuận âm lịch",
+  "@seniorLunarDateLeap": {
+    "description": "Ngày âm hôm nay, tháng nhuận.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "seniorAuspiciousHours": "Giờ tốt Hoàng đạo: {hours}",
+  "@seniorAuspiciousHours": {
+    "description": "Giờ hoàng đạo hôm nay.",
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "seniorUpcomingClanHeader": "VIỆC DÒNG HỌ SẮP TỚI",
+  "@seniorUpcomingClanHeader": {
+    "description": "Nhãn viết hoa việc dòng họ sắp tới."
+  },
+  "seniorAnniversaryToday": "Hôm nay: Giỗ {relation}",
+  "@seniorAnniversaryToday": {
+    "description": "Giỗ hôm nay.",
+    "placeholders": {
+      "relation": {
+        "type": "String"
+      }
+    }
+  },
+  "seniorAnniversaryIn": "{count, plural, other{Còn {count} ngày: Giỗ {relation}}}",
+  "@seniorAnniversaryIn": {
+    "description": "Giỗ sắp tới.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "relation": {
+        "type": "String"
+      }
+    }
+  },
+  "seniorAnniversaryDates": "{lunar} • Dương lịch: {solar}",
+  "@seniorAnniversaryDates": {
+    "description": "Ngày giỗ âm và dương.",
+    "placeholders": {
+      "lunar": {
+        "type": "String"
+      },
+      "solar": {
+        "type": "String"
+      }
+    }
+  },
+  "seniorLoveFrom": "Lời chúc từ {sender}",
+  "@seniorLoveFrom": {
+    "description": "Lời chúc mới nhất.",
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      }
+    }
+  },
+  "seniorLoveMeta": "{count, plural, other{{time} • Xem {count} thư}}",
+  "@seniorLoveMeta": {
+    "description": "Giờ và số thư chúc.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "seniorQuickReplyHeader": "Trả lời nhanh cho con cháu",
+  "@seniorQuickReplyHeader": {
+    "description": "Tiêu đề trả lời nhanh."
+  },
+  "seniorQuickReplyRead": "Đã đọc, cảm ơn con nhiều",
+  "@seniorQuickReplyRead": {
+    "description": "Câu trả lời nhanh."
+  },
+  "seniorQuickReplyMedicine": "Đã uống thuốc đầy đủ rồi",
+  "@seniorQuickReplyMedicine": {
+    "description": "Câu trả lời nhanh."
+  },
+  "seniorQuickReplyWell": "Ông/Bà khoẻ, con yên tâm nhé",
+  "@seniorQuickReplyWell": {
+    "description": "Câu trả lời nhanh."
+  },
+  "seniorQuickReplyCallMe": "Lúc nào rảnh gọi cho Ông/Bà nhé",
+  "@seniorQuickReplyCallMe": {
+    "description": "Câu trả lời nhanh."
+  },
+  "seniorQuickReplySent": "Đã gửi phản hồi: \"{reply}\"",
+  "@seniorQuickReplySent": {
+    "description": "Báo đã gửi trả lời nhanh.",
+    "placeholders": {
+      "reply": {
+        "type": "String"
+      }
+    }
+  },
+  "seniorAgendaHeader": "Hôm nay có",
+  "@seniorAgendaHeader": {
+    "description": "Tiêu đề việc hôm nay."
+  },
+  "seniorDoseTakenAt": "Đã uống lúc {time}",
+  "@seniorDoseTakenAt": {
+    "description": "Đã uống thuốc lúc.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "seniorDoseMissed": "Chưa uống, đã quá {time}",
+  "@seniorDoseMissed": {
+    "description": "Quá giờ uống thuốc.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "seniorDoseConfirmed": "ĐÃ BÁO CHO CON: ĐÃ UỐNG THUỐC",
+  "@seniorDoseConfirmed": {
+    "description": "Nút sau khi báo đã uống thuốc."
+  },
+  "seniorDoseConfirm": "XÁC NHẬN ĐÃ UỐNG THUỐC",
+  "@seniorDoseConfirm": {
+    "description": "Nút báo đã uống thuốc."
+  },
+  "seniorClanQuickDial": "Dòng họ & gọi nhanh",
+  "@seniorClanQuickDial": {
+    "description": "Tiêu đề mục dòng họ và gọi nhanh."
+  },
+  "seniorAddNumber": "Thêm số",
+  "@seniorAddNumber": {
+    "description": "Nút thêm số gọi nhanh."
+  },
+  "seniorGenealogyTile": "Cây gia phả",
+  "@seniorGenealogyTile": {
+    "description": "Ô mở cây gia phả."
+  },
+  "seniorMemberCount": "{count, plural, other{{count} thành viên}}",
+  "@seniorMemberCount": {
+    "description": "Số thành viên gia phả.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "seniorScholarshipTile": "Quỹ khuyến học",
+  "@seniorScholarshipTile": {
+    "description": "Ô mở quỹ khuyến học."
+  },
+  "seniorScholarshipSubtitle": "Sổ vàng con cháu",
+  "@seniorScholarshipSubtitle": {
+    "description": "Dòng phụ ô khuyến học."
+  },
+  "seniorEditContact": "Sửa {name}",
+  "@seniorEditContact": {
+    "description": "Nút sửa số gọi nhanh.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "seniorTapToCall": "Bấm để gọi",
+  "@seniorTapToCall": {
+    "description": "Nhãn bấm để gọi."
+  },
+  "seniorViewNumber": "Xem số",
+  "@seniorViewNumber": {
+    "description": "Nhãn xem số."
+  },
+  "seniorRsvpAnswered": "Đã báo: {status}",
+  "@seniorRsvpAnswered": {
+    "description": "Đã trả lời lời mời.",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "seniorRsvpChange": "Đổi",
+  "@seniorRsvpChange": {
+    "description": "Nút đổi trả lời lời mời."
+  },
+  "seniorRsvpSent": "Đã báo con cháu.",
+  "@seniorRsvpSent": {
+    "description": "Báo đã trả lời lời mời."
+  },
+  "seniorInvitationHeader": "MỜI ĐI DỰ",
+  "@seniorInvitationHeader": {
+    "description": "Nhãn viết hoa lời mời."
+  },
+  "seniorInvitationHost": "Người mời: {host}",
+  "@seniorInvitationHost": {
+    "description": "Người gửi lời mời.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "seniorRsvpGoing": "CÓ, TÔI ĐI",
+  "@seniorRsvpGoing": {
+    "description": "Nút nhận lời mời."
+  },
+  "seniorRsvpDecline": "KHÔNG ĐI ĐƯỢC",
+  "@seniorRsvpDecline": {
+    "description": "Nút từ chối lời mời."
+  },
+  "seniorRsvpWithOthers": "Đi cùng nhiều người? Bấm để ghi số",
+  "@seniorRsvpWithOthers": {
+    "description": "Nút ghi số người đi cùng."
   }
 }
