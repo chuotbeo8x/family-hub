@@ -250,8 +250,8 @@ Future<void> showCreateClanForm(
             label: 'Với bạn, đây là',
             value: side,
             options: [
-              for (final e in clanSideLabels.entries)
-                HubSelectOption(value: e.key, label: e.value),
+              for (final s in clanSideKeys)
+                HubSelectOption(value: s, label: clanSideLabel(s)),
             ],
             onChanged: (v) => setFormState(() => side = v),
           ),

@@ -23,9 +23,9 @@ List<({String label, String value})> emergencyCardLines(FamilyHubState state,
   }
 
   add(t.commonFullName, p.fullName);
-  if (p.birthDate.trim().isNotEmpty) add(t.emergencyCardBirthDate, p.birthDate);
+  if (p.birthDate.trim().isNotEmpty) add(t.commonBirthDate, p.birthDate);
   if (cfg.cardShowMedical) {
-    add(t.emergencyCardBloodType, p.bloodType);
+    add(t.commonBloodType, p.bloodType);
     add(t.emergencyCardMedical, p.medicalNotes);
   }
   if (cfg.cardShowMedicines) {

@@ -63,4 +63,32 @@ void main() {
     expect(SpaceLeaveLink.labelFor(AppSpace.family, vi), 'Rời hoặc xoá nhà');
     expect(SpaceLeaveLink.labelFor(AppSpace.clan, vi), 'Rời hoặc xoá dòng họ');
   });
+  test('tên không gian, bên họ và phạm vi nhắc giỗ', () {
+    expect(AppSpace.family.shortLabel, 'Gia đình');
+    expect(AppSpace.clan.labelIn(vi), 'Dòng họ');
+    expect(AppSpace.personal.labelIn(en), 'Personal');
+
+    expect(clanSideKeys, ['noi', 'ngoai', 'thongGia', 'khac']);
+    expect(clanSideLabel('noi', vi), 'Bên Nội');
+    expect(clanSideLabel('thongGia', vi), 'Nhà thông gia');
+    expect(clanSideLabel('khac'), 'Khác');
+    expect(clanSideLabel(null, vi), '');
+
+    expect(anniversaryScopes, [1, 2, 3]);
+    expect(anniversaryScopeLabel(1, vi), 'Nhánh trực hệ và Giỗ Tổ');
+    expect(anniversaryScopeLabel(3, vi), 'Cả dòng họ');
+  });
+
+  test('số ngày, giờ, phút ở hai ngôn ngữ', () {
+    expect(vi.commonDaysCount(3), '3 ngày');
+    expect(en.commonDaysCount(1), '1 day');
+    expect(en.commonDaysCount(7), '7 days');
+    expect(vi.commonHoursCount(24), '24 giờ');
+    expect(vi.commonMinutesCount(5), '5 phút');
+    expect(en.commonMinutesCount(1), '1 minute');
+    expect(vi.settingsEveryNDays(7), 'Mỗi 7 ngày');
+    expect(vi.settingsDaysBeforeCount(1), 'Trước 1 ngày');
+    expect(vi.settingsDayOfMonth('01'), 'Ngày 01');
+    expect(vi.settingsMillionVnd('1.5'), '1.5 triệu đ');
+  });
 }

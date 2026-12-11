@@ -652,8 +652,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
             value: _sideFilter ?? '',
             items: [
               (value: '', label: context.l10n.commonAll, icon: null),
-              (value: 'noi', label: context.l10n.calendarPaternalSide, icon: null),
-              (value: 'ngoai', label: context.l10n.calendarMaternalSide, icon: null),
+              (value: 'noi', label: context.l10n.commonPaternalSide, icon: null),
+              (value: 'ngoai', label: context.l10n.commonMaternalSide, icon: null),
             ],
             onChanged: (v) =>
                 setState(() => _sideFilter = v.isEmpty ? null : v),
@@ -1297,7 +1297,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         const SizedBox(width: HubSpacing.xs),
                         Flexible(
                           child: StatusPill(
-                            label: clanSideLabels[item.familySide] ?? '',
+                            label: clanSideLabel(item.familySide, context.l10n),
                             backgroundColor: AppTheme.subtleBg(context),
                             textColor: AppTheme.inkSecondaryOf(context),
                             fontSize: HubFontSize.caption,
