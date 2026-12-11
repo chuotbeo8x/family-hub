@@ -17,6 +17,8 @@
 
 ## Đã xong
 
+- 11/12/2026 — Đợt 4 Q3 bước 9: phần lõi của `FamilyHubState` (163 hàm) chuyển sang 12 extension: bật tắt tính năng (`FamilyHubModules`), khoá PIN (`FamilyHubAppLock`), ẩn tiền và số điện thoại (`FamilyHubPrivacy`), không gian và tab (`FamilyHubSpaceNav`), vai trò và quyền (`FamilyHubGovernance`), cài đặt (`FamilyHubSettings`), mời và ghép máy (`FamilyHubInvites`), bắt đầu (`FamilyHubOnboarding`), danh tính và nhiều không gian (`FamilyHubIdentity`), mở thẳng mục ở tab khác (`FamilyHubDeepLinks`), nhà và họ trên máy chủ (`FamilyHubCloudSpaces`), đồng bộ (`FamilyHubSync`). Hàm gọi `notifyListeners` ở lại trong lớp. `app_state.dart` còn khoảng 4.200 dòng (ban đầu khoảng 15.000). Chưa kiểm được bằng CI.
+
 - 11/12/2026 — Đợt 4 Q3 bước 8: hộp thư, tin nhắn, thiệp mời, gợi ý hỏi thăm (kèm vị trí và thời tiết), Nếp nhà, kế hoạch, việc nhà của `FamilyHubState` (155 hàm) chuyển sang 7 extension: `FamilyHubInbox`, `FamilyHubMessaging`, `FamilyHubInvitations`, `FamilyHubCareEngine`, `FamilyHubHeritage`, `FamilyHubPlans`, `FamilyHubTasks`. `app_state.dart` còn khoảng 8.500 dòng. Chưa kiểm được bằng CI.
 
 - 11/12/2026 — Đợt 4 Q3 bước 7: phần chăm sóc và tài sản của `FamilyHubState` (99 hàm) chuyển sang 8 extension: sức khoẻ (`FamilyHubHealth`), học tập (`FamilyHubStudy`), bảng việc gấp (`FamilyHubUrgent`), chăm sóc xe (`FamilyHubVehicleCare`), đồ dùng (`FamilyHubAppliances`), khuyến học (`FamilyHubScholarship`, `FamilyHubScholarshipReview`), đưa ảnh lên mây (`FamilyHubMediaPromote`). `app_state.dart` còn khoảng 11.300 dòng. Chưa kiểm được bằng CI.
