@@ -45,6 +45,8 @@ Một vấn đề — một cách giải. Trước khi viết mới, xem bảng 
 | Câu chữ gửi người dùng (thông báo đẩy, câu báo lỗi) | `t('khoa', { thamSo }, lang)`; thêm khoá vào mọi ngôn ngữ trong `MESSAGES` (test so khoá và tham số) | `firebase/functions/src/messages.ts` |
 | Trigger gửi thông báo đúng một lần, có chạy lại khi lỗi tạm thời | Bật `retry: true`; nhận gửi bằng dấu `{nhà}/sentReminders/{khoá}` trong transaction (`sending` → `sent`, dấu `sending` cũ hơn 2 phút được nhận lại); gửi hỏng hết thì xoá dấu và ném lỗi; sự kiện quá cũ thì bỏ | `firebase/functions/src/sos.ts` |
 | Ô mở quyền đọc dữ liệu riêng (ví dụ `personId` của thành viên, mở tin nhắn riêng) | Luật cấm sửa ô đó từ app (`affectedKeys().hasAny([...])`); chỉ đổi qua Cloud Function kiểm quyền trong một transaction. App gọi qua `SpaceMembershipClient` (bản Memory làm y hệt máy chủ cho test) | `firebase/functions/src/clan_members.ts`, `firebase/firestore.rules` |
+| Trả góp có lãi | Tách mỗi kỳ trả bằng `LoanRecord.splitPayment`: lãi tính trên dư nợ trước, chỉ phần gốc trừ dư nợ; lưu phần gốc của kỳ để huỷ đúng | `mobile/lib/core/state/app_state.dart` (`toggleLoanPaid`) |
+| Chia một số tiền cho nhiều người | `splitAmounts` (bước tròn chọn theo tổng và phần nhỏ nhất, phần dư rải mỗi người một bước); không tự chia rồi cộng dồn phần lẻ cho một người | `mobile/lib/core/state/tools_models.dart` |
 | Thành viên tự ghi khoản đóng góp | Luật chỉ nhận khoản của chính mình (`personId` = hồ sơ của mình), số tiền nguyên dương, chưa xác nhận, không phải bút toán huỷ; `clanCanWriteItem` trong app làm y hệt | `firebase/firestore.rules` (`memberContributionValid`), `mobile/lib/core/sync/clan_permissions.dart` |
 
 ## Thuật ngữ (đã chốt 29/11/2026)
