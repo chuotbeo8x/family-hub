@@ -10717,7 +10717,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           ...applianceDeadlines(now: now),
         ]) {
           addItem(HubNotification(
-            id: 'live_asset_${d.assetId}_${d.what}_${formatDdMmYyyy(d.date)}',
+            id: 'live_asset_${d.assetId}_${d.kind}_${formatDdMmYyyy(d.date)}',
             space: d.space,
             priority: d.daysLeft < 0
                 ? NotificationPriority.p1Action
@@ -14185,7 +14185,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final out = <AssetDeadline>[];
     for (final v in _vehicles) {
       if (space != null && v.spaceOwner != space) continue;
-      void add(String what, DateTime? d,
+      void add(String kind, String what, DateTime? d,
           {int window = 30, bool keepPast = true}) {
         if (d == null) return;
         final left = _calendarDayDiff(today, d);
@@ -14194,6 +14194,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           assetId: v.id,
           assetName: v.name,
           space: v.spaceOwner,
+          kind: kind,
           what: what,
           date: d,
           daysLeft: left,
@@ -14203,15 +14204,20 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
       final k = v.kindInfo;
       if (k.isCar) {
-        add('Đăng kiểm', parseDdMmYyyy(v.inspectionDue), window: withinDays);
-        add('Phí đường bộ', parseDdMmYyyy(v.roadFeeDue), window: withinDays);
+        add('inspection', appL10n.vehicleInspection,
+            parseDdMmYyyy(v.inspectionDue), window: withinDays);
+        add('roadFee', appL10n.vehicleRoadFee, parseDdMmYyyy(v.roadFeeDue),
+            window: withinDays);
       }
-      add('Bảo hiểm', parseDdMmYyyy(v.insuranceDue), window: withinDays);
+      add('insurance', appL10n.vehicleInsurance,
+          parseDdMmYyyy(v.insuranceDue), window: withinDays);
       if (k.electric && !v.rentsBattery) {
-        add('Bảo hành pin', parseDdMmYyyy(v.batteryWarrantyUntil),
+        add('batteryWarranty', appL10n.vehicleBatteryWarranty,
+            parseDdMmYyyy(v.batteryWarrantyUntil),
             window: withinDays, keepPast: false);
       }
-      add('Tiền thuê pin', batteryRentDue(v, now: today), window: 5);
+      add('batteryRent', appL10n.vehicleBatteryRentDue,
+          batteryRentDue(v, now: today), window: 5);
     }
     out.sort((a, b) => a.daysLeft.compareTo(b.daysLeft));
     return out;
@@ -14301,7 +14307,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       nextDate: '',
       cost: cost,
       at: at,
-      note: 'Hạn mới ${formatDdMmYyyy(nextDue)}',
+      note: appL10n.vehicleInspectionNewDue(formatDdMmYyyy(nextDue)),
       toFinance: toFinance,
       prevValue: v.inspectionDue.isEmpty ? '-' : v.inspectionDue,
     );
@@ -14326,7 +14332,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       nextDate: '',
       cost: v.batteryRent,
       at: now,
-      note: 'Tháng ${due.month}/${due.year}',
+      note: appL10n.financeMonthYear('${due.month}', due.year),
       toFinance: toFinance,
       prevValue: v.batteryRentPaidMonth.isEmpty ? '-' : v.batteryRentPaidMonth,
     );
@@ -14383,10 +14389,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (v == null || km <= 0) return null;
     final logged = maxLoggedKm(vehicleId);
     if (km < logged) {
-      return 'Nhật ký đã có lần ghi ở ${formatKm(logged)} km, cao hơn ${formatKm(km)} km.';
+      return appL10n.vehicleOdoBelowLog(formatKm(logged), formatKm(km));
     }
     if (v.odometerKm > 0 && km > v.odometerKm + 20000) {
-      return 'Đồng hồ đang là ${formatKm(v.odometerKm)} km, số mới cao hơn ${formatKm(km - v.odometerKm)} km.';
+      return appL10n.vehicleOdoJump(
+          formatKm(v.odometerKm), formatKm(km - v.odometerKm));
     }
     return null;
   }
@@ -14450,8 +14457,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }) {
     final a = applianceById(applianceId);
     final exp = (toFinance && cost > 0 && a != null)
-        ? _assetExpense('${isCare ? issue : 'Sửa $issue'}: ${a.name}', cost,
-            AppSpace.family, 'Hóa đơn')
+        ? _assetExpense(
+            isCare
+                ? appL10n.applianceCareExpense(issue, a.name)
+                : appL10n.applianceRepairExpense(issue, a.name),
+            cost,
+            AppSpace.family,
+            'Hóa đơn') // l10n-ignore: saved category
         : null;
     final r = ApplianceRepair(
       id: 'rp_${hubNow().microsecondsSinceEpoch}',
@@ -14528,7 +14540,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
               assetId: a.id,
               assetName: a.name,
               space: AppSpace.family,
-              what: 'Hết bảo hành',
+              kind: 'warranty',
+              what: appL10n.applianceWarrantyEnded,
               date: w,
               daysLeft: left,
               isVehicle: false));
@@ -14542,7 +14555,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
               assetId: a.id,
               assetName: a.name,
               space: AppSpace.family,
-              what: a.careTask.isEmpty ? 'Bảo dưỡng' : a.careTask,
+              kind: 'care',
+              what: a.careTask.isEmpty ? appL10n.applianceDefaultCare : a.careTask,
               date: c,
               daysLeft: left,
               isVehicle: false));
@@ -14667,11 +14681,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// hạn nộp. Null khi đang nhận hồ sơ.
   String? scholarshipSubmitClosedReason({DateTime? now}) {
     final round = openScholarshipRound;
-    if (round == null) return 'Ban khuyến học chưa mở đợt năm nay.';
+    if (round == null) return appL10n.scholarNoRoundThisYear;
     final d = now ?? hubNow();
     final due = parseDdMmYyyy(round.deadline);
     if (due != null && DateTime(d.year, d.month, d.day).isAfter(due)) {
-      return 'Đợt ${round.schoolYear} đã hết hạn nộp (${round.deadline}).';
+      return appL10n.scholarRoundClosed(round.schoolYear, round.deadline);
     }
     return null;
   }
@@ -14685,7 +14699,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     String category = '',
     DateTime? now,
   }) {
-    if (studentName.trim().isEmpty) return 'Chọn người được khen.';
+    if (studentName.trim().isEmpty) return appL10n.scholarPickPerson;
     // Chỉ nhận hồ sơ khi có đợt đang mở và còn hạn.
     final closed = scholarshipSubmitClosedReason(now: now);
     if (closed != null) return closed;
@@ -14700,7 +14714,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         (x.roundId == round.id ||
             (x.roundId.isEmpty && x.schoolYear == year)));
     if (same)
-      return '${studentName.trim()} đã được nộp thành tích này trong đợt rồi.';
+      return appL10n.scholarAlreadySubmitted(studentName.trim());
     return null;
   }
 
@@ -15504,13 +15518,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             : NotificationPriority.p2Reminder,
         category: NotificationCategory.approval,
         title: approve
-            ? '${sub.studentName} đã lên Bảng vàng'
-            : 'Hồ sơ khuyến học của ${sub.studentName} được trả lại',
+            ? appL10n.scholarApprovedTitle(sub.studentName)
+            : appL10n.scholarReturnedTitle(sub.studentName),
         body: approve
-            ? '${sub.title}${reward > 0 ? ' · thưởng ${formatKm(reward)} đ' : ''}'
+            ? (reward > 0
+                ? appL10n.scholarApprovedReward(sub.title, formatVnd(reward))
+                : sub.title)
             : (note.trim().isEmpty
-                ? 'Mở để sửa và nộp lại.'
-                : 'Lý do: ${note.trim()}. Mở để sửa và nộp lại.'),
+                ? appL10n.scholarReturnedBody
+                : appL10n.scholarReturnedBodyReason(note.trim())),
         createdAtIso: now.toIso8601String(),
         timeLabel: appL10n.notifTimeToday('$hh:$mm'),
       ),
@@ -15563,7 +15579,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final campaign = fundCampaignById(roundOfAward(a)?.fundCampaignId ?? '');
     if (campaign == null || a.rewardAmount <= 0) return null;
     if (campaign.closed)
-      return 'Đợt quỹ ${campaign.title} đã đóng sổ. Mở lại đợt hoặc đổi quỹ của đợt khuyến học.';
+      return appL10n.scholarFundClosed(campaign.title);
     return null;
   }
 
@@ -15592,9 +15608,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         space: AppSpace.clan,
         priority: NotificationPriority.p2Reminder,
         category: NotificationCategory.task,
-        title: 'Lễ trao khuyến học ${left == 0 ? 'hôm nay' : 'còn $left ngày'}',
-        body:
-            '${mine.map((a) => a.studentName).toSet().join(', ')} được nhận thưởng ngày ${r.awardDate}.',
+        title: left == 0
+            ? appL10n.scholarCeremonyToday
+            : appL10n.scholarCeremonyInDays(left),
+        body: appL10n.scholarCeremonyBody(
+            mine.map((a) => a.studentName).toSet().join(', '), r.awardDate),
         createdAtIso: now.toIso8601String(),
         timeLabel: r.awardDate,
       ));
@@ -15617,7 +15635,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         fundCampaignById(campaign) != null) {
       entryId = recordFundExpense(
             campaignId: campaign,
-            title: 'Khuyến học: ${a.studentName} – ${a.title}',
+            title: appL10n.scholarAwardExpense(a.studentName, a.title),
             amount: a.rewardAmount,
           )?.id ??
           '';
@@ -15636,7 +15654,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final a = _scholarshipAwards[i];
     if (a.fundEntryId.isNotEmpty) {
       voidFundEntry(a.fundEntryId,
-          reason: 'Huỷ trao khuyến học ${a.studentName}');
+          reason: appL10n.scholarAwardUndo(a.studentName));
     }
     _scholarshipAwards[i] = a.copyWith(claimed: false, fundEntryId: '');
     _commit();
@@ -15977,7 +15995,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final e = fundEntryById(id);
     if (e == null || !e.isIn || e.confirmed) return false;
     return voidFundEntry(id,
-            reason: reason.trim().isEmpty ? 'Chưa nhận được tiền' : reason) !=
+            reason: reason.trim().isEmpty ? appL10n.fundNotReceived : reason) !=
         null;
   }
 
@@ -16039,7 +16057,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       kind: 'out',
       personName: actingDisplayName,
       amount: left,
-      note: 'Chuyển số dư sang đợt ${to.title}',
+      note: appL10n.fundCarryOutNote(to.title),
       atIso: now.toIso8601String(),
       recordedBy: actingDisplayName,
     ));
@@ -16047,7 +16065,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       id: _newFundId('fe'),
       campaignId: toId,
       kind: 'in',
-      personName: 'Số dư đợt ${from.title}',
+      personName: appL10n.fundCarryInName(from.title),
       personId: fundCarryId,
       amount: left,
       atIso: now.toIso8601String(),
@@ -16078,10 +16096,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           space: AppSpace.clan,
           priority: NotificationPriority.p1Action,
           category: NotificationCategory.approval,
-          title: 'Thủ quỹ chưa nhận được khoản ${formatKm(e.amount)}đ',
+          title: appL10n.fundRejectTitle('${formatKm(e.amount)}$vndSign'),
           body: '${c.title}: ${v.note}',
           createdAtIso: v.atIso,
-          timeLabel: 'Kiểm tra lại',
+          timeLabel: appL10n.fundCheckAgain,
         ));
       } else if (e.confirmed &&
           e.confirmedBy.isNotEmpty &&
@@ -16092,10 +16110,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           space: AppSpace.clan,
           priority: NotificationPriority.p3Social,
           category: NotificationCategory.approval,
-          title: 'Thủ quỹ đã nhận ${formatKm(e.amount)}đ',
-          body: '${c.title} · ${e.confirmedBy} xác nhận',
+          title: appL10n.fundOkTitle('${formatKm(e.amount)}$vndSign'),
+          body: appL10n.fundOkBody(c.title, e.confirmedBy),
           createdAtIso: e.atIso,
-          timeLabel: 'Đã vào sổ',
+          timeLabel: appL10n.fundRecorded,
         ));
       }
     }
@@ -16110,12 +16128,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         space: AppSpace.clan,
         priority: NotificationPriority.p2Reminder,
         category: NotificationCategory.task,
-        title: 'Quỹ họ: ${c.title}',
+        title: appL10n.fundDueTitle(c.title),
         body: left == 0
-            ? 'Hôm nay là hạn đóng góp.'
-            : 'Còn $left ngày tới hạn đóng góp (${c.deadline}).',
+            ? appL10n.fundDueToday
+            : appL10n.fundDueInDays(left, c.deadline),
         createdAtIso: now.toIso8601String(),
-        timeLabel: 'Hạn ${c.deadline}',
+        timeLabel: appL10n.notifDueDate(c.deadline),
       );
       // Đã báo chuyển khoản mà thủ quỹ chưa xác nhận: vẫn nhắc, kèm lời
       // cho biết khoản đó đang chờ, để không chuyển thêm lần nữa.
@@ -16644,7 +16662,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     // A reward already paid from the fund: take that spending back too.
     final a = _scholarshipAwards.where((x) => x.id == id).firstOrNull;
     if (a != null && a.claimed && a.fundEntryId.isNotEmpty) {
-      voidFundEntry(a.fundEntryId, reason: 'Xoá khuyến học ${a.studentName}');
+      voidFundEntry(a.fundEntryId, reason: appL10n.scholarAwardDelete(a.studentName));
     }
     _scholarshipAwards.removeWhere((a) => a.id == id);
     _commit();

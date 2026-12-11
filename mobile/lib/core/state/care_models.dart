@@ -929,7 +929,11 @@ class AssetDeadline {
   final String assetName;
   final AppSpace space;
 
-  /// What is due: 'Đăng kiểm', 'Bảo hiểm', 'Bảo hành'…
+  /// Stable id of what is due (inspection, insurance, warranty, care…),
+  /// for notification ids and icons.
+  final String kind;
+
+  /// Words for what is due, in the app's language.
   final String what;
   final DateTime date;
 
@@ -941,6 +945,7 @@ class AssetDeadline {
     required this.assetId,
     required this.assetName,
     required this.space,
+    this.kind = '',
     required this.what,
     required this.date,
     required this.daysLeft,
