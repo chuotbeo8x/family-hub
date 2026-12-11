@@ -924,8 +924,9 @@ describe('Cloud Functions daily_reminders.ts', () => {
       db, messaging, new Date('2026-12-03T00:30:00.000Z'),
     );
     expect(res.sent).toBe(1);
-    expect(messaging.sent).toHaveLength(1);
-    expect([...messaging.sent[0].tokens].sort()).toEqual(['tok_chua_gan', 'tok_con']);
+    // Mỗi người một thông báo riêng (gom nhắc theo từng người, DEC-038).
+    const tokensOf = (m: FakeMessaging) => m.sent.flatMap((x) => [...x.tokens]).sort();
+    expect(tokensOf(messaging)).toEqual(['tok_chua_gan', 'tok_con']);
 
     // Đổi sang cả họ thì người khác chi cũng được nhắc.
     await db.doc('clans/C5/spaceSettings/value').set({
@@ -934,7 +935,7 @@ describe('Cloud Functions daily_reminders.ts', () => {
     await db.recursiveDelete(db.collection('clans/C5/sentReminders'));
     const all = new FakeMessaging();
     await runDailyRemindersForDate(db, all, new Date('2026-12-03T00:30:00.000Z'));
-    expect([...all.sent[0].tokens].sort()).toEqual(['tok_chua_gan', 'tok_con', 'tok_toi']);
+    expect(tokensOf(all)).toEqual(['tok_chua_gan', 'tok_con', 'tok_toi']);
   });
 
   test('máy ở nước khác đang giờ yên lặng thì hẹn nhắc lúc hết giờ yên lặng, không bỏ', async () => {
