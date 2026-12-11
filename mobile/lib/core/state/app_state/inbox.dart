@@ -65,7 +65,7 @@ extension FamilyHubInbox on FamilyHubState {
         final at = DateTime.tryParse(e.atIso) ?? now;
         final recent = now.difference(at).inHours < 24;
         final hhmm =
-            '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+            formatHhMm(at.hour, at.minute);
         addItem(HubNotification(
           id: 'sos_${e.atIso}',
           space: AppSpace.family,

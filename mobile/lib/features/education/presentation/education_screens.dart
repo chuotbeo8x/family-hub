@@ -26,9 +26,6 @@ import '../../../core/utils/date_format.dart';
 // with a small progress chart, past exams with their results, and a way
 // to send a certificate up to the clan's golden board.
 
-int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-String _vnd(FamilyHubState s, int v) => s.maskMoney(formatVnd(v));
-
 String _feeRepeatLabel(AppLocalizations t, String repeat) => switch (repeat) {
       'monthly' => t.commonRepeatMonthly,
       'term' => t.eduRepeatTerm,
@@ -271,7 +268,7 @@ class _EducationViewState extends State<EducationView> {
           HubDetailLine(Icons.event_repeat_outlined, context.l10n.eduSchedule, _classWhen(context.l10n, c)),
           if (c.place.isNotEmpty) HubDetailLine(Icons.place_outlined, context.l10n.eduPlace, c.place),
           if (c.driver.isNotEmpty) HubDetailLine(Icons.directions_car_outlined, context.l10n.eduDriver, c.driver),
-          if (c.monthlyFee > 0) HubDetailLine(Icons.payments_outlined, context.l10n.eduFee, context.l10n.eduPerMonth(_vnd(state, c.monthlyFee))),
+          if (c.monthlyFee > 0) HubDetailLine(Icons.payments_outlined, context.l10n.eduFee, context.l10n.eduPerMonth(state.maskedVnd(c.monthlyFee))),
         ],
         onEdit: () => showClassForm(context, existing: c),
         onDelete: () => deleteWithUndo(
@@ -293,7 +290,7 @@ class _EducationViewState extends State<EducationView> {
         title: f.title,
         subtitle: state.spaceMemberNameById(f.personId),
         lines: [
-          HubDetailLine(Icons.payments_outlined, context.l10n.commonAmount, _vnd(state, f.amount)),
+          HubDetailLine(Icons.payments_outlined, context.l10n.commonAmount, state.maskedVnd(f.amount)),
           HubDetailLine(Icons.event_outlined, f.paid ? context.l10n.commonPaid : context.l10n.eduDueDate, f.dueDate),
           HubDetailLine(
             Icons.event_repeat_outlined,
@@ -557,7 +554,7 @@ class _EducationViewState extends State<EducationView> {
                         ].join(' · '),
                         meta: [
                           if (c.driver.isNotEmpty) listCtx.l10n.eduDriverLine(c.driver),
-                          if (c.monthlyFee > 0) listCtx.l10n.eduPerMonth(_vnd(state, c.monthlyFee)),
+                          if (c.monthlyFee > 0) listCtx.l10n.eduPerMonth(state.maskedVnd(c.monthlyFee)),
                         ].join(' · '),
                         highlight: split && effectiveKey == 'class:${c.id}'
                             ? HubColors.accent(listCtx, AppTheme.accentIndigo)
@@ -585,7 +582,7 @@ class _EducationViewState extends State<EducationView> {
                                   : (left != null && left <= 5 ? HubColors.warning(listCtx).fg : AppTheme.muted(listCtx))),
                           title: '${f.title}${_child.isEmpty ? ' · ${state.spaceMemberNameById(f.personId)}' : ''}',
                           subtitle: [
-                            _vnd(state, f.amount),
+                            state.maskedVnd(f.amount),
                             f.paid ? listCtx.l10n.eduFeePaidPart : listCtx.l10n.eduFeeDuePart(f.dueDate),
                             if (f.repeat == 'monthly') listCtx.l10n.eduRepeatMonthlyShort,
                             if (f.repeat == 'term') listCtx.l10n.eduRepeatTermShort,
@@ -926,7 +923,7 @@ void _classDetail(BuildContext context, ClassSchedule c) {
       HubDetailLine(Icons.event_repeat_outlined, context.l10n.eduSchedule, _classWhen(context.l10n, c)),
       if (c.place.isNotEmpty) HubDetailLine(Icons.place_outlined, context.l10n.eduPlace, c.place),
       if (c.driver.isNotEmpty) HubDetailLine(Icons.directions_car_outlined, context.l10n.eduDriver, c.driver),
-      if (c.monthlyFee > 0) HubDetailLine(Icons.payments_outlined, context.l10n.eduFee, context.l10n.eduPerMonth(_vnd(state, c.monthlyFee))),
+      if (c.monthlyFee > 0) HubDetailLine(Icons.payments_outlined, context.l10n.eduFee, context.l10n.eduPerMonth(state.maskedVnd(c.monthlyFee))),
     ],
     onEdit: () => showClassForm(context, existing: c),
     onDelete: () => deleteWithUndo(context,
@@ -943,7 +940,7 @@ void _feeDetail(BuildContext context, SchoolFee f) {
     title: f.title,
     subtitle: state.spaceMemberNameById(f.personId),
     lines: [
-      HubDetailLine(Icons.payments_outlined, context.l10n.commonAmount, _vnd(state, f.amount)),
+      HubDetailLine(Icons.payments_outlined, context.l10n.commonAmount, state.maskedVnd(f.amount)),
       HubDetailLine(Icons.event_outlined, f.paid ? context.l10n.commonPaid : context.l10n.eduDueDate, f.dueDate),
       HubDetailLine(Icons.event_repeat_outlined, context.l10n.eduRepeat, _feeRepeatLabel(context.l10n, f.repeat)),
     ],
@@ -1205,7 +1202,7 @@ Future<void> showClassForm(BuildContext context, {ClassSchedule? existing, Strin
         place: place.text.trim(),
         driver: driverIds.isEmpty ? '' : state.resolveMemberName(driverIds.first, driver),
         driverId: driverIds.isEmpty ? '' : driverIds.first,
-        monthlyFee: _digits(fee.text),
+        monthlyFee: parseDigits(fee.text),
       ));
       return true;
     },
@@ -1279,7 +1276,7 @@ Future<void> showFeeForm(BuildContext context, {SchoolFee? existing, String pers
     context: context,
     title: existing == null ? context.l10n.eduAddFee : context.l10n.eduEditFee,
     onSave: (pageCtx, _) {
-      if (ids.isEmpty || title.text.trim().isEmpty || _digits(amount.text) <= 0 || due.isEmpty) {
+      if (ids.isEmpty || title.text.trim().isEmpty || parseDigits(amount.text) <= 0 || due.isEmpty) {
         showHubSnackBar(pageCtx, pageCtx.l10n.eduFeeNeeds);
         return false;
       }
@@ -1287,7 +1284,7 @@ Future<void> showFeeForm(BuildContext context, {SchoolFee? existing, String pers
         id: existing?.id ?? 'sf_${hubNow().microsecondsSinceEpoch}',
         personId: ids.first,
         title: title.text.trim(),
-        amount: _digits(amount.text),
+        amount: parseDigits(amount.text),
         dueDate: due,
         repeat: repeat,
         paid: existing?.paid ?? false,

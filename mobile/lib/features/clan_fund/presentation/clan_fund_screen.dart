@@ -31,8 +31,6 @@ Future<void> openFundCampaign(BuildContext context, String id) =>
     Navigator.of(context).push(
         HubPageRoute<void>(builder: (_) => FundCampaignScreen(campaignId: id)));
 
-int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-
 /// The unit a campaign counts in (male heir or household).
 String _unitName(AppLocalizations l10n, String mode) =>
     mode == 'dinh' ? l10n.clanFundUnitDinh : l10n.clanFundUnitHousehold;
@@ -243,8 +241,8 @@ class _CampaignCard extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               seeAmount
-                  ? '${context.l10n.clanFundCollectedOf(state.maskMoney(formatVnd(t.collected)))}'
-                      '${c.goal > 0 ? ' / ${state.maskMoney(formatVnd(c.goal))}' : ''}'
+                  ? '${context.l10n.clanFundCollectedOf(state.maskedVnd(t.collected))}'
+                      '${c.goal > 0 ? ' / ${state.maskedVnd(c.goal)}' : ''}'
                       ' · ${context.l10n.commonPeopleCount(t.contributors)}'
                   : context.l10n.clanFundContributorsCount(t.contributors),
               style: HubText.bodySmall(context).copyWith(fontWeight: FontWeight.w600),
@@ -366,12 +364,12 @@ class FundCampaignBody extends StatelessWidget {
                   children: [
                     _Stat(
                         label: context.l10n.clanFundCollected,
-                        value: state.maskMoney(formatVnd(t.collected))),
+                        value: state.maskedVnd(t.collected)),
                     _Stat(
-                        label: context.l10n.clanFundSpent, value: state.maskMoney(formatVnd(t.spent))),
+                        label: context.l10n.clanFundSpent, value: state.maskedVnd(t.spent)),
                     _Stat(
                         label: context.l10n.clanFundBalance,
-                        value: state.maskMoney(formatVnd(t.balance))),
+                        value: state.maskedVnd(t.balance)),
                   ],
                 )
               else
@@ -390,13 +388,13 @@ class FundCampaignBody extends StatelessWidget {
                   ),
                 ),
                 HubGap.xxs,
-                Text(context.l10n.clanFundGoal(state.maskMoney(formatVnd(c.goal))),
+                Text(context.l10n.clanFundGoal(state.maskedVnd(c.goal)),
                     style: HubText.caption(context)),
               ],
               if (seeAll && state.fundExpected(c) != null) ...[
                 HubGap.xs,
                 Text(
-                  '${context.l10n.clanFundExpected(state.maskMoney(formatVnd(state.fundExpected(c)!)))} '
+                  '${context.l10n.clanFundExpected(state.maskedVnd(state.fundExpected(c)!))} '
                   '(${context.l10n.genealogyDinhCount(state.genealogy.dinhCount())}) · ${context.l10n.clanFundPaidFor(context.l10n.genealogyDinhCount(state.fundUnitsPaid(c.id)))}',
                   style: HubText.caption(context),
                 ),
@@ -572,7 +570,7 @@ class _PendingRow extends StatelessWidget {
     return HubListRow(
       icon: Icons.hourglass_top_rounded,
       iconColor: HubColors.warning(context).fg,
-      title: '${entry.personName} · ${state.maskMoney(formatVnd(entry.amount))}',
+      title: '${entry.personName} · ${state.maskedVnd(entry.amount)}',
       subtitle: [
         if (showCampaign && c != null) c.title,
         formatDdMmYyyy(entry.at),
@@ -626,17 +624,17 @@ class _LedgerRow extends StatelessWidget {
     final Color color;
     if (e.isVoid) {
       title = context.l10n.clanFundVoidOf(target == null ? '' : (target.isIn ? target.personName : target.note));
-      amount = see ? state.maskMoney(formatVnd(e.amount)) : '';
+      amount = see ? state.maskedVnd(e.amount) : '';
       icon = Icons.undo_rounded;
       color = AppTheme.muted(context);
     } else if (e.isIn) {
       title = e.personName;
-      amount = see ? '+${state.maskMoney(formatVnd(e.amount))}' : context.l10n.clanFundPaid;
+      amount = see ? '+${state.maskedVnd(e.amount)}' : context.l10n.clanFundPaid;
       icon = Icons.south_west_rounded;
       color = HubColors.success(context).fg;
     } else {
       title = e.note.isEmpty ? context.l10n.clanFundExpense : e.note;
-      amount = see ? '-${state.maskMoney(formatVnd(e.amount))}' : '';
+      amount = see ? '-${state.maskedVnd(e.amount)}' : '';
       icon = Icons.north_east_rounded;
       color = AppTheme.primaryAmber;
     }
@@ -681,7 +679,7 @@ class _LedgerRow extends StatelessWidget {
         if (e.isIn && !e.confirmed) context.l10n.clanFundPending,
       ],
       lines: [
-        if (see) HubDetailLine(Icons.payments_outlined, context.l10n.commonAmount, state.maskMoney(formatVnd(e.amount))),
+        if (see) HubDetailLine(Icons.payments_outlined, context.l10n.commonAmount, state.maskedVnd(e.amount)),
         HubDetailLine(Icons.event_outlined, context.l10n.commonDate, formatDdMmYyyy(e.at)),
         if (e.isIn && e.units > 0)
           HubDetailLine(Icons.groups_outlined, campaign.mode == 'dinh' ? context.l10n.genealogyDinh : context.l10n.clanFundHouseholdsLabel, '${e.units}'),
@@ -770,7 +768,7 @@ Future<void> showContributeForm(BuildContext context, FundCampaign c, {bool cash
   final noteCtrl = TextEditingController();
   var units = 1;
   final perUnit = c.mode == 'free' ? 0 : c.perUnit;
-  int amount() => perUnit > 0 ? units * perUnit : _digits(amountCtrl.text);
+  int amount() => perUnit > 0 ? units * perUnit : parseDigits(amountCtrl.text);
 
   return openFullScreenForm(
     context: context,
@@ -1014,27 +1012,27 @@ Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}
         showHubSnackBar(pageCtx, l10n.clanFundNeedTitle);
         return false;
       }
-      if (mode != 'free' && _digits(perCtrl.text) <= 0) {
+      if (mode != 'free' && parseDigits(perCtrl.text) <= 0) {
         showHubSnackBar(pageCtx, l10n.clanFundNeedPerUnit(_unitName(l10n, mode)));
         return false;
       }
       if (existing != null) {
         state.updateFundCampaign(existing.copyWith(
           title: titleCtrl.text.trim(),
-          goal: _digits(goalCtrl.text),
+          goal: parseDigits(goalCtrl.text),
           deadline: deadline == null ? '' : formatDdMmYyyy(deadline!),
           mode: mode,
-          perUnit: mode == 'free' ? 0 : _digits(perCtrl.text),
+          perUnit: mode == 'free' ? 0 : parseDigits(perCtrl.text),
           hideAmounts: hide,
         ));
         return true;
       }
       final c = state.createFundCampaign(
         title: titleCtrl.text,
-        goal: _digits(goalCtrl.text),
+        goal: parseDigits(goalCtrl.text),
         deadline: deadline == null ? '' : formatDdMmYyyy(deadline!),
         mode: mode,
-        perUnit: _digits(perCtrl.text),
+        perUnit: parseDigits(perCtrl.text),
         hideAmounts: hide,
       );
       Navigator.pop(pageCtx);
@@ -1118,7 +1116,7 @@ Future<void> showFundExpenseForm(BuildContext context, FundCampaign c) async {
     title: l10n.clanFundRecordExpense,
     saveLabel: l10n.clanFundRecordToLedger,
     onSave: (pageCtx, _) async {
-      final amount = _digits(amountCtrl.text);
+      final amount = parseDigits(amountCtrl.text);
       if (titleCtrl.text.trim().isEmpty || amount <= 0) {
         showHubSnackBar(pageCtx, l10n.clanFundNeedNoteAmount);
         return false;

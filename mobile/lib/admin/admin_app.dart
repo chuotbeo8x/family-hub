@@ -16,6 +16,7 @@ import '../core/cloud/app_update_policy.dart';
 import '../core/l10n/app_locale.dart';
 import 'admin_api.dart';
 import 'admin_theme.dart';
+import '../core/utils/date_format.dart';
 
 /// Các gói, theo thứ tự hiện.
 const planKeys = ['free', 'plus'];
@@ -34,8 +35,7 @@ String formatAdminTime(String iso, [AppLocalizations? l10n]) {
   final t = DateTime.tryParse(iso);
   if (t == null) return (l10n ?? appL10n).adminNoTime;
   final l = t.toLocal();
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${two(l.day)}/${two(l.month)}/${l.year} ${two(l.hour)}:${two(l.minute)}';
+  return '${formatDdMmYyyy(l)} ${formatHhMm(l.hour, l.minute)}';
 }
 
 String _providerText(List<dynamic> providers, AppLocalizations t) {

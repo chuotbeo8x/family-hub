@@ -24,8 +24,6 @@ String _dayTitle(AppLocalizations t, DateTime day, {bool isToday = false}) {
 String _shopDayTitle(AppLocalizations t, DateTime day) =>
     t.kitchenShopForDayTitle(weekdayName(day.weekday, t), _dm(day));
 
-int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-
 /// Opens a kitchen view as its own page (from Today).
 Future<void> openKitchenPage(BuildContext context, {bool shopping = false}) =>
     Navigator.of(context).push(HubPageRoute<void>(
@@ -1061,7 +1059,7 @@ void showShoppingItemDetail(BuildContext context, ShoppingItem i) {
       if (i.quantity.isNotEmpty) HubDetailLine(Icons.scale_outlined, t.kitchenQuantity, i.quantity),
       if (i.addedBy.isNotEmpty) HubDetailLine(Icons.person_outline_rounded, t.kitchenAdder, i.addedBy),
       if (i.boughtBy != null) HubDetailLine(Icons.shopping_bag_outlined, t.kitchenBuyer, i.boughtBy!),
-      if (i.price > 0) HubDetailLine(Icons.payments_outlined, t.kitchenPrice, state.maskMoney(formatVnd(i.price))),
+      if (i.price > 0) HubDetailLine(Icons.payments_outlined, t.kitchenPrice, state.maskedVnd(i.price)),
     ],
     note: i.note.isEmpty ? null : i.note,
     primaryLabel: i.bought ? t.kitchenUnmarkBought : t.kitchenMarkBought,
@@ -1093,7 +1091,7 @@ Future<void> showShoppingItemForm(BuildContext context, ShoppingItem i) {
         name: nameCtrl.text.trim(),
         quantity: qtyCtrl.text.trim(),
         note: noteCtrl.text.trim(),
-        price: _digits(priceCtrl.text),
+        price: parseDigits(priceCtrl.text),
         category: category,
       ));
       return true;
@@ -1146,7 +1144,7 @@ Future<void> showShoppingCheckout(BuildContext context) {
     title: context.l10n.kitchenCheckoutTitle,
     saveLabel: context.l10n.commonLogToMoney,
     onSave: (pageCtx, _) {
-      final total = _digits(totalCtrl.text);
+      final total = parseDigits(totalCtrl.text);
       if (total <= 0) {
         showHubSnackBar(pageCtx, pageCtx.l10n.kitchenNeedTotal);
         return false;

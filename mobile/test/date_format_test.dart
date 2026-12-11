@@ -1,5 +1,6 @@
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/utils/date_format.dart';
+import 'package:family_hub/core/utils/money_format.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -42,6 +43,28 @@ void main() {
       final now = DateTime(2026, 12, 4);
       expect(FamilyHubState.daysToBirthday(' 05/12/1990 ', now), 1);
       expect(FamilyHubState.daysToBirthday('29/02/2000', now), isNotNull);
+    });
+
+    test('giờ phút và hai chữ số', () {
+      expect(formatHhMm(7, 5), '07:05');
+      expect(formatHhMm(21, 45), '21:45');
+      expect(twoDigits(3), '03');
+      expect(twoDigits(12), '12');
+    });
+
+    test('ô nhập số chỉ lấy chữ số', () {
+      expect(parseDigits('1.500.000 đ'), 1500000);
+      expect(parseDigits('12 000 km'), 12000);
+      expect(parseDigits(''), 0);
+      expect(parseDigits('abc'), 0);
+    });
+
+    test('tiền che khi bật chế độ ẩn tiền', () {
+      final s = FamilyHubState();
+      expect(s.maskedVnd(21030000), formatVnd(21030000));
+      s.togglePrivacyMode(true);
+      expect(s.maskedVnd(21030000), s.maskMoney(formatVnd(21030000)));
+      expect(s.maskedVnd(21030000), isNot(contains('21.030.000')));
     });
   });
 }

@@ -17,7 +17,6 @@ import '../../../core/utils/date_format.dart';
 // warranty or rent), the next services (by km or months, whichever comes
 // first), what it cost this year and the log. Costs can go to Thu chi.
 
-int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 String _km(int km) => FamilyHubState.formatKm(km);
 String _dmy(DateTime d) => formatDdMmYyyy(d);
 
@@ -388,7 +387,7 @@ class VehicleDetailBody extends StatelessWidget {
             iconColor: AppTheme.primaryEmerald,
             title: context.l10n.vehicleYearCost('${today.year}'),
             subtitle: k.electric ? context.l10n.vehicleYearCostHintElectric : context.l10n.vehicleYearCostHint,
-            meta: state.maskMoney(formatVnd(yearCost)),
+            meta: state.maskedVnd(yearCost),
           ),
         ]),
         HubGap.md,
@@ -412,7 +411,7 @@ class VehicleDetailBody extends StatelessWidget {
                 iconColor: rentDue == null
                     ? AppTheme.muted(context)
                     : _dueColor(context, rentDue.difference(DateTime(today.year, today.month, today.day)).inDays, soon: 5),
-                title: context.l10n.vehicleBatteryRentLine(state.maskMoney(formatVnd(v.batteryRent))),
+                title: context.l10n.vehicleBatteryRentLine(state.maskedVnd(v.batteryRent)),
                 subtitle: rentDue == null
                     ? ''
                     : context.l10n.vehicleRentDueLine(_dmy(rentDue), '${v.batteryRentDay}'),
@@ -499,7 +498,7 @@ class VehicleDetailBody extends StatelessWidget {
                     if (m.km > 0 && m.isService) '${_km(m.km)} km',
                     if (m.note.isNotEmpty) m.note,
                   ].join(' · '),
-                  meta: m.cost > 0 ? state.maskMoney(formatVnd(m.cost)) : null,
+                  meta: m.cost > 0 ? state.maskedVnd(m.cost) : null,
                   onTap: () => _logDetail(context, state, v, m),
                 ),
             ]),
@@ -522,7 +521,7 @@ class VehicleDetailBody extends StatelessWidget {
         if (m.nextKm > 0) HubDetailLine(Icons.flag_outlined, t.vehicleNextTime, '${_km(m.nextKm)} km'),
         if (m.nextDate.isNotEmpty) HubDetailLine(Icons.event_repeat_outlined, t.vehicleOrDate, m.nextDate),
         if (m.cost > 0)
-          HubDetailLine(Icons.payments_outlined, t.commonCost, state.maskMoney(formatVnd(m.cost))),
+          HubDetailLine(Icons.payments_outlined, t.commonCost, state.maskedVnd(m.cost)),
       ],
       note: m.note.isEmpty ? null : m.note,
       deleteLabel: t.vehicleRemoveFromLog,
@@ -549,7 +548,7 @@ class VehicleDetailBody extends StatelessWidget {
         ],
       ),
     );
-    final km = _digits(ctrl.text);
+    final km = parseDigits(ctrl.text);
     if (ok != true || km <= 0 || !context.mounted) return;
     final warn = state.odometerCheck(v.id, km);
     if (warn != null &&
@@ -584,7 +583,7 @@ class VehicleDetailBody extends StatelessWidget {
         ],
       ),
     );
-    final p = _digits(ctrl.text);
+    final p = parseDigits(ctrl.text);
     if (ok == true && p > 0 && p <= 100) state.setBatteryHealth(v.id, p);
   }
 
@@ -679,7 +678,7 @@ Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
         showHubSnackBar(pageCtx, t.vehiclePlateTaken(dup.name));
         return false;
       }
-      final rent = k.electric && rents ? _digits(rentCtrl.text) : 0;
+      final rent = k.electric && rents ? parseDigits(rentCtrl.text) : 0;
       if (k.electric && rents && rent <= 0) {
         showHubSnackBar(pageCtx, t.vehicleNeedRent);
         return false;
@@ -690,7 +689,7 @@ Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
         plate: plateCtrl.text.trim(),
         driver: driverIds.isEmpty ? '' : state.resolveMemberName(driverIds.first, driverName),
         driverId: driverIds.isEmpty ? null : driverIds.first,
-        odometerKm: _digits(odoCtrl.text),
+        odometerKm: parseDigits(odoCtrl.text),
         inspectionDue: k.isCar ? insp : '',
         inspectionBooked: k.isCar && insp == existing?.inspectionDue && (existing?.inspectionBooked ?? false),
         roadFeeDue: k.isCar ? road : '',
@@ -702,7 +701,7 @@ Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
         batteryRentDay: rentDay,
         batteryRentPaidMonth: existing?.batteryRentPaidMonth ?? '',
         batteryWarrantyUntil: k.electric && rent == 0 ? warranty : '',
-        batteryWarrantyKm: k.electric && rent == 0 ? _digits(warrantyKmCtrl.text) : 0,
+        batteryWarrantyKm: k.electric && rent == 0 ? parseDigits(warrantyKmCtrl.text) : 0,
         batteryHealth: existing?.batteryHealth ?? 0,
         batteryCheckedDate: existing?.batteryCheckedDate ?? '',
       );
@@ -878,8 +877,8 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
     context: context,
     title: t.vehicleLogAction,
     onSave: (pageCtx, _) async {
-      final km = kind == 'Sạc điện' ? 0 : _digits(kmCtrl.text); // l10n-ignore: saved value
-      final cost = _digits(costCtrl.text);
+      final km = kind == 'Sạc điện' ? 0 : parseDigits(kmCtrl.text); // l10n-ignore: saved value
+      final cost = parseDigits(costCtrl.text);
       if (kind == 'Sạc điện' && cost <= 0) { // l10n-ignore: saved value
         showHubSnackBar(pageCtx, t.vehicleNeedChargeCost);
         return false;
@@ -889,7 +888,7 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
         showHubSnackBar(pageCtx, t.vehicleNeedKmAtService);
         return false;
       }
-      final next0 = _digits(nextCtrl.text);
+      final next0 = parseDigits(nextCtrl.text);
       if (next0 > 0 && next0 <= km) {
         showHubSnackBar(pageCtx, t.vehicleNextMustBeHigher);
         return false;
@@ -903,7 +902,7 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
               confirmLabel: t.vehicleSaveAnyway)) {
         return false;
       }
-      final next = _digits(nextCtrl.text);
+      final next = parseDigits(nextCtrl.text);
       state.addMaintenance(
         vehicleId: v.id,
         kind: kind,
@@ -916,7 +915,7 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
       return true;
     },
     builder: (ctx, setForm) {
-      final km = _digits(kmCtrl.text);
+      final km = parseDigits(kmCtrl.text);
       final gap = k.services[kind];
       final isService = gap != null;
       return [
@@ -999,7 +998,7 @@ Future<void> showInspectionForm(BuildContext context, VehicleRecord v) {
         showHubSnackBar(pageCtx, t.vehicleNeedNewInspection);
         return false;
       }
-      state.recordInspection(v.id, nextDue: d, cost: _digits(costCtrl.text), toFinance: toFinance);
+      state.recordInspection(v.id, nextDue: d, cost: parseDigits(costCtrl.text), toFinance: toFinance);
       return true;
     },
     builder: (ctx, setForm) => [

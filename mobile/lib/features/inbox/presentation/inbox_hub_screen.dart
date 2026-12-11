@@ -11,7 +11,6 @@ import '../../events/presentation/invitation_screens.dart';
 import 'conversation_screens.dart';
 import '../../clan_fund/presentation/clan_fund_screen.dart';
 import '../../onboarding/presentation/sign_in_screen.dart';
-import '../../../core/utils/money_format.dart';
 import 'notification_grouping.dart';
 import '../../../core/utils/hub_clock.dart';
 import '../../genealogy/presentation/person_account_link.dart';
@@ -1393,7 +1392,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
             HubListRow(
               icon: Icons.hourglass_top_rounded,
               iconColor: HubColors.warning(context).fg,
-              title: '${e.personName} · ${state.maskMoney(formatVnd(e.amount))}',
+              title: '${e.personName} · ${state.maskedVnd(e.amount)}',
               subtitle: state.fundCampaignById(e.campaignId)?.title,
               trailing: HubRowAction(
                 label: context.l10n.commonConfirm,

@@ -19,6 +19,7 @@ import '../../onboarding/presentation/sign_in_screen.dart';
 import '../../onboarding/presentation/web_qr_login.dart';
 import 'space_leave_dialogs.dart';
 import 'space_leave_page.dart';
+import '../../../core/utils/date_format.dart';
 
 /// The sign-out message in the app language (tests look for it).
 String get signOutWarning => appL10n.accountSignOutWarning;
@@ -59,8 +60,6 @@ Future<void> openFamilyLeavePage(
   );
 }
 
-String _two(int n) => n.toString().padLeft(2, '0');
-
 /// Chữ cho trạng thái đồng bộ.
 String syncStatusText(SyncStatus status, DateTime? lastSyncedAt,
     [AppLocalizations? l10n]) {
@@ -70,7 +69,7 @@ String syncStatusText(SyncStatus status, DateTime? lastSyncedAt,
       final at = lastSyncedAt?.toLocal();
       return at == null
           ? t.syncUpdated
-          : t.syncUpdatedAt('${_two(at.hour)}:${_two(at.minute)}');
+          : t.syncUpdatedAt(formatHhMm(at.hour, at.minute));
     case SyncStatus.offline:
       return t.syncOffline;
     case SyncStatus.syncing:

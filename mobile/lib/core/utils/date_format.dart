@@ -5,14 +5,20 @@
 /// thay vì tự ghép chuỗi.
 library;
 
-String _two(int n) => n.toString().padLeft(2, '0');
+/// `7` → `07`.
+String twoDigits(int n) => n.toString().padLeft(2, '0');
 
 /// `03/12/2026`.
 String formatDdMmYyyy(DateTime d) =>
-    '${_two(d.day)}/${_two(d.month)}/${d.year}';
+    '${twoDigits(d.day)}/${twoDigits(d.month)}/${d.year}';
 
 /// `03/12`.
-String formatDdMm(DateTime d) => '${_two(d.day)}/${_two(d.month)}';
+String formatDdMm(DateTime d) => '${twoDigits(d.day)}/${twoDigits(d.month)}';
+
+/// `21:05`. Nhận giờ và phút riêng để dùng được cho cả `DateTime` lẫn
+/// `TimeOfDay`.
+String formatHhMm(int hour, int minute) =>
+    '${twoDigits(hour)}:${twoDigits(minute)}';
 
 /// Đọc `d/m/yyyy` hoặc `dd/mm/yyyy` ở bất kỳ đâu trong chuỗi.
 /// Trả `null` khi không có ngày hoặc ngày, tháng ngoài khoảng.

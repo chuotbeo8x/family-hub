@@ -143,7 +143,7 @@ extension FamilyHubTasks on FamilyHubState {
         body: '${t.title}$due',
         createdAtIso: now.toIso8601String(),
         timeLabel: appL10n.notifTimeToday(
-            '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}'),
+            formatHhMm(now.hour, now.minute)),
         actionType: NotificationActionType.completeTask,
         actionTargetId: t.id,
         actionLabel: appL10n.commonCompleted,

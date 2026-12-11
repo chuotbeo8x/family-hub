@@ -118,8 +118,7 @@ void showTaskDetail(
   String when(String iso) {
     final d = DateTime.tryParse(iso);
     if (d == null) return '';
-    String two(int v) => v.toString().padLeft(2, '0');
-    return '${two(d.day)}/${two(d.month)} ${two(d.hour)}:${two(d.minute)}';
+    return '${formatDdMm(d)} ${formatHhMm(d.hour, d.minute)}';
   }
   final canEdit = state.canEditTask(task);
   showHubDetailSheet(

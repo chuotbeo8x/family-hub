@@ -21,7 +21,6 @@ import '../../../core/utils/date_format.dart';
 // card, a periodic care (vệ sinh điều hoà, thay lõi lọc…) and the repair
 // history with what each one cost.
 
-int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 String _dmy(DateTime d) => formatDdMmYyyy(d);
 
 DateTime _today() {
@@ -331,7 +330,7 @@ class ApplianceDetailBody extends StatelessWidget {
             icon: Icons.payments_outlined,
             iconColor: AppTheme.primaryEmerald,
             title: context.l10n.applianceSpent,
-            meta: state.maskMoney(formatVnd(total)),
+            meta: state.maskedVnd(total),
           ),
         ]),
         if (a.careEveryMonths > 0) ...[
@@ -389,7 +388,7 @@ class ApplianceDetailBody extends StatelessWidget {
                   iconColor: AppTheme.muted(context),
                   title: r.issue,
                   subtitle: [r.date, if (r.repairer.isNotEmpty) r.repairer].join(' · '),
-                  meta: r.cost > 0 ? state.maskMoney(formatVnd(r.cost)) : null,
+                  meta: r.cost > 0 ? state.maskedVnd(r.cost) : null,
                   onTap: () => showHubDetailSheet(
                     context,
                     icon: r.isCare ? Icons.cleaning_services_outlined : Icons.handyman_outlined,
@@ -401,7 +400,7 @@ class ApplianceDetailBody extends StatelessWidget {
                       if (r.repairer.isNotEmpty)
                         HubDetailLine(Icons.engineering_outlined, context.l10n.applianceWho, r.repairer),
                       if (r.cost > 0)
-                        HubDetailLine(Icons.payments_outlined, context.l10n.commonCost, state.maskMoney(formatVnd(r.cost))),
+                        HubDetailLine(Icons.payments_outlined, context.l10n.commonCost, state.maskedVnd(r.cost)),
                     ],
                     note: r.note.isEmpty ? null : r.note,
                     deleteLabel: context.l10n.commonRemoveFromHistory,
@@ -573,7 +572,7 @@ Future<void> showRepairForm(BuildContext context, HomeAppliance a, {bool care = 
         applianceId: a.id,
         issue: issueCtrl.text.trim(),
         repairer: whoCtrl.text.trim(),
-        cost: _digits(costCtrl.text),
+        cost: parseDigits(costCtrl.text),
         note: noteCtrl.text.trim(),
         at: parseDdMmYyyy(date),
         isCare: care,

@@ -13,5 +13,8 @@ extension FamilyHubPrivacy on FamilyHubState {
 
   String maskMoney(String formatted) => maskMoneyText(formatted, isPrivacyMode);
 
+  /// Số tiền đã định dạng ("21.030.000 đ"), che đi khi bật chế độ ẩn tiền.
+  String maskedVnd(num amount) => maskMoney(formatVnd(amount));
+
   String maskPhone(String phone) => maskPhoneText(phone, isPrivacyMode);
 }

@@ -28,9 +28,6 @@ import '../../../core/utils/hub_clock.dart';
 // fixes and resends. Handing a reward over writes the expense in the
 // fund's ledger. The honour list of a round prints as a PDF.
 
-int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-String _vnd(FamilyHubState s, int v) => s.maskMoney(formatVnd(v));
-
 void _showPhoto(BuildContext context, String path) => showDialog<void>(
       context: context,
       builder: (dialogCtx) {
@@ -361,7 +358,7 @@ class _ScholarshipViewState extends State<ScholarshipView> {
                         iconColor: AppTheme.primaryAmber,
                         title: context.l10n.scholarRoundYear(r.schoolYear),
                         subtitle:
-                            context.l10n.scholarAwardedLine(t.count, _vnd(state, t.awarded)),
+                            context.l10n.scholarAwardedLine(t.count, state.maskedVnd(t.awarded)),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => Navigator.of(listCtx).push(
                           HubPageRoute<void>(
@@ -453,7 +450,7 @@ class _ScholarshipViewState extends State<ScholarshipView> {
                       iconColor: AppTheme.primaryAmber,
                       title: context.l10n.scholarRoundYear(r.schoolYear),
                       subtitle:
-                          context.l10n.scholarAwardedLine(t.count, _vnd(state, t.awarded)),
+                          context.l10n.scholarAwardedLine(t.count, state.maskedVnd(t.awarded)),
                       highlight: isSelected
                           ? HubColors.accent(listCtx, AppTheme.primaryAmber)
                           : null,
@@ -526,8 +523,8 @@ class _ScholarshipViewState extends State<ScholarshipView> {
                       HubGap.xxs,
                       Text(
                         [
-                          context.l10n.scholarAwardedLine(pastTotals.count, _vnd(state, pastTotals.awarded)),
-                          if (pastTotals.waiting > 0) context.l10n.scholarWaitingPart(_vnd(state, pastTotals.waiting)),
+                          context.l10n.scholarAwardedLine(pastTotals.count, state.maskedVnd(pastTotals.awarded)),
+                          if (pastTotals.waiting > 0) context.l10n.scholarWaitingPart(state.maskedVnd(pastTotals.waiting)),
                         ].join(' · '),
                         style: HubText.bodySmall(detailCtx),
                       ),
@@ -720,17 +717,17 @@ class _RoundCard extends StatelessWidget {
           HubGap.xs,
           Row(
             children: [
-              _Stat(label: context.l10n.scholarHandedOver, value: _vnd(state, t.awarded)),
-              _Stat(label: context.l10n.scholarToHandOver, value: _vnd(state, t.waiting)),
+              _Stat(label: context.l10n.scholarHandedOver, value: state.maskedVnd(t.awarded)),
+              _Stat(label: context.l10n.scholarToHandOver, value: state.maskedVnd(t.waiting)),
             ],
           ),
           if (campaign != null && balance != null) ...[
             HubGap.xs,
             Text(
               balance >= t.waiting
-                  ? context.l10n.scholarFundEnough(campaign.title, _vnd(state, balance))
+                  ? context.l10n.scholarFundEnough(campaign.title, state.maskedVnd(balance))
                   : context.l10n.scholarFundShort(
-                      campaign.title, _vnd(state, balance), _vnd(state, t.waiting - balance)),
+                      campaign.title, state.maskedVnd(balance), state.maskedVnd(t.waiting - balance)),
               style: HubText.caption(context).copyWith(
                 color: balance >= t.waiting ? HubColors.success(context).fg : HubColors.danger(context).fg,
               ),
@@ -795,7 +792,7 @@ class _AwardList extends StatelessWidget {
             title: a.studentName,
             subtitle: a.titleIn(context.l10n),
             meta: [
-              if (a.rewardAmount > 0) _vnd(state, a.rewardAmount),
+              if (a.rewardAmount > 0) state.maskedVnd(a.rewardAmount),
               a.claimed ? context.l10n.scholarHandedOver : context.l10n.scholarToHandOver,
             ].join(' · '),
             highlight: selectedAwardId == a.id
@@ -868,8 +865,8 @@ class ScholarshipRoundScreen extends StatelessWidget {
         children: [
           Text(
               [
-                context.l10n.scholarAwardedLine(t.count, _vnd(state, t.awarded)),
-                if (t.waiting > 0) context.l10n.scholarWaitingPart(_vnd(state, t.waiting)),
+                context.l10n.scholarAwardedLine(t.count, state.maskedVnd(t.awarded)),
+                if (t.waiting > 0) context.l10n.scholarWaitingPart(state.maskedVnd(t.waiting)),
               ].join(' · '),
               style: HubText.bodySmall(context)),
           HubGap.sm,
@@ -1065,7 +1062,7 @@ class _InlineSubmissionReviewCardState
                     state.reviewScholarship(
                       s.id,
                       approve: true,
-                      reward: _digits(_rewardCtrl.text),
+                      reward: parseDigits(_rewardCtrl.text),
                       note: _noteCtrl.text,
                     );
                     showHubSnackBar(
@@ -1157,7 +1154,7 @@ class _InlineAwardDetailCard extends StatelessWidget {
             Text(context.l10n.scholarSchoolYearLine(a.schoolYear), style: HubText.bodySmall(context)),
           if (a.rewardAmount > 0) ...[
             HubGap.xxs,
-            Text(context.l10n.scholarRewardLine(_vnd(state, a.rewardAmount)),
+            Text(context.l10n.scholarRewardLine(state.maskedVnd(a.rewardAmount)),
                 style: HubText.bodySmall(context)),
           ],
           HubGap.md,
@@ -1250,7 +1247,7 @@ void showAwardDetail(BuildContext context, ScholarshipAward a) {
     lines: [
       if (round != null) HubDetailLine(Icons.calendar_month_outlined, context.l10n.scholarRound, round.schoolYear)
       else if (a.schoolYear.isNotEmpty) HubDetailLine(Icons.calendar_month_outlined, context.l10n.commonSchoolYear, a.schoolYear),
-      if (a.rewardAmount > 0) HubDetailLine(Icons.payments_outlined, context.l10n.scholarReward, _vnd(state, a.rewardAmount)),
+      if (a.rewardAmount > 0) HubDetailLine(Icons.payments_outlined, context.l10n.scholarReward, state.maskedVnd(a.rewardAmount)),
       if (photo != null) HubDetailLine(Icons.image_outlined, context.l10n.scholarCertificate, context.l10n.commonHasPhoto),
     ],
     // Board: hand over first; once handed over, congratulate (undo is
@@ -1498,7 +1495,7 @@ Future<void> showScholarshipReview(BuildContext context, ScholarshipSubmission s
       ),
     ],
     onSave: (pageCtx, _) {
-      state.reviewScholarship(s.id, approve: true, reward: _digits(rewardCtrl.text), note: noteCtrl.text);
+      state.reviewScholarship(s.id, approve: true, reward: parseDigits(rewardCtrl.text), note: noteCtrl.text);
       showHubSnackBar(pageCtx, context.l10n.scholarOnBoard(s.studentName), icon: Icons.emoji_events_rounded);
       return true;
     },
@@ -1613,7 +1610,7 @@ Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) a
         memberIds: ids,
         achievement: detailCtrl.text.trim(),
         category: category,
-        rewardAmount: _digits(rewardCtrl.text),
+        rewardAmount: parseDigits(rewardCtrl.text),
         photoPath: resolvedPhoto,
         clearPhoto: resolvedPhoto == null,
       );
@@ -1705,7 +1702,7 @@ Future<void> showRoundForm(BuildContext context, {ScholarshipRound? existing}) a
         awardDate: awardDate,
         fundCampaignId: fund,
         closed: closed,
-        rates: {for (final e in rateCtrls.entries) e.key: _digits(e.value.text)},
+        rates: {for (final e in rateCtrls.entries) e.key: parseDigits(e.value.text)},
       ));
       return true;
     },

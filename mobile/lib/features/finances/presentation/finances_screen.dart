@@ -370,10 +370,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       onDelete:
           existing != null ? () => state.removeExpense(existing.id) : null,
       onSave: (pageCtx, _) {
-        final amt = int.tryParse(
-              amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
-            ) ??
-            0;
+        final amt = parseDigits(amountCtrl.text);
         if (titleCtrl.text.trim().isEmpty || amt <= 0) {
           showHubSnackBar(pageCtx, context.l10n.financeMissingTitleAmount);
           return false;
@@ -520,7 +517,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       saveLabel: context.l10n.financeBillPaid,
       accentColor: AppTheme.primaryEmeraldDark,
       onSave: (pageCtx, _) {
-        final amt = int.tryParse(ctrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+        final amt = parseDigits(ctrl.text);
         if (amt <= 0) {
           showHubSnackBar(pageCtx, context.l10n.financeBillMissingAmount);
           return false;
@@ -573,21 +570,20 @@ class _FinancesScreenState extends State<FinancesScreen> {
     final r = state.yearReport(year, space: space);
     final cats = r.byCategory.entries.where((e) => e.value > 0).toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    String money(int v) => state.maskMoney(formatVnd(v));
     showHubDetailSheet(
       context,
       icon: Icons.bar_chart_rounded,
       accent: AppTheme.primaryEmerald,
       title: context.l10n.commonYearN(year),
-      subtitle: context.l10n.financeYearSummary(money(r.income), money(r.spent), money(r.income - r.spent)),
+      subtitle: context.l10n.financeYearSummary(state.maskedVnd(r.income), state.maskedVnd(r.spent), state.maskedVnd(r.income - r.spent)),
       lines: [
         for (var m = 0; m < 12; m++)
           if (r.months[m].income > 0 || r.months[m].spent > 0)
             HubDetailLine(Icons.calendar_month_outlined, context.l10n.financeMonthN(m + 1),
-                'Thu ${money(r.months[m].income)} · Chi ${money(r.months[m].spent)}'),
+                'Thu ${state.maskedVnd(r.months[m].income)} · Chi ${state.maskedVnd(r.months[m].spent)}'),
         for (final c in cats.take(8))
           HubDetailLine(Icons.category_outlined, c.key,
-              '${money(c.value)} (${r.spent == 0 ? 0 : (c.value * 100 / r.spent).round()}%)'),
+              '${state.maskedVnd(c.value)} (${r.spent == 0 ? 0 : (c.value * 100 / r.spent).round()}%)'),
       ],
     );
   }
@@ -612,10 +608,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       title: existing == null ? context.l10n.financeBillAddTitle : context.l10n.financeBillEditTitle,
       accentColor: AppTheme.primaryAmberDark,
       onSave: (pageCtx, _) {
-        final amt = int.tryParse(
-              amtCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
-            ) ??
-            0;
+        final amt = parseDigits(amtCtrl.text);
         if (titleCtrl.text.trim().isEmpty || amt <= 0 || dueDay == null) {
           showHubSnackBar(
             pageCtx,
@@ -1593,9 +1586,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
                               title: e.key,
                               subtitle: [
                                 if (e.value.spent > 0)
-                                  context.l10n.financeSpentAmount(state.maskMoney(formatVnd(e.value.spent))),
+                                  context.l10n.financeSpentAmount(state.maskedVnd(e.value.spent)),
                                 if (e.value.income > 0)
-                                  context.l10n.financeContributedAmount(state.maskMoney(formatVnd(e.value.income))),
+                                  context.l10n.financeContributedAmount(state.maskedVnd(e.value.income)),
                               ].join(' · '),
                             ),
                         ]),
@@ -1675,10 +1668,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                 : AppTheme.primaryAmber),
                         title: bill.title,
                         subtitle: paid
-                            ? context.l10n.financeBillPaidLine(state.maskMoney(formatVnd(last)))
+                            ? context.l10n.financeBillPaidLine(state.maskedVnd(last))
                             : (late
-                                ? context.l10n.financeBillOverdueLine(-left, bill.dueDayOfMonth, state.maskMoney(formatVnd(last)))
-                                : context.l10n.financeBillDueLine(bill.dueDayOfMonth, state.maskMoney(formatVnd(last)))),
+                                ? context.l10n.financeBillOverdueLine(-left, bill.dueDayOfMonth, state.maskedVnd(last))
+                                : context.l10n.financeBillDueLine(bill.dueDayOfMonth, state.maskedVnd(last))),
                         trailing: canEditFinance && isThisMonth
                             ? HubRowAction(
                                 label: paid ? context.l10n.financeBillUnpay : context.l10n.financeBillPay,
@@ -1830,7 +1823,6 @@ class _FinancesScreenState extends State<FinancesScreen> {
             final canQuickEntry = canEditFinance && space != AppSpace.clan;
             final danger = HubColors.danger(context).fg;
             final incomeColor = AppTheme.onTintEmerald(context);
-            String money(int v) => state.maskMoney(formatVnd(v));
             void closeDetail() => setState(() => _selectedExpenseId = null);
 
             final topBar = Wrap(
@@ -1885,7 +1877,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     ),
                     HubLedgerStat(
                       label: context.l10n.financeRemaining,
-                      value: balance < 0 ? '-${money(-balance)}' : money(balance),
+                      value: balance < 0 ? '-${state.maskedVnd(-balance)}' : state.maskedVnd(balance),
                       color: balance < 0 ? danger : null,
                     ),
                   ],
@@ -2106,7 +2098,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     if (prevSpent == 0) return null;
     final diff = spent - prevSpent;
     if (diff == 0) return context.l10n.financeCompareSame(prevMonth.month);
-    final amount = state.maskMoney(formatVnd(diff.abs()));
+    final amount = state.maskedVnd(diff.abs());
     return diff > 0
         ? context.l10n.financeCompareMore(prevMonth.month, amount)
         : context.l10n.financeCompareLess(prevMonth.month, amount);
@@ -2128,7 +2120,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       saveLabel: context.l10n.commonSave,
       onSave: (pageCtx, _) {
         for (final e in ctrls.entries) {
-          final v = int.tryParse(e.value.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+          final v = parseDigits(e.value.text);
           if (v != (current[e.key] ?? 0)) {
             state.setCategoryBudget(e.key, v, space: space);
           }

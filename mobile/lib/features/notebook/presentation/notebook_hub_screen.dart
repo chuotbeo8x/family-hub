@@ -1415,7 +1415,6 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
     final showPanel = HubLedgerLayout.showsPanel(availableWidth);
     final danger = HubColors.danger(context).fg;
     final emerald = AppTheme.onTintEmerald(context);
-    String money(int v) => state.maskMoney(formatVnd(v));
     final q = normalizeVietnamese(_loanQuery);
     bool matches(LoanRecord l) =>
         q.isEmpty || normalizeVietnamese('${l.title} ${l.lender} ${l.note}').contains(q);
@@ -1443,7 +1442,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
             : null,
         subtitle: [
           loan.lender,
-          if (!loan.isSettled) context.l10n.notebookLoanRemaining(money(loan.remainingAmount)),
+          if (!loan.isSettled) context.l10n.notebookLoanRemaining(state.maskedVnd(loan.remainingAmount)),
           if (!loan.isSettled) (loan.isLend ? context.l10n.notebookLoanCollectedPct(pct) : context.l10n.notebookLoanRepaidPct(pct)),
           if (!loan.isSettled && loan.dueDay > 0) context.l10n.notebookLoanDueDayShort(loan.dueDay),
         ].join(' · '),
@@ -1490,9 +1489,9 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                HubLedgerStat(label: context.l10n.notebookLoanIOwe, value: money(totals.owe), color: danger),
+                HubLedgerStat(label: context.l10n.notebookLoanIOwe, value: state.maskedVnd(totals.owe), color: danger),
                 const SizedBox(height: HubSpacing.sm),
-                HubLedgerStat(label: context.l10n.notebookLoanOwedToMe, value: money(totals.owed), color: emerald),
+                HubLedgerStat(label: context.l10n.notebookLoanOwedToMe, value: state.maskedVnd(totals.owed), color: emerald),
                 const SizedBox(height: HubSpacing.sm),
                 HubLedgerStat(
                   label: context.l10n.notebookLoanTracking,
@@ -1515,7 +1514,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                   title: l.title,
                   subtitle: [
                     if (l.dueDay > 0) context.l10n.settingsDayOfMonth(l.dueDay),
-                    money(l.monthlyPayment),
+                    state.maskedVnd(l.monthlyPayment),
                     if (l.paidThisMonth) context.l10n.notebookLoanDoneThisMonth,
                   ].join(' · '),
                   onTap: () => open(l),
@@ -1534,8 +1533,8 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
           spacing: HubSpacing.lg,
           runSpacing: HubSpacing.xs,
           children: [
-            HubLedgerStat(label: context.l10n.notebookLoanIOwe, value: money(totals.owe), color: danger),
-            HubLedgerStat(label: context.l10n.notebookLoanOwedToMe, value: money(totals.owed), color: emerald),
+            HubLedgerStat(label: context.l10n.notebookLoanIOwe, value: state.maskedVnd(totals.owe), color: danger),
+            HubLedgerStat(label: context.l10n.notebookLoanOwedToMe, value: state.maskedVnd(totals.owed), color: emerald),
           ],
         ),
         if (canAdd)
@@ -1664,7 +1663,6 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
   ) {
     final orig = loan.originalAmount > 0 ? loan.originalAmount : loan.remainingAmount;
     final paid = orig - loan.remainingAmount;
-    String money(int v) => state.maskMoney(formatVnd(v));
     final canEdit = state.canEditFinance(loan.spaceOwner);
     showHubDetailSheet(
       context,
@@ -1677,16 +1675,16 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
         if (!loan.isSettled && loan.paidThisMonth) loan.isLend ? context.l10n.notebookLoanReceivedThisMonth : context.l10n.notebookLoanPaidThisMonth,
       ],
       lines: [
-        HubDetailLine(Icons.account_balance_wallet_outlined, context.l10n.financeRemaining, money(loan.remainingAmount)),
+        HubDetailLine(Icons.account_balance_wallet_outlined, context.l10n.financeRemaining, state.maskedVnd(loan.remainingAmount)),
         HubDetailLine(Icons.done_all_rounded, loan.isLend ? context.l10n.clanFundCollected : context.l10n.notifActionPaid,
-            '${money(paid)} / ${money(orig)}'),
+            '${state.maskedVnd(paid)} / ${state.maskedVnd(orig)}'),
         if (loan.monthlyPayment > 0)
           HubDetailLine(Icons.event_repeat_rounded, context.l10n.notebookLoanMonthly,
-              context.l10n.notebookLoanMonthlyLeft(money(loan.monthlyPayment), loan.monthsLeft)),
+              context.l10n.notebookLoanMonthlyLeft(state.maskedVnd(loan.monthlyPayment), loan.monthsLeft)),
         if (loan.dueDay > 0) HubDetailLine(Icons.event_rounded, context.l10n.notebookLoanDueDay, context.l10n.financeBillDueDay(loan.dueDay)),
         if (loan.interestRate > 0)
           HubDetailLine(Icons.percent_rounded, context.l10n.notebookLoanInterest,
-              context.l10n.notebookLoanInterestLine('${loan.interestRate}', money(loan.monthInterest))),
+              context.l10n.notebookLoanInterestLine('${loan.interestRate}', state.maskedVnd(loan.monthInterest))),
       ],
       note: loan.note,
       primaryLabel: canEdit && !loan.isSettled
@@ -1726,7 +1724,6 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
     String direction = existing?.direction ?? 'borrow';
     int? dueDay = existing != null && existing.dueDay > 0 ? existing.dueDay : null;
-    int money(TextEditingController c) => int.tryParse(c.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
     openFullScreenForm(
       context: context,
@@ -1736,8 +1733,8 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
       deleteLabel: context.l10n.notebookLoanDeleteThis,
       onDelete: existing == null ? null : () => state.removeLoan(existing.id),
       onSave: (pageCtx, setFormState) {
-        final orig = money(origCtrl);
-        var rem = money(remCtrl);
+        final orig = parseDigits(origCtrl.text);
+        var rem = parseDigits(remCtrl.text);
         if (rem <= 0) rem = orig;
         if (titleCtrl.text.trim().isEmpty || rem <= 0) {
           showHubSnackBar(pageCtx, pageCtx.l10n.notebookLoanEnterTitleAmount);
@@ -1755,7 +1752,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
             lender: lenderCtrl.text.trim(),
             originalAmount: orig > 0 ? orig : rem,
             remainingAmount: rem,
-            monthlyPayment: money(payCtrl),
+            monthlyPayment: parseDigits(payCtrl.text),
             dueDate: '',
             note: noteCtrl.text.trim(),
             direction: direction,
@@ -1769,7 +1766,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
             lender: lenderCtrl.text.trim(),
             originalAmount: orig > 0 ? orig : existing.originalAmount,
             remainingAmount: rem,
-            monthlyPayment: money(payCtrl),
+            monthlyPayment: parseDigits(payCtrl.text),
             note: noteCtrl.text.trim(),
             direction: direction,
             interestRate: rate,
@@ -1883,20 +1880,19 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
   ) {
     final orig = loan.originalAmount > 0 ? loan.originalAmount : loan.remainingAmount;
     final paid = orig - loan.remainingAmount;
-    String money(int v) => state.maskMoney(formatVnd(v));
     final canEdit = state.canEditFinance(loan.spaceOwner);
     final lines = <HubDetailLine>[
-      HubDetailLine(Icons.account_balance_wallet_outlined, context.l10n.financeRemaining, money(loan.remainingAmount)),
+      HubDetailLine(Icons.account_balance_wallet_outlined, context.l10n.financeRemaining, state.maskedVnd(loan.remainingAmount)),
       HubDetailLine(
         Icons.done_all_rounded,
         loan.isLend ? context.l10n.clanFundCollected : context.l10n.notifActionPaid,
-        '${money(paid)} / ${money(orig)}',
+        '${state.maskedVnd(paid)} / ${state.maskedVnd(orig)}',
       ),
       if (loan.monthlyPayment > 0)
         HubDetailLine(
           Icons.event_repeat_rounded,
           context.l10n.notebookLoanMonthly,
-          context.l10n.notebookLoanMonthlyLeft(money(loan.monthlyPayment), loan.monthsLeft),
+          context.l10n.notebookLoanMonthlyLeft(state.maskedVnd(loan.monthlyPayment), loan.monthsLeft),
         ),
       if (loan.dueDay > 0)
         HubDetailLine(Icons.event_rounded, context.l10n.notebookLoanDueDay, context.l10n.financeBillDueDay(loan.dueDay)),
@@ -1904,7 +1900,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
         HubDetailLine(
           Icons.percent_rounded,
           context.l10n.notebookLoanInterest,
-          context.l10n.notebookLoanInterestLine('${loan.interestRate}', money(loan.monthInterest)),
+          context.l10n.notebookLoanInterestLine('${loan.interestRate}', state.maskedVnd(loan.monthInterest)),
         ),
     ];
 
@@ -2074,7 +2070,6 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
         final owed = loans.where((l) => l.isLend && !l.isSettled).toList();
         final done = loans.where((l) => l.isSettled).toList();
         final canAdd = state.canEditFinance(state.activeSpace);
-        String money(int v) => state.maskMoney(formatVnd(v));
 
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -2095,7 +2090,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                 title: loan.title,
                 subtitle: [
                   loan.lender,
-                  if (!loan.isSettled) context.l10n.notebookLoanRemaining(money(loan.remainingAmount)),
+                  if (!loan.isSettled) context.l10n.notebookLoanRemaining(state.maskedVnd(loan.remainingAmount)),
                   if (!loan.isSettled) (loan.isLend ? context.l10n.notebookLoanCollectedPct(pct) : context.l10n.notebookLoanRepaidPct(pct)),
                   if (!loan.isSettled && loan.dueDay > 0) context.l10n.notebookLoanDueDayShort(loan.dueDay),
                 ].join(' · '),
@@ -2152,7 +2147,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                                   fit: BoxFit.scaleDown,
                                   alignment: Alignment.centerLeft,
                                   child: Text(
-                                    money(totals.owe),
+                                    state.maskedVnd(totals.owe),
                                     style: const TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w800),
                                   ),
                                 ),
@@ -2170,7 +2165,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                                   fit: BoxFit.scaleDown,
                                   alignment: Alignment.centerLeft,
                                   child: Text(
-                                    money(totals.owed),
+                                    state.maskedVnd(totals.owed),
                                     style: const TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w800),
                                   ),
                                 ),
