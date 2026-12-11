@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:family_hub/core/l10n/app_locale.dart';
-import 'package:family_hub/core/notifications/device_time_zone.dart';
+import 'package:family_hub/core/notifications/device_time_zone_io.dart';
 import 'package:family_hub/core/notifications/local_alarm_service.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
@@ -158,7 +158,7 @@ void main() {
               .getLocation(name)
               .timeZone(DateTime.utc(2026, 1, 15).millisecondsSinceEpoch)
               .offset,
-          const Duration(hours: 5, minutes: 30).inMilliseconds);
+          const Duration(hours: 5, minutes: 30));
     });
 
     test('không có múi nào khớp: giữ giờ Việt Nam', () {

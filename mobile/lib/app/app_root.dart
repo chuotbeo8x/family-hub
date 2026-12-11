@@ -26,6 +26,9 @@ class FamilyHubApp extends StatefulWidget {
 class _FamilyHubAppState extends State<FamilyHubApp>
     with WidgetsBindingObserver {
   late final FamilyHubState _state = widget.initialState ?? FamilyHubState();
+  // Giữ một đối tượng để khung app không gắn lại lắng nghe mỗi lần dựng lại.
+  late final Listenable _rootListenable =
+      Listenable.merge([_state, appLanguage]);
   late bool _introDone = !widget.showIntro;
   final _introKey = GlobalKey();
   final GlobalKey<NavigatorState> _navKey = GlobalKey<NavigatorState>();
@@ -701,7 +704,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
       child: FamilyHubScope(
       state: _state,
       child: AnimatedBuilder(
-        animation: Listenable.merge([_state, appLanguage]),
+        animation: _rootListenable,
         builder: (context, _) {
           final language = appLanguage.value;
           final textScale = _state.appSettings.textScale;
