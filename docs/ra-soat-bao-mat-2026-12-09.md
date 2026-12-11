@@ -75,6 +75,7 @@ Vài chỗ nên làm thêm, cần người dùng quyết.
 - **B-008:** khoá Firebase (`AIza...`) trong `google-services.json`, `firebase_options.dart`,
   `firebase-messaging-sw.js` là khoá công khai theo thiết kế của Firebase, không phải lộ bí mật.
   Nên giới hạn khoá trong Google Cloud Console (chỉ app `com.giaky.familyhub` và tên miền web).
+  Các bước: `docs/viec-tren-google-cloud.md`, Việc 2 (chủ dự án tự làm).
 - **B-009:** dữ liệu chung trong nhà (việc, ghi chú, thu chi...) không có trần số bản ghi. Chấp nhận
   ở quy mô hiện tại; cảnh báo ngân sách (B-002) sẽ báo nếu có bất thường.
 
