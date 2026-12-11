@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import '../l10n/app_locale.dart';
 
 /// Ranh giới tính năng theo nền tảng (Mobile native vs Trình duyệt Web).
 ///
@@ -26,27 +27,22 @@ class PlatformCapabilities {
   /// Lập lịch chuông báo thức cục bộ trên thiết bị (`flutter_local_notifications`).
   static bool get canScheduleLocalAlarms => !isWeb;
 
-  static const String vaultWebOnlyMessage =
-      'Két giấy tờ chỉ mở trên điện thoại để bảo vệ an toàn';
+  static String get vaultWebOnlyMessage => appL10n.platformVaultPhoneOnly;
 
-  static const String vaultWebOnlyDetail =
-      'Để tránh rủi ro lộ giấy tờ trên máy tính dùng chung, Két giấy tờ không mở trên trình duyệt Web.';
+  static String get vaultWebOnlyDetail => appL10n.platformVaultWebDetail;
 
-  static const String settingsDeviceOnlyMessage =
-      'Nhắc giờ trên máy và mở khoá vân tay chỉ dùng trên điện thoại.';
+  static String get settingsDeviceOnlyMessage => appL10n.platformDeviceOnly;
 
-  static const String localAlarmWebOnlyMessage =
-      'Chuông nhắc giờ trên máy chỉ dùng trên điện thoại.';
+  static String get localAlarmWebOnlyMessage => appL10n.platformAlarmPhoneOnly;
 
-  static const String sosWebCallPrompt =
-      'Gọi 115 hoặc số người thân trực tiếp bằng điện thoại.';
+  static String get sosWebCallPrompt => appL10n.platformSosWebCall;
 
   static String directCallPhoneNotice(String name, String phone) {
     final cleanName = name.trim();
     final cleanPhone = phone.trim();
     if (cleanName.isEmpty) {
-      return 'Số điện thoại: $cleanPhone. Gọi trực tiếp bằng điện thoại.';
+      return appL10n.platformCallNotice(cleanPhone);
     }
-    return 'Số điện thoại $cleanName: $cleanPhone. Gọi trực tiếp bằng điện thoại.';
+    return appL10n.platformCallNoticeNamed(cleanName, cleanPhone);
   }
 }

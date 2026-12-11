@@ -55,7 +55,7 @@ String toStorageRef(String storagePath) {
     throw ArgumentError.value(
       storagePath,
       'storagePath',
-      'Đường dẫn Storage không được rỗng',
+      'Đường dẫn Storage không được rỗng', // l10n-ignore: developer message
     );
   }
   return '$storageRefPrefix$clean';
@@ -67,7 +67,7 @@ String extractStoragePath(String ref) {
     throw ArgumentError.value(
       ref,
       'ref',
-      'Không phải tham chiếu Storage hợp lệ',
+      'Không phải tham chiếu Storage hợp lệ', // l10n-ignore: developer message
     );
   }
   return _normalizeStoragePath(ref.substring(storageRefPrefix.length));
@@ -87,7 +87,7 @@ String toLocalCacheRef(String mediaId) {
     throw ArgumentError.value(
       mediaId,
       'mediaId',
-      'Mã media không được rỗng',
+      'Mã media không được rỗng', // l10n-ignore: developer message
     );
   }
   return '$localCacheRefPrefix$clean';
@@ -99,7 +99,7 @@ String extractLocalCacheId(String ref) {
     throw ArgumentError.value(
       ref,
       'ref',
-      'Không phải tham chiếu local_media hợp lệ',
+      'Không phải tham chiếu local_media hợp lệ', // l10n-ignore: developer message
     );
   }
   return _normalizeLocalCacheId(ref.substring(localCacheRefPrefix.length));

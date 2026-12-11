@@ -171,7 +171,7 @@ class MediaUploadQueue {
   /// Thêm tác vụ mới vào hàng đợi (nếu trùng `mediaId` thì cập nhật tại chỗ).
   Future<void> enqueue(MediaUploadTask task) async {
     if (task.mediaId.trim().isEmpty || task.storagePath.trim().isEmpty) {
-      throw ArgumentError('MediaUploadTask cần có mediaId và storagePath');
+      throw ArgumentError('MediaUploadTask cần có mediaId và storagePath'); // l10n-ignore: developer message
     }
     await _synchronized(() async {
       final tasks = await _readAllUnlocked();

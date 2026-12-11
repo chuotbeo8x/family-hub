@@ -1484,7 +1484,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    context.l10n.todayWeatherCareNote(weatherPlace, userWeather.conditionLabel),
+                                    context.l10n.todayWeatherCareNote(weatherPlace, userWeather.conditionLabelFor(context.l10n)),
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,

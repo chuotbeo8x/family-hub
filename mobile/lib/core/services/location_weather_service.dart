@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 
+import '../l10n/app_locale.dart';
 import '../platform/platform_runtime.dart';
 
 /// Weather snapshot fetched from Open-Meteo (free, no API key required) with local TTL cache.
@@ -28,11 +29,14 @@ class WeatherSnapshot {
 
   bool get isSevere => isExtremeCold || isExtremeHeat || isHeavyRainOrStorm;
 
-  String get conditionLabel {
-    if (weatherCode >= 95) return 'giông bão';
-    if (isHeavyRainOrStorm) return 'mưa lớn';
-    if (isExtremeCold) return 'rét đậm ${tempC.round()}°C';
-    if (isExtremeHeat) return 'nắng nóng ${tempC.round()}°C';
+  String get conditionLabel => conditionLabelFor();
+
+  String conditionLabelFor([AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    if (weatherCode >= 95) return t.weatherStorm;
+    if (isHeavyRainOrStorm) return t.weatherHeavyRain;
+    if (isExtremeCold) return t.weatherSevereCold(tempC.round());
+    if (isExtremeHeat) return t.weatherHeatwave(tempC.round());
     return '${tempC.round()}°C';
   }
 }

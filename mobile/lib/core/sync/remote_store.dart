@@ -33,7 +33,7 @@ class IncrementOp extends RemoteOp {
 class RemoteOfflineException implements Exception {
   const RemoteOfflineException();
   @override
-  String toString() => 'RemoteOfflineException: không có kết nối';
+  String toString() => 'RemoteOfflineException: không có kết nối'; // l10n-ignore: developer message
 }
 
 /// Nem ra khi server từ chối vì không đủ quyền (luật Firestore).
@@ -43,7 +43,7 @@ class RemotePermissionException implements Exception {
   final String? message;
   @override
   String toString() =>
-      'RemotePermissionException: không đủ quyền${message == null ? '' : ' ($message)'}';
+      'RemotePermissionException: không đủ quyền${message == null ? '' : ' ($message)'}'; // l10n-ignore: developer message
 }
 
 /// Một thay đổi nhận từ xa. [data] null nghĩa là bản ghi đã bị xoá.

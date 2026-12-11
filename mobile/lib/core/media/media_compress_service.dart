@@ -51,30 +51,30 @@ class MediaCompressService {
       throw ArgumentError.value(
         maxLongEdge,
         'maxLongEdge',
-        'Cạnh dài tối đa phải lớn hơn 0',
+        'Cạnh dài tối đa phải lớn hơn 0', // l10n-ignore: developer message
       );
     }
     if (quality < 1 || quality > 100) {
       throw ArgumentError.value(
         quality,
         'quality',
-        'Chất lượng nén phải trong khoảng 1..100',
+        'Chất lượng nén phải trong khoảng 1..100', // l10n-ignore: developer message
       );
     }
     if (rawBytes.isEmpty) {
-      throw const FormatException('Dữ liệu ảnh trống');
+      throw const FormatException('Dữ liệu ảnh trống'); // l10n-ignore: developer message
     }
 
     final img.Image? decoded;
     try {
       decoded = img.decodeImage(rawBytes, frame: 0);
     } on img.ImageException {
-      throw const FormatException('Không đọc được dữ liệu ảnh');
+      throw const FormatException('Không đọc được dữ liệu ảnh'); // l10n-ignore: developer message
     } catch (_) {
-      throw const FormatException('Không đọc được dữ liệu ảnh');
+      throw const FormatException('Không đọc được dữ liệu ảnh'); // l10n-ignore: developer message
     }
     if (decoded == null || decoded.width <= 0 || decoded.height <= 0) {
-      throw const FormatException('Không đọc được dữ liệu ảnh');
+      throw const FormatException('Không đọc được dữ liệu ảnh'); // l10n-ignore: developer message
     }
 
     final oriented = img.bakeOrientation(decoded);

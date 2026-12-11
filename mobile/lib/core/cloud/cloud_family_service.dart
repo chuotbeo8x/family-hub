@@ -22,6 +22,7 @@ import '../sync/remote_store.dart';
 import '../sync/sync_engine.dart';
 import 'invite_redeem_client.dart';
 import 'space_membership_client.dart';
+import '../l10n/app_locale.dart';
 
 export 'invite_redeem_client.dart' show JoinResult;
 
@@ -51,7 +52,7 @@ class FamilyMembership {
   const FamilyMembership(
     this.familyId,
     this.member, {
-    this.familyName = 'Gia đình',
+    this.familyName = 'Gia đình', // l10n-ignore: saved default name
   });
   final String familyId;
   final Map<String, dynamic> member;
@@ -62,7 +63,7 @@ class FamilyMembership {
 class JoinOutcome {
   const JoinOutcome(
     this.result, {
-    this.familyName = 'Gia đình',
+    this.familyName = 'Gia đình', // l10n-ignore: saved default name
     this.memberCount = 0,
   });
   final JoinResult result;
@@ -164,7 +165,7 @@ class CloudFamilyService {
 
   /// Mỗi lúc chỉ một việc tạo/vào/rời nhà; việc thứ hai ném [StateError].
   Future<T> _exclusive<T>(Future<T> Function() run) async {
-    if (_busy) throw StateError('Đang xử lý một yêu cầu khác');
+    if (_busy) throw StateError('Đang xử lý một yêu cầu khác'); // l10n-ignore: developer message
     _busy = true;
     try {
       return await run();
@@ -279,10 +280,10 @@ class CloudFamilyService {
   Future<String> createFamily(AuthUser user, {String? displayName}) =>
       _exclusive(() async {
         if (_state.isExploreMode) {
-          throw StateError('Đang dùng thử: không tạo nhà trên server');
+          throw StateError('Đang dùng thử: không tạo nhà trên server'); // l10n-ignore: developer message
         }
         if (_state.isCloudBound) {
-          throw StateError('Đã ở trong một nhà');
+          throw StateError('Đã ở trong một nhà'); // l10n-ignore: developer message
         }
         return _createFirstFamilyUnlocked(user, displayName: displayName);
       });
@@ -350,14 +351,14 @@ class CloudFamilyService {
   }) =>
       _exclusive(() async {
         if (_state.isExploreMode) {
-          throw StateError('Đang dùng thử: không tạo nhà trên server');
+          throw StateError('Đang dùng thử: không tạo nhà trên server'); // l10n-ignore: developer message
         }
         if (_state.authAccount.cloudLevel == 'senior') {
-          throw StateError('Máy của ông bà không có quyền tạo thêm nhà mới.');
+          throw StateError('Máy của ông bà không có quyền tạo thêm nhà mới.'); // l10n-ignore: developer message
         }
         final cleanName = name.trim();
         if (cleanName.isEmpty) {
-          throw ArgumentError('Tên nhà không được để trống');
+          throw ArgumentError('Tên nhà không được để trống'); // l10n-ignore: developer message
         }
         if (!_state.isCloudBound) {
           _state.prepareFreshFamilySpace(
@@ -445,7 +446,7 @@ class CloudFamilyService {
         await _flush();
         final member = await _remote.getDoc(_members(targetFamilyId), user.uid);
         if (member == null) {
-          throw StateError('Bạn không còn là thành viên của nhà này.');
+          throw StateError('Bạn không còn là thành viên của nhà này.'); // l10n-ignore: developer message
         }
         final pointer = await _remote.getDoc(_users, user.uid);
         final existingIds = _extractFamilyIds(pointer);
@@ -482,7 +483,7 @@ class CloudFamilyService {
     for (final fid in fids) {
       final member = await _remote.getDoc(_members(fid), user.uid);
       if (member == null) continue;
-      var familyName = 'Gia đình';
+      var familyName = 'Gia đình'; // l10n-ignore: saved default name
       try {
         final fam = await _remote.getDoc(_families, fid);
         final rawName = fam?['name'];
@@ -532,16 +533,16 @@ class CloudFamilyService {
     final fid = _state.cloudFamilyId;
     final uid = _state.authAccount.cloudUid;
     if (fid == null || uid == null) {
-      throw StateError('Chưa ở trong nhà nào');
+      throw StateError('Chưa ở trong nhà nào'); // l10n-ignore: developer message
     }
     if (_state.authAccount.cloudLevel != 'admin') {
-      throw StateError('Chỉ quản trị mới tạo được mã mời');
+      throw StateError('Chỉ quản trị mới tạo được mã mời'); // l10n-ignore: developer message
     }
     if (presetLevel != 'member' && presetLevel != 'senior') {
       throw ArgumentError.value(
         presetLevel,
         'presetLevel',
-        'Chỉ hỗ trợ member hoặc senior',
+        'Chỉ hỗ trợ member hoặc senior', // l10n-ignore: developer message
       );
     }
     final cleanTargetId = targetPersonId?.trim() ?? '';
@@ -575,7 +576,7 @@ class CloudFamilyService {
         if (i == 7) rethrow;
       }
     }
-    if (code == null) throw StateError('Không tạo được mã mời');
+    if (code == null) throw StateError('Không tạo được mã mời'); // l10n-ignore: developer message
     _activeInvite.value = ActiveInviteCode(
       familyId: fid,
       code: code,
@@ -651,8 +652,8 @@ class CloudFamilyService {
               memberName: res.memberName ?? name,
             );
           } else if (_state.cloudFamilyId != fid) {
-            throw const InviteCallFailureException(
-              'Tài khoản đang ở một gia đình khác. Hãy rời nhà đó trước.',
+            throw InviteCallFailureException(
+              appL10n.inviteInOtherFamily,
               code: 'failed-precondition',
             );
           }
@@ -664,8 +665,8 @@ class CloudFamilyService {
         }
         _checkCanEnter();
         if (_state.isCloudBound) {
-          throw const InviteCallFailureException(
-            'Tài khoản đang ở một gia đình khác. Hãy rời nhà đó trước.',
+          throw InviteCallFailureException(
+            appL10n.inviteInOtherFamily,
             code: 'failed-precondition',
           );
         }
@@ -700,8 +701,8 @@ class CloudFamilyService {
       _exclusive(() async {
         _checkCanEnter();
         if (_state.isAnyCloudBound) {
-          throw const InviteCallFailureException(
-            'Máy đang gắn tài khoản khác. Hãy đăng xuất trước khi ghép máy Ông/Bà.',
+          throw InviteCallFailureException(
+            appL10n.seniorPairOtherAccount,
             code: 'failed-precondition',
           );
         }
@@ -718,8 +719,8 @@ class CloudFamilyService {
           case SeniorInviteStatus.used:
             return const JoinOutcome(JoinResult.used);
           case SeniorInviteStatus.notSeniorInvite:
-            throw const InviteCallFailureException(
-              'Mã này không phải mã ghép máy Ông/Bà. Bấm Bắt đầu rồi chọn Tôi có mã mời.',
+            throw InviteCallFailureException(
+              appL10n.seniorPairNotSeniorCode,
               code: 'failed-precondition',
             );
           case SeniorInviteStatus.joined:
@@ -728,8 +729,8 @@ class CloudFamilyService {
         final fid = res.familyId;
         final token = res.customToken;
         if (fid == null || fid.isEmpty || token == null || token.isEmpty) {
-          throw const InviteCallFailureException(
-            'Có lỗi khi ghép máy. Bạn thử lại sau ít phút nhé.',
+          throw InviteCallFailureException(
+            appL10n.seniorPairFailed,
             code: 'internal',
           );
         }
@@ -740,7 +741,7 @@ class CloudFamilyService {
         final memberName =
             (res.memberName != null && res.memberName!.trim().isNotEmpty)
                 ? res.memberName!.trim()
-                : 'Ông Bà';
+                : 'Ông Bà'; // l10n-ignore: saved default name
         _activeInvite.value = null;
         await _sync.stop();
         _state.clearFamilyData();
@@ -761,7 +762,7 @@ class CloudFamilyService {
 
   void _checkCanEnter() {
     if (_state.isExploreMode) {
-      throw StateError('Đang dùng thử: không vào nhà trên server');
+      throw StateError('Đang dùng thử: không vào nhà trên server'); // l10n-ignore: developer message
     }
   }
 
@@ -788,7 +789,7 @@ class CloudFamilyService {
   Future<void> _enterFound(AuthUser user, FamilyMembership found) async {
     if (_state.isCloudBound) {
       if (_state.cloudFamilyId != found.familyId) {
-        throw StateError('Đang ở một nhà khác: rời nhà đó trước');
+        throw StateError('Đang ở một nhà khác: rời nhà đó trước'); // l10n-ignore: developer message
       }
       return;
     }
@@ -824,7 +825,7 @@ class CloudFamilyService {
   Future<List<CloudMemberInfo>> fetchServerMembers() async {
     final fid = _state.cloudFamilyId;
     if (fid == null) {
-      throw StateError('Chưa ở trong nhà nào');
+      throw StateError('Chưa ở trong nhà nào'); // l10n-ignore: developer message
     }
     final docs = await _remote.fetchAll(_members(fid), serverOnly: true);
     final result = <CloudMemberInfo>[];
@@ -891,7 +892,7 @@ class CloudFamilyService {
         final fid = _state.cloudFamilyId;
         final uid = _state.authAccount.cloudUid;
         if (fid == null || uid == null) {
-          throw StateError('Chưa ở trong nhà nào');
+          throw StateError('Chưa ở trong nhà nào'); // l10n-ignore: developer message
         }
         final authUser = _currentAuthUser(uid);
         await _flush();
@@ -916,7 +917,7 @@ class CloudFamilyService {
         final fid = _state.cloudFamilyId;
         final uid = _state.authAccount.cloudUid;
         if (fid == null || uid == null) {
-          throw StateError('Chưa ở trong nhà nào');
+          throw StateError('Chưa ở trong nhà nào'); // l10n-ignore: developer message
         }
         final authUser = _currentAuthUser(uid);
         await _membershipClient.deleteFamily(

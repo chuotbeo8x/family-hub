@@ -17693,5 +17693,180 @@
   "limitPhotosBody": "Xoá bớt ảnh cũ để thêm ảnh mới.",
   "@limitPhotosBody": {
     "description": "Cloud or sign-in error"
+  },
+  "seniorPairOtherAccount": "Máy đang gắn tài khoản khác. Hãy đăng xuất trước khi ghép máy Ông/Bà.",
+  "@seniorPairOtherAccount": {
+    "description": "Pairing error"
+  },
+  "seniorPairNotSeniorCode": "Mã này không phải mã ghép máy Ông/Bà. Bấm Bắt đầu rồi chọn Tôi có mã mời.",
+  "@seniorPairNotSeniorCode": {
+    "description": "Pairing error"
+  },
+  "seniorPairFailed": "Có lỗi khi ghép máy. Bạn thử lại sau ít phút nhé.",
+  "@seniorPairFailed": {
+    "description": "Pairing error"
+  },
+  "weatherStorm": "giông bão",
+  "@weatherStorm": {
+    "description": "Weather condition inside a sentence"
+  },
+  "weatherHeavyRain": "mưa lớn",
+  "@weatherHeavyRain": {
+    "description": "Weather condition inside a sentence"
+  },
+  "weatherSevereCold": "rét đậm {temp}°C",
+  "@weatherSevereCold": {
+    "description": "Weather condition inside a sentence",
+    "placeholders": {
+      "temp": {
+        "type": "int"
+      }
+    }
+  },
+  "weatherHeatwave": "nắng nóng {temp}°C",
+  "@weatherHeatwave": {
+    "description": "Weather condition inside a sentence",
+    "placeholders": {
+      "temp": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarLunarSolarTitle": "Âm lịch & dương lịch",
+  "@calendarLunarSolarTitle": {
+    "description": "Screen title"
+  },
+  "notifChannelEmergency": "Khẩn cấp & an toàn gia đình",
+  "@notifChannelEmergency": {
+    "description": "Android notification channel"
+  },
+  "notifChannelEmergencyDesc": "Báo SOS và mở Két khẩn cấp",
+  "@notifChannelEmergencyDesc": {
+    "description": "Android notification channel"
+  },
+  "notifChannelReminders": "Nhắc thuốc, giỗ, hoá đơn",
+  "@notifChannelReminders": {
+    "description": "Android notification channel"
+  },
+  "notifChannelRemindersDesc": "Nhắc uống thuốc, ngày giỗ, hoá đơn",
+  "@notifChannelRemindersDesc": {
+    "description": "Android notification channel"
+  },
+  "notifChannelMessages": "Hộp thư & tin nhắn gia đình",
+  "@notifChannelMessages": {
+    "description": "Android notification channel"
+  },
+  "notifChannelMessagesDesc": "Lời chúc, tin dòng họ, xác nhận đi dự",
+  "@notifChannelMessagesDesc": {
+    "description": "Android notification channel"
+  },
+  "platformVaultPhoneOnly": "Két giấy tờ chỉ mở trên điện thoại để bảo vệ an toàn",
+  "@platformVaultPhoneOnly": {
+    "description": "Platform notice"
+  },
+  "platformVaultWebDetail": "Để tránh rủi ro lộ giấy tờ trên máy tính dùng chung, Két giấy tờ không mở trên trình duyệt Web.",
+  "@platformVaultWebDetail": {
+    "description": "Platform notice"
+  },
+  "platformDeviceOnly": "Nhắc giờ trên máy và mở khoá vân tay chỉ dùng trên điện thoại.",
+  "@platformDeviceOnly": {
+    "description": "Platform notice"
+  },
+  "platformAlarmPhoneOnly": "Chuông nhắc giờ trên máy chỉ dùng trên điện thoại.",
+  "@platformAlarmPhoneOnly": {
+    "description": "Platform notice"
+  },
+  "platformSosWebCall": "Gọi 115 hoặc số người thân trực tiếp bằng điện thoại.",
+  "@platformSosWebCall": {
+    "description": "Platform notice"
+  },
+  "platformCallNotice": "Số điện thoại: {phone}. Gọi trực tiếp bằng điện thoại.",
+  "@platformCallNotice": {
+    "description": "Platform notice",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "platformCallNoticeNamed": "Số điện thoại {name}: {phone}. Gọi trực tiếp bằng điện thoại.",
+  "@platformCallNoticeNamed": {
+    "description": "Platform notice",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "shareGenealogyBookSubject": "Sách Gia Phả {clan} ({year})",
+  "@shareGenealogyBookSubject": {
+    "description": "Share sheet subject",
+    "placeholders": {
+      "clan": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "shareGenealogyBookText": "Sách Gia Phả xuất từ Gia Ký",
+  "@shareGenealogyBookText": {
+    "description": "Share sheet text"
+  },
+  "shareAnniversarySubject": "Lịch Giỗ Chạp {clan} năm {year}",
+  "@shareAnniversarySubject": {
+    "description": "Share sheet subject",
+    "placeholders": {
+      "clan": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "shareAnniversaryText": "Lịch giỗ năm {year} từ Gia Ký",
+  "@shareAnniversaryText": {
+    "description": "Share sheet text",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "shareFundReportSubject": "Báo cáo thu chi {title}",
+  "@shareFundReportSubject": {
+    "description": "Share sheet subject",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "shareFundReportText": "Báo cáo thu chi {title} từ Gia Ký",
+  "@shareFundReportText": {
+    "description": "Share sheet text",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "shareBackupSubject": "Bản sao lưu dữ liệu Gia Ký ({stamp})",
+  "@shareBackupSubject": {
+    "description": "Share sheet subject",
+    "placeholders": {
+      "stamp": {
+        "type": "String"
+      }
+    }
+  },
+  "shareBackupText": "Bản sao lưu Gia Ký.",
+  "@shareBackupText": {
+    "description": "Share sheet text"
   }
 }

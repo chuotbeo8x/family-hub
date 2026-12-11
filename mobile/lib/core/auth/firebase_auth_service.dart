@@ -87,14 +87,14 @@ class FirebaseAuthService implements AuthService {
           e.code == 'web-context-canceled') {
         throw const AuthCancelled();
       }
-      debugPrint('Đăng nhập lỗi (Firebase): ${e.code} ${e.message}');
+      debugPrint('Đăng nhập lỗi (Firebase): ${e.code} ${e.message}'); // l10n-ignore: developer message
       throw AuthFailure(mapFirebaseAuthCode(e.code));
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled ||
           e.code == GoogleSignInExceptionCode.interrupted) {
         throw const AuthCancelled();
       }
-      debugPrint('Đăng nhập Google lỗi: ${e.code.name} ${e.description}');
+      debugPrint('Đăng nhập Google lỗi: ${e.code.name} ${e.description}'); // l10n-ignore: developer message
       throw AuthFailure(mapFirebaseAuthCode('unknown'));
     }
   }

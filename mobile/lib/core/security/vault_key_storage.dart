@@ -24,7 +24,7 @@ void validateVaultDekLength(Uint8List dek) {
     throw ArgumentError.value(
       dek.length,
       'dek',
-      'Khoá DEK phải dài đúng ${VaultCryptoV2.dekLengthBytes} byte',
+      'Khoá DEK phải dài đúng ${VaultCryptoV2.dekLengthBytes} byte', // l10n-ignore: developer message
     );
   }
 }

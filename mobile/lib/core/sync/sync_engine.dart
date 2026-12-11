@@ -538,7 +538,7 @@ class SyncEngine {
   /// Không chạy ở chế độ dùng thử: dữ liệu mẫu không bao giờ lên server.
   Future<void> startSpace(String spaceId) async {
     if (_state.isExploreMode) {
-      throw StateError('Không đồng bộ ở chế độ dùng thử');
+      throw StateError('Không đồng bộ ở chế độ dùng thử'); // l10n-ignore: developer message
     }
     if (_spaceId != null) await stop();
     final gen = ++_gen;

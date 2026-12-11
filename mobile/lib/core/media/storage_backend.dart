@@ -77,7 +77,7 @@ String normalizeStorageObjectPath(String path) {
     throw ArgumentError.value(
       path,
       'path',
-      'Đường dẫn Storage không hợp lệ',
+      'Đường dẫn Storage không hợp lệ', // l10n-ignore: developer message
     );
   }
   final segments = clean.split('/');
@@ -86,7 +86,7 @@ String normalizeStorageObjectPath(String path) {
       throw ArgumentError.value(
         path,
         'path',
-        'Đường dẫn Storage chứa đoạn không hợp lệ',
+        'Đường dẫn Storage chứa đoạn không hợp lệ', // l10n-ignore: developer message
       );
     }
   }

@@ -54,12 +54,12 @@ class MemoryStorageBackend implements StorageBackend {
 
   void _checkAccess(String normalizedPath, String op) {
     if (offline) {
-      throw const StorageNetworkException('Đang mất kết nối mạng');
+      throw const StorageNetworkException('Đang mất kết nối mạng'); // l10n-ignore: developer message
     }
     if (unauthorizedPaths.contains(normalizedPath) ||
         (shouldRejectUnauthorized?.call(normalizedPath, op) ?? false)) {
       throw StorageUnauthorizedException(
-        'Không đủ quyền $op tại $normalizedPath',
+        'Không đủ quyền $op tại $normalizedPath', // l10n-ignore: developer message
       );
     }
   }
@@ -90,14 +90,14 @@ class MemoryStorageBackend implements StorageBackend {
     final stored = _objects[cleanPath];
     if (stored == null) {
       if (throwOnNotFound) {
-        throw StorageNotFoundException('Không tìm thấy tệp $cleanPath');
+        throw StorageNotFoundException('Không tìm thấy tệp $cleanPath'); // l10n-ignore: developer message
       }
       return null;
     }
     if (stored.bytes.length > maxBytes) {
       throw const StorageBackendException(
         StorageBackendErrorKind.unknown,
-        message: 'Tệp vượt quá giới hạn dung lượng cho phép',
+        message: 'Tệp vượt quá giới hạn dung lượng cho phép', // l10n-ignore: developer message
         code: 'max-size-exceeded',
       );
     }
@@ -111,7 +111,7 @@ class MemoryStorageBackend implements StorageBackend {
     _checkAccess(cleanPath, 'delete');
     final removed = _objects.remove(cleanPath);
     if (removed == null && throwOnNotFound) {
-      throw StorageNotFoundException('Không tìm thấy tệp $cleanPath');
+      throw StorageNotFoundException('Không tìm thấy tệp $cleanPath'); // l10n-ignore: developer message
     }
   }
 
@@ -124,7 +124,7 @@ class MemoryStorageBackend implements StorageBackend {
     _checkAccess(cleanTo, 'put');
     final source = _objects[cleanFrom];
     if (source == null) {
-      throw StorageNotFoundException('Không tìm thấy tệp nguồn $cleanFrom');
+      throw StorageNotFoundException('Không tìm thấy tệp nguồn $cleanFrom'); // l10n-ignore: developer message
     }
     if (cleanFrom == cleanTo) return;
     _objects[cleanTo] = _MemoryStoredObject(
