@@ -3714,5 +3714,9 @@
   "planTplKhuyenhocStep4": "Prepare envelopes and the clan’s certificates",
   "planTplKhuyenhocStep5": "Post the Honour Board",
   "planTplKhuyenhocStep6": "Give awards at the clan meeting",
-  "planTplGioTitleFor": "Prepare the death anniversary of {relation} ({name})"
+  "planTplGioTitleFor": "Prepare the death anniversary of {relation} ({name})",
+  "regionNorth": "Northern Vietnam",
+  "regionCentral": "Central Vietnam",
+  "regionSouth": "Southern Vietnam",
+  "regionHighlands": "Central Highlands"
 }

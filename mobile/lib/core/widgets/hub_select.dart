@@ -831,7 +831,7 @@ class HubProvincePicker extends StatelessWidget {
                 ? p.name
                 : context.l10n.provinceWithFormer(p.name, former);
           },
-          group: p.region,
+          group: regionLabel(p.region, context.l10n),
           icon: Icons.location_on_outlined,
           color: AppTheme.accentSky,
           searchKeywords: [

@@ -19066,5 +19066,21 @@
         "type": "String"
       }
     }
+  },
+  "regionNorth": "Miền Bắc",
+  "@regionNorth": {
+    "description": "Region group in the province picker."
+  },
+  "regionCentral": "Miền Trung",
+  "@regionCentral": {
+    "description": "Region group in the province picker."
+  },
+  "regionSouth": "Miền Nam",
+  "@regionSouth": {
+    "description": "Region group in the province picker."
+  },
+  "regionHighlands": "Tây Nguyên",
+  "@regionHighlands": {
+    "description": "Region group in the province picker."
   }
 }

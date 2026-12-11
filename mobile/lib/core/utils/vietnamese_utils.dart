@@ -1,5 +1,8 @@
 import 'dart:math' as math;
 
+import '../l10n/app_locale.dart';
+import 'money_format.dart';
+
 /// Removes Vietnamese diacritics and converts `đ/Đ` to `d` for accent-insensitive search.
 String normalizeVietnamese(String input) {
   var s = normalizeVietnameseNfc(input).toLowerCase().trim();
@@ -122,7 +125,7 @@ bool matchesVietnameseQuery(String haystack, String query) {
 /// Masks money text when Privacy Mode is enabled.
 String maskMoneyText(String formattedMoney, bool privacyEnabled) {
   if (!privacyEnabled) return formattedMoney;
-  return '•••••••• đ';
+  return '•••••••• $vndSign';
 }
 
 /// Masks a phone number while keeping prefix and last 2 digits when Privacy Mode is enabled.
@@ -160,6 +163,19 @@ String maskPhoneText(String phone, bool privacyEnabled) {
     }
   }
   return null;
+}
+
+/// Region name in the app language. [region] is the saved catalog value
+/// ("Miền Bắc", "Miền Trung", "Miền Nam", "Tây Nguyên").
+String regionLabel(String region, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (region) {
+    'Miền Bắc' => t.regionNorth, // l10n-ignore: catalog value
+    'Miền Trung' => t.regionCentral, // l10n-ignore: catalog value
+    'Miền Nam' => t.regionSouth, // l10n-ignore: catalog value
+    'Tây Nguyên' => t.regionHighlands, // l10n-ignore: catalog value
+    _ => region,
+  };
 }
 
 class VietnamProvince {
