@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_locale.dart';
 import '../platform/platform_capabilities.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
@@ -10,14 +11,15 @@ import 'hub_select.dart';
 class HubRelationPicker extends StatefulWidget {
   final AppSpace space;
   final String initialValue;
-  final String labelText;
+  /// Null uses the default relation label.
+  final String? labelText;
   final ValueChanged<String> onChanged;
 
   const HubRelationPicker({
     super.key,
     required this.space,
     required this.initialValue,
-    this.labelText = 'Mối quan hệ *',
+    this.labelText,
     required this.onChanged,
   });
 
@@ -42,12 +44,12 @@ class _HubRelationPickerState extends State<HubRelationPicker> {
     if (trimmed.isEmpty) {
       _selectedPreset = _presets.first;
       _customCtrl = TextEditingController();
-    } else if (_presets.contains(trimmed) && trimmed != 'Khác') {
+    } else if (_presets.contains(trimmed) && trimmed != 'Khác') { // l10n-ignore: saved value
       _selectedPreset = trimmed;
       _customCtrl = TextEditingController();
     } else {
-      _selectedPreset = 'Khác';
-      _customCtrl = TextEditingController(text: trimmed == 'Khác' ? '' : trimmed);
+      _selectedPreset = 'Khác'; // l10n-ignore: saved value
+      _customCtrl = TextEditingController(text: trimmed == 'Khác' ? '' : trimmed); // l10n-ignore: saved value
     }
   }
 
@@ -57,7 +59,7 @@ class _HubRelationPickerState extends State<HubRelationPicker> {
     if (oldWidget.space != widget.space) {
       _presets = RelationPresets.forSpace(widget.space);
       if (!_presets.contains(_selectedPreset)) {
-        _selectedPreset = 'Khác';
+        _selectedPreset = 'Khác'; // l10n-ignore: saved value
       }
     }
   }
@@ -75,10 +77,10 @@ class _HubRelationPickerState extends State<HubRelationPicker> {
               value: p,
               label: p,
               group: RelationPresets.groupFor(p),
-              icon: p == 'Khác'
+              icon: p == 'Khác' // l10n-ignore: saved value
                   ? Icons.edit_note_rounded
                   : Icons.diversity_3_rounded,
-              color: p == 'Khác'
+              color: p == 'Khác' // l10n-ignore: saved value
                   ? AppTheme.accentViolet
                   : AppTheme.primaryEmerald,
             ))
@@ -88,7 +90,7 @@ class _HubRelationPickerState extends State<HubRelationPicker> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         HubSelectField<String>(
-          label: widget.labelText,
+          label: widget.labelText ?? context.l10n.relationPickerLabel,
           value: _selectedPreset,
           options: options,
           leadingIcon: Icons.diversity_3_rounded,
@@ -96,19 +98,19 @@ class _HubRelationPickerState extends State<HubRelationPicker> {
           onChanged: (val) {
             if (val == null) return;
             setState(() => _selectedPreset = val);
-            if (val == 'Khác') {
+            if (val == 'Khác') { // l10n-ignore: saved value
               widget.onChanged(_customCtrl.text.trim());
             } else {
               widget.onChanged(val);
             }
           },
         ),
-        if (_selectedPreset == 'Khác') ...[
+        if (_selectedPreset == 'Khác') ...[ // l10n-ignore: saved value
           const SizedBox(height: HubSpacing.sm),
           TextField(
             controller: _customCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Cách gọi',
+            decoration: InputDecoration(
+              labelText: context.l10n.relationCustomLabel,
             ),
             onChanged: (text) => widget.onChanged(text.trim()),
           ),
@@ -303,9 +305,7 @@ class HubMemberPicker extends StatelessWidget {
                               ),
                             )
                           : Text(
-                              multiSelect
-                                  ? 'Chọn người'
-                                  : 'Chọn người',
+                              context.l10n.memberPickChoose,
                               style: TextStyle(
                                 fontSize: HubFontSize.small,
                                 color: AppTheme.muted(context),
@@ -388,16 +388,16 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
 
     await openFullScreenForm(
       context: context,
-      title: 'Thêm thành viên mới',
-      saveLabel: 'Thêm & chọn',
+      title: context.l10n.memberPickAddNew,
+      saveLabel: context.l10n.memberPickAddAndChoose,
       accentColor: targetSpace.defaultColor,
       onSave: (pageCtx, setFormState) {
         if (nameCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập họ và tên thành viên.');
+          showHubSnackBar(pageCtx, pageCtx.l10n.genealogyEnterMemberName);
           return false;
         }
         final resolvedRelation =
-            relation.trim().isEmpty ? 'Thành viên' : relation.trim();
+            relation.trim().isEmpty ? 'Thành viên' : relation.trim(); // l10n-ignore: saved value
         final newMember = SpaceMember(
           id: 'sm_${DateTime.now().millisecondsSinceEpoch}',
           name: nameCtrl.text.trim(),
@@ -414,11 +414,11 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Thông tin thành viên (${targetSpace.shortLabel})',
+          title: pageCtx.l10n.settingsMemberInfoTitle(targetSpace.shortLabel),
           children: [
             TextField(
               controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Họ và tên'),
+              decoration: InputDecoration(labelText: pageCtx.l10n.genealogyFullName),
             ),
             const SizedBox(height: HubSpacing.sm),
             HubRelationPicker(
@@ -429,13 +429,13 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
             const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: noteCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Tên gọi ở nhà (tuỳ chọn)',
+              decoration: InputDecoration(
+                labelText: pageCtx.l10n.settingsHomeNameOptional,
               ),
             ),
             const SizedBox(height: HubSpacing.sm),
             HubSelectField<SpaceAccessLevel>(
-              label: 'Cấp quyền',
+              label: pageCtx.l10n.settingsAccessLevels,
               value: accessLevel,
               options: SpaceAccessLevelX.optionsFor(targetSpace)
                   .map((lvl) => HubSelectOption<SpaceAccessLevel>(
@@ -459,8 +459,8 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
             TextField(
               controller: phoneCtrl,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                labelText: 'Số điện thoại (tuỳ chọn)',
+              decoration: InputDecoration(
+                labelText: pageCtx.l10n.settingsPhoneOptional,
               ),
             ),
           ],
@@ -475,8 +475,8 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
         relation: created!.relationSummary,
         phone: created!.phone,
         groupLabel: targetSpace == AppSpace.clan
-            ? 'Ban quản trị & Thành viên họ'
-            : 'Thành viên trong nhà',
+            ? 'Ban quản trị & Thành viên họ' // l10n-ignore: group key shared with app_state
+            : 'Thành viên trong nhà', // l10n-ignore: group key shared with app_state
         accessLevel: created!.accessLevel,
       );
       if (!widget.multiSelect) {
@@ -528,7 +528,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
                 TextButton(
                   onPressed: () =>
                       Navigator.of(context).pop(<MemberCandidate>[]),
-                  child: const Text('Bỏ chọn'),
+                  child: Text(context.l10n.selectClear),
                 ),
               if (widget.multiSelect)
                 FilledButton(
@@ -538,7 +538,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
                         .toList();
                     Navigator.of(context).pop(chosen);
                   },
-                  child: Text('Xong (${_selectedIds.length})'),
+                  child: Text(context.l10n.memberPickDone(_selectedIds.length)),
                 ),
               if (isDialog) ...[
                 const SizedBox(width: HubSpacing.xxs),
@@ -553,11 +553,11 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
             padding: const EdgeInsets.fromLTRB(
                 HubSpacing.md, 0, HubSpacing.md, HubSpacing.sm),
             child: TextField(
-              decoration: const InputDecoration(
-                hintText: 'Tìm tên',
-                prefixIcon: Icon(Icons.search_rounded, size: 20),
+              decoration: InputDecoration(
+                hintText: context.l10n.commonSearchName,
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(
+                contentPadding: const EdgeInsets.symmetric(
                     horizontal: HubSpacing.sm, vertical: HubSpacing.sm),
               ),
               onChanged: (v) => setState(() => _query = v),
@@ -590,7 +590,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
           padding: const EdgeInsets.symmetric(vertical: 28),
           child: Center(
             child: Text(
-              'Không tìm thấy.',
+              context.l10n.selectNotFound,
               style: TextStyle(color: AppTheme.muted(context)),
             ),
           ),
@@ -599,7 +599,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
       OutlinedButton.icon(
         onPressed: _addQuickMember,
         icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-        label: const Text('Thêm thành viên mới'),
+        label: Text(context.l10n.memberPickAddNew),
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(double.infinity, 48),
         ),
@@ -744,11 +744,13 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
 Future<bool> verifySensitiveAccess(
   BuildContext context,
   FamilyHubState state, {
-  String title = 'Mở nội dung riêng tư',
-  String subtitle =
-      'Nhập mã PIN của Gia Ký:',
+  String? title,
+  String? subtitle,
   bool forcePrompt = false,
 }) async {
+  final t = context.l10n;
+  final shownTitle = title ?? t.pinOpenPrivate;
+  final shownSubtitle = subtitle ?? t.pinEnterAppPin;
   if (!forcePrompt && state.isSecuritySessionUnlocked) {
     return true;
   }
@@ -767,7 +769,7 @@ Future<bool> verifySensitiveAccess(
   if (PlatformCapabilities.canUseBiometrics &&
       state.appSettings.biometricVaultEnabled) {
     final res = await state.cryptoService.authenticateBiometric(
-      reason: 'Quét vân tay / khuôn mặt để $title',
+      reason: t.pinBiometricReason(shownTitle),
     );
     if (!context.mounted) return false;
     if (res.authenticated) {
@@ -793,7 +795,7 @@ Future<bool> verifySensitiveAccess(
             const SizedBox(width: HubSpacing.xs),
             Expanded(
               child: Text(
-                title,
+                shownTitle,
                 style:
                     const TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w700),
               ),
@@ -804,7 +806,7 @@ Future<bool> verifySensitiveAccess(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(subtitle, style: const TextStyle(fontSize: HubFontSize.small)),
+            Text(shownSubtitle, style: const TextStyle(fontSize: HubFontSize.small)),
             const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: pinCtrl,
@@ -813,7 +815,7 @@ Future<bool> verifySensitiveAccess(
               keyboardType: TextInputType.number,
               maxLength: 6,
               decoration: InputDecoration(
-                labelText: 'Mã PIN ứng dụng (4–6 số)',
+                labelText: t.pinAppPinField,
                 counterText: '',
                 errorText: errorText,
               ),
@@ -827,7 +829,7 @@ Future<bool> verifySensitiveAccess(
                   Navigator.of(ctx).pop(true);
                 } else {
                   setDialogState(
-                      () => errorText = 'Mã PIN ứng dụng chưa chính xác.');
+                      () => errorText = t.pinWrong);
                   final nowLocked = appPinLockMessage(ctx, state);
                   if (nowLocked != null) {
                     setDialogState(() => errorText = nowLocked);
@@ -841,10 +843,10 @@ Future<bool> verifySensitiveAccess(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                   icon: const Icon(Icons.fingerprint_rounded, size: 18),
-                  label: const Text('Thử lại bằng vân tay'),
+                  label: Text(t.pinRetryBiometric),
                   onPressed: () async {
                     final bio = await state.cryptoService.authenticateBiometric(
-                      reason: 'Quét vân tay / khuôn mặt để $title',
+                      reason: t.pinBiometricReason(shownTitle),
                     );
                     if (bio.authenticated && ctx.mounted) {
                       Navigator.of(ctx).pop(true);
@@ -858,7 +860,7 @@ Future<bool> verifySensitiveAccess(
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Huỷ'),
+            child: Text(ctx.l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () {
@@ -871,14 +873,14 @@ Future<bool> verifySensitiveAccess(
                 Navigator.of(ctx).pop(true);
               } else {
                 setDialogState(
-                    () => errorText = 'Mã PIN ứng dụng chưa chính xác.');
+                    () => errorText = t.pinWrong);
                 final nowLocked = appPinLockMessage(ctx, state);
                 if (nowLocked != null) {
                   setDialogState(() => errorText = nowLocked);
                 }
               }
             },
-            child: const Text('Xác nhận'),
+            child: Text(t.commonConfirm),
           ),
         ],
       ),
@@ -903,17 +905,17 @@ Future<bool> _showCreateAppPinDialog(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (dialogCtx, setDialogState) => AlertDialog(
-        title: const Text(
-          'Tạo mã PIN bảo mật ứng dụng',
-          style: TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w700),
+        title: Text(
+          ctx.l10n.pinCreateTitle,
+          style: const TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w700),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Để mở Két giấy tờ và ghi chú riêng tư. Khác mã mở khoá điện thoại.',
-              style: TextStyle(fontSize: HubFontSize.small),
+            Text(
+              ctx.l10n.pinCreateBody,
+              style: const TextStyle(fontSize: HubFontSize.small),
             ),
             const SizedBox(height: HubSpacing.sm),
             TextField(
@@ -921,8 +923,8 @@ Future<bool> _showCreateAppPinDialog(
               obscureText: true,
               keyboardType: TextInputType.number,
               maxLength: 6,
-              decoration: const InputDecoration(
-                labelText: 'Nhập mã PIN mới (4–6 số)',
+              decoration: InputDecoration(
+                labelText: ctx.l10n.pinNewField,
                 counterText: '',
               ),
             ),
@@ -933,7 +935,7 @@ Future<bool> _showCreateAppPinDialog(
               keyboardType: TextInputType.number,
               maxLength: 6,
               decoration: InputDecoration(
-                labelText: 'Nhập lại mã PIN mới',
+                labelText: ctx.l10n.pinRepeatField,
                 counterText: '',
                 errorText: errorText,
               ),
@@ -943,7 +945,7 @@ Future<bool> _showCreateAppPinDialog(
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Huỷ'),
+            child: Text(ctx.l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () {
@@ -951,17 +953,17 @@ Future<bool> _showCreateAppPinDialog(
               final p2 = confirmCtrl.text.trim();
               if (p1.length < 4 || p1.length > 6) {
                 setDialogState(
-                    () => errorText = 'Mã PIN phải có từ 4 đến 6 chữ số.');
+                    () => errorText = ctx.l10n.pinLengthError);
                 return;
               }
               if (p1 != p2) {
-                setDialogState(() => errorText = 'Hai lần nhập mã PIN chưa khớp.');
+                setDialogState(() => errorText = ctx.l10n.pinMismatch);
                 return;
               }
               state.updateAppPin(p1);
               Navigator.of(ctx).pop(true);
             },
-            child: const Text('Lưu mã PIN'),
+            child: Text(ctx.l10n.pinSave),
           ),
         ],
       ),
