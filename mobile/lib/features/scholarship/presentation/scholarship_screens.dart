@@ -1249,9 +1249,9 @@ void showAwardDetail(BuildContext context, ScholarshipAward a) {
     tags: [a.claimed ? context.l10n.scholarHandedOver : context.l10n.scholarToHandOver],
     lines: [
       if (round != null) HubDetailLine(Icons.calendar_month_outlined, context.l10n.scholarRound, round.schoolYear)
-      else if (a.schoolYear.isNotEmpty) HubDetailLine(Icons.calendar_month_outlined, context.l10n.scholarSchoolYear, a.schoolYear),
+      else if (a.schoolYear.isNotEmpty) HubDetailLine(Icons.calendar_month_outlined, context.l10n.commonSchoolYear, a.schoolYear),
       if (a.rewardAmount > 0) HubDetailLine(Icons.payments_outlined, context.l10n.scholarReward, _vnd(state, a.rewardAmount)),
-      if (photo != null) HubDetailLine(Icons.image_outlined, context.l10n.scholarCertificate, context.l10n.scholarHasPhoto),
+      if (photo != null) HubDetailLine(Icons.image_outlined, context.l10n.scholarCertificate, context.l10n.commonHasPhoto),
     ],
     // Board: hand over first; once handed over, congratulate (undo is
     // the quieter choice). Others: the certificate, then congratulate.
@@ -1714,7 +1714,7 @@ Future<void> showRoundForm(BuildContext context, {ScholarshipRound? existing}) a
         title: ctx.l10n.scholarRound,
         children: [
           HubChoiceChips<String>(
-            label: ctx.l10n.scholarSchoolYear,
+            label: ctx.l10n.commonSchoolYear,
             value: year,
             options: [for (final y in years) HubSelectOption(value: y, label: y)],
             onChanged: (x) => setForm(() => year = x),

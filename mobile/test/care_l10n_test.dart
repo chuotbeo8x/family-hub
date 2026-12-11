@@ -26,7 +26,7 @@ void main() {
   test('câu đếm ngày và mũi tiêm ở cả hai ngôn ngữ', () {
     expect(vi.careStockEnough(10, 5), 'Đủ dùng 10 ngày. Còn 5 ngày thì app nhắc mua thêm.');
     expect(en.careStockLow(1), 'Only enough for 1 day. Time to buy more.');
-    expect(en.careDaysLeft(1), '1 day left');
+    expect(en.commonDaysLeft(1), '1 day left');
     expect(vi.careExpiredDaysAgo(3), 'Đã hết hạn 3 ngày');
     expect(en.healthStockLine(4, en.carePillCount(12)), '12 pills, enough for 4 days');
     expect(vi.healthStockLineLow(2, vi.carePillCount(4)), '4 viên, đủ 2 ngày, cần mua thêm');

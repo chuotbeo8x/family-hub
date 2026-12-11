@@ -1089,7 +1089,7 @@ class _AdminPagedTableState extends State<AdminPagedTable> {
 // Cột và dòng dùng chung cho bảng người, bảng nhà/họ.
 
 List<AdminColumn> _userColumns(AppLocalizations t) => [
-      AdminColumn(t.adminName, flex: 3),
+      AdminColumn(t.commonName, flex: 3),
       AdminColumn(t.adminEmail, flex: 4, minWidth: 620),
       AdminColumn(t.adminKindFamily, flex: 3, minWidth: 480),
       AdminColumn(t.commonClan, flex: 3, minWidth: 760),
@@ -1133,7 +1133,7 @@ void Function(Map<String, dynamic>) _openUser(AdminOpen open) =>
     (u) => open(UserPlace(_s(u['uid']), _s(u['name'])));
 
 List<AdminColumn> _spaceColumns(AppLocalizations t) => [
-      AdminColumn(t.adminName, flex: 4),
+      AdminColumn(t.commonName, flex: 4),
       AdminColumn(t.commonKind, flex: 2, minWidth: 520),
       AdminColumn(t.adminMemberCount, flex: 2),
       AdminColumn(t.adminPlan, flex: 3, minWidth: 640),
@@ -1705,7 +1705,7 @@ class SpaceDetailPage extends StatelessWidget {
                     if (cursor != null) 'cursor': cursor,
                   }),
                   columns: [
-                    AdminColumn(context.l10n.adminName, flex: 3),
+                    AdminColumn(context.l10n.commonName, flex: 3),
                     AdminColumn(context.l10n.adminEmail, flex: 4, minWidth: 600),
                     AdminColumn(context.l10n.adminRole, flex: 2),
                   ],
@@ -1748,7 +1748,7 @@ class SpaceDetailPage extends StatelessWidget {
                         .adminFamiliesInClan(_count(related.length)),
                 child: AdminTable(
                   columns: [
-                    AdminColumn(context.l10n.adminName, flex: 3),
+                    AdminColumn(context.l10n.commonName, flex: 3),
                     AdminColumn(
                         kind == 'families'
                             ? context.l10n.adminFamilyPeopleInClan

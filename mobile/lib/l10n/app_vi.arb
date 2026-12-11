@@ -501,8 +501,8 @@
   "@commonMarkTaken": {
     "description": "Nút đánh dấu đã uống thuốc."
   },
-  "todayMarkPaid": "Đã đóng",
-  "@todayMarkPaid": {
+  "commonPaid": "Đã đóng",
+  "@commonPaid": {
     "description": "Nút đánh dấu đã đóng tiền."
   },
   "todayUrgentMore": "và {count} việc khác trong Hộp thư.",
@@ -6539,8 +6539,8 @@
   "@adminNoResults": {
     "description": "Admin page: empty table"
   },
-  "adminName": "Tên",
-  "@adminName": {
+  "commonName": "Tên",
+  "@commonName": {
     "description": "Admin page: table column"
   },
   "adminActivity": "Hoạt động",
@@ -9136,8 +9136,8 @@
       }
     }
   },
-  "careDaysLeft": "{count, plural, other{Còn {count} ngày}}",
-  "@careDaysLeft": {
+  "commonDaysLeft": "{count, plural, other{Còn {count} ngày}}",
+  "@commonDaysLeft": {
     "description": "Health and care screens",
     "placeholders": {
       "count": {
@@ -10026,16 +10026,16 @@
   "@scholarRound": {
     "description": "Study awards (Khuyến học) screens"
   },
-  "scholarSchoolYear": "Năm học",
-  "@scholarSchoolYear": {
+  "commonSchoolYear": "Năm học",
+  "@commonSchoolYear": {
     "description": "Study awards (Khuyến học) screens"
   },
   "scholarCertificate": "Giấy khen",
   "@scholarCertificate": {
     "description": "Study awards (Khuyến học) screens"
   },
-  "scholarHasPhoto": "Có ảnh",
-  "@scholarHasPhoto": {
+  "commonHasPhoto": "Có ảnh",
+  "@commonHasPhoto": {
     "description": "Study awards (Khuyến học) screens"
   },
   "scholarEditAndResend": "Sửa và nộp lại",
@@ -10172,5 +10172,559 @@
         "type": "String"
       }
     }
+  },
+  "commonWeekdayShortMon": "T2",
+  "@commonWeekdayShortMon": {
+    "description": "Short weekday name"
+  },
+  "commonWeekdayShortTue": "T3",
+  "@commonWeekdayShortTue": {
+    "description": "Short weekday name"
+  },
+  "commonWeekdayShortWed": "T4",
+  "@commonWeekdayShortWed": {
+    "description": "Short weekday name"
+  },
+  "commonWeekdayShortThu": "T5",
+  "@commonWeekdayShortThu": {
+    "description": "Short weekday name"
+  },
+  "commonWeekdayShortFri": "T6",
+  "@commonWeekdayShortFri": {
+    "description": "Short weekday name"
+  },
+  "commonWeekdayShortSat": "T7",
+  "@commonWeekdayShortSat": {
+    "description": "Short weekday name"
+  },
+  "commonWeekdayShortSun": "CN",
+  "@commonWeekdayShortSun": {
+    "description": "Short weekday name"
+  },
+  "commonDeleted": "Đã xoá.",
+  "@commonDeleted": {
+    "description": "Snackbar after a delete"
+  },
+  "commonTomorrow": "Ngày mai",
+  "@commonTomorrow": {
+    "description": "Relative day"
+  },
+  "eduExamDate": "Ngày thi",
+  "@eduExamDate": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduSubject": "Môn",
+  "@eduSubject": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduResult": "Kết quả",
+  "@eduResult": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduAddResult": "Ghi kết quả",
+  "@eduAddResult": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduEditResult": "Sửa kết quả",
+  "@eduEditResult": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduExamDeleted": "Đã xoá kỳ thi.",
+  "@eduExamDeleted": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduSchoolEvent": "Việc của trường",
+  "@eduSchoolEvent": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduSchedule": "Lịch",
+  "@eduSchedule": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduClassWhen": "{days} lúc {time}",
+  "@eduClassWhen": {
+    "description": "Study (Học tập) screens",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "eduPlace": "Nơi học",
+  "@eduPlace": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduDriver": "Đưa đón",
+  "@eduDriver": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduFee": "Học phí",
+  "@eduFee": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduPerMonth": "{amount}/tháng",
+  "@eduPerMonth": {
+    "description": "Study (Học tập) screens",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "eduClassDeleted": "Đã xoá lịch học.",
+  "@eduClassDeleted": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduDueDate": "Hạn đóng",
+  "@eduDueDate": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduRepeat": "Lặp lại",
+  "@eduRepeat": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduRepeatOnce": "Một lần",
+  "@eduRepeatOnce": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduRepeatMonthly": "Hằng tháng",
+  "@eduRepeatMonthly": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduRepeatTerm": "Mỗi học kỳ",
+  "@eduRepeatTerm": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduRepeatMonthlyShort": "hằng tháng",
+  "@eduRepeatMonthlyShort": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduRepeatTermShort": "mỗi kỳ",
+  "@eduRepeatTermShort": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduFeePaidPart": "đã đóng",
+  "@eduFeePaidPart": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduFeeDuePart": "hạn {date}",
+  "@eduFeeDuePart": {
+    "description": "Study (Học tập) screens",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "eduPaidToMoney": "Đã đóng, ghi vào Thu chi",
+  "@eduPaidToMoney": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduAddedToMoney": "Đã ghi {title} vào Thu chi.",
+  "@eduAddedToMoney": {
+    "description": "Study (Học tập) screens",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "eduFeeDeleted": "Đã xoá khoản đóng.",
+  "@eduFeeDeleted": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduEmptyTitle": "Chưa có dữ liệu học tập",
+  "@eduEmptyTitle": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduEmptySubtitle": "Thêm lịch thi, lịch học thêm hoặc học phí để theo dõi.",
+  "@eduEmptySubtitle": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduProfileProgress": "Hồ sơ & tiến độ · {name}",
+  "@eduProfileProgress": {
+    "description": "Study (Học tập) screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "eduAddTerm": "+ Học kỳ",
+  "@eduAddTerm": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduNoTermResults": "Chưa ghi kết quả học kỳ nào.",
+  "@eduNoTermResults": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduAverageValue": "Trung bình {value}",
+  "@eduAverageValue": {
+    "description": "Study (Học tập) screens",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "eduAverage": "Trung bình",
+  "@eduAverage": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduChild": "Con",
+  "@eduChild": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduUpcoming": "Sắp tới",
+  "@eduUpcoming": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduClassesTitle": "Học thêm và đưa đón",
+  "@eduClassesTitle": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduNoClasses": "Chưa có lịch học thêm.",
+  "@eduNoClasses": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduDriverLine": "Đưa đón: {name}",
+  "@eduDriverLine": {
+    "description": "Study (Học tập) screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "eduFeesTitle": "Học phí và khoản đóng",
+  "@eduFeesTitle": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduResultsTitle": "Kết quả học tập",
+  "@eduResultsTitle": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduExamsDone": "Đã thi",
+  "@eduExamsDone": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduResultLine": "Kết quả: {result}",
+  "@eduResultLine": {
+    "description": "Study (Học tập) screens",
+    "placeholders": {
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "eduClanBoard": "Bảng vàng khuyến học dòng họ",
+  "@eduClanBoard": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduChildOnBoard": "Thành tích của {name} trên Bảng vàng dòng họ ({count})",
+  "@eduChildOnBoard": {
+    "description": "Study (Học tập) screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eduClanAwards": "Khuyến học dòng họ",
+  "@eduClanAwards": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduProfileHint": "Chạm để thêm trường, lớp, cô chủ nhiệm",
+  "@eduProfileHint": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduClassLine": "Lớp {name}",
+  "@eduClassLine": {
+    "description": "Study (Học tập) screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "eduTeacherLine": "Chủ nhiệm: {name}",
+  "@eduTeacherLine": {
+    "description": "Study (Học tập) screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "eduOpenClassGroup": "Mở nhóm lớp",
+  "@eduOpenClassGroup": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduCallTeacher": "Gọi cô chủ nhiệm",
+  "@eduCallTeacher": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduTeacherWho": "cô chủ nhiệm",
+  "@eduTeacherWho": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduTermShortOne": "HK1",
+  "@eduTermShortOne": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduTermShortTwo": "HK2",
+  "@eduTermShortTwo": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduTermShortYear": "CN",
+  "@eduTermShortYear": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduTermOne": "Học kỳ I",
+  "@eduTermOne": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduTermTwo": "Học kỳ II",
+  "@eduTermTwo": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduTermYear": "Cả năm",
+  "@eduTermYear": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduRatingGood": "Tốt",
+  "@eduRatingGood": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduRatingFair": "Khá",
+  "@eduRatingFair": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduRatingPass": "Đạt",
+  "@eduRatingPass": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduRatingNotYet": "Chưa đạt",
+  "@eduRatingNotYet": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduResultOf": "Kết quả {title}",
+  "@eduResultOf": {
+    "description": "Study (Học tập) screens",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "eduScoreHint": "Điểm hoặc nhận xét",
+  "@eduScoreHint": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduRating": "Xếp loại",
+  "@eduRating": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduReportPhoto": "Học bạ, giấy khen",
+  "@eduReportPhoto": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduSendToBoard": "Gửi lên Bảng vàng dòng họ",
+  "@eduSendToBoard": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduResultDeleted": "Đã xoá kết quả.",
+  "@eduResultDeleted": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduExam": "Kỳ thi",
+  "@eduExam": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduExtraClass": "Lịch học thêm",
+  "@eduExtraClass": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduFeeOrPayment": "Học phí, khoản đóng",
+  "@eduFeeOrPayment": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduSchoolEventHint": "Họp phụ huynh, nộp giấy tờ, nghỉ học…",
+  "@eduSchoolEventHint": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduTermResult": "Kết quả học kỳ",
+  "@eduTermResult": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduWhichChild": "Con nào",
+  "@eduWhichChild": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduProfileTitle": "Hồ sơ học tập",
+  "@eduProfileTitle": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduSchool": "Trường",
+  "@eduSchool": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduClass": "Lớp",
+  "@eduClass": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduTeacherTitle": "Cô, thầy chủ nhiệm",
+  "@eduTeacherTitle": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduGroupLink": "Link nhóm lớp (Zalo…)",
+  "@eduGroupLink": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduAddExam": "Thêm kỳ thi",
+  "@eduAddExam": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduEditExam": "Sửa kỳ thi",
+  "@eduEditExam": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduExamNeeds": "Chọn con, ghi tên kỳ thi và ngày thi.",
+  "@eduExamNeeds": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduExamName": "Tên kỳ thi (thi học kỳ I, thi vào 10…)",
+  "@eduExamName": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduExamTime": "Giờ thi",
+  "@eduExamTime": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduStudyNotes": "Ghi chú ôn tập",
+  "@eduStudyNotes": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduAddClass": "Thêm lịch học thêm",
+  "@eduAddClass": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduEditClass": "Sửa lịch học",
+  "@eduEditClass": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduClassNeeds": "Chọn con, ghi môn và chọn ngày học.",
+  "@eduClassNeeds": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduClassSection": "Lịch học",
+  "@eduClassSection": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduClassSubject": "Môn (tiếng Anh, bơi, piano…)",
+  "@eduClassSubject": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduClassDays": "Học vào",
+  "@eduClassDays": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduClassTime": "Giờ học",
+  "@eduClassTime": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduDriverFeeTitle": "Đưa đón và học phí",
+  "@eduDriverFeeTitle": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduWhoDrives": "Ai đưa đón",
+  "@eduWhoDrives": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduDriverHelper": "Người này được nhắc vào ngày học.",
+  "@eduDriverHelper": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduMonthlyFee": "Học phí mỗi tháng",
+  "@eduMonthlyFee": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduAddFee": "Thêm khoản đóng",
+  "@eduAddFee": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduEditFee": "Sửa khoản đóng",
+  "@eduEditFee": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduFeeNeeds": "Chọn con, ghi tên khoản, số tiền và hạn đóng.",
+  "@eduFeeNeeds": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduFeeSection": "Khoản đóng",
+  "@eduFeeSection": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduFeeName": "Khoản gì (học phí, quỹ lớp, bán trú…)",
+  "@eduFeeName": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduEventNeeds": "Ghi việc gì và ngày nào.",
+  "@eduEventNeeds": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduEventSection": "Việc",
+  "@eduEventSection": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduEventName": "Việc gì (họp phụ huynh, nộp giấy tờ…)",
+  "@eduEventName": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduEventNote": "Ghi chú (giờ, mang gì…)",
+  "@eduEventNote": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduPickChild": "Chọn con.",
+  "@eduPickChild": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduResultExists": "Đã có kết quả {term} năm {year}. Mở kết quả đó để sửa.",
+  "@eduResultExists": {
+    "description": "Study (Học tập) screens",
+    "placeholders": {
+      "term": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "eduTermSection": "Học kỳ",
+  "@eduTermSection": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduTerm": "Kỳ",
+  "@eduTerm": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduAverageField": "Điểm trung bình (thang 10)",
+  "@eduAverageField": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduResultNote": "Ghi chú (điểm từng môn, nhận xét của cô…)",
+  "@eduResultNote": {
+    "description": "Study (Học tập) screens"
+  },
+  "eduReportPhotoTitle": "Ảnh học bạ, giấy khen",
+  "@eduReportPhotoTitle": {
+    "description": "Study (Học tập) screens"
   }
 }

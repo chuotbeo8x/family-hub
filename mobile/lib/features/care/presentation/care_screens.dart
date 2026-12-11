@@ -851,7 +851,7 @@ class ExpiringDocsSection extends StatelessWidget {
                   iconColor: role.fg,
                   title: e.doc.title,
                   subtitle: '${e.doc.type} · ${context.l10n.careExpiresOn(e.doc.expiryDate)}',
-                  meta: e.daysLeft < 0 ? context.l10n.careExpiredDaysAgo(-e.daysLeft) : context.l10n.careDaysLeft(e.daysLeft),
+                  meta: e.daysLeft < 0 ? context.l10n.careExpiredDaysAgo(-e.daysLeft) : context.l10n.commonDaysLeft(e.daysLeft),
                 );
               }),
           ]),
