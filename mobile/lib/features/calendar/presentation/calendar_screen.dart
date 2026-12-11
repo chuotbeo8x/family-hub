@@ -815,21 +815,24 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Widget _buildNextAnnivBanner(
     BuildContext context,
     FamilyHubState state,
-    ({ClanMember member, SolarDate solarDate, int daysUntil}) nextAnniv, {
+    NextAnniversary nextAnniv, {
     required bool isSplit,
     String? activeDetailId,
   }) {
     final dt = nextAnniv.solarDate.toDateTime();
     final annivItem = UnifiedCalendarItem(
-      id: 'u_anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(nextAnniv.member.id, nextAnniv.solarDate)}',
+      id: 'u_anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(nextAnniv.member.id, nextAnniv.occurrence)}',
       sourceId: nextAnniv.member.id,
       sourceType: CalendarSourceType.anniversary,
       space: AppSpace.clan,
       date: dt,
-      title: context.l10n.commonAnniversaryOf(nextAnniv.member.relation, nextAnniv.member.name),
-      subtitle: nextAnniv.member.biography.isNotEmpty
-          ? nextAnniv.member.biography
-          : nextAnniv.member.branch,
+      title: state.anniversaryTitle(nextAnniv.member, nextAnniv.occurrence),
+      subtitle: [
+        state.anniversaryNote(nextAnniv.member, nextAnniv.occurrence),
+        nextAnniv.member.biography.isNotEmpty
+            ? nextAnniv.member.biography
+            : nextAnniv.member.branch,
+      ].whereType<String>().join(' • '),
       lunarLabel:
           '${nextAnniv.member.deathAnniversaryLunar} • ${daysLeftLabel(nextAnniv.daysUntil, context.l10n)}',
       heritageKeyword: 'Giỗ', // l10n-ignore: saved value
@@ -899,7 +902,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
                 const SizedBox(height: HubSpacing.xxs),
                 Text(
-                  context.l10n.commonAnniversaryOf(nextAnniv.member.relation, nextAnniv.member.name),
+                  state.anniversaryTitle(nextAnniv.member, nextAnniv.occurrence),
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: HubFontSize.small,
@@ -913,6 +916,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     color: AppTheme.muted(context),
                   ),
                 ),
+                if (state.anniversaryNote(
+                        nextAnniv.member, nextAnniv.occurrence)
+                    case final note?)
+                  Text(
+                    note,
+                    style: TextStyle(
+                      fontSize: HubFontSize.caption,
+                      color: AppTheme.muted(context),
+                    ),
+                  ),
                 if (isOutsideVietnamTime())
                   Text(
                     context.l10n.anniversaryVietnamTimeNote,

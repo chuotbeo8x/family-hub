@@ -1666,16 +1666,20 @@ class _TodayScreenState extends State<TodayScreen> {
                       }
                       final dt = nextAnniversary.solarDate.toDateTime();
                       final annivItem = UnifiedCalendarItem(
-                        id: 'u_anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(nextAnniversary.member.id, nextAnniversary.solarDate)}',
+                        id: 'u_anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(nextAnniversary.member.id, nextAnniversary.occurrence)}',
                         sourceId: nextAnniversary.member.id,
                         sourceType: CalendarSourceType.anniversary,
                         space: AppSpace.clan,
                         date: dt,
-                        title:
-                            context.l10n.commonAnniversaryOf(nextAnniversary.member.relation, nextAnniversary.member.name),
-                        subtitle: nextAnniversary.member.biography.isNotEmpty
-                            ? nextAnniversary.member.biography
-                            : '${nextAnniversary.member.branch}',
+                        title: state.anniversaryTitle(
+                            nextAnniversary.member, nextAnniversary.occurrence),
+                        subtitle: [
+                          state.anniversaryNote(nextAnniversary.member,
+                              nextAnniversary.occurrence),
+                          nextAnniversary.member.biography.isNotEmpty
+                              ? nextAnniversary.member.biography
+                              : nextAnniversary.member.branch,
+                        ].whereType<String>().join(' • '),
                         lunarLabel:
                             '${nextAnniversary.member.deathAnniversaryLunar} • ${daysLeftLabel(nextAnniversary.daysUntil, context.l10n)}',
                         heritageKeyword: 'Giỗ', // l10n-ignore: saved value
@@ -1724,7 +1728,11 @@ class _TodayScreenState extends State<TodayScreen> {
                         const SizedBox(height: HubSpacing.sm),
                         Text(
                           nextAnniversary != null
-                              ? context.l10n.commonAnniversaryShort(nextAnniversary.member.relation)
+                              ? (nextAnniversary.occurrence.isEve
+                                  ? context.l10n.commonAnniversaryEveShort(
+                                      nextAnniversary.member.relation)
+                                  : context.l10n.commonAnniversaryShort(
+                                      nextAnniversary.member.relation))
                               : context.l10n.todayClanAnniversaries,
                           style: TextStyle(
                             fontSize: HubFontSize.small,

@@ -850,6 +850,41 @@ void main() {
       );
     });
 
+    test('Ban lễ nghi chỉ đổi được nếp giỗ trong cài đặt họ (DEC-036)', () {
+      final before = {
+        'name': 'Họ Nguyễn',
+        'anniversaryRemindDaysBefore': 3,
+        'anniversaryLeapRule': 'regular',
+        'anniversaryObserve': 'exact',
+        '_by': 'uid_admin',
+        '_at': '2026-12-01T00:00:00Z',
+      };
+      final nep = {
+        ...before,
+        'anniversaryLeapRule': 'leap',
+        'anniversaryObserve': 'both',
+        '_by': 'uid_rites',
+      };
+      final other = {...before, 'anniversaryRemindDaysBefore': 7};
+      final both = {...nep, 'name': 'Họ khác'};
+
+      expect(clanLevelCanWrite(ritesRole, 'spaceSettings'), isTrue);
+      expect(clanCanWriteItem(ritesRole, 'spaceSettings', before, nep), isTrue);
+      expect(
+          clanCanWriteItem(ritesRole, 'spaceSettings', before, other), isFalse);
+      expect(
+          clanCanWriteItem(ritesRole, 'spaceSettings', before, both), isFalse);
+      expect(clanCanWriteItem(ritesRole, 'spaceSettings', null, nep), isFalse);
+      expect(clanCanWriteItem(ritesRole, 'spaceSettings', before, null),
+          isFalse);
+      expect(clanCanWriteItem(memberRole, 'spaceSettings', before, nep),
+          isFalse);
+      expect(clanCanWriteItem(viewerRole, 'spaceSettings', before, nep),
+          isFalse);
+      expect(clanCanWriteItem(adminRole, 'spaceSettings', before, both),
+          isTrue);
+    });
+
     test('thành viên chỉ tạo khoản chờ và thủ quỹ được ghi fundAccount (S0-M1)',
         () {
       // S0-M1: fundAccount nằm trong nhóm quyền của treasurer (và admin).

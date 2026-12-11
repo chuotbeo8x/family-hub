@@ -324,7 +324,9 @@ extension FamilyHubCareEngine on FamilyHubState {
         score += 42;
         if (tag == 'Hỏi thăm') tag = 'Giỗ chạp'; // l10n-ignore: saved tag, shown through careTagLabel
         reasons.add(nextAnniv.daysUntil == 0
-            ? appL10n.careReasonAnnivToday(nextAnniv.member.relation)
+            ? (nextAnniv.occurrence.isEve
+                ? appL10n.careReasonAnnivEveToday(nextAnniv.member.relation)
+                : appL10n.careReasonAnnivToday(nextAnniv.member.relation))
             : appL10n.careReasonAnnivInDays(
                 nextAnniv.daysUntil, nextAnniv.member.relation));
         customMsg ??=

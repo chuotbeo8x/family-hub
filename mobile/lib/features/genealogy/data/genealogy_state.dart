@@ -393,9 +393,13 @@ class ClanMember {
     );
   }
 
-  /// Ngày dương của các lần giỗ trong năm dương [year] (có năm hai lần,
-  /// cách nhau bằng dấu phẩy). Không lần nào thì null.
-  String? computeSolarAnniversaryForYear(int year) {
+  /// Ngày dương của các ngày cúng giỗ trong năm dương [year], theo nếp giỗ
+  /// [custom] của họ (có năm hai lần, cách nhau bằng dấu phẩy). Không lần
+  /// nào thì null.
+  String? computeSolarAnniversaryForYear(
+    int year, {
+    AnniversaryCustom custom = AnniversaryCustom.standard,
+  }) {
     if (isAlive || deathLunarDay == null || deathLunarMonth == null) {
       return solarEquivalent;
     }
@@ -404,6 +408,7 @@ class ClanMember {
       deathLunarMonth!,
       deathLunarLeap,
       year,
+      custom: custom,
     );
     if (dates.isEmpty) return null;
     return dates.map((d) => d.formatted).join(', ');

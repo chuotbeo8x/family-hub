@@ -1,5 +1,14 @@
 part of '../app_state.dart';
 
+/// Ngày cúng giỗ gần nhất của một người: [solarDate] là ngày của
+/// [occurrence], [daysUntil] tính từ hôm nay.
+typedef NextAnniversary = ({
+  ClanMember member,
+  SolarDate solarDate,
+  int daysUntil,
+  AnniversaryOccurrence occurrence,
+});
+
 /// Lịch chung: gom việc, hạn, giỗ, sự kiện của mọi khu vực theo ngày; nhắc sự kiện
 /// trên máy; họ gần (dùng cho giỗ trong phạm vi và quyền xem số điện thoại).
 extension FamilyHubCalendar on FamilyHubState {
@@ -202,33 +211,25 @@ extension FamilyHubCalendar on FamilyHubState {
     if (matches(AppSpace.clan, CalendarSourceType.anniversary)) {
       for (final m in genealogy.members) {
         if (!isAnniversaryInScope(m)) continue;
-        if (!m.isAlive &&
-            m.deathLunarDay != null &&
-            m.deathLunarMonth != null) {
-          final annivSolar = VietnameseLunarCalendar.getDeathAnniversarySolar(
-            m.deathLunarDay!,
-            m.deathLunarMonth!,
-            m.deathLunarLeap,
-            lunar.year,
-          );
-          if (annivSolar == solar) {
-            items.add(UnifiedCalendarItem(
-              id: 'u_anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(m.id, solar)}',
-              sourceId: m.id,
-              sourceType: CalendarSourceType.anniversary,
-              space: AppSpace.clan,
-              date: date,
-              title: appL10n.commonAnniversaryOf(m.relation, m.name),
-              subtitle: m.biography.isNotEmpty
-                  ? m.biography
-                  : appL10n.calAnnivClanSub(m.branch),
-              lunarLabel:
-                  appL10n.calLunarDateLabel(FamilyHubState._lunarDayMonth(m)),
-              heritageKeyword: 'Giỗ', // l10n-ignore: matched keyword
-              burialMemberId: m.id,
-              familySide: familySideOf(m),
-            ));
-          }
+        for (final occ in anniversaryOccurrencesOn(m, solar)) {
+          final note = anniversaryNote(m, occ);
+          final sub = m.biography.isNotEmpty
+              ? m.biography
+              : appL10n.calAnnivClanSub(m.branch);
+          items.add(UnifiedCalendarItem(
+            id: 'u_anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(m.id, occ)}',
+            sourceId: m.id,
+            sourceType: CalendarSourceType.anniversary,
+            space: AppSpace.clan,
+            date: date,
+            title: anniversaryTitle(m, occ),
+            subtitle: note == null ? sub : '$note • $sub',
+            lunarLabel:
+                appL10n.calLunarDateLabel(FamilyHubState._lunarDayMonth(m)),
+            heritageKeyword: 'Giỗ', // l10n-ignore: matched keyword
+            burialMemberId: m.id,
+            familySide: familySideOf(m),
+          ));
         }
       }
     }
@@ -620,30 +621,22 @@ extension FamilyHubCalendar on FamilyHubState {
 
     final lunar = VietnameseLunarCalendar.solarToLunar(date);
     for (final m in genealogy.members) {
-      if (!m.isAlive && m.deathLunarDay != null && m.deathLunarMonth != null) {
-        final solarForLunarYear =
-            VietnameseLunarCalendar.getDeathAnniversarySolar(
-          m.deathLunarDay!,
-          m.deathLunarMonth!,
-          m.deathLunarLeap,
-          lunar.year,
-        );
-        if (solarForLunarYear == date) {
-          results.add(CustomCalendarEvent(
-            id: 'anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(m.id, date)}',
-            title: appL10n.commonAnniversaryOf(m.relation, m.name),
-            solarDate: date,
-            lunarLabel:
-                appL10n.calAnnivLunarAtHall(FamilyHubState._lunarDayMonth(m)),
-            isClanAnniversary: true,
-            branch: m.branch,
-            note: m.biography.isNotEmpty
-                ? m.biography
-                : appL10n.calAnnivAutoNote,
-            isEditable: false,
-            spaceOwner: AppSpace.clan,
-          ));
-        }
+      for (final occ in anniversaryOccurrencesOn(m, date)) {
+        final why = anniversaryNote(m, occ);
+        final note =
+            m.biography.isNotEmpty ? m.biography : appL10n.calAnnivAutoNote;
+        results.add(CustomCalendarEvent(
+          id: 'anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(m.id, occ)}',
+          title: anniversaryTitle(m, occ),
+          solarDate: date,
+          lunarLabel:
+              appL10n.calAnnivLunarAtHall(FamilyHubState._lunarDayMonth(m)),
+          isClanAnniversary: true,
+          branch: m.branch,
+          note: why == null ? note : '$why. $note',
+          isEditable: false,
+          spaceOwner: AppSpace.clan,
+        ));
       }
     }
 
@@ -784,28 +777,95 @@ extension FamilyHubCalendar on FamilyHubState {
     return false;
   }
 
-  ({ClanMember member, SolarDate solarDate, int daysUntil})? getNextAnniversary(
-    DateTime referenceDate,
-  ) {
-    final today =
-        dateOnly(referenceDate);
-    ({ClanMember member, SolarDate solarDate, int daysUntil})? best;
+  /// Ngày cúng giỗ gần nhất (từ hôm nay trở đi) trong phạm vi nhắc, theo
+  /// nếp giỗ của họ.
+  NextAnniversary? getNextAnniversary(DateTime referenceDate) {
+    final today = dateOnly(referenceDate);
+    final custom = anniversaryCustom;
+    NextAnniversary? best;
 
     for (final m in genealogy.members) {
       if (!isAnniversaryInScope(m)) continue;
       if (!m.isAlive && m.deathLunarDay != null && m.deathLunarMonth != null) {
-        final upcoming = VietnameseLunarCalendar.getUpcomingAnniversarySolar(
+        final occ = nextAnniversaryOccurrences(
           m.deathLunarDay!,
           m.deathLunarMonth!,
           m.deathLunarLeap,
           today,
-        );
-        final diff = FamilyHubState._calendarDayDiff(today, upcoming.toDateTime());
+          custom,
+        ).firstWhere((o) => !o.solar.toDateTime().isBefore(today));
+        final diff =
+            FamilyHubState._calendarDayDiff(today, occ.solar.toDateTime());
         if (best == null || diff < best.daysUntil) {
-          best = (member: m, solarDate: upcoming, daysUntil: diff);
+          best = (
+            member: m,
+            solarDate: occ.solar,
+            daysUntil: diff,
+            occurrence: occ,
+          );
         }
       }
     }
     return best;
+  }
+
+  /// Nếp giỗ của họ (DEC-036). Giỗ chỉ có trong gia phả của họ.
+  AnniversaryCustom get anniversaryCustom =>
+      spaceSettings(AppSpace.clan).anniversaryCustom;
+
+  /// Quản trị họ và Ban lễ nghi đổi được nếp giỗ.
+  bool get canEditAnniversaryCustom => hasClanDuty(ClanDuty.rites);
+
+  /// Đổi nếp giỗ của họ; không có quyền thì không làm gì.
+  void setAnniversaryCustom({
+    AnniversaryLeapRule? leapRule,
+    AnniversaryObserve? observe,
+  }) {
+    if (!canEditAnniversaryCustom) return;
+    final cfg = spaceSettings(AppSpace.clan);
+    updateSpaceSettings(cfg.copyWith(
+      anniversaryLeapRule: leapRule?.name,
+      anniversaryObserve: observe?.name,
+    ));
+  }
+
+  /// Các ngày cúng giỗ của [m] rơi đúng [solar], theo nếp giỗ của họ.
+  List<AnniversaryOccurrence> anniversaryOccurrencesOn(
+    ClanMember m,
+    SolarDate solar,
+  ) {
+    if (m.isAlive || m.deathLunarDay == null || m.deathLunarMonth == null) {
+      return const [];
+    }
+    final lunarYear = VietnameseLunarCalendar.solarToLunar(solar).year;
+    final custom = anniversaryCustom;
+    // Năm âm sau: tiên thường của giỗ mùng 1 Tết rơi vào cuối năm âm trước.
+    return [
+      for (final y in [lunarYear, lunarYear + 1])
+        ...anniversaryOccurrences(m.deathLunarDay!, m.deathLunarMonth!,
+            m.deathLunarLeap, y, custom),
+    ].where((o) => o.solar == solar).toList();
+  }
+
+  /// Tên của một ngày cúng: "Giỗ …" hay "Tiên thường: giỗ …".
+  String anniversaryTitle(ClanMember m, AnniversaryOccurrence occurrence) =>
+      occurrence.isEve
+          ? appL10n.calAnnivEveOf(m.relation, m.name)
+          : appL10n.commonAnniversaryOf(m.relation, m.name);
+
+  /// Vì sao ngày cúng này khác ngày mất trong gia phả, hoặc null.
+  String? anniversaryNote(ClanMember m, AnniversaryOccurrence occurrence) {
+    final month = m.deathLunarMonth ?? 0;
+    final parts = <String>[
+      if (occurrence.isEve) appL10n.annivNoteEve,
+      for (final n in occurrence.notes)
+        switch (n) {
+          AnniversaryNote.shortMonth => appL10n.annivNoteShortMonth,
+          AnniversaryNote.leapAsRegular =>
+            appL10n.annivNoteLeapAsRegular(month),
+          AnniversaryNote.leapThisYear => appL10n.annivNoteLeapThisYear(month),
+        },
+    ];
+    return parts.isEmpty ? null : parts.join('. ');
   }
 }

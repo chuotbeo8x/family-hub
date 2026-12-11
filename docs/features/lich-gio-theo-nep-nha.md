@@ -101,8 +101,8 @@ Mọi chữ để trong tệp ngôn ngữ (tiếng Việt và tiếng Anh).
 - [ ] Người mất ngày 30, năm tháng đó thiếu: giỗ hiện ngày 29, kèm dòng "Tháng này thiếu, giỗ lùi về 29".
 - [ ] Chọn "Trước một ngày": thẻ giỗ và thông báo dời sớm một ngày; "Nhắc trước 3 ngày" nhắc 3 ngày trước hôm đó.
 - [ ] Chọn "Cả hai ngày": lịch có hai thẻ (tiên thường và giỗ), có thông báo cho cả hai ngày.
-- [ ] Đổi nếp trên một máy thì máy khác trong nhà thấy lịch đổi theo.
-- [ ] Người không phải quản trị không đổi được nếp.
+- [ ] Đổi nếp trên một máy thì máy khác trong họ thấy lịch đổi theo.
+- [ ] Người không phải quản trị hay Ban lễ nghi không đổi được nếp (chỉ xem).
 - [ ] Bản in gia phả ghi ngày giỗ theo nếp đã chọn.
 - [ ] Kiểm tự động: các trường hợp trên chạy giống nhau ở app và máy chủ (thêm vào bộ ca kiểm chung).
 - [ ] Kiểm tự động quét 1950–2100 vẫn qua với mọi lựa chọn nếp nhà: không ngày giỗ nào rơi sau ngày mất.
