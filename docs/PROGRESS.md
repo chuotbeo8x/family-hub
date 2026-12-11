@@ -17,6 +17,8 @@
 
 ## Đã xong
 
+- 11/12/2026 — Đợt 4 Q1: Két và SOS. Nhắc hạn giấy tờ trên máy, nhật ký truy cập Két (thêm, sửa, xoá, mở, khoá, chép số, gửi ảnh, uỷ quyền khẩn cấp), câu kiểm số SOS, tên "Cấp cứu 115" và tin nhắn SOS gửi người thân sang tệp ngôn ngữ, 24 khoá mới. Nhật ký Két ghi theo ngôn ngữ của máy lúc ghi. Tin SOS vẫn theo đúng thứ tự cũ (ai, giờ, vị trí, nhà, pin) để phần quan trọng không bị cắt. Kiểm: test/vault_sos_l10n_test.dart.
+
 - 11/12/2026 — Đợt 4 Q1: app_state phần 5. Hạn xe và đồ dùng, ghi chú đăng kiểm và thuê pin, câu kiểm số km, khoản chi sửa đồ, lý do chưa nộp được khuyến học, thông báo duyệt hoặc trả hồ sơ và lễ trao thưởng, ghi sổ quỹ khi trao hoặc huỷ thưởng, chuyển số dư, thông báo quỹ họ sang tệp ngôn ngữ, 31 khoá mới, dùng lại vehicleInspection/RoadFee/Insurance/BatteryWarranty, applianceWarrantyEnded/DefaultCare, financeMonthYear, scholarPickPerson. `AssetDeadline` có thêm `kind` (mã cố định) để màn Đồ dùng chọn hình và mã thông báo không đổi theo ngôn ngữ. Loại nhật ký xe và loại chi đã lưu giữ tiếng Việt. Kiểm: test/assets_fund_l10n_test.dart.
 
 - 11/12/2026 — Đợt 4 Q1: app_state phần 4. Khoản chi đi chợ, cột bảng thu chi xuất ra, ghi chú hoá đơn và vay, nhắc tiêm và tái khám, việc đưa đi tái khám, tin báo chỉ số sức khoẻ trong nhóm cả nhà, chữ hạn bảo dưỡng xe, nhắc học (thi, ghi điểm, học phí, đưa đón) và hộp "Cần làm ngay" sang tệp ngôn ngữ, 50 khoá mới, dùng lại commonDate/commonKind/commonAmount/commonNote, financeDescription/financeCategory, vehicleKmLeft, notifDaysLeft/notifOverdueDays. Xe quá hạn trong "Cần làm ngay" dùng chung `deadlineText` nên ghi "Đã quá hạn …". Bảng thu chi xuất ra chỉ để đọc nên tên cột theo ngôn ngữ máy; loại chi và loại việc đã lưu giữ tiếng Việt. Kiểm: test/app_state_part4_l10n_test.dart.
