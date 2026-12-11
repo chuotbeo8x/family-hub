@@ -817,6 +817,64 @@ class SyncEngine {
     await _local.deleteKey('sync_shadow_$spaceId');
     await _local.deleteKey('sync_member_name_$spaceId');
     await _local.deleteKey('sync_marks_$spaceId');
+    await _local.deleteKey('$_localCopyPrefix$spaceId');
+    final ids = await _localCopyIds();
+    if (ids.remove(spaceId)) await _writeLocalCopyIds(ids);
+  }
+
+  // ---- Bản sao dữ liệu của không gian đang không mở ----
+  //
+  // Đổi sang nhà khác thì dữ liệu nhà đang mở được cất vào đây, cùng shadow
+  // và mốc tải phần đổi của nhà đó (không xoá). Quay lại thì trả dữ liệu về,
+  // nạp shadow như thường và chỉ tải phần đổi. [forgetShadow] xoá luôn bản
+  // sao, nên bản sao không bao giờ còn khi shadow đã mất.
+
+  static const _localCopyPrefix = 'sync_local_copy_';
+  static const _localCopyIdsKey = 'sync_local_copy_ids';
+
+  Future<List<String>> _localCopyIds() async {
+    try {
+      final raw = (await _local.readJson(_localCopyIdsKey))?['ids'];
+      if (raw is List) return [for (final x in raw) if (x is String) x];
+    } catch (_) {}
+    return <String>[];
+  }
+
+  Future<void> _writeLocalCopyIds(List<String> ids) async {
+    if (ids.isEmpty) {
+      await _local.deleteKey(_localCopyIdsKey);
+    } else {
+      await _local.writeJson(_localCopyIdsKey, {'ids': ids});
+    }
+  }
+
+  /// Cất [data] của không gian [spaceId] (đang không mở) để lần sau mở lại.
+  Future<void> saveLocalCopy(String spaceId, Map<String, dynamic> data) async {
+    await _local.writeJson('$_localCopyPrefix$spaceId', data);
+    final ids = await _localCopyIds();
+    if (!ids.contains(spaceId)) {
+      ids.add(spaceId);
+      await _writeLocalCopyIds(ids);
+    }
+  }
+
+  /// Bản sao đã cất của [spaceId], chỉ khi shadow của nó vẫn còn trên máy.
+  Future<Map<String, dynamic>?> readLocalCopy(String spaceId) async {
+    try {
+      final shadow = await _local.readJson('sync_shadow_$spaceId');
+      if (shadow == null) return null;
+      return await _local.readJson('$_localCopyPrefix$spaceId');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Xoá mọi bản sao đã cất cùng shadow của chúng (đăng xuất, dọn máy).
+  Future<void> forgetAllLocalCopies() async {
+    for (final id in await _localCopyIds()) {
+      await forgetShadow(id);
+    }
+    await _local.deleteKey(_localCopyIdsKey);
   }
 
   /// Nạp mốc tải phần đổi. Chỉ dùng khi có shadow đã lưu (mốc đi kèm shadow).

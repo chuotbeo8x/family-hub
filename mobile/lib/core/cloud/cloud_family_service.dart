@@ -214,15 +214,32 @@ class CloudFamilyService {
     required String personId,
     required String level,
     String? memberName,
+    bool keepLocalCopies = false,
   }) async {
     _activeInvite.value = null;
     final prevFid = _state.cloudFamilyId;
     await _sync.stop();
+    var keptPrev = false;
     if (prevFid != null && prevFid.isNotEmpty) {
-      await _sync.forgetShadow(prevFid);
+      if (keepLocalCopies && prevFid != fid) {
+        keptPrev = await _keepLocalCopy(prevFid);
+      }
+      if (!keptPrev) await _sync.forgetShadow(prevFid);
     }
-    await _sync.forgetShadow(fid);
-    _state.clearFamilyData();
+    final saved = (keepLocalCopies && prevFid != fid)
+        ? await _sync.readLocalCopy(fid)
+        : null;
+    if (saved == null) await _sync.forgetShadow(fid);
+    _state.clearFamilyData(clearMediaCache: !keptPrev);
+    if (saved != null) {
+      try {
+        _state.restoreFamilyData(saved);
+      } catch (_) {
+        // Bản sao hỏng: bỏ đi, tải lại cả nhà như trước.
+        _state.clearFamilyData(clearMediaCache: false);
+        await _sync.forgetShadow(fid);
+      }
+    }
     _state.bindCloudIdentity(
       uid: user.uid,
       personId: personId,
@@ -239,6 +256,17 @@ class CloudFamilyService {
     }
     await _startSync(fid);
     await _refreshKnownFamiliesSafe(user, activeFamilyId: fid);
+  }
+
+  /// Cất dữ liệu Gia đình đang có của nhà [fid] (kèm shadow của nó) để quay
+  /// lại thì hiện ngay và chỉ tải phần đổi. Không cất được thì trả false.
+  Future<bool> _keepLocalCopy(String fid) async {
+    try {
+      await _sync.saveLocalCopy(fid, _state.exportFamilyData());
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> _refreshKnownFamiliesSafe(
@@ -412,10 +440,12 @@ class CloudFamilyService {
 
         _activeInvite.value = null;
         await _sync.stop();
+        var keptCurrent = false;
         if (currentFid != null && currentFid.isNotEmpty) {
-          await _sync.forgetShadow(currentFid);
+          keptCurrent = await _keepLocalCopy(currentFid);
+          if (!keptCurrent) await _sync.forgetShadow(currentFid);
         }
-        _state.clearFamilyData();
+        _state.clearFamilyData(clearMediaCache: !keptCurrent);
         _state.prepareFreshFamilySpace(
           name: cleanName,
           subtitle: subtitle,
@@ -451,6 +481,7 @@ class CloudFamilyService {
         ]);
         final member = reads[0];
         if (member == null) {
+          await _sync.forgetShadow(targetFamilyId);
           throw StateError('Bạn không còn là thành viên của nhà này.'); // l10n-ignore: developer message
         }
         final pointer = reads[1];
@@ -480,6 +511,7 @@ class CloudFamilyService {
           personId: _personIdOf(member),
           level: _levelOf(member['level']),
           memberName: member['name'] as String?,
+          keepLocalCopies: true,
         );
         _state.setSpace(AppSpace.family);
       });
@@ -965,6 +997,7 @@ class CloudFamilyService {
     final fid = _state.cloudFamilyId;
     await _sync.stop();
     if (fid != null) await _sync.forgetShadow(fid);
+    await _sync.forgetAllLocalCopies();
     await _state.clearAllAccountData();
   }
 
@@ -1000,6 +1033,7 @@ class CloudFamilyService {
         }
       }
     }
+    await _sync.forgetAllLocalCopies();
     _state.clearFamilyData(clearMediaCache: !clearedMedia);
     _state.unbindCloudIdentity();
     await _state.flushPersistence();
