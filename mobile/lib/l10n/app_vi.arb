@@ -19611,5 +19611,469 @@
         "type": "String"
       }
     }
+  },
+  "notifSosTest": "Thử SOS lúc {time}",
+  "@notifSosTest": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notifSosPressed": "Đã bấm SOS lúc {time}",
+  "@notifSosPressed": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notifBreakGlassTitle": "Cảnh báo: Uỷ quyền mở Két khẩn cấp đang bật",
+  "@notifBreakGlassTitle": {
+    "description": "Inbox title."
+  },
+  "notifBreakGlassBody": "{name} đang có quyền truy cập Két giấy tờ đến {time}.",
+  "@notifBreakGlassBody": {
+    "description": "Inbox body.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notifActiveNow": "Đang kích hoạt",
+  "@notifActiveNow": {
+    "description": "Inbox time line for an active grant."
+  },
+  "notifRevokeNow": "Thu hồi ngay",
+  "@notifRevokeNow": {
+    "description": "Inbox action."
+  },
+  "notifClaimTitle": "Duyệt nhận hồ sơ: {name}",
+  "@notifClaimTitle": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifClaimBody": "{requester} xin liên kết hồ sơ • {reason}",
+  "@notifClaimBody": {
+    "description": "Inbox body.",
+    "placeholders": {
+      "requester": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "notifWaitingApproval": "Chờ duyệt",
+  "@notifWaitingApproval": {
+    "description": "Inbox time line."
+  },
+  "notifApproveNow": "Duyệt ngay",
+  "@notifApproveNow": {
+    "description": "Inbox action."
+  },
+  "notifMedMissed": "{name} chưa uống {med} ({time})",
+  "@notifMedMissed": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "med": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notifMedReminder": "Nhắc uống thuốc: {med} ({time})",
+  "@notifMedReminder": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "med": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notifMedMissedBody": "Quá giờ uống. Gọi hỏi hoặc nhắc giúp.",
+  "@notifMedMissedBody": {
+    "description": "Inbox body."
+  },
+  "notifMedTakenNow": "Đã uống ngay",
+  "@notifMedTakenNow": {
+    "description": "Inbox action."
+  },
+  "notifAnnivToday": "Hôm nay giỗ {relation} ({name})",
+  "@notifAnnivToday": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "relation": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifAnnivInDays": "Còn {days} ngày tới giỗ {relation} ({name})",
+  "@notifAnnivInDays": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "relation": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifInDays": "Còn {days} ngày tới",
+  "@notifInDays": {
+    "description": "Inbox time line.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "notifAnnivBody": "{lunar} • Dương lịch {solar}",
+  "@notifAnnivBody": {
+    "description": "Inbox body.",
+    "placeholders": {
+      "lunar": {
+        "type": "String"
+      },
+      "solar": {
+        "type": "String"
+      }
+    }
+  },
+  "notifBillTitle": "Hóa đơn chưa thanh toán: {bill}",
+  "@notifBillTitle": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "bill": {
+        "type": "String"
+      }
+    }
+  },
+  "notifBillBody": "Khoảng {amount} · ngày {day} hằng tháng",
+  "@notifBillBody": {
+    "description": "Inbox body.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "notifOverdueDays": "Quá hạn {days} ngày",
+  "@notifOverdueDays": {
+    "description": "Inbox time line.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "notifDueToday": "Hạn hôm nay",
+  "@notifDueToday": {
+    "description": "Inbox time line."
+  },
+  "notifDaysLeft": "Còn {days} ngày",
+  "@notifDaysLeft": {
+    "description": "Inbox time line.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "notifLoanLendDue": "{lender} đến kỳ trả tiền ({loan})",
+  "@notifLoanLendDue": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "lender": {
+        "type": "String"
+      },
+      "loan": {
+        "type": "String"
+      }
+    }
+  },
+  "notifLoanOverdue": "Quá hạn đóng kỳ {loan}",
+  "@notifLoanOverdue": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "loan": {
+        "type": "String"
+      }
+    }
+  },
+  "notifLoanDaysLeft": "Còn {days} ngày đóng kỳ {loan}",
+  "@notifLoanDaysLeft": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "loan": {
+        "type": "String"
+      }
+    }
+  },
+  "notifLoanBody": "{monthly} · ngày {day} · còn {remaining}",
+  "@notifLoanBody": {
+    "description": "Inbox body.",
+    "placeholders": {
+      "monthly": {
+        "type": "String"
+      },
+      "day": {
+        "type": "int"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "notifDayOfMonth": "Ngày {day}",
+  "@notifDayOfMonth": {
+    "description": "Inbox time line.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "notifOverdueItem": "Quá hạn {date}: {title}",
+  "@notifOverdueItem": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notifTaskTodo": "Việc cần làm: {title}",
+  "@notifTaskTodo": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notifPlanStep": "Việc của kế hoạch: {title}",
+  "@notifPlanStep": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notifUpcoming": "Sắp tới: {title}",
+  "@notifUpcoming": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notifMedOut": "Đã hết thuốc: {med}",
+  "@notifMedOut": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "med": {
+        "type": "String"
+      }
+    }
+  },
+  "notifMedLow": "Sắp hết thuốc: {med} (còn {days} ngày)",
+  "@notifMedLow": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "med": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "notifMedLowBody": "{name} • nhớ mua thêm",
+  "@notifMedLowBody": {
+    "description": "Inbox body.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifVitalBody": "{kind} {value}. Gọi hỏi thăm.",
+  "@notifVitalBody": {
+    "description": "Inbox body.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "notifDocExpired": "Đã hết hạn: {doc}",
+  "@notifDocExpired": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "doc": {
+        "type": "String"
+      }
+    }
+  },
+  "notifDocExpiresIn": "{type} hết hạn sau {days} ngày",
+  "@notifDocExpiresIn": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "notifDocBody": "{doc} • hạn {date}",
+  "@notifDocBody": {
+    "description": "Inbox body.",
+    "placeholders": {
+      "doc": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "notifDueDate": "Hạn {date}",
+  "@notifDueDate": {
+    "description": "Inbox time line.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "notifScholarReview": "Duyệt khuyến học: {student}",
+  "@notifScholarReview": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "student": {
+        "type": "String"
+      }
+    }
+  },
+  "notifScholarReviewBody": "{title} • {by} gửi",
+  "@notifScholarReviewBody": {
+    "description": "Inbox body.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "by": {
+        "type": "String"
+      }
+    }
+  },
+  "notifScholarRoundClosing": "Sắp hết hạn nộp khuyến học {year}",
+  "@notifScholarRoundClosing": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "notifScholarRoundToday": "Hôm nay là hạn cuối ({date}). Nộp giấy khen của con kịp nhé.",
+  "@notifScholarRoundToday": {
+    "description": "Inbox body.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "notifScholarRoundDays": "Còn {days} ngày (hạn {date}). Nộp giấy khen của con kịp nhé.",
+  "@notifScholarRoundDays": {
+    "description": "Inbox body.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "notifTestTitle": "Thử nghiệm thông báo Gia Ký",
+  "@notifTestTitle": {
+    "description": "Test notification title."
+  },
+  "notifTestBody": "Kênh thông báo đang hoạt động tốt lúc {time}! Bản tin sáng: {digest}.",
+  "@notifTestBody": {
+    "description": "Test notification body.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "digest": {
+        "type": "String"
+      }
+    }
+  },
+  "notifDigestOff": "Đang tắt",
+  "@notifDigestOff": {
+    "description": "Morning digest is off."
+  },
+  "notifMuteMedicine": "Tắt nhắc thuốc, tiêm, khám",
+  "@notifMuteMedicine": {
+    "description": "Settings switch label from the inbox."
+  },
+  "notifMuteAnniversary": "Tắt nhắc ngày giỗ",
+  "@notifMuteAnniversary": {
+    "description": "Settings switch label from the inbox."
+  },
+  "notifMuteFinance": "Tắt nhắc hoá đơn, xe, giấy tờ",
+  "@notifMuteFinance": {
+    "description": "Settings switch label from the inbox."
+  },
+  "notifMuteCare": "Tắt nhắc hỏi thăm",
+  "@notifMuteCare": {
+    "description": "Settings switch label from the inbox."
   }
 }
