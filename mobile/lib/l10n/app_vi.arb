@@ -18357,5 +18357,238 @@
         "type": "String"
       }
     }
+  },
+  "tuviLevelGood": "Tốt",
+  "@tuviLevelGood": {
+    "description": "Tử vi tool: star level"
+  },
+  "tuviLevelMid": "Trung",
+  "@tuviLevelMid": {
+    "description": "Tử vi tool: star level"
+  },
+  "tuviLevelBad": "Xấu",
+  "@tuviLevelBad": {
+    "description": "Tử vi tool: star level"
+  },
+  "zodiacRat": "Chuột",
+  "@zodiacRat": {
+    "description": "Tử vi tool: zodiac animal"
+  },
+  "zodiacOx": "Trâu",
+  "@zodiacOx": {
+    "description": "Tử vi tool: zodiac animal"
+  },
+  "zodiacTiger": "Hổ",
+  "@zodiacTiger": {
+    "description": "Tử vi tool: zodiac animal"
+  },
+  "zodiacCat": "Mèo",
+  "@zodiacCat": {
+    "description": "Tử vi tool: zodiac animal"
+  },
+  "zodiacDragon": "Rồng",
+  "@zodiacDragon": {
+    "description": "Tử vi tool: zodiac animal"
+  },
+  "zodiacSnake": "Rắn",
+  "@zodiacSnake": {
+    "description": "Tử vi tool: zodiac animal"
+  },
+  "zodiacHorse": "Ngựa",
+  "@zodiacHorse": {
+    "description": "Tử vi tool: zodiac animal"
+  },
+  "zodiacGoat": "Dê",
+  "@zodiacGoat": {
+    "description": "Tử vi tool: zodiac animal"
+  },
+  "zodiacMonkey": "Khỉ",
+  "@zodiacMonkey": {
+    "description": "Tử vi tool: zodiac animal"
+  },
+  "zodiacRooster": "Gà",
+  "@zodiacRooster": {
+    "description": "Tử vi tool: zodiac animal"
+  },
+  "zodiacDog": "Chó",
+  "@zodiacDog": {
+    "description": "Tử vi tool: zodiac animal"
+  },
+  "zodiacPig": "Lợn",
+  "@zodiacPig": {
+    "description": "Tử vi tool: zodiac animal"
+  },
+  "tuviStarThaiDuong": "Sao tốt, công việc hanh thông, nhất là với nam.",
+  "@tuviStarThaiDuong": {
+    "description": "Tử vi tool: what a star means"
+  },
+  "tuviStarThaiAm": "Sao tốt, có lộc, nhất là với nữ.",
+  "@tuviStarThaiAm": {
+    "description": "Tử vi tool: what a star means"
+  },
+  "tuviStarMocDuc": "Sao tốt, gia đạo êm ấm, hợp cưới hỏi.",
+  "@tuviStarMocDuc": {
+    "description": "Tử vi tool: what a star means"
+  },
+  "tuviStarThoTu": "Hơi xấu: hay gặp chuyện thị phi, đi xa nên cẩn thận.",
+  "@tuviStarThoTu": {
+    "description": "Tử vi tool: what a star means"
+  },
+  "tuviStarThuyDieu": "Tốt xấu lẫn lộn: có tài lộc, cẩn thận sông nước, lời ăn tiếng nói.",
+  "@tuviStarThuyDieu": {
+    "description": "Tử vi tool: what a star means"
+  },
+  "tuviStarVanHan": "Hơi xấu: dễ nóng nảy, chú ý sức khoẻ, kiện tụng.",
+  "@tuviStarVanHan": {
+    "description": "Tử vi tool: what a star means"
+  },
+  "tuviStarLaHau": "Sao xấu, nhất là với nam: cẩn thận tai tiếng, sức khoẻ.",
+  "@tuviStarLaHau": {
+    "description": "Tử vi tool: what a star means"
+  },
+  "tuviStarKeDo": "Sao xấu, nhất là với nữ: dễ hao tài, buồn phiền.",
+  "@tuviStarKeDo": {
+    "description": "Tử vi tool: what a star means"
+  },
+  "tuviStarThaiBach": "Sao xấu: dễ hao tán tiền bạc, nên chi tiêu chặt chẽ.",
+  "@tuviStarThaiBach": {
+    "description": "Tử vi tool: what a star means"
+  },
+  "tuviTruc01": "Tốt xuất hành, gặp gỡ; kiêng động thổ.",
+  "@tuviTruc01": {
+    "description": "Tử vi tool: what a day officer (trực) means"
+  },
+  "tuviTruc02": "Tốt chữa bệnh, dọn dẹp, bỏ cái cũ.",
+  "@tuviTruc02": {
+    "description": "Tử vi tool: what a day officer (trực) means"
+  },
+  "tuviTruc03": "Tốt cầu tài, cúng lễ; kiêng kiện tụng.",
+  "@tuviTruc03": {
+    "description": "Tử vi tool: what a day officer (trực) means"
+  },
+  "tuviTruc04": "Bình thường, hợp sửa sang nhà cửa.",
+  "@tuviTruc04": {
+    "description": "Tử vi tool: what a day officer (trực) means"
+  },
+  "tuviTruc05": "Tốt cưới hỏi, ký kết, giao dịch.",
+  "@tuviTruc05": {
+    "description": "Tử vi tool: what a day officer (trực) means"
+  },
+  "tuviTruc06": "Tốt xây dựng, trồng cây; kiêng xuất tiền.",
+  "@tuviTruc06": {
+    "description": "Tử vi tool: what a day officer (trực) means"
+  },
+  "tuviTruc07": "Xấu: chỉ hợp phá dỡ, chữa bệnh.",
+  "@tuviTruc07": {
+    "description": "Tử vi tool: what a day officer (trực) means"
+  },
+  "tuviTruc08": "Xấu: kiêng việc lớn, đi xa.",
+  "@tuviTruc08": {
+    "description": "Tử vi tool: what a day officer (trực) means"
+  },
+  "tuviTruc09": "Rất tốt: khai trương, cưới hỏi, nhập trạch.",
+  "@tuviTruc09": {
+    "description": "Tử vi tool: what a day officer (trực) means"
+  },
+  "tuviTruc10": "Tốt thu nợ, nhập kho; kiêng khởi công.",
+  "@tuviTruc10": {
+    "description": "Tử vi tool: what a day officer (trực) means"
+  },
+  "tuviTruc11": "Tốt khai trương, nhập học, khởi sự.",
+  "@tuviTruc11": {
+    "description": "Tử vi tool: what a day officer (trực) means"
+  },
+  "tuviTruc12": "Xấu: kiêng khởi sự, nên nghỉ ngơi.",
+  "@tuviTruc12": {
+    "description": "Tử vi tool: what a day officer (trực) means"
+  },
+  "tuviKimLauThan": "Kim lâu Thân (hại bản thân)",
+  "@tuviKimLauThan": {
+    "description": "Tử vi tool"
+  },
+  "tuviKimLauThe": "Kim lâu Thê (hại vợ)",
+  "@tuviKimLauThe": {
+    "description": "Tử vi tool"
+  },
+  "tuviKimLauTu": "Kim lâu Tử (hại con)",
+  "@tuviKimLauTu": {
+    "description": "Tử vi tool"
+  },
+  "tuviKimLauLucSuc": "Kim lâu Lục súc (hại vật nuôi, làm ăn)",
+  "@tuviKimLauLucSuc": {
+    "description": "Tử vi tool"
+  },
+  "tuviTamHop": "Tam hợp ({a} – {b}): rất hợp.",
+  "@tuviTamHop": {
+    "description": "Tử vi tool: age match note",
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      }
+    }
+  },
+  "tuviLucHop": "Lục hợp ({a} – {b}): hợp.",
+  "@tuviLucHop": {
+    "description": "Tử vi tool: age match note",
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      }
+    }
+  },
+  "tuviLucXung": "Lục xung ({a} – {b}): xung khắc, nên nhường nhịn.",
+  "@tuviLucXung": {
+    "description": "Tử vi tool: age match note",
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      }
+    }
+  },
+  "tuviElementsSupport": "Mệnh tương sinh ({a} – {b}): tốt.",
+  "@tuviElementsSupport": {
+    "description": "Tử vi tool: age match note",
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      }
+    }
+  },
+  "tuviElementsClash": "Mệnh tương khắc ({a} – {b}): không hợp.",
+  "@tuviElementsClash": {
+    "description": "Tử vi tool: age match note",
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      }
+    }
+  },
+  "tuviElementsSame": "Mệnh cùng hành ({a}): bình hoà.",
+  "@tuviElementsSame": {
+    "description": "Tử vi tool: age match note",
+    "placeholders": {
+      "a": {
+        "type": "String"
+      }
+    }
+  },
+  "tuviNeutral": "Hai tuổi không hợp cũng không xung.",
+  "@tuviNeutral": {
+    "description": "Tử vi tool: age match note"
   }
 }

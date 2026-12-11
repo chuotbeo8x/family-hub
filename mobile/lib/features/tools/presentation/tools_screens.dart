@@ -1007,7 +1007,7 @@ class _TuViScreenState extends State<TuViScreen> {
     final ho = hoangOc(age);
     final tamTai = isTamTai(p.year, ly);
     final good = HubColors.success(context), bad = HubColors.danger(context), mid = HubColors.warning(context);
-    final starRole = sn.level == 'Tốt' ? good : (sn.level == 'Xấu' ? bad : mid); // l10n-ignore: saved value
+    final starRole = sn.level > 0 ? good : (sn.level < 0 ? bad : mid);
     final t = context.l10n;
     Widget line(String label, String value, {HubColorRole? role}) => Padding(
           padding: const EdgeInsets.only(top: HubSpacing.xxs),
@@ -1036,7 +1036,7 @@ class _TuViScreenState extends State<TuViScreen> {
           ),
           HubGap.xs,
           line(t.toolsElement, napAm(p.year)),
-          line(t.toolsStar, '$star (${sn.level.toLowerCase()}). ${sn.note}', role: starRole),
+          line(t.toolsStar, '$star (${starLevelLabel(sn.level, t).toLowerCase()}). ${sn.note}', role: starRole),
           line(t.toolsTamTai, tamTai ? t.toolsTamTaiYes : t.toolsNotAffected,
               role: tamTai ? bad : null),
           // Weddings and building only make sense for grown-ups.
