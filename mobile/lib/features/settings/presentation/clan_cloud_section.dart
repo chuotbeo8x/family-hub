@@ -10,6 +10,7 @@ import '../../../core/auth/auth_service.dart';
 import '../../../core/cloud/cloud_clan_service.dart';
 import '../../../core/cloud/cloud_family_service.dart' show inviteCodeLength;
 import '../../../core/cloud/cloud_scope.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/sync/cloud_member_info.dart';
 import '../../../core/sync/sync_engine.dart';
@@ -20,22 +21,21 @@ import '../../onboarding/presentation/account_identity_sheets.dart'
     show requestNotificationPermissionAfterCloudJoin;
 import '../../onboarding/presentation/sign_in_screen.dart';
 import 'account_sync_section.dart';
+import 'family_invite_section.dart' show inviteExpiryText;
 import 'space_leave_dialogs.dart';
 import 'space_leave_page.dart';
 
 /// Câu báo cho từng kết quả vào dòng họ bằng mã.
-String clanJoinResultMessage(JoinResult result) => switch (result) {
-      JoinResult.joined => 'Đã vào dòng họ.',
-      JoinResult.notFound => 'Không có mã này. Kiểm tra lại.',
-      JoinResult.expired => 'Mã đã hết hạn. Xin người mời mã mới.',
-      JoinResult.used => 'Mã đã dùng hết lượt.',
-      JoinResult.alreadyMember => 'Bạn đã ở trong họ này.',
-    };
-
-String _two(int n) => n.toString().padLeft(2, '0');
-
-String _expiryText(DateTime d) =>
-    'Hạn dùng đến ${_two(d.day)}/${_two(d.month)}/${d.year}';
+String clanJoinResultMessage(JoinResult result, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (result) {
+    JoinResult.joined => t.clanJoined,
+    JoinResult.notFound => t.clanCodeNotFound,
+    JoinResult.expired => t.clanCodeExpired,
+    JoinResult.used => t.clanCodeUsed,
+    JoinResult.alreadyMember => t.clanAlreadyMember,
+  };
+}
 
 /// Cài đặt → Không gian → Dòng họ: mục "Dòng họ trên máy chủ".
 /// Mở trang "Rời hoặc xoá dòng họ" (L-001: giấu sâu ở cuối Không gian >
@@ -52,7 +52,7 @@ Future<void> openClanLeavePage(
     HubPageRoute<void>(
       builder: (_) => SpaceLeavePage(
         space: AppSpace.clan,
-        spaceName: rawName.isNotEmpty ? rawName : 'Dòng họ',
+        spaceName: rawName.isNotEmpty ? rawName : context.l10n.commonClan,
         members: cloud.clanSync?.membersListenable ??
             ValueNotifier<List<CloudMemberInfo>?>(null),
         myUid: state.authAccount.cloudUid,
@@ -101,6 +101,11 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
     if (mounted) showHubSnackBar(context, message);
   }
 
+  /// [_snack] with a line from the language file, read after any await.
+  void _snackL(String Function(AppLocalizations l10n) text) {
+    if (mounted) showHubSnackBar(context, text(context.l10n));
+  }
+
   Future<void> _signIn(CloudServices cloud, FamilyHubState state) async {
     if (_busy) return;
     HubHaptics.selection();
@@ -114,7 +119,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
         final resumed = await cloud.clan!.resumeClan(user);
         if (resumed && mounted) {
           unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
-          _snack('Đã vào lại dòng họ.');
+          _snackL((l) => l.clanBackIn);
         }
       } catch (_) {
         // Bỏ qua nếu mất mạng; người dùng vẫn đã đăng nhập.
@@ -140,7 +145,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
       await cloud.clan!.createClan(user);
       if (mounted) {
         unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
-        _snack('Đã lập dòng họ trên mạng.');
+        _snackL((l) => l.clanCreatedOnline);
       }
     } catch (e) {
       _snack(cloudErrorMessage(e));
@@ -159,12 +164,12 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
     String? error;
     await openFullScreenForm(
       context: context,
-      title: 'Vào họ bằng mã mời',
-      saveLabel: 'Vào họ',
+      title: context.l10n.clanJoinWithCode,
+      saveLabel: context.l10n.clanJoin,
       onSave: (pageCtx, setFormState) async {
         final code = codeCtrl.text.trim();
         if (code.isEmpty) {
-          setFormState(() => error = 'Nhập mã mời.');
+          setFormState(() => error = pageCtx.l10n.clanEnterCode);
           return false;
         }
         try {
@@ -176,15 +181,11 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
               unawaited(
                 requestNotificationPermissionAfterCloudJoin(cloud, state),
               );
-              _snack(
-                result == JoinResult.alreadyMember
-                    ? 'Bạn đã ở trong họ này.'
-                    : 'Đã vào dòng họ.',
-              );
+              _snackL((l) => clanJoinResultMessage(result, l));
             }
             return true;
           }
-          setFormState(() => error = clanJoinResultMessage(result));
+          setFormState(() => error = clanJoinResultMessage(result, pageCtx.l10n));
         } catch (e) {
           if (pageCtx.mounted) {
             setFormState(() => error = cloudErrorMessage(e));
@@ -194,10 +195,10 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Mã mời dòng họ',
+          title: pageCtx.l10n.clanInviteCode,
           children: [
             Text(
-              'Nhập mã 6 ký tự người trong họ gửi cho bạn.',
+              pageCtx.l10n.clanEnterCodeHint,
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 color: AppTheme.muted(pageCtx),
@@ -209,9 +210,9 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
               textCapitalization: TextCapitalization.characters,
               autocorrect: false,
               maxLength: inviteCodeLength,
-              decoration: const InputDecoration(
-                labelText: 'Mã mời',
-                prefixIcon: Icon(Icons.vpn_key_outlined),
+              decoration: InputDecoration(
+                labelText: pageCtx.l10n.commonInviteCode,
+                prefixIcon: const Icon(Icons.vpn_key_outlined),
                 counterText: '',
               ),
               onChanged: (_) {
@@ -276,17 +277,18 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
   }
 
   Future<void> _copyInvite(ActiveClanInvite invite) async {
+    final copied = context.l10n.inviteCopiedCode(invite.code);
     await Clipboard.setData(ClipboardData(text: invite.code));
     HubHaptics.selection();
-    _snack('Đã sao chép mã ${invite.code}');
+    _snack(copied);
   }
 
   Future<void> _shareInvite(ActiveClanInvite invite) async {
     await SharePlus.instance.share(
       ShareParams(
-        text:
-            'Mã vào dòng họ trên Gia Ký: ${invite.code}. ${_expiryText(invite.expiresAt)}.',
-        subject: 'Mã mời vào dòng họ',
+        text: context.l10n.clanShareText(
+            invite.code, inviteExpiryText(invite.expiresAt, context.l10n)),
+        subject: context.l10n.genealogyInviteShareSubject,
       ),
     );
   }
@@ -309,7 +311,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader(title: 'Dòng họ trên mạng'),
+        SectionHeader(title: context.l10n.clanOnlineTitle),
         const SizedBox(height: HubSpacing.xs),
         StreamBuilder<AuthUser?>(
           stream: _userChanges,
@@ -348,7 +350,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Đang ở bản Dùng thử.',
+                      context.l10n.clanInTrial,
                       style: TextStyle(
                         fontSize: HubFontSize.body,
                         fontWeight: FontWeight.w700,
@@ -357,7 +359,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
                     ),
                     const SizedBox(height: HubSpacing.xxs),
                     Text(
-                      'Thoát dùng thử để lập hoặc vào dòng họ trên mạng.',
+                      context.l10n.clanExitTrialHint,
                       style: TextStyle(
                         fontSize: HubFontSize.caption,
                         color: AppTheme.muted(context),
@@ -374,7 +376,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
               minimumSize: const Size(double.infinity, 48),
             ),
             icon: const Icon(Icons.explore_off_rounded, size: 18),
-            label: hubButtonLabel('Thoát dùng thử'),
+            label: hubButtonLabel(context.l10n.accountExitTrial),
             onPressed: () => exitExploreFromUi(context, state),
           ),
         ],
@@ -394,7 +396,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Đăng nhập để lập hoặc vào dòng họ trên mạng.',
+            context.l10n.clanSignInHint,
             style: TextStyle(
               fontSize: HubFontSize.small,
               color: AppTheme.muted(context),
@@ -415,7 +417,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
                     ),
                   )
                 : const Icon(Icons.login_rounded, size: 18),
-            label: hubButtonLabel('Đăng nhập để dùng dòng họ trên mạng'),
+            label: hubButtonLabel(context.l10n.clanSignInButton),
             onPressed: _busy ? null : () => _signIn(cloud, state),
           ),
         ],
@@ -440,7 +442,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
                     ),
                   )
                 : const Icon(Icons.cloud_upload_rounded, size: 18),
-            label: hubButtonLabel('Lập dòng họ trên mạng'),
+            label: hubButtonLabel(context.l10n.clanCreateOnline),
             onPressed: _busy ? null : () => _createClan(cloud, state, user),
           ),
           const SizedBox(height: HubSpacing.xs),
@@ -450,7 +452,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
             minimumSize: const Size(double.infinity, 48),
           ),
           icon: const Icon(Icons.vpn_key_outlined, size: 18),
-          label: hubButtonLabel('Vào họ bằng mã mời'),
+          label: hubButtonLabel(context.l10n.clanJoinWithCode),
           onPressed: _busy ? null : () => _openJoinClanForm(cloud, state, user),
         ),
       ],
@@ -481,7 +483,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
               const SizedBox(width: HubSpacing.xs),
               Expanded(
                 child: Text(
-                  'Bạn cần đăng nhập lại',
+                  context.l10n.accountSessionExpired,
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w600,
@@ -494,7 +496,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
           const SizedBox(height: HubSpacing.xs),
           FilledButton.icon(
             icon: const Icon(Icons.login_rounded, size: 18),
-            label: hubButtonLabel('Đăng nhập lại'),
+            label: hubButtonLabel(context.l10n.accountSignInAgain),
             onPressed: () => reSignInExpiredSession(context, cloud, state),
           ),
         ],
@@ -510,7 +512,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
   ) {
     final expired = state.cloudSessionExpired || user == null;
     final rawName = state.spaceSettings(AppSpace.clan).name.trim();
-    final clanName = rawName.isNotEmpty ? rawName : 'Dòng họ';
+    final clanName = rawName.isNotEmpty ? rawName : context.l10n.commonClan;
     final level = state.currentAccessLevel(AppSpace.clan);
     final levelLabel = level.labelFor(AppSpace.clan);
     final duties = [
@@ -562,7 +564,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
         if (duties.isNotEmpty) ...[
           const SizedBox(height: HubSpacing.xs),
           Text(
-            'Nhiệm vụ: ${duties.join(', ')}',
+            context.l10n.clanMyDuties(duties.join(', ')),
             style: TextStyle(
               fontSize: HubFontSize.small,
               color: AppTheme.inkSecondaryOf(context),
@@ -599,8 +601,8 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
                 _ => Icons.error_outline_rounded,
               };
               final statusText = permissionError
-                  ? 'Bạn chưa có quyền sửa mục này. Thay đổi chỉ nằm trên máy.'
-                  : syncStatusText(status, clanSync.lastSyncedAt);
+                  ? context.l10n.clanNoEditRight
+                  : syncStatusText(status, clanSync.lastSyncedAt, context.l10n);
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -645,7 +647,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
                         ),
                       ),
                       onPressed: _busy ? null : () => _retry(cloud, state),
-                      child: hubButtonLabel('Thử lại'),
+                      child: hubButtonLabel(context.l10n.commonRetry),
                     ),
                 ],
               );
@@ -655,11 +657,11 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
         if (canCreateInvite) ...[
           const SizedBox(height: HubSpacing.sm),
           HubChoiceChips<String>(
-            label: 'Cấp khi vào bằng mã',
+            label: context.l10n.clanInviteLevel,
             value: _invitePresetLevel,
-            options: const [
-              HubSelectOption(value: 'member', label: 'Thành viên họ'),
-              HubSelectOption(value: 'viewer', label: 'Chỉ xem'),
+            options: [
+              HubSelectOption(value: 'member', label: context.l10n.roleClanMember),
+              HubSelectOption(value: 'viewer', label: context.l10n.roleViewer),
             ],
             onChanged: (v) => setState(() => _invitePresetLevel = v),
           ),
@@ -675,7 +677,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.person_add_alt_1_rounded, size: 18),
-            label: hubButtonLabel('Tạo mã mời họ'),
+            label: hubButtonLabel(context.l10n.clanCreateInvite),
             onPressed: _busy ? null : () => _createInvite(cloud),
           ),
           ValueListenableBuilder<ActiveClanInvite?>(
@@ -696,7 +698,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
 
   Widget _inviteBox(BuildContext context, ActiveClanInvite invite) {
     final levelText =
-        invite.presetLevel == 'viewer' ? 'Chỉ xem' : 'Thành viên họ';
+        invite.presetLevel == 'viewer' ? context.l10n.roleViewer : context.l10n.roleClanMember;
     return Container(
       padding: const EdgeInsets.all(HubSpacing.sm),
       decoration: BoxDecoration(
@@ -726,7 +728,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
                 ),
                 const SizedBox(height: HubSpacing.xxs),
                 _oneLine(
-                  '$levelText · ${_expiryText(invite.expiresAt)}',
+                  '$levelText · ${inviteExpiryText(invite.expiresAt, context.l10n)}',
                   TextStyle(
                     fontSize: HubFontSize.caption,
                     color: AppTheme.muted(context),
@@ -736,13 +738,13 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
             ),
           ),
           IconButton.filledTonal(
-            tooltip: 'Sao chép mã',
+            tooltip: context.l10n.inviteCopyCode,
             icon: const Icon(Icons.copy_rounded, size: 20),
             onPressed: () => _copyInvite(invite),
           ),
           const SizedBox(width: HubSpacing.xxs),
           IconButton.filledTonal(
-            tooltip: 'Chia sẻ mã',
+            tooltip: context.l10n.inviteShareCode,
             icon: const Icon(Icons.share_rounded, size: 20),
             onPressed: () => _shareInvite(invite),
           ),

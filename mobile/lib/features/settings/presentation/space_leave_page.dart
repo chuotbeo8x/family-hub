@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/sync/cloud_member_info.dart';
 import '../../../core/theme/app_theme.dart';
@@ -15,8 +16,10 @@ class SpaceLeaveLink extends StatelessWidget {
   final AppSpace space;
   final VoidCallback onTap;
 
-  static String labelFor(AppSpace space) =>
-      space == AppSpace.clan ? 'Rời hoặc xoá dòng họ' : 'Rời hoặc xoá nhà';
+  static String labelFor(AppSpace space, [AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    return space == AppSpace.clan ? t.spaceLeaveOrDeleteClan : t.spaceLeaveOrDeleteFamily;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +34,7 @@ class SpaceLeaveLink extends StatelessWidget {
           ),
         ),
         onPressed: onTap,
-        child: Text(labelFor(space), maxLines: 1, softWrap: false),
+        child: Text(labelFor(space, context.l10n), maxLines: 1, softWrap: false),
       ),
     );
   }
@@ -101,9 +104,9 @@ class _SpaceLeavePageState extends State<SpaceLeavePage> {
   @override
   Widget build(BuildContext context) {
     final isClan = widget.space == AppSpace.clan;
-    final noun = isClan ? 'dòng họ' : 'nhà';
+    final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(title: Text(SpaceLeaveLink.labelFor(widget.space))),
+      appBar: AppBar(title: Text(SpaceLeaveLink.labelFor(widget.space, l10n))),
       body: ValueListenableBuilder<List<CloudMemberInfo>?>(
         valueListenable: widget.members,
         builder: (context, members, _) {
@@ -120,19 +123,14 @@ class _SpaceLeavePageState extends State<SpaceLeavePage> {
               HubGap.sm,
               Text(
                 soloAdmin
-                    ? 'Bạn là người duy nhất trong $noun này. Xoá $noun thì '
-                        'mọi dữ liệu của $noun trên mạng mất hẳn, không '
-                        'lấy lại được.'
-                    : 'Rời $noun thì máy này không còn thấy dữ liệu của $noun. '
-                        'Người khác trong $noun vẫn dùng bình thường. Muốn '
-                        'quay lại thì xin mã mời mới.',
+                    ? (isClan ? l10n.spaceSoloClanNote : l10n.spaceSoloFamilyNote)
+                    : (isClan ? l10n.spaceLeaveClanNote : l10n.spaceLeaveFamilyNote),
                 style: HubText.body(context),
               ),
               if (!soloAdmin) ...[
                 HubGap.xs,
                 Text(
-                  'Nếu bạn là quản trị duy nhất, app sẽ hỏi chọn người quản '
-                  'lý thay trước khi rời.',
+                  l10n.spaceLeaveSoleAdminNote,
                   style: HubText.caption(context),
                 ),
               ],
@@ -156,8 +154,8 @@ class _SpaceLeavePageState extends State<SpaceLeavePage> {
                       ),
                 label: hubButtonLabel(
                   soloAdmin
-                      ? (isClan ? 'Xoá họ' : 'Xoá nhà')
-                      : (isClan ? 'Rời dòng họ' : 'Rời nhà'),
+                      ? (isClan ? l10n.spaceDeleteClan : l10n.spaceDeleteFamily)
+                      : (isClan ? l10n.spaceLeaveClan : l10n.spaceLeaveFamily),
                 ),
                 onPressed: _busy ? null : _run,
               ),

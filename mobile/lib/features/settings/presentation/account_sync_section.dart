@@ -8,6 +8,7 @@ import '../../../core/cloud/usage_limits.dart';
 import '../../../core/auth/auth_service.dart';
 import '../../../core/cloud/cloud_family_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/sync/sync_engine.dart';
 import '../../../core/theme/app_theme.dart';
@@ -19,11 +20,8 @@ import '../../onboarding/presentation/web_qr_login.dart';
 import 'space_leave_dialogs.dart';
 import 'space_leave_page.dart';
 
-const signOutWarning =
-    'Đăng xuất chỉ thoát tài khoản trên máy này, không phải rời nhà. '
-    'Bạn vẫn là thành viên của nhà, đăng nhập lại là thấy đủ dữ liệu.\n\n'
-    'Dữ liệu trên máy này sẽ được dọn đi, dữ liệu của nhà vẫn còn trên '
-    'mạng. Nên sao lưu Két giấy tờ trước khi đăng xuất.';
+/// The sign-out message in the app language (tests look for it).
+String get signOutWarning => appL10n.accountSignOutWarning;
 
 /// Mở trang "Rời hoặc xoá nhà" (L-001: giấu sâu, chỉ mở từ Không gian >
 /// Gia đình).
@@ -37,7 +35,7 @@ Future<void> openFamilyLeavePage(
     HubPageRoute<void>(
       builder: (_) => SpaceLeavePage(
         space: AppSpace.family,
-        spaceName: rawName.isNotEmpty ? rawName : 'Nhà của bạn',
+        spaceName: rawName.isNotEmpty ? rawName : context.l10n.spaceYourFamily,
         members: cloud.sync.membersListenable,
         myUid: state.authAccount.cloudUid,
         runFlow: (ctx, track) => runLeaveSpaceFlow(
@@ -64,21 +62,23 @@ Future<void> openFamilyLeavePage(
 String _two(int n) => n.toString().padLeft(2, '0');
 
 /// Chữ cho trạng thái đồng bộ.
-String syncStatusText(SyncStatus status, DateTime? lastSyncedAt) {
+String syncStatusText(SyncStatus status, DateTime? lastSyncedAt,
+    [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
   switch (status) {
     case SyncStatus.synced:
-      final t = lastSyncedAt?.toLocal();
-      return t == null
-          ? 'Đã cập nhật'
-          : 'Đã cập nhật lúc ${_two(t.hour)}:${_two(t.minute)}';
+      final at = lastSyncedAt?.toLocal();
+      return at == null
+          ? t.syncUpdated
+          : t.syncUpdatedAt('${_two(at.hour)}:${_two(at.minute)}');
     case SyncStatus.offline:
-      return 'Chưa có mạng, sẽ gửi khi có mạng';
+      return t.syncOffline;
     case SyncStatus.syncing:
-      return 'Đang cập nhật';
+      return t.syncSyncing;
     case SyncStatus.error:
-      return 'Chưa cập nhật được, thử lại';
+      return t.syncError;
     case SyncStatus.off:
-      return 'Chưa lưu lên mạng';
+      return t.syncOff;
   }
 }
 
@@ -109,7 +109,7 @@ Future<void> reSignInExpiredSession(
     if (context.mounted) {
       showHubSnackBar(
         context,
-        'Hãy đăng nhập đúng tài khoản trước đó hoặc đăng xuất trước.',
+        context.l10n.accountWrongAccount,
       );
     }
     return;
@@ -140,9 +140,9 @@ Future<void> exitExploreFromUi(
 ) async {
   final ok = await showHubDialog(
     context: context,
-    title: 'Thoát dùng thử?',
-    message: 'Quay về sổ của bạn hoặc màn chào.',
-    confirmLabel: 'Thoát dùng thử',
+    title: context.l10n.accountExitTrialTitle,
+    message: context.l10n.accountExitTrialMessage,
+    confirmLabel: context.l10n.accountExitTrial,
   );
   if (!ok || !context.mounted) return;
   final navigator = Navigator.of(context);
@@ -181,6 +181,11 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     if (mounted) showHubSnackBar(context, message);
   }
 
+  /// [_snack] with a line from the language file, read after any await.
+  void _snackL(String Function(AppLocalizations l10n) text) {
+    if (mounted) showHubSnackBar(context, text(context.l10n));
+  }
+
   // ---------------------------------------------------------------- actions
 
   Future<void> _connect(CloudServices cloud, FamilyHubState state) async {
@@ -205,9 +210,9 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
       if (cloud.family.hasLocalFamilyData) {
         final ok = await showHubDialog(
           context: context,
-          title: 'Thay dữ liệu trên máy?',
+          title: context.l10n.accountReplaceLocalTitle,
           message: replaceLocalDataMessage,
-          confirmLabel: 'Vào nhà',
+          confirmLabel: context.l10n.accountEnterFamily,
           danger: true,
         );
         if (!ok) {
@@ -222,7 +227,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
         await cloud.family.enterFamily(user, found);
         if (!mounted) return;
         unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
-        _snack('Đã vào lại nhà của bạn.');
+        _snackL((l) => l.accountBackInFamily);
       } catch (e) {
         _snack(cloudErrorMessage(e));
       }
@@ -230,12 +235,12 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     }
     final choice = await showHubSheet<_Connect>(
       context: context,
-      title: 'Dùng chung với cả nhà',
+      title: context.l10n.accountShareWithFamily,
       builder: (ctx) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           HubButton(
-            label: 'Đưa sổ này lên mạng',
+            label: ctx.l10n.accountUploadBook,
             icon: Icons.cloud_upload_rounded,
             expand: true,
             size: HubButtonSize.lg,
@@ -243,7 +248,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
           ),
           const SizedBox(height: HubSpacing.xs),
           HubButton(
-            label: 'Vào nhà bằng mã',
+            label: ctx.l10n.accountJoinWithCode,
             icon: Icons.vpn_key_outlined,
             kind: HubButtonKind.secondary,
             expand: true,
@@ -263,7 +268,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
           await cloud.family.createFamily(user);
           if (!mounted) return;
           unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
-          _snack('Đã đưa sổ lên mạng.');
+          _snackL((l) => l.accountBookUploaded);
         } catch (e) {
           _snack(cloudErrorMessage(e));
         }
@@ -279,7 +284,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
                 requestNotificationPermissionAfterCloudJoin(cloud, state),
               );
             }
-            _snack('Đã vào nhà.');
+            _snackL((l) => l.accountJoinedFamily);
           },
         );
     }
@@ -298,7 +303,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
   Future<void> _linkGoogle(CloudServices cloud) async {
     try {
       await cloud.auth.linkGoogle();
-      _snack('Đã liên kết Google.');
+      _snackL((l) => l.accountGoogleLinked);
     } on AuthCancelled {
       return;
     } catch (e) {
@@ -316,15 +321,15 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     var done = false;
     await openFullScreenForm(
       context: context,
-      title: 'Đặt mật khẩu',
-      saveLabel: 'Đặt mật khẩu',
+      title: context.l10n.accountSetPassword,
+      saveLabel: context.l10n.accountSetPassword,
       onSave: (pageCtx, setFormState) async {
         if (pass.text.length < 6) {
-          setFormState(() => error = 'Mật khẩu cần ít nhất 6 ký tự.');
+          setFormState(() => error = pageCtx.l10n.accountPasswordTooShort);
           return false;
         }
         if (pass.text != again.text) {
-          setFormState(() => error = 'Hai lần nhập chưa giống nhau.');
+          setFormState(() => error = pageCtx.l10n.accountPasswordMismatch);
           return false;
         }
         try {
@@ -342,10 +347,10 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
         HubContentFrame(
           maxWidth: HubBreakpoints.maxFormWidth,
           child: HubFormSection(
-            title: 'Mật khẩu mới',
+            title: pageCtx.l10n.accountNewPassword,
             children: [
               Text(
-                'Sau khi đặt, bạn vào được bằng Google hoặc bằng email ${user.email} và mật khẩu này. Vẫn là tài khoản này, nhà và dòng họ giữ nguyên.',
+                pageCtx.l10n.accountSetPasswordNote('${user.email}'),
                 style: TextStyle(
                   fontSize: HubFontSize.small,
                   color: AppTheme.muted(pageCtx),
@@ -358,9 +363,9 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
                 obscureText: true,
                 autocorrect: false,
                 enableSuggestions: false,
-                decoration: const InputDecoration(
-                  labelText: 'Mật khẩu',
-                  prefixIcon: Icon(Icons.lock_outline_rounded),
+                decoration: InputDecoration(
+                  labelText: pageCtx.l10n.accountPassword,
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
                 ),
                 onChanged: (_) {
                   if (error != null) setFormState(() => error = null);
@@ -372,9 +377,9 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
                 obscureText: true,
                 autocorrect: false,
                 enableSuggestions: false,
-                decoration: const InputDecoration(
-                  labelText: 'Nhập lại mật khẩu',
-                  prefixIcon: Icon(Icons.lock_outline_rounded),
+                decoration: InputDecoration(
+                  labelText: pageCtx.l10n.accountPasswordAgain,
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
                 ),
                 onChanged: (_) {
                   if (error != null) setFormState(() => error = null);
@@ -396,7 +401,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
       ],
     );
     if (done) {
-      _snack('Đã đặt mật khẩu. Lần sau vào bằng email cũng được.');
+      _snackL((l) => l.accountPasswordSet);
       if (mounted) setState(() {});
     }
   }
@@ -404,9 +409,9 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
   Future<void> _signOut(CloudServices cloud, FamilyHubState state) async {
     final ok = await showHubDialog(
       context: context,
-      title: 'Đăng xuất?',
-      message: signOutWarning,
-      confirmLabel: 'Đăng xuất',
+      title: context.l10n.accountSignOutTitle,
+      message: context.l10n.accountSignOutWarning,
+      confirmLabel: context.l10n.accountSignOut,
     );
     if (!ok || !mounted || _signingOut) return;
     final navigator = Navigator.of(context);
@@ -434,21 +439,19 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     final user = cloud.auth.currentUser;
     final client = cloud.membershipClient;
     if (user == null || client == null) {
-      _snack('Cần đăng nhập để xoá tài khoản.');
+      _snack(context.l10n.accountNeedSignInToDelete);
       return;
     }
     final ok = await showHubDialog(
       context: context,
-      title: 'Xoá tài khoản?',
-      message: 'Tài khoản sẽ bị xoá hẳn, không khôi phục được. Bạn sẽ rời '
-          'nhà và dòng họ; dữ liệu riêng như Két và thiết bị nhận thông báo '
-          'bị xoá. Những gì đã ghi chung trong nhà, họ vẫn giữ cho người '
-          'còn lại.',
-      confirmLabel: 'Xoá tài khoản',
+      title: context.l10n.accountDeleteTitle,
+      message: context.l10n.accountDeleteMessage,
+      confirmLabel: context.l10n.accountDelete,
       danger: true,
     );
     if (!ok || !mounted) return;
     final navigator = Navigator.of(context);
+    final deletedText = context.l10n.accountDeleted;
     try {
       await client.deleteMyAccount(user: user);
     } catch (e) {
@@ -461,7 +464,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     } catch (_) {}
     navigator.popUntil((r) => r.isFirst);
     if (navigator.mounted) {
-      showHubSnackBar(navigator.context, 'Đã xoá tài khoản.');
+      showHubSnackBar(navigator.context, deletedText);
     }
     try {
       await cloud.auth.signOut();
@@ -484,13 +487,13 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.logout_rounded, size: 18),
-            label: hubButtonLabel('Đăng xuất'),
+            label: hubButtonLabel(context.l10n.accountSignOut),
             onPressed: _signingOut ? null : () => _signOut(cloud, state),
           ),
         ),
         const SizedBox(width: HubSpacing.xs),
         IconButton.outlined(
-          tooltip: 'Thêm',
+          tooltip: context.l10n.commonMore,
           constraints: const BoxConstraints.tightFor(width: 44, height: 44),
           icon: const Icon(Icons.more_vert_rounded, size: 20),
           onPressed: () => _openAccountMenu(cloud, state),
@@ -508,18 +511,18 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
         state.authAccount.cloudLevel != 'senior';
     final choice = await showHubActionSheet<String>(
       context: context,
-      title: 'Tài khoản',
+      title: context.l10n.accountTitle,
       actions: [
         if (canSetPassword)
-          const HubSheetAction(
-              'setPassword', 'Đặt mật khẩu', Icons.password_rounded),
+          HubSheetAction('setPassword', context.l10n.accountSetPassword,
+              Icons.password_rounded),
         if (!isWebBuild && cloud.webLogin != null)
-          const HubSheetAction(
-              'webLogin', 'Đăng nhập máy tính', Icons.qr_code_scanner_rounded),
-        const HubSheetAction(
-            'privacy', 'Chính sách riêng tư', Icons.privacy_tip_outlined),
-        const HubSheetAction(
-            'delete', 'Xoá tài khoản', Icons.person_remove_outlined,
+          HubSheetAction('webLogin', context.l10n.accountWebLogin,
+              Icons.qr_code_scanner_rounded),
+        HubSheetAction(
+            'privacy', context.l10n.accountPrivacy, Icons.privacy_tip_outlined),
+        HubSheetAction(
+            'delete', context.l10n.accountDelete, Icons.person_remove_outlined,
             danger: true),
       ],
     );
@@ -549,7 +552,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader(title: 'Tài khoản'),
+        SectionHeader(title: context.l10n.accountTitle),
         const SizedBox(height: HubSpacing.xs),
         StreamBuilder<AuthUser?>(
           stream: _userChanges,
@@ -626,10 +629,10 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
         context,
         icon: Icons.cloud_off_rounded,
         color: AppTheme.accentIndigo,
-        title: user == null ? 'Đăng nhập' : 'Chưa vào nhà nào',
+        title: user == null ? context.l10n.accountSignIn : context.l10n.accountNoFamily,
         subtitle: user == null
-            ? 'Cả nhà dùng chung sổ, đổi máy không mất dữ liệu.'
-            : (user.email ?? 'Bấm để tạo nhà hoặc vào nhà bằng mã.'),
+            ? context.l10n.accountSignInHint
+            : (user.email ?? context.l10n.accountNoFamilyHint),
         trailing:
             Icon(Icons.chevron_right_rounded, color: AppTheme.muted(context)),
       ),
@@ -646,6 +649,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
   }
 
   ({String title, String subtitle}) _accountIdentity(
+    BuildContext context,
     FamilyHubState state,
     AuthUser? user,
   ) {
@@ -657,7 +661,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     final fbEmail = user?.email?.trim() ?? '';
     final email = fbEmail.isNotEmpty ? fbEmail : state.authAccount.email.trim();
     return (
-      title: name.isNotEmpty ? name : (email.isNotEmpty ? email : 'Tài khoản'),
+      title: name.isNotEmpty ? name : (email.isNotEmpty ? email : context.l10n.accountTitle),
       subtitle: name.isNotEmpty ? email : '',
     );
   }
@@ -686,7 +690,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
               const SizedBox(width: HubSpacing.xs),
               Expanded(
                 child: Text(
-                  'Bạn cần đăng nhập lại',
+                  context.l10n.accountSessionExpired,
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w600,
@@ -699,7 +703,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
           const SizedBox(height: HubSpacing.xs),
           FilledButton.icon(
             icon: const Icon(Icons.login_rounded, size: 18),
-            label: hubButtonLabel('Đăng nhập lại'),
+            label: hubButtonLabel(context.l10n.accountSignInAgain),
             onPressed: () => reSignInExpiredSession(context, cloud, state),
           ),
         ],
@@ -714,9 +718,9 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     AuthUser? user,
   ) {
     final expired = state.cloudSessionExpired || user == null;
-    final id = _accountIdentity(state, user);
+    final id = _accountIdentity(context, state, user);
     final rawClanName = state.spaceSettings(AppSpace.clan).name.trim();
-    final clanName = rawClanName.isNotEmpty ? rawClanName : 'Dòng họ';
+    final clanName = rawClanName.isNotEmpty ? rawClanName : context.l10n.commonClan;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -743,7 +747,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
               const SizedBox(width: HubSpacing.xs),
               Expanded(
                 child: _oneLine(
-                  'Đang gắn dòng họ: $clanName',
+                  context.l10n.accountLinkedClan(clanName),
                   TextStyle(
                     fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w600,
@@ -759,7 +763,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
               minimumSize: const Size(double.infinity, 48),
             ),
             icon: const Icon(Icons.home_outlined, size: 18),
-            label: hubButtonLabel('Vào nhà gia đình'),
+            label: hubButtonLabel(context.l10n.accountEnterHomeFamily),
             onPressed: () => _connect(cloud, state),
           ),
         ],
@@ -772,7 +776,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
   Widget _connected(BuildContext context, CloudServices cloud,
       FamilyHubState state, AuthUser? user) {
     final expired = state.cloudSessionExpired || user == null;
-    final id = _accountIdentity(state, user);
+    final id = _accountIdentity(context, state, user);
     final usesGoogle = user?.providers.contains('google.com') ?? false;
     final isSenior = state.authAccount.cloudLevel == 'senior';
     return Column(
@@ -814,7 +818,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
                 const SizedBox(width: HubSpacing.xs),
                 Expanded(
                   child: _oneLine(
-                    syncStatusText(status, cloud.sync.lastSyncedAt),
+                    syncStatusText(status, cloud.sync.lastSyncedAt, context.l10n),
                     TextStyle(
                       fontSize: HubFontSize.small,
                       fontWeight: FontWeight.w600,
@@ -824,7 +828,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
                 ),
                 if (problem && !expired)
                   HubButton(
-                    label: 'Thử lại',
+                    label: context.l10n.commonRetry,
                     kind: HubButtonKind.text,
                     size: HubButtonSize.sm,
                     onPressed: () => _retry(cloud, state),
@@ -836,7 +840,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
         if (!expired && !usesGoogle && !isSenior) ...[
           const SizedBox(height: HubSpacing.sm),
           HubButton(
-            label: 'Liên kết Google',
+            label: context.l10n.accountLinkGoogle,
             icon: Icons.link_rounded,
             kind: HubButtonKind.secondary,
             expand: true,

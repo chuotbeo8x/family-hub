@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/cloud/cloud_scope.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -18,8 +19,8 @@ class ClanDutiesSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader(
-          title: 'Ban và nhiệm vụ',
-          actionLabel: 'Ai làm được gì',
+          title: context.l10n.settingsDutiesTitle,
+          actionLabel: context.l10n.settingsWhoCanDoWhat,
           onAction: () => showWhoCanDoWhat(context),
         ),
         const SizedBox(height: HubSpacing.xs),
@@ -45,7 +46,7 @@ class ClanDutiesSection extends StatelessWidget {
       iconColor: AppTheme.primaryEmerald,
       title: d.label,
       subtitle: holders.isEmpty
-          ? 'Chưa có ai, quản trị làm thay'
+          ? context.l10n.settingsDutyNoneAdminCovers
           : holders.map((m) => m.name).join(', '),
       trailing: const Icon(Icons.chevron_right_rounded, size: 20, color: AppTheme.inkMuted),
       onTap: () => showClanDutySheet(context, state, d),
@@ -63,7 +64,7 @@ class ClanDutyHoldersLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final holders = state.clanDutyHolders(duty);
     final names = holders.isEmpty
-        ? 'chưa giao, quản trị làm thay'
+        ? context.l10n.settingsDutyUnassignedLine
         : holders.map((m) => m.name).join(', ');
     return Row(
       children: [
@@ -79,7 +80,7 @@ class ClanDutyHoldersLine extends StatelessWidget {
         ),
         if (state.canAssignRoles(AppSpace.clan))
           HubRowAction(
-            label: 'Thay đổi',
+            label: context.l10n.commonChange,
             outlined: true,
             onPressed: () => showClanDutySheet(context, state, duty),
           ),
@@ -164,12 +165,12 @@ Future<void> showClanDutySheet(BuildContext context, FamilyHubState state, ClanD
               ),
               const SizedBox(height: HubSpacing.sm),
               Text(
-                'Được làm: ${d.rights}',
+                ctx.l10n.settingsDutyAllows(d.rights),
                 style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.ink(ctx)),
               ),
               const SizedBox(height: HubSpacing.md),
               Text(
-                'Người giữ',
+                ctx.l10n.settingsDutyHolders,
                 style: TextStyle(
                   fontSize: HubFontSize.caption,
                   fontWeight: FontWeight.w700,
@@ -181,7 +182,7 @@ Future<void> showClanDutySheet(BuildContext context, FamilyHubState state, ClanD
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
                   child: Text(
-                    'Chưa có ai giữ nhiệm vụ này. Quản trị làm thay.',
+                    ctx.l10n.settingsDutyNoHolder,
                     style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
                   ),
                 ),
@@ -190,10 +191,10 @@ Future<void> showClanDutySheet(BuildContext context, FamilyHubState state, ClanD
                   icon: Icons.person_outline_rounded,
                   iconColor: AppTheme.primaryEmerald,
                   title: m.name,
-                  subtitle: m.accessLevel.shortLabelFor(AppSpace.clan),
+                  subtitle: m.accessLevel.shortLabelFor(AppSpace.clan, ctx.l10n),
                   trailing: canAssign
                       ? HubRowAction(
-                          label: 'Bỏ',
+                          label: ctx.l10n.commonRemove,
                           outlined: true,
                           onPressed: () => _updateClanDuty(ctx, state, m, d, false),
                         )
@@ -205,20 +206,20 @@ Future<void> showClanDutySheet(BuildContext context, FamilyHubState state, ClanD
                   width: double.infinity,
                   child: FilledButton.icon(
                     icon: const Icon(Icons.person_add_alt_rounded, size: 18),
-                    label: hubButtonLabel('Giao cho người khác'),
+                    label: hubButtonLabel(ctx.l10n.settingsDutyAssignOther),
                     onPressed: others.isEmpty
                         ? null
                         : () async {
                             final pick = await showHubSelectSheet<String>(
                               context: ctx,
-                              title: 'Giao ${d.label.toLowerCase()}',
+                              title: ctx.l10n.settingsDutyAssignTitle(d.label.toLowerCase()),
                               selectedValue: null,
                               options: [
                                 for (final m in others)
                                   HubSelectOption(
                                     value: m.id,
                                     label: m.name,
-                                    subtitle: m.accessLevel.shortLabelFor(AppSpace.clan),
+                                    subtitle: m.accessLevel.shortLabelFor(AppSpace.clan, ctx.l10n),
                                   ),
                               ],
                             );
@@ -235,7 +236,7 @@ Future<void> showClanDutySheet(BuildContext context, FamilyHubState state, ClanD
               ] else ...[
                 const SizedBox(height: HubSpacing.sm),
                 Text(
-                  'Chỉ quản trị được giao nhiệm vụ.',
+                  ctx.l10n.settingsDutyAdminOnly,
                   style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(ctx)),
                 ),
               ],
@@ -305,7 +306,7 @@ Future<void> showWhoCanDoWhat(BuildContext context) {
           const HubSheetHandle(),
           const SizedBox(height: HubSpacing.md),
           Text(
-            'Ai làm được gì',
+            ctx.l10n.settingsWhoCanDoWhat,
             style: TextStyle(
               fontSize: HubFontSize.title,
               fontWeight: FontWeight.w700,
@@ -317,7 +318,7 @@ Future<void> showWhoCanDoWhat(BuildContext context) {
             children: [
               Expanded(
                 child: Text(
-                  'Ai làm được gì',
+                  ctx.l10n.settingsWhoCanDoWhat,
                   style: TextStyle(
                     fontSize: HubFontSize.title,
                     fontWeight: FontWeight.w700,
@@ -330,19 +331,19 @@ Future<void> showWhoCanDoWhat(BuildContext context) {
           ),
         const SizedBox(height: HubSpacing.xs),
         Text(
-          'Mỗi người có một cấp quyền. Nhiệm vụ cho thêm quyền làm một việc cụ thể, một người giữ được nhiều nhiệm vụ.',
+          ctx.l10n.settingsWhoCanDoWhatIntro,
           style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
         ),
         const SizedBox(height: HubSpacing.md),
-        head('Cấp quyền'),
+        head(ctx.l10n.settingsAccessLevels),
         for (final l in levels)
-          block(l.icon, l.color, l.labelFor(AppSpace.clan), l.descriptionFor(AppSpace.clan)),
-        head('Nhiệm vụ'),
+          block(l.icon, l.color, l.labelFor(AppSpace.clan, ctx.l10n), l.descriptionFor(AppSpace.clan, ctx.l10n)),
+        head(ctx.l10n.settingsDuties),
         for (final d in ClanDuty.values)
           block(d.icon, AppTheme.primaryEmerald, d.label, d.rights),
         const SizedBox(height: HubSpacing.xs),
         Text(
-          'Nhiệm vụ chưa có ai giữ thì quản trị làm thay. Chỉ quản trị được đổi cấp quyền và giao nhiệm vụ.',
+          ctx.l10n.settingsWhoCanDoWhatFooter,
           style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(ctx)),
         ),
       ];
