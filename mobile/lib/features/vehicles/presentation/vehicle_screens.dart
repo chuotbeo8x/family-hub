@@ -379,7 +379,7 @@ class VehicleDetailBody extends StatelessWidget {
             title: v.odometerKm > 0 ? context.l10n.vehicleDriven(_km(v.odometerKm)) : context.l10n.vehicleNoOdometer,
             trailing: TextButton(
               onPressed: () => _editOdo(context, state, v),
-              child: Text(context.l10n.vehicleUpdate),
+              child: Text(context.l10n.commonUpdate),
             ),
           ),
           HubListRow(

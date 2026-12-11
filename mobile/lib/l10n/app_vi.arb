@@ -1441,8 +1441,8 @@
   "@seniorContactSection": {
     "description": "Mục thông tin người thân."
   },
-  "seniorContactRelation": "Mối quan hệ",
-  "@seniorContactRelation": {
+  "commonRelationship": "Mối quan hệ",
+  "@commonRelationship": {
     "description": "Nhãn ô mối quan hệ."
   },
   "seniorGenealogyLargeTitle": "Cây gia phả đại tộc (chữ lớn)",
@@ -6968,8 +6968,8 @@
   "@adminLockConfirmBody": {
     "description": "Admin dialog"
   },
-  "adminLock": "Khoá",
-  "@adminLock": {
+  "commonLock": "Khoá",
+  "@commonLock": {
     "description": "Admin confirm button"
   },
   "adminUnlocked": "Đã mở khoá.",
@@ -10804,8 +10804,8 @@
   "@vehicleNoOdometer": {
     "description": "Vehicles (Xe) screens"
   },
-  "vehicleUpdate": "Cập nhật",
-  "@vehicleUpdate": {
+  "commonUpdate": "Cập nhật",
+  "@commonUpdate": {
     "description": "Vehicles (Xe) screens"
   },
   "vehicleYearCost": "Chi phí năm {year}",
@@ -12645,5 +12645,555 @@
   "applianceRepairerName": "Tên thợ",
   "@applianceRepairerName": {
     "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "vaultUnlockTitle": "Mở khoá Két giấy tờ",
+  "@vaultUnlockTitle": {
+    "description": "Unlock prompt title"
+  },
+  "vaultUnlocked": "Đã mở khoá Két giấy tờ.",
+  "@vaultUnlocked": {
+    "description": "Snackbar after unlocking"
+  },
+  "vaultAddDocTitle": "Thêm giấy tờ mới",
+  "@vaultAddDocTitle": {
+    "description": "Editor title, new"
+  },
+  "vaultEditDocTitle": "Sửa giấy tờ",
+  "@vaultEditDocTitle": {
+    "description": "Editor title, edit"
+  },
+  "vaultSaveSecure": "Lưu bảo mật",
+  "@vaultSaveSecure": {
+    "description": "Editor save button"
+  },
+  "vaultDeleteDocForeverButton": "Xoá vĩnh viễn giấy tờ này",
+  "@vaultDeleteDocForeverButton": {
+    "description": "Editor delete button"
+  },
+  "vaultNeedNameAndType": "Nhập tên và chọn loại giấy tờ.",
+  "@vaultNeedNameAndType": {
+    "description": "Validation message"
+  },
+  "vaultPhotoEncryptFailed": "Không thể đọc hoặc mã hoá ảnh mới. Giữ nguyên ảnh cũ.",
+  "@vaultPhotoEncryptFailed": {
+    "description": "Error when encrypting photos"
+  },
+  "vaultSizeNoPhotos": "Chưa có ảnh · đã khoá",
+  "@vaultSizeNoPhotos": {
+    "description": "Size line, no photos"
+  },
+  "vaultSizePages": "{count, plural, other{{count} ảnh · đã khoá}}",
+  "@vaultSizePages": {
+    "description": "Size line with photo count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultSizePagesWithSize": "{count, plural, other{{count} ảnh · {size} · đã khoá}}",
+  "@vaultSizePagesWithSize": {
+    "description": "Size line with photo count and size",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultDocInfo": "Thông tin giấy tờ",
+  "@vaultDocInfo": {
+    "description": "Editor section"
+  },
+  "vaultDocName": "Tên giấy tờ",
+  "@vaultDocName": {
+    "description": "Field label"
+  },
+  "vaultDocType": "Loại giấy tờ",
+  "@vaultDocType": {
+    "description": "Field label"
+  },
+  "vaultPickDocType": "Chọn loại giấy tờ",
+  "@vaultPickDocType": {
+    "description": "Sheet title"
+  },
+  "vaultPickType": "Chọn loại",
+  "@vaultPickType": {
+    "description": "Placeholder"
+  },
+  "vaultTypeSacPhong": "Sắc phong",
+  "@vaultTypeSacPhong": {
+    "description": "Saved doc type shown"
+  },
+  "vaultTypeOldGenealogy": "Gia phả cổ",
+  "@vaultTypeOldGenealogy": {
+    "description": "Saved doc type shown"
+  },
+  "vaultTypeAncestralLand": "Đất từ đường",
+  "@vaultTypeAncestralLand": {
+    "description": "Saved doc type shown"
+  },
+  "vaultTypeClanMinutes": "Biên bản họp họ",
+  "@vaultTypeClanMinutes": {
+    "description": "Saved doc type shown"
+  },
+  "vaultTypeArchivePhotos": "Ảnh tư liệu",
+  "@vaultTypeArchivePhotos": {
+    "description": "Saved doc type shown"
+  },
+  "vaultTypeIdCard": "CCCD",
+  "@vaultTypeIdCard": {
+    "description": "Saved doc type shown"
+  },
+  "vaultTypePassport": "Hộ chiếu",
+  "@vaultTypePassport": {
+    "description": "Saved doc type shown"
+  },
+  "vaultTypeLicense": "Bằng lái",
+  "@vaultTypeLicense": {
+    "description": "Saved doc type shown"
+  },
+  "vaultTypeInsurance": "Bảo hiểm",
+  "@vaultTypeInsurance": {
+    "description": "Saved doc type shown"
+  },
+  "vaultTypeLease": "Hợp đồng thuê nhà",
+  "@vaultTypeLease": {
+    "description": "Saved doc type shown"
+  },
+  "vaultTypeLandTitle": "Sổ Đỏ",
+  "@vaultTypeLandTitle": {
+    "description": "Saved doc type shown"
+  },
+  "vaultTypeHealthInsurance": "BHYT",
+  "@vaultTypeHealthInsurance": {
+    "description": "Saved doc type shown"
+  },
+  "vaultTypeVehiclePapers": "Giấy tờ xe",
+  "@vaultTypeVehiclePapers": {
+    "description": "Saved doc type shown"
+  },
+  "vaultOptAncestralLand": "Giấy tờ đất từ đường",
+  "@vaultOptAncestralLand": {
+    "description": "Type option"
+  },
+  "vaultOptOtherRecords": "Tư liệu khác",
+  "@vaultOptOtherRecords": {
+    "description": "Type option"
+  },
+  "vaultOptIdCard": "CCCD / Hộ chiếu",
+  "@vaultOptIdCard": {
+    "description": "Type option"
+  },
+  "vaultOptIdCardHint": "Giấy tờ tuỳ thân, định danh",
+  "@vaultOptIdCardHint": {
+    "description": "Type option hint"
+  },
+  "vaultOptLicense": "Bằng lái xe",
+  "@vaultOptLicense": {
+    "description": "Type option"
+  },
+  "vaultOptInsurance": "Hợp đồng bảo hiểm",
+  "@vaultOptInsurance": {
+    "description": "Type option"
+  },
+  "vaultOptLandTitle": "Sổ Đỏ / Nhà đất",
+  "@vaultOptLandTitle": {
+    "description": "Type option"
+  },
+  "vaultOptLandTitleHint": "Giấy chứng nhận quyền sử dụng đất, nhà ở",
+  "@vaultOptLandTitleHint": {
+    "description": "Type option hint"
+  },
+  "vaultOptHealth": "BHYT / Bệnh án",
+  "@vaultOptHealth": {
+    "description": "Type option"
+  },
+  "vaultOptHealthHint": "Thẻ bảo hiểm y tế, hồ sơ khám bệnh",
+  "@vaultOptHealthHint": {
+    "description": "Type option hint"
+  },
+  "vaultOptVehicle": "Đăng ký / Bảo hiểm xe",
+  "@vaultOptVehicle": {
+    "description": "Type option"
+  },
+  "vaultOptVehicleHint": "Cà vẹt, đăng kiểm, bảo hiểm phương tiện",
+  "@vaultOptVehicleHint": {
+    "description": "Type option hint"
+  },
+  "vaultOptImportant": "Giấy tờ quan trọng",
+  "@vaultOptImportant": {
+    "description": "Type option"
+  },
+  "vaultWhoseDoc": "Giấy tờ của ai",
+  "@vaultWhoseDoc": {
+    "description": "Member picker label"
+  },
+  "vaultDocNumberOptional": "Số giấy tờ (nếu có)",
+  "@vaultDocNumberOptional": {
+    "description": "Field label"
+  },
+  "vaultDocNumberHelper": "Hiện che bớt, bấm để chép khi cần điền giấy.",
+  "@vaultDocNumberHelper": {
+    "description": "Field helper"
+  },
+  "vaultExpiryDate": "Ngày hết hạn",
+  "@vaultExpiryDate": {
+    "description": "Field label"
+  },
+  "vaultNoExpiry": "Không hết hạn",
+  "@vaultNoExpiry": {
+    "description": "Placeholder"
+  },
+  "vaultExpiryReminder": "Nhắc trước 90 và 30 ngày, hiện trên Lịch.",
+  "@vaultExpiryReminder": {
+    "description": "Hint under expiry date"
+  },
+  "vaultStorageSpace": "Không gian lưu trữ",
+  "@vaultStorageSpace": {
+    "description": "Chips label"
+  },
+  "vaultNoteSection": "Ghi chú & Vị trí lưu bản gốc",
+  "@vaultNoteSection": {
+    "description": "Editor section"
+  },
+  "vaultNoteHint": "Số giấy tờ, ngày cấp, nơi cất bản gốc...",
+  "@vaultNoteHint": {
+    "description": "Note field label"
+  },
+  "vaultPhotosSection": "Bản chụp / Ảnh giấy tờ đính kèm",
+  "@vaultPhotosSection": {
+    "description": "Editor section"
+  },
+  "vaultPickFromDevice": "Chọn từ máy",
+  "@vaultPickFromDevice": {
+    "description": "Button"
+  },
+  "vaultTakePhoto": "Chụp ảnh",
+  "@vaultTakePhoto": {
+    "description": "Button"
+  },
+  "vaultPhotosExisting": "{count, plural, other{Đang có {count} ảnh.}}",
+  "@vaultPhotosExisting": {
+    "description": "Photo status",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultPhotosNew": "{count, plural, other{Thêm {count} ảnh mới.}}",
+  "@vaultPhotosNew": {
+    "description": "Photo status",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultPhotosExistingAndNew": "Đang có {existing} ảnh, thêm {added} ảnh mới.",
+  "@vaultPhotosExistingAndNew": {
+    "description": "Photo status",
+    "placeholders": {
+      "existing": {
+        "type": "int"
+      },
+      "added": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultPhotosClear": "Sẽ bỏ ảnh cũ.",
+  "@vaultPhotosClear": {
+    "description": "Photo status"
+  },
+  "vaultPhotosClearAndNew": "{count, plural, other{Thêm {count} ảnh mới, sẽ bỏ ảnh cũ.}}",
+  "@vaultPhotosClearAndNew": {
+    "description": "Photo status",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultPhotosHint": "Chụp đủ các mặt, các trang (CCCD 2 mặt, sổ đỏ nhiều trang). Ảnh được khoá trên máy.",
+  "@vaultPhotosHint": {
+    "description": "Photo hint"
+  },
+  "vaultRetakePhotos": "Bỏ các ảnh cũ, chụp lại",
+  "@vaultRetakePhotos": {
+    "description": "Button"
+  },
+  "vaultDecryptSomeFailed": "Không thể giải mã một số ảnh giấy tờ.",
+  "@vaultDecryptSomeFailed": {
+    "description": "Error"
+  },
+  "vaultExpiresShort": "hết hạn {date}",
+  "@vaultExpiresShort": {
+    "description": "Part of a list line",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultSpacePersonal": "Két cá nhân riêng tư",
+  "@vaultSpacePersonal": {
+    "description": "Space pill"
+  },
+  "vaultSpaceClan": "Tư liệu dòng họ",
+  "@vaultSpaceClan": {
+    "description": "Space pill"
+  },
+  "vaultSpaceFamily": "Két chung gia đình",
+  "@vaultSpaceFamily": {
+    "description": "Space pill"
+  },
+  "vaultOwnerLine": "Của: {name}",
+  "@vaultOwnerLine": {
+    "description": "Detail line",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultExpiryLine": "Hết hạn: {date}",
+  "@vaultExpiryLine": {
+    "description": "Detail line",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultNumberLine": "Số: {number}",
+  "@vaultNumberLine": {
+    "description": "Detail line",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultCopyNumber": "Chép số",
+  "@vaultCopyNumber": {
+    "description": "Button"
+  },
+  "vaultNumberCopied": "Đã chép số giấy tờ.",
+  "@vaultNumberCopied": {
+    "description": "Snackbar"
+  },
+  "vaultPhotoTitle": "Ảnh giấy tờ",
+  "@vaultPhotoTitle": {
+    "description": "Title over one photo"
+  },
+  "vaultPhotosTitlePages": "{count, plural, other{Ảnh giấy tờ ({count} trang, vuốt ngang)}}",
+  "@vaultPhotosTitlePages": {
+    "description": "Title over several photos",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultSharePhotos": "Gửi ảnh giấy tờ",
+  "@vaultSharePhotos": {
+    "description": "Button"
+  },
+  "vaultSharePhotosQ": "Gửi ảnh giấy tờ?",
+  "@vaultSharePhotosQ": {
+    "description": "Confirm title"
+  },
+  "vaultShareWarning": "Ảnh sẽ rời khỏi két, không còn được khoá. Chỉ gửi cho người tin cậy.",
+  "@vaultShareWarning": {
+    "description": "Confirm message"
+  },
+  "vaultEditAttach": "Sửa / Đính kèm ảnh",
+  "@vaultEditAttach": {
+    "description": "Button"
+  },
+  "vaultDeleteForever": "Xoá vĩnh viễn",
+  "@vaultDeleteForever": {
+    "description": "Button"
+  },
+  "vaultDeleteDocQ": "Xoá vĩnh viễn giấy tờ?",
+  "@vaultDeleteDocQ": {
+    "description": "Confirm title"
+  },
+  "vaultDeleteDocMsg": "Xoá \"{title}\" và ảnh kèm theo.",
+  "@vaultDeleteDocMsg": {
+    "description": "Confirm message",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultAuditTitle": "Nhật ký truy cập két",
+  "@vaultAuditTitle": {
+    "description": "Sheet title"
+  },
+  "vaultBreakGlassAdminOnly": "Chỉ quản trị mới được cài đặt mở két khẩn cấp.",
+  "@vaultBreakGlassAdminOnly": {
+    "description": "Snackbar"
+  },
+  "vaultBreakGlassConfirm": "Xác nhận mở két khẩn cấp",
+  "@vaultBreakGlassConfirm": {
+    "description": "PIN prompt title"
+  },
+  "vaultBreakGlassTitle": "Uỷ quyền khẩn cấp",
+  "@vaultBreakGlassTitle": {
+    "description": "Form title"
+  },
+  "vaultTrustedRelative": "Người thân được tin cậy",
+  "@vaultTrustedRelative": {
+    "description": "Form section"
+  },
+  "vaultBreakGlassDesc": "Cho người thân mở két khi khẩn cấp. Tự hết hạn.",
+  "@vaultBreakGlassDesc": {
+    "description": "Form description"
+  },
+  "vaultDelegate": "Người thân được uỷ quyền",
+  "@vaultDelegate": {
+    "description": "Member picker label"
+  },
+  "vaultDuration": "Thời hạn",
+  "@vaultDuration": {
+    "description": "Form section"
+  },
+  "vaultActivateEmergency": "Kích hoạt truy cập khẩn cấp",
+  "@vaultActivateEmergency": {
+    "description": "Switch"
+  },
+  "vaultValidFor": "Thời hạn hiệu lực",
+  "@vaultValidFor": {
+    "description": "Chips label"
+  },
+  "vault72Hours": "72 giờ (3 ngày)",
+  "@vault72Hours": {
+    "description": "Duration option"
+  },
+  "vaultDocsHeader": "Giấy Tờ ({count})",
+  "@vaultDocsHeader": {
+    "description": "List header",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultAccessHistory": "Lịch sử mở két",
+  "@vaultAccessHistory": {
+    "description": "Tooltip"
+  },
+  "vaultAddDocAndPhoto": "Thêm giấy tờ & chụp ảnh",
+  "@vaultAddDocAndPhoto": {
+    "description": "Tooltip"
+  },
+  "vaultEmergencyAccess": "Mở két khẩn cấp",
+  "@vaultEmergencyAccess": {
+    "description": "Card title"
+  },
+  "vaultGrantedTemp": "Đang cấp tạm cho {name}",
+  "@vaultGrantedTemp": {
+    "description": "Card subtitle",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultOff": "Đang tắt",
+  "@vaultOff": {
+    "description": "Card subtitle"
+  },
+  "vaultAdminOnlySetup": "Chỉ quản trị được cài đặt",
+  "@vaultAdminOnlySetup": {
+    "description": "Card subtitle"
+  },
+  "vaultOn": "Đang bật",
+  "@vaultOn": {
+    "description": "Pill"
+  },
+  "vaultNoDocs": "Chưa có giấy tờ.",
+  "@vaultNoDocs": {
+    "description": "Empty list"
+  },
+  "vaultPhoneOnly": "CHỈ MỞ TRÊN ĐIỆN THOẠI",
+  "@vaultPhoneOnly": {
+    "description": "Pill"
+  },
+  "vaultSafeTitle": "Két giấy tờ",
+  "@vaultSafeTitle": {
+    "description": "Lock screen title"
+  },
+  "vaultPrivateLock": "KHOÁ BẢO MẬT RIÊNG TƯ",
+  "@vaultPrivateLock": {
+    "description": "Pill"
+  },
+  "vaultLimitedAccess": "GIỚI HẠN QUYỀN TRUY CẬP",
+  "@vaultLimitedAccess": {
+    "description": "Pill"
+  },
+  "vaultSafePersonal": "Két giấy tờ cá nhân",
+  "@vaultSafePersonal": {
+    "description": "Lock screen title"
+  },
+  "vaultSafeFamily": "Két giấy tờ gia đình",
+  "@vaultSafeFamily": {
+    "description": "Lock screen title"
+  },
+  "vaultDocCount": "{count, plural, other{{count} giấy tờ}}",
+  "@vaultDocCount": {
+    "description": "Lock screen count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultAdminOnlyOpen": "Chỉ quản trị mở được Két giấy tờ.",
+  "@vaultAdminOnlyOpen": {
+    "description": "Lock screen message"
+  },
+  "vaultOpen": "Mở két",
+  "@vaultOpen": {
+    "description": "Button"
+  },
+  "vaultNeedAdminToOpen": "Cần quyền Quản trị để mở",
+  "@vaultNeedAdminToOpen": {
+    "description": "Button"
+  },
+  "vaultGrantOnFor": "Đang bật cho {name}",
+  "@vaultGrantOnFor": {
+    "description": "Card subtitle",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultEnterPinToChange": "Nhập mã PIN để đổi cài đặt",
+  "@vaultEnterPinToChange": {
+    "description": "Card subtitle"
+  },
+  "vaultNeedPin": "Cần PIN",
+  "@vaultNeedPin": {
+    "description": "Pill"
+  },
+  "vaultPickOrAdd": "Chọn hoặc thêm giấy tờ",
+  "@vaultPickOrAdd": {
+    "description": "Empty detail title"
+  },
+  "vaultEmptyDesc": "Thêm giấy tờ quan trọng để mã hoá và lưu trữ an toàn trên máy.",
+  "@vaultEmptyDesc": {
+    "description": "Empty detail text"
+  },
+  "vaultAddDoc": "Thêm giấy tờ",
+  "@vaultAddDoc": {
+    "description": "Button"
   }
 }
