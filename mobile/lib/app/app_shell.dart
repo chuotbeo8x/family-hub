@@ -234,18 +234,9 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
             !state.isExploreMode &&
             instance.id != state.cloudFamilyId) {
           try {
-            await runSpaceSwitchWithProgress(
-              parentContext,
-              title: displayTitle,
-              action: () => cloud.family.switchFamily(user, instance.id),
-            );
-            if (parentContext.mounted) {
-              showHubSnackBar(
-                parentContext,
-                parentContext.l10n.spaceSwitchedTo(displayTitle),
-                icon: Icons.home_rounded,
-              );
-            }
+            // Đổi màn ngay; phần với máy chủ chạy nền, có thanh mảnh trên
+            // cùng nội dung (SpaceSwitchingBar).
+            await cloud.family.switchFamily(user, instance.id);
           } catch (e) {
             if (parentContext.mounted) {
               showHubSnackBar(
@@ -854,9 +845,26 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
       ],
     );
 
+    final cloudForBar = CloudScope.maybeOf(context);
+    final bodyWithBar = cloudForBar == null
+        ? body
+        : Stack(
+            children: [
+              Positioned.fill(child: body),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SpaceSwitchingBar(
+                  family: cloudForBar.family,
+                  familyName: state.spaceSettings(AppSpace.family).name,
+                ),
+              ),
+            ],
+          );
     return HubAdaptiveScaffold(
       appBar: appBar,
-      body: body,
+      body: bodyWithBar,
       bottomNavigationBar: isCompact
           ? _RefinedBottomDock(
               currentIndex: state.currentTabIndex,

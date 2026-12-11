@@ -11,6 +11,7 @@
 ///   đăng xuất hoặc trên máy mới.
 library;
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -122,6 +123,38 @@ class CloudFamilyService {
   ValueListenable<ActiveInviteCode?> get activeInviteListenable =>
       _activeInvite;
 
+  /// Tăng mỗi khi bắt đầu một việc tạo/vào/rời nhà hay đăng xuất, để phần
+  /// chạy nền của lần đổi nhà trước biết mà dừng.
+  int _opGen = 0;
+  final ValueNotifier<bool> _switching = ValueNotifier(false);
+  final ValueNotifier<Object?> _switchError = ValueNotifier(null);
+  Future<void> _switchTask = Future.value();
+
+  /// True từ lúc màn hình đã sang nhà khác tới khi tải xong dữ liệu nhà đó
+  /// với máy chủ. Màn hình hiện một thanh mảnh trong lúc này.
+  ValueListenable<bool> get switchingListenable => _switching;
+
+  /// Lỗi của phần chạy nền khi đổi nhà (vd. không còn là thành viên nhà vừa
+  /// chọn, app đã quay về nhà trước). Màn hình báo rồi gọi [clearSwitchError].
+  ValueListenable<Object?> get switchErrorListenable => _switchError;
+
+  void clearSwitchError() => _switchError.value = null;
+
+  /// Chờ phần chạy nền của lần đổi nhà gần nhất xong (dùng trong test).
+  @visibleForTesting
+  Future<void> settleSwitch() async {
+    Future<void> last;
+    do {
+      last = _switchTask;
+      await last;
+    } while (!identical(last, _switchTask));
+  }
+
+  void _cancelBackgroundSwitch() {
+    _opGen++;
+    _switching.value = false;
+  }
+
   ActiveInviteCode? get activeInvite {
     final inv = _activeInvite.value;
     final fid = _state.cloudFamilyId;
@@ -167,6 +200,7 @@ class CloudFamilyService {
   Future<T> _exclusive<T>(Future<T> Function() run) async {
     if (_busy) throw StateError('Đang xử lý một yêu cầu khác'); // l10n-ignore: developer message
     _busy = true;
+    _cancelBackgroundSwitch();
     try {
       return await run();
     } finally {
@@ -214,7 +248,39 @@ class CloudFamilyService {
     required String personId,
     required String level,
     String? memberName,
+  }) async {
+    await _enterLocal(
+      user,
+      fid,
+      personId: personId,
+      level: level,
+      memberName: memberName,
+    );
+    await _afterEnter(user, fid);
+  }
+
+  /// Phần cần máy chủ sau khi đã vào nhà [fid] trên máy: đưa ảnh lên, đồng
+  /// bộ, nạp lại danh sách các nhà.
+  Future<void> _afterEnter(AuthUser user, String fid) async {
+    final media = _state.mediaService;
+    if (media != null && !_state.isExploreMode) {
+      await _state.promoteLocalMediaForBoundSpaces(media);
+    }
+    await _startSync(fid);
+    await _refreshKnownFamiliesSafe(user, activeFamilyId: fid);
+  }
+
+  /// Phần làm trên máy khi vào nhà [fid]: dừng đồng bộ nhà cũ, bỏ (hoặc cất)
+  /// dữ liệu nhà cũ, trả bản cất của nhà [fid] nếu có, gắn tài khoản. Không
+  /// gọi máy chủ, trừ khi đồng bộ cũ còn đang gửi dở.
+  Future<void> _enterLocal(
+    AuthUser user,
+    String fid, {
+    required String personId,
+    required String level,
+    String? memberName,
     bool keepLocalCopies = false,
+    Map<String, dynamic>? savedCopy,
   }) async {
     _activeInvite.value = null;
     final prevFid = _state.cloudFamilyId;
@@ -227,7 +293,7 @@ class CloudFamilyService {
       if (!keptPrev) await _sync.forgetShadow(prevFid);
     }
     final saved = (keepLocalCopies && prevFid != fid)
-        ? await _sync.readLocalCopy(fid)
+        ? (savedCopy ?? await _sync.readLocalCopy(fid))
         : null;
     if (saved == null) await _sync.forgetShadow(fid);
     _state.clearFamilyData(clearMediaCache: !keptPrev);
@@ -250,23 +316,41 @@ class CloudFamilyService {
     );
     _state.syncFromFirebaseUser(user);
     _state.setCloudSessionExpired(false);
-    final media = _state.mediaService;
-    if (media != null && !_state.isExploreMode) {
-      await _state.promoteLocalMediaForBoundSpaces(media);
-    }
-    await _startSync(fid);
-    await _refreshKnownFamiliesSafe(user, activeFamilyId: fid);
   }
 
   /// Cất dữ liệu Gia đình đang có của nhà [fid] (kèm shadow của nó) để quay
   /// lại thì hiện ngay và chỉ tải phần đổi. Không cất được thì trả false.
   Future<bool> _keepLocalCopy(String fid) async {
     try {
-      await _sync.saveLocalCopy(fid, _state.exportFamilyData());
+      final account = _state.authAccount;
+      await _sync.saveLocalCopy(fid, {
+        ..._state.exportFamilyData(),
+        // Mình là ai trong nhà này, để quay lại thì vào ngay không cần hỏi
+        // máy chủ trước (máy chủ vẫn được hỏi lại ở phần chạy nền).
+        _copyMemberKey: {
+          'personId': account.cloudPersonId ?? '',
+          'level': account.cloudLevel ?? '',
+        },
+      });
       return true;
     } catch (_) {
       return false;
     }
+  }
+
+  static const _copyMemberKey = 'member';
+
+  /// Người và quyền của mình trong nhà, lấy từ bản cất trên máy.
+  static ({String personId, String level})? _savedMemberOf(
+    Map<String, dynamic>? copy,
+  ) {
+    final raw = copy?[_copyMemberKey];
+    if (raw is! Map) return null;
+    final personId = raw['personId'];
+    final level = raw['level'];
+    if (personId is! String || personId.isEmpty) return null;
+    if (level is! String || level.isEmpty) return null;
+    return (personId: personId, level: level);
   }
 
   Future<void> _refreshKnownFamiliesSafe(
@@ -466,6 +550,11 @@ class CloudFamilyService {
       });
 
   /// Chuyển sang một nhà khác mà tài khoản đang là thành viên trên máy chủ.
+  ///
+  /// Nhà đã có bản cất trên máy thì đổi màn ngay, không chờ máy chủ. Chưa có
+  /// thì chỉ chờ một lần hỏi mình là ai trong nhà đó. Phần còn lại (hỏi lại
+  /// quyền, ghi nhà đang mở, tải phần đổi, nạp danh sách nhà) chạy nền; lúc
+  /// đó [switchingListenable] là true.
   Future<void> switchFamily(AuthUser user, String targetFamilyId) =>
       _exclusive(() async {
         _checkCanEnter();
@@ -473,48 +562,142 @@ class CloudFamilyService {
           _state.setSpace(AppSpace.family);
           return;
         }
-        // Gửi phần còn chờ và hỏi hai tài liệu cùng lúc, không chờ lần lượt.
-        final reads = await Future.wait<Map<String, dynamic>?>([
-          _remote.getDoc(_members(targetFamilyId), user.uid),
-          _remote.getDoc(_users, user.uid),
-          _flush().then((_) => null),
-        ]);
-        final member = reads[0];
-        if (member == null) {
-          await _sync.forgetShadow(targetFamilyId);
-          throw StateError('Bạn không còn là thành viên của nhà này.'); // l10n-ignore: developer message
+        final prevFid = _state.cloudFamilyId;
+        final saved = await _sync.readLocalCopy(targetFamilyId);
+        final known = _savedMemberOf(saved);
+        Map<String, dynamic>? member;
+        if (known == null) {
+          // Chưa có nhà này trên máy: phải biết mình là ai trong nhà trước.
+          final reads = await Future.wait<Map<String, dynamic>?>([
+            _remote.getDoc(_members(targetFamilyId), user.uid),
+            _flush().then((_) => null),
+          ]);
+          member = reads[0];
+          if (member == null) {
+            await _sync.forgetShadow(targetFamilyId);
+            throw StateError('Bạn không còn là thành viên của nhà này.'); // l10n-ignore: developer message
+          }
+        } else {
+          // Gửi nốt phần còn chờ của nhà đang mở; không có gì thì không ra mạng.
+          await _flush();
         }
-        final pointer = reads[1];
-        final existingIds = _extractFamilyIds(pointer);
-        final nextIds = <String>[
-          ...existingIds,
-          if (!existingIds.contains(targetFamilyId)) targetFamilyId,
-        ];
-        final pointerUnchanged = pointer?['familyId'] == targetFamilyId &&
-            existingIds.contains(targetFamilyId);
-        if (!pointerUnchanged) {
-          await _remote.apply([
-            UpsertOp(
-              _users,
-              user.uid,
-              {
-                'familyId': targetFamilyId,
-                'familyIds': nextIds,
-              },
-              merge: true,
-            ),
-          ], deviceId: _sync.deviceId);
-        }
-        await _enter(
+        await _enterLocal(
           user,
           targetFamilyId,
-          personId: _personIdOf(member),
-          level: _levelOf(member['level']),
-          memberName: member['name'] as String?,
+          personId: member != null ? _personIdOf(member) : known!.personId,
+          level: member != null ? _levelOf(member['level']) : known!.level,
+          memberName: member?['name'] as String?,
           keepLocalCopies: true,
+          savedCopy: saved,
         );
         _state.setSpace(AppSpace.family);
+        final gen = _opGen;
+        _switching.value = true;
+        _switchTask = _finishSwitch(
+          user,
+          targetFamilyId,
+          gen: gen,
+          prevFid: prevFid,
+          memberChecked: member != null,
+        ).catchError((Object _) {});
+        unawaited(_switchTask);
       });
+
+  /// Phần chạy nền sau khi đã đổi màn sang nhà [fid]. Dừng ngay khi có việc
+  /// tạo/vào/rời nhà khác bắt đầu ([_opGen] đổi).
+  Future<void> _finishSwitch(
+    AuthUser user,
+    String fid, {
+    required int gen,
+    required String? prevFid,
+    required bool memberChecked,
+  }) async {
+    bool live() => gen == _opGen && _state.cloudFamilyId == fid;
+    try {
+      Map<String, dynamic>? member;
+      Map<String, dynamic>? pointer;
+      var read = false;
+      try {
+        final reads = await Future.wait<Map<String, dynamic>?>([
+          memberChecked
+              ? Future<Map<String, dynamic>?>.value(null)
+              : _remote.getDoc(_members(fid), user.uid),
+          _remote.getDoc(_users, user.uid),
+        ]);
+        member = reads[0];
+        pointer = reads[1];
+        read = true;
+      } catch (_) {
+        // Mất mạng: vẫn dùng dữ liệu trên máy; đồng bộ tự thử lại sau.
+      }
+      if (!live()) return;
+      if (read && !memberChecked) {
+        if (member == null) {
+          // Bị bỏ khỏi nhà này từ lần trước: quay về nhà vừa rời, bỏ bản cất.
+          _switchError.value = StateError('Bạn không còn là thành viên của nhà này.'); // l10n-ignore: developer message
+          if (prevFid != null && prevFid.isNotEmpty && prevFid != fid) {
+            try {
+              await switchFamily(user, prevFid);
+            } catch (_) {}
+          }
+          if (_state.cloudFamilyId != fid) await _sync.forgetShadow(fid);
+          return;
+        }
+        final personId = _personIdOf(member);
+        final level = _levelOf(member['level']);
+        final account = _state.authAccount;
+        if (account.cloudPersonId != personId || account.cloudLevel != level) {
+          // Quyền hoặc người gắn đã đổi từ lần trước: dùng bản trên máy chủ.
+          _state.bindCloudIdentity(
+            uid: user.uid,
+            personId: personId,
+            level: FamilyHubState.accessLevelOfCloud(level),
+            familyId: fid,
+            cloudLevel: level,
+            memberName: member['name'] as String?,
+          );
+        }
+      }
+      if (read) {
+        final existingIds = _extractFamilyIds(pointer);
+        final pointerUnchanged =
+            pointer?['familyId'] == fid && existingIds.contains(fid);
+        if (!pointerUnchanged) {
+          try {
+            await _remote.apply([
+              UpsertOp(
+                _users,
+                user.uid,
+                {
+                  'familyId': fid,
+                  'familyIds': [
+                    ...existingIds,
+                    if (!existingIds.contains(fid)) fid,
+                  ],
+                },
+                merge: true,
+              ),
+            ], deviceId: _sync.deviceId);
+          } catch (_) {
+            // Chỉ để lần mở app sau vào thẳng nhà này; lỗi thì thôi.
+          }
+        }
+      }
+      if (!live()) return;
+      final media = _state.mediaService;
+      if (media != null && !_state.isExploreMode) {
+        try {
+          await _state.promoteLocalMediaForBoundSpaces(media);
+        } catch (_) {}
+      }
+      if (!live()) return;
+      await _startSync(fid);
+      if (!live()) return;
+      await _refreshKnownFamiliesSafe(user, activeFamilyId: fid);
+    } finally {
+      if (gen == _opGen) _switching.value = false;
+    }
+  }
 
   /// Tra toàn bộ danh sách các nhà của tài khoản trên máy chủ.
   Future<List<FamilyMembership>> findAllFamilies(AuthUser user) async {
@@ -991,6 +1174,7 @@ class CloudFamilyService {
   /// Cá nhân, Két). Không xoá gì trên server. Việc đăng xuất Firebase do bên
   /// gọi làm (AuthService.signOut).
   Future<void> signOutAndClear() async {
+    _cancelBackgroundSwitch();
     _activeInvite.value = null;
     // Gửi nốt thay đổi nếu kịp; mất mạng thì không giữ người dùng lại.
     await _flush().timeout(cloudSignOutStepLimit, onTimeout: () {});

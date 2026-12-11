@@ -102,6 +102,7 @@ void main() {
 
     // Chuyển lại Nhà 1 -> dữ liệu Nhà 1 còn nguyên vẹn.
     await cloud.family.switchFamily(user, fid1);
+    await cloud.family.settleSwitch();
     expect(state.cloudFamilyId, fid1);
     expect(state.spaceSettings(AppSpace.family).name, 'Nhà Nội');
     expect(state.tasks.any((x) => x.id == 'task_noi'), isTrue);
@@ -126,6 +127,7 @@ void main() {
 
     // Chuyển sang Nhà 2 sau khi đăng nhập lại -> vẫn đủ dữ liệu Nhà 2.
     await cloud.family.switchFamily(user, fid2);
+    await cloud.family.settleSwitch();
     expect(state.spaceSettings(AppSpace.family).name, 'Nhà Ngoại');
     expect(state.tasks.any((x) => x.id == 'task_ngoai'), isTrue);
   });
@@ -458,6 +460,7 @@ void main() {
     ], deviceId: 'other');
 
     await cloud.family.switchFamily(user, fid1);
+    await cloud.family.settleSwitch();
     expect(state.cloudFamilyId, fid1);
     expect(state.spaceSettings(AppSpace.family).name, 'Nhà Nội');
     final ids = state.tasks.map((t) => t.id).toSet();
@@ -476,6 +479,7 @@ void main() {
     expect(await setup.syncStore.readJson('sync_local_copy_$fid2'), isNotNull);
 
     await cloud.family.switchFamily(user, fid2);
+    await cloud.family.settleSwitch();
     expect(state.spaceSettings(AppSpace.family).name, 'Nhà Ngoại');
     expect(state.tasks.any((t) => t.id == 'task_ngoai'), isTrue);
     expect(state.tasks.any((t) => t.id == 'task_a'), isFalse);
@@ -488,5 +492,87 @@ void main() {
       expect(await setup.syncStore.readJson('sync_shadow_$fid'), isNull);
     }
     expect(await setup.syncStore.readJson('sync_local_copy_ids'), isNull);
+  });
+
+  test(
+      'đổi sang nhà đã có trên máy: màn đổi ngay, phần với máy chủ chạy nền',
+      () async {
+    final backend = MemoryBackend();
+    final setup = await _buildSetup(backend);
+    final cloud = setup.cloud;
+    final state = setup.state;
+    final user = await setup.auth.signInWithGoogle();
+
+    state.completeOnboardingCreateNew(
+      fullName: 'Nguyễn Hùng',
+      familyName: 'Nhà Nội',
+    );
+    final fid1 = await cloud.family.createFamily(user);
+    state.addTask(HouseholdTask(
+      id: 'task_noi',
+      title: 'Việc nhà nội',
+      assignee: 'Nguyễn Hùng',
+      dueDate: '09/12/2026',
+    ));
+    await cloud.sync.flush();
+    final fid2 = await cloud.family.createAdditionalFamily(
+      user,
+      name: 'Nhà Ngoại',
+    );
+    await cloud.sync.flush();
+
+    // Bản cất có kèm mình là ai trong nhà, để quay lại không cần hỏi trước.
+    final copy = await setup.syncStore.readJson('sync_local_copy_$fid1');
+    expect((copy!['member'] as Map)['personId'], isNotEmpty);
+
+    await cloud.family.switchFamily(user, fid1);
+    // Chưa chờ phần chạy nền: màn hình đã là Nhà Nội với dữ liệu trên máy.
+    expect(state.cloudFamilyId, fid1);
+    expect(state.spaceSettings(AppSpace.family).name, 'Nhà Nội');
+    expect(state.tasks.any((x) => x.id == 'task_noi'), isTrue);
+    expect(cloud.family.switchingListenable.value, isTrue);
+
+    await cloud.family.settleSwitch();
+    expect(cloud.family.switchingListenable.value, isFalse);
+    expect(cloud.family.switchErrorListenable.value, isNull);
+    final other = MemoryRemoteStore.client(backend, 'other');
+    final pointer = await other.getDoc('users', user.uid);
+    expect(pointer?['familyId'], fid1, reason: 'lần mở app sau vào Nhà Nội');
+    expect(pointer?['familyIds'], containsAll([fid1, fid2]));
+  });
+
+  test(
+      'đổi sang nhà mình đã bị bỏ ra: quay về nhà cũ và báo lỗi',
+      () async {
+    final backend = MemoryBackend();
+    final setup = await _buildSetup(backend);
+    final cloud = setup.cloud;
+    final state = setup.state;
+    final user = await setup.auth.signInWithGoogle();
+
+    state.completeOnboardingCreateNew(
+      fullName: 'Nguyễn Hùng',
+      familyName: 'Nhà Nội',
+    );
+    final fid1 = await cloud.family.createFamily(user);
+    await cloud.sync.flush();
+    final fid2 = await cloud.family.createAdditionalFamily(
+      user,
+      name: 'Nhà Ngoại',
+    );
+    await cloud.sync.flush();
+
+    final other = MemoryRemoteStore.client(backend, 'other');
+    await other.apply([
+      DeleteOp('families/$fid1/members', user.uid),
+    ], deviceId: 'other');
+
+    await cloud.family.switchFamily(user, fid1);
+    await cloud.family.settleSwitch();
+    expect(state.cloudFamilyId, fid2);
+    expect(state.spaceSettings(AppSpace.family).name, 'Nhà Ngoại');
+    expect(cloud.family.switchErrorListenable.value, isA<StateError>());
+    expect(await setup.syncStore.readJson('sync_local_copy_$fid1'), isNull);
+    expect(cloud.family.switchingListenable.value, isFalse);
   });
 }
