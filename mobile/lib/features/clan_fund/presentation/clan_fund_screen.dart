@@ -17,6 +17,7 @@ import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../settings/presentation/clan_roles.dart';
+import 'fund_summary_image.dart';
 import '../../../core/utils/hub_clock.dart';
 import '../../../core/utils/date_format.dart';
 
@@ -472,6 +473,9 @@ Future<void> _showFundCampaignMenu(
       HubSheetAction(
           'pdf', context.l10n.clanFundExportPdf, Icons.picture_as_pdf_outlined),
       if (state.canManageFund)
+        HubSheetAction('image', context.l10n.fundSummaryMenu,
+            Icons.image_outlined),
+      if (state.canManageFund)
         HubSheetAction('close', c.closed ? context.l10n.clanFundReopen : context.l10n.clanFundCloseLedger,
             Icons.lock_outline_rounded),
     ],
@@ -495,6 +499,8 @@ Future<void> _showFundCampaignMenu(
         },
         showAmounts: state.canSeeFundAmount(c),
       );
+    case 'image':
+      await openFundSummaryImage(context, state, c);
     case 'edit':
       showFundCampaignForm(context, existing: c);
     case 'carry':

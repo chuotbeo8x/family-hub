@@ -21887,5 +21887,113 @@
   "webSessionsKickedIdle": "Lâu không dùng nên máy này đã tự đăng xuất.",
   "@webSessionsKickedIdle": {
     "description": "Web sign-ins screen (DEC-039)"
+  },
+  "fundSummaryMenu": "Chia sẻ ảnh tóm tắt",
+  "@fundSummaryMenu": {
+    "description": "Clan fund summary image (DEC-040)"
+  },
+  "fundSummaryTitle": "Ảnh tóm tắt",
+  "@fundSummaryTitle": {
+    "description": "Clan fund summary image (DEC-040)"
+  },
+  "fundSummaryShare": "Chia sẻ",
+  "@fundSummaryShare": {
+    "description": "Clan fund summary image (DEC-040)"
+  },
+  "fundSummaryDownload": "Tải ảnh",
+  "@fundSummaryDownload": {
+    "description": "Clan fund summary image (DEC-040)"
+  },
+  "fundSummaryCampaign": "Quỹ {title}",
+  "@fundSummaryCampaign": {
+    "description": "Clan fund summary image (DEC-040)",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "fundSummaryCollected": "Tổng thu",
+  "@fundSummaryCollected": {
+    "description": "Clan fund summary image (DEC-040)"
+  },
+  "fundSummarySpent": "Tổng chi",
+  "@fundSummarySpent": {
+    "description": "Clan fund summary image (DEC-040)"
+  },
+  "fundSummaryBalance": "Còn lại",
+  "@fundSummaryBalance": {
+    "description": "Clan fund summary image (DEC-040)"
+  },
+  "fundSummaryContributors": "{count} người đã đóng",
+  "@fundSummaryContributors": {
+    "description": "Clan fund summary image (DEC-040)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fundSummaryTopExpenses": "Khoản chi lớn nhất",
+  "@fundSummaryTopExpenses": {
+    "description": "Clan fund summary image (DEC-040)"
+  },
+  "fundSummaryConfirmed": "Thủ quỹ đã xác nhận {confirmed}/{total} khoản thu",
+  "@fundSummaryConfirmed": {
+    "description": "Clan fund summary image (DEC-040)",
+    "placeholders": {
+      "confirmed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "fundSummaryMadeOn": "Lập ngày {date} từ Gia Ký",
+  "@fundSummaryMadeOn": {
+    "description": "Clan fund summary image (DEC-040)",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "fundSummaryEmpty": "Chưa có khoản thu chi nào.",
+  "@fundSummaryEmpty": {
+    "description": "Clan fund summary image (DEC-040)"
+  },
+  "fundSummaryNoExpenses": "Chưa có khoản chi.",
+  "@fundSummaryNoExpenses": {
+    "description": "Clan fund summary image (DEC-040)"
+  },
+  "fundSummaryClosed": "Đã đóng sổ",
+  "@fundSummaryClosed": {
+    "description": "Clan fund summary image (DEC-040)"
+  },
+  "fundSummaryAsOf": "Số liệu đến {time} {date}",
+  "@fundSummaryAsOf": {
+    "description": "Clan fund summary image (DEC-040)",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "fundSummaryShareText": "Tóm tắt quỹ {title}",
+  "@fundSummaryShareText": {
+    "description": "Clan fund summary image (DEC-040)",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "fundSummaryFailed": "Chưa tạo được ảnh. Bạn thử lại nhé.",
+  "@fundSummaryFailed": {
+    "description": "Clan fund summary image (DEC-040)"
   }
 }
