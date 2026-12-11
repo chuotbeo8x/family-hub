@@ -124,6 +124,12 @@ class AppSettings {
   final bool biometricVaultEnabled;
   final String vaultPin;
   final bool vaultPinInitialized;
+
+  /// Số lần nhập sai PIN ứng dụng liên tiếp (chỉ lưu trên máy này).
+  final int pinFailedCount;
+
+  /// Thời điểm hết khoá nhập PIN (ISO 8601), rỗng khi không khoá.
+  final String pinLockedUntil;
   final int autoLockMinutes; // 0 = immediate, 1, 5
   final bool privacyModeEnabled;
   final bool showPrivacyButtonOnAppBar;
@@ -167,6 +173,8 @@ class AppSettings {
     this.biometricVaultEnabled = true,
     this.vaultPin = '',
     this.vaultPinInitialized = false,
+    this.pinFailedCount = 0,
+    this.pinLockedUntil = '',
     this.autoLockMinutes = 5,
     this.privacyModeEnabled = false,
     this.showPrivacyButtonOnAppBar = true,
@@ -202,6 +210,8 @@ class AppSettings {
     this.biometricVaultEnabled = true,
     this.vaultPin = '1234',
     this.vaultPinInitialized = true,
+    this.pinFailedCount = 0,
+    this.pinLockedUntil = '',
     this.autoLockMinutes = 5,
     this.privacyModeEnabled = false,
     this.showPrivacyButtonOnAppBar = true,
@@ -249,6 +259,8 @@ class AppSettings {
     bool? biometricVaultEnabled,
     String? vaultPin,
     bool? vaultPinInitialized,
+    int? pinFailedCount,
+    String? pinLockedUntil,
     int? autoLockMinutes,
     bool? privacyModeEnabled,
     bool? showPrivacyButtonOnAppBar,
@@ -288,6 +300,8 @@ class AppSettings {
           biometricVaultEnabled ?? this.biometricVaultEnabled,
       vaultPin: vaultPin ?? this.vaultPin,
       vaultPinInitialized: vaultPinInitialized ?? this.vaultPinInitialized,
+      pinFailedCount: pinFailedCount ?? this.pinFailedCount,
+      pinLockedUntil: pinLockedUntil ?? this.pinLockedUntil,
       autoLockMinutes: autoLockMinutes ?? this.autoLockMinutes,
       privacyModeEnabled: privacyModeEnabled ?? this.privacyModeEnabled,
       showPrivacyButtonOnAppBar:
@@ -326,6 +340,8 @@ class AppSettings {
         'biometricVaultEnabled': biometricVaultEnabled,
         'vaultPin': vaultPin,
         'vaultPinInitialized': vaultPinInitialized,
+        'pinFailedCount': pinFailedCount,
+        'pinLockedUntil': pinLockedUntil,
         'autoLockMinutes': autoLockMinutes,
         'privacyModeEnabled': privacyModeEnabled,
         'showPrivacyButtonOnAppBar': showPrivacyButtonOnAppBar,
@@ -381,6 +397,8 @@ class AppSettings {
       vaultPin: pin,
       vaultPinInitialized:
           json['vaultPinInitialized'] as bool? ?? pin.isNotEmpty,
+      pinFailedCount: (json['pinFailedCount'] as num?)?.toInt() ?? 0,
+      pinLockedUntil: json['pinLockedUntil'] as String? ?? '',
       autoLockMinutes: (json['autoLockMinutes'] as num?)?.toInt() ?? 5,
       privacyModeEnabled: json['privacyModeEnabled'] as bool? ?? false,
       showPrivacyButtonOnAppBar:

@@ -10,6 +10,7 @@ import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/media/media_compress_service.dart';
 import '../../../core/media/media_pick_helper.dart';
 import '../../../core/media/remote_image_fetcher.dart';
+import '../../../core/widgets/app_pin_lock_message.dart';
 import '../../../core/widgets/avatar_source_sheet.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../dev/presentation/design_gallery_screen.dart';
@@ -2281,10 +2282,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       saveLabel: 'Lưu PIN',
       accentColor: AppTheme.accentIndigo,
       onSave: (pageCtx, setFormState) {
+        if (!needsInitial && !bypassOldViaBio) {
+          final lockMsg = appPinLockMessage(pageCtx, state);
+          if (lockMsg != null) {
+            setFormState(() => err = lockMsg);
+            return false;
+          }
+        }
         if (!needsInitial &&
             !bypassOldViaBio &&
             !state.verifyAppPin(oldCtrl.text.trim())) {
           setFormState(() => err = 'Mã PIN hiện tại không đúng.');
+          final nowLocked = appPinLockMessage(pageCtx, state);
+          if (nowLocked != null) setFormState(() => err = nowLocked);
           return false;
         }
         final np = newCtrl.text.trim();
