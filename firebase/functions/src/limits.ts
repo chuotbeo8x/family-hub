@@ -366,6 +366,75 @@ export async function handleVaultDocWritten(db: Firestore, uid: string): Promise
   await db.doc(USER_USAGE_DOC(uid)).set({ vaultDocs: await countVaultDocs(db, uid) }, { merge: true });
 }
 
+/** Xoá mọi tệp dưới một thư mục trên Storage. */
+export type PrefixRemover = (prefix: string) => Promise<void>;
+
+export function defaultPrefixRemover(): PrefixRemover {
+  return async (prefix) => {
+    await getStorage().bucket().deleteFiles({ prefix, force: true });
+  };
+}
+
+/**
+ * Thứ hạng của `id` khi xếp theo `at` tăng dần rồi theo mã (0 = cũ nhất).
+ * Trả -1 khi không thấy `id`.
+ */
+export function rankOf(items: ReadonlyArray<{ id: string; at: number }>, id: string): number {
+  const order = [...items].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
+  return order.findIndex((d) => d.id === id);
+}
+
+/**
+ * Két được bao nhiêu giấy tờ: âm là không giới hạn (quản trị hệ thống, hoặc
+ * nhà đang ở có gói Gia đình), giống `vaultRoom` trong luật.
+ */
+export async function vaultDocLimit(db: Firestore, uid: string): Promise<number> {
+  if (await isSysAdmin(db, uid)) return UNLIMITED;
+  const fid = String((await db.doc(`users/${uid}`).get()).data()?.familyId ?? '');
+  if (fid && !fid.includes('/') && (await readTier(db, 'families', fid)) === 'plus') {
+    return UNLIMITED;
+  }
+  return (await readLimits(db)).account.vaultDocs;
+}
+
+/**
+ * Giấy tờ Két vừa thành "còn dùng" (tạo mới hoặc khôi phục). Luật chặn khi
+ * đủ số, nhưng ghi dồn một lô có thể lọt trước khi số kịp cập nhật (B-003).
+ * Xếp giấy còn dùng theo lần ghi gần nhất; giấy này nằm ngoài N giấy đầu thì
+ * ghi dấu xoá (như app xoá) và xoá tệp của nó. Mỗi trigger chỉ đụng giấy của
+ * chính nó, nên ghi dồn chỉ mất phần lọt quá số.
+ */
+export async function trimVaultOverflow(params: {
+  db: Firestore;
+  uid: string;
+  docId: string;
+  removePrefix?: PrefixRemover;
+  nowMs?: number;
+}): Promise<{ removed: boolean }> {
+  const { db, uid, docId } = params;
+  const limit = await vaultDocLimit(db, uid);
+  if (limit < 0) return { removed: false };
+  if (underLimit((await countVaultDocs(db, uid)) - 1, limit)) return { removed: false };
+  const all = await db.collection(`users/${uid}/vaultDocs`).get();
+  const active = all.docs
+    .filter((d) => d.data()?.deleted !== true)
+    .map((d) => ({ id: d.id, at: d.updateTime.toMillis() }));
+  const rank = rankOf(active, docId);
+  if (rank < 0 || rank < limit) return { removed: false };
+
+  const nowMs = params.nowMs ?? Date.now();
+  await db.doc(`users/${uid}/vaultDocs/${docId}`).set({
+    id: docId,
+    version: 2,
+    updatedAtIso: new Date(nowMs).toISOString(),
+    deleted: true,
+    _by: 'cloud_function',
+    _at: FieldValue.serverTimestamp(),
+  });
+  await (params.removePrefix ?? defaultPrefixRemover())(`users/${uid}/vault/${docId}/`);
+  return { removed: true };
+}
+
 // --- Đếm người trong gia phả họ (clans/{cid}/clanPersons) ---
 
 export async function countClanPersons(db: Firestore, cid: string): Promise<number> {
@@ -383,6 +452,40 @@ export async function handleClanPersonWritten(
   await db
     .doc(SPACE_USAGE_DOC('clans', cid))
     .set({ persons: await countClanPersons(db, cid) }, { merge: true });
+}
+
+/**
+ * Người vừa thêm vào gia phả họ. Luật chặn khi đủ số, nhưng ghi dồn một lô có
+ * thể lọt trước khi số kịp cập nhật (B-003). Xếp người trong gia phả theo lúc
+ * tạo (giờ máy chủ); người này nằm ngoài N người đầu thì xoá, và ghi sổ xoá để
+ * máy khác cũng bỏ. Mỗi trigger chỉ xoá người của chính nó.
+ */
+export async function trimClanPersonOverflow(
+  db: Firestore,
+  cid: string,
+  pid: string,
+): Promise<{ removed: boolean }> {
+  const [limits, tier] = await Promise.all([readLimits(db), readTier(db, 'clans', cid)]);
+  const limit = limits[tier].clanPersons;
+  if (limit < 0) return { removed: false };
+  if (underLimit((await countClanPersons(db, cid)) - 1, limit)) return { removed: false };
+  const all = await db.collection(`clans/${cid}/clanPersons`).select().get();
+  const rank = rankOf(
+    all.docs.map((d) => ({ id: d.id, at: d.createTime.toMillis() })),
+    pid,
+  );
+  if (rank < 0 || rank < limit) return { removed: false };
+
+  const batch = db.batch();
+  batch.delete(db.doc(`clans/${cid}/clanPersons/${pid}`));
+  batch.set(db.doc(`clans/${cid}/syncDeletes/clanPersons~${pid}`), {
+    coll: 'clanPersons',
+    docId: pid,
+    _by: 'cloud_function',
+    _at: FieldValue.serverTimestamp(),
+  });
+  await batch.commit();
+  return { removed: true };
 }
 
 // --- Dung lượng Storage ---
@@ -607,7 +710,13 @@ export const limitsVaultDocWritten = onDocumentWritten(
     // Chỉ đếm lại khi số giấy tờ có thể đổi (tạo, xoá, xoá mềm, khôi phục).
     if (before && after && before.deleted === after.deleted) return;
     ensureDefaultApp();
-    await handleVaultDocWritten(getFirestore(), event.params.uid);
+    const db = getFirestore();
+    await handleVaultDocWritten(db, event.params.uid);
+    const activeBefore = Boolean(before) && before?.deleted !== true;
+    const activeAfter = Boolean(after) && after?.deleted !== true;
+    if (!activeBefore && activeAfter) {
+      await trimVaultOverflow({ db, uid: event.params.uid, docId: event.params.docId });
+    }
   },
 );
 
@@ -615,12 +724,13 @@ export const limitsClanPersonWritten = onDocumentWritten(
   { document: 'clans/{cid}/clanPersons/{pid}', region },
   async (event) => {
     ensureDefaultApp();
-    await handleClanPersonWritten(
-      getFirestore(),
-      event.params.cid,
-      Boolean(event.data?.before.exists),
-      Boolean(event.data?.after.exists),
-    );
+    const db = getFirestore();
+    const existedBefore = Boolean(event.data?.before.exists);
+    const existsAfter = Boolean(event.data?.after.exists);
+    await handleClanPersonWritten(db, event.params.cid, existedBefore, existsAfter);
+    if (!existedBefore && existsAfter) {
+      await trimClanPersonOverflow(db, event.params.cid, event.params.pid);
+    }
   },
 );
 
