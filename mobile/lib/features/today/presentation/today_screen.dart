@@ -1457,7 +1457,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    season.greeting,
+                                    season.greetingIn(context.l10n),
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,

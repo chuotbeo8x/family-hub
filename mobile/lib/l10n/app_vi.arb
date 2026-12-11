@@ -18590,5 +18590,117 @@
   "tuviNeutral": "Hai tuổi không hợp cũng không xung.",
   "@tuviNeutral": {
     "description": "Tử vi tool: age match note"
+  },
+  "seasonNoneLabel": "Mặc định (Thanh lịch)",
+  "@seasonNoneLabel": {
+    "description": "Seasonal theme label"
+  },
+  "seasonTetLabel": "Tết Nguyên Đán",
+  "@seasonTetLabel": {
+    "description": "Seasonal theme label"
+  },
+  "seasonTetBadge": "Tết Cổ Truyền",
+  "@seasonTetBadge": {
+    "description": "Seasonal theme badge"
+  },
+  "seasonTetGreeting": "Chúc Mừng Năm Mới • An Khang Thịnh Vượng",
+  "@seasonTetGreeting": {
+    "description": "Seasonal theme greeting"
+  },
+  "seasonNewYearLabel": "Năm Mới Dương Lịch",
+  "@seasonNewYearLabel": {
+    "description": "Seasonal theme label"
+  },
+  "seasonNewYearBadge": "Năm Mới",
+  "@seasonNewYearBadge": {
+    "description": "Seasonal theme badge"
+  },
+  "seasonNewYearGreeting": "Chào Năm Mới • Vạn Sự Bình An & Khởi Sắc",
+  "@seasonNewYearGreeting": {
+    "description": "Seasonal theme greeting"
+  },
+  "seasonChristmasLabel": "Giáng Sinh (Noel)",
+  "@seasonChristmasLabel": {
+    "description": "Seasonal theme label"
+  },
+  "seasonChristmasBadge": "Giáng Sinh",
+  "@seasonChristmasBadge": {
+    "description": "Seasonal theme badge"
+  },
+  "seasonChristmasGreeting": "Giáng Sinh An Lành • Ấm Áp Bên Gia Đình",
+  "@seasonChristmasGreeting": {
+    "description": "Seasonal theme greeting"
+  },
+  "seasonValentineLabel": "Lễ Tình Nhân (14/2)",
+  "@seasonValentineLabel": {
+    "description": "Seasonal theme label"
+  },
+  "seasonValentineBadge": "Valentine 14/2",
+  "@seasonValentineBadge": {
+    "description": "Seasonal theme badge"
+  },
+  "seasonValentineGreeting": "Chúc Một Ngày 14/2 Ngọt Ngào & Gắn Kết Yêu Thương",
+  "@seasonValentineGreeting": {
+    "description": "Seasonal theme greeting"
+  },
+  "seasonWomensDayLabel": "Ngày Phụ Nữ (8/3 & 20/10)",
+  "@seasonWomensDayLabel": {
+    "description": "Seasonal theme label"
+  },
+  "seasonWomensDayBadge": "Tôn Vinh Phái Đẹp",
+  "@seasonWomensDayBadge": {
+    "description": "Seasonal theme badge"
+  },
+  "seasonWomensDayGreeting": "Chúc Bà, Mẹ & Những Người Phụ Nữ Thân Yêu Luôn Rạng Rỡ",
+  "@seasonWomensDayGreeting": {
+    "description": "Seasonal theme greeting"
+  },
+  "seasonMidAutumnLabel": "Tết Trung Thu (15/8 ÂL)",
+  "@seasonMidAutumnLabel": {
+    "description": "Seasonal theme label"
+  },
+  "seasonMidAutumnBadge": "Trung Thu",
+  "@seasonMidAutumnBadge": {
+    "description": "Seasonal theme badge"
+  },
+  "seasonMidAutumnGreeting": "Tết Đoàn Viên • Trăng Tròn Sum Vầy Bên Gia Đình",
+  "@seasonMidAutumnGreeting": {
+    "description": "Seasonal theme greeting"
+  },
+  "seasonVuLanLabel": "Lễ Vu Lan (15/7 ÂL)",
+  "@seasonVuLanLabel": {
+    "description": "Seasonal theme label"
+  },
+  "seasonVuLanBadge": "Mùa Vu Lan",
+  "@seasonVuLanBadge": {
+    "description": "Seasonal theme badge"
+  },
+  "seasonVuLanGreeting": "Mùa Hiếu Hạnh • Tri Ân Công Ơn Sinh Thành Cha Mẹ",
+  "@seasonVuLanGreeting": {
+    "description": "Seasonal theme greeting"
+  },
+  "seasonAncestralHeritageLabel": "Giỗ Tổ & Thanh Minh",
+  "@seasonAncestralHeritageLabel": {
+    "description": "Seasonal theme label"
+  },
+  "seasonAncestralHeritageBadge": "Hướng Về Cội Nguồn",
+  "@seasonAncestralHeritageBadge": {
+    "description": "Seasonal theme badge"
+  },
+  "seasonAncestralHeritageGreeting": "Uống Nước Nhớ Nguồn • Thành Kính Tưởng Nhớ Tổ Tiên",
+  "@seasonAncestralHeritageGreeting": {
+    "description": "Seasonal theme greeting"
+  },
+  "seasonBirthdayLabel": "Sinh Nhật Cá Nhân",
+  "@seasonBirthdayLabel": {
+    "description": "Seasonal theme label"
+  },
+  "seasonBirthdayBadge": "Chúc Mừng Sinh Nhật",
+  "@seasonBirthdayBadge": {
+    "description": "Seasonal theme badge"
+  },
+  "seasonBirthdayGreeting": "Chúc Mừng Sinh Nhật! Chúc Một Tuổi Mới Thật Nhiều Niềm Vui",
+  "@seasonBirthdayGreeting": {
+    "description": "Seasonal theme greeting"
   }
 }

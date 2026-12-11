@@ -1507,7 +1507,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
           const SizedBox(width: HubSpacing.xs),
           Expanded(
             child: Text(
-              state.activeSeasonalTheme.greeting,
+              state.activeSeasonalTheme.greetingIn(context.l10n),
               style: const TextStyle(
                 fontSize: HubFontSize.body,
                 fontWeight: FontWeight.w700,
