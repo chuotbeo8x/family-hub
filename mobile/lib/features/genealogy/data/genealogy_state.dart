@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/sync/genealogy_projection.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/utils/vietnamese_utils.dart';
@@ -55,11 +56,11 @@ class RelationEdge {
 }
 
 /// Labels for a marriage status (DEC-006).
-const marriageStatusLabels = <String, String>{
-  '': 'Đang chung sống',
-  'divorced': 'Đã ly hôn',
-  'widowed': 'Vợ/chồng đã khuất',
-};
+Map<String, String> get marriageStatusLabels => {
+      '': appL10n.genealogyMarriageLiving,
+      'divorced': appL10n.genealogyMarriageDivorced,
+      'widowed': appL10n.genealogyMarriageWidowed,
+    };
 
 class GraphValidationResult {
   final bool valid;
@@ -438,9 +439,9 @@ class TreeEdit {
               );
 
   String get actionLabel => switch (action) {
-        'add' => 'Thêm',
-        'remove' => 'Xoá',
-        _ => 'Sửa',
+        'add' => appL10n.commonAdd,
+        'remove' => appL10n.commonDelete,
+        _ => appL10n.commonEdit,
       };
 
   Map<String, dynamic> toJson() => {
@@ -478,31 +479,32 @@ class TreeEdit {
 
 /// What changed between two versions of a person, in words.
 String describeMemberChange(ClanMember a, ClanMember b) {
+  final t = appL10n;
   final out = <String>[];
   void f(String label, Object? x, Object? y) {
     if (x != y) out.add(label);
   }
-  f('tên', a.name, b.name);
-  f('vai vế', a.relation, b.relation);
-  f('chi', a.branch, b.branch);
-  f('đời', a.generation, b.generation);
-  f('cha', a.parentId, b.parentId);
-  f('mẹ', a.motherId, b.motherId);
-  f('thứ tự anh em', a.birthOrder, b.birthOrder);
-  f('giới tính', a.effectiveGender, b.effectiveGender);
-  f('năm sinh', a.birthYear, b.birthYear);
-  f('ngày sinh', a.birthDate, b.birthDate);
-  f('còn sống / đã khuất', a.isAlive, b.isAlive);
-  f('ngày giỗ', a.deathAnniversaryLunar, b.deathAnniversaryLunar);
-  f('năm mất', a.deathYear, b.deathYear);
-  f('tên huý', a.tabooName, b.tabooName);
-  f('tên tự', a.courtesyName, b.courtesyName);
-  f('số điện thoại', a.phone, b.phone);
-  f('tiểu sử', a.biography, b.biography);
-  f('mộ phần', '${a.burialPlace}|${a.burialNote}|${a.burialLat}', '${b.burialPlace}|${b.burialNote}|${b.burialLat}');
-  f('chức danh', a.traditionalTitle, b.traditionalTitle);
-  f('vợ / chồng', a.spouseId, b.spouseId);
-  f('ảnh', a.portraitPath, b.portraitPath);
+  f(t.genealogyChangeName, a.name, b.name);
+  f(t.genealogyChangeRelation, a.relation, b.relation);
+  f(t.genealogyChangeBranch, a.branch, b.branch);
+  f(t.genealogyChangeGeneration, a.generation, b.generation);
+  f(t.genealogyChangeFather, a.parentId, b.parentId);
+  f(t.genealogyChangeMother, a.motherId, b.motherId);
+  f(t.genealogyChangeBirthOrder, a.birthOrder, b.birthOrder);
+  f(t.genealogyChangeGender, a.effectiveGender, b.effectiveGender);
+  f(t.genealogyChangeBirthYear, a.birthYear, b.birthYear);
+  f(t.genealogyChangeBirthDate, a.birthDate, b.birthDate);
+  f(t.genealogyChangeAlive, a.isAlive, b.isAlive);
+  f(t.genealogyChangeAnniversary, a.deathAnniversaryLunar, b.deathAnniversaryLunar);
+  f(t.genealogyChangeDeathYear, a.deathYear, b.deathYear);
+  f(t.genealogyChangeTabooName, a.tabooName, b.tabooName);
+  f(t.genealogyChangeCourtesyName, a.courtesyName, b.courtesyName);
+  f(t.genealogyChangePhone, a.phone, b.phone);
+  f(t.genealogyChangeBiography, a.biography, b.biography);
+  f(t.genealogyChangeGrave, '${a.burialPlace}|${a.burialNote}|${a.burialLat}', '${b.burialPlace}|${b.burialNote}|${b.burialLat}');
+  f(t.genealogyChangeTitle, a.traditionalTitle, b.traditionalTitle);
+  f(t.genealogyChangeSpouse, a.spouseId, b.spouseId);
+  f(t.genealogyChangePhoto, a.portraitPath, b.portraitPath);
   return out.join(', ');
 }
 
@@ -1121,10 +1123,14 @@ class GenealogyState extends ChangeNotifier {
     final sibs = childrenOf(m.parentId!);
     if (sibs.length < 2) return '';
     final r = siblingRank(m);
-    final g = m.isFemale ? 'gái' : 'trai';
-    if (r == 1) return 'Con $g trưởng';
-    if (r == sibs.length) return 'Con $g út';
-    return 'Con thứ $r';
+    final t = appL10n;
+    if (r == 1) {
+      return m.isFemale ? t.genealogyEldestDaughter : t.genealogyEldestSon;
+    }
+    if (r == sibs.length) {
+      return m.isFemale ? t.genealogyYoungestDaughter : t.genealogyYoungestSon;
+    }
+    return t.genealogyChildNth(r);
   }
 
   /// Next free order among a father's children.
@@ -1652,11 +1658,11 @@ class GenealogyState extends ChangeNotifier {
 }
 
 /// Traditional clan titles (DEC-002), separate from app roles.
-const clanTraditionalTitles = ['Trưởng họ', 'Trưởng chi', 'Hội đồng gia tộc'];
+const clanTraditionalTitles = ['Trưởng họ', 'Trưởng chi', 'Hội đồng gia tộc']; // l10n-ignore: saved value
 
 /// Labels for [ClanMember.graveStatus] (DEC-016).
-const graveStatusLabels = <String, String>{
-  'good': 'Mộ tốt',
-  'needsRepair': 'Cần tu sửa',
-  'repaired': 'Đã tu sửa',
-};
+Map<String, String> get graveStatusLabels => {
+      'good': appL10n.genealogyGraveGood,
+      'needsRepair': appL10n.genealogyGraveNeedsRepair,
+      'repaired': appL10n.genealogyGraveRepaired,
+    };

@@ -1,11 +1,14 @@
+import '../../../core/l10n/app_locale.dart';
 import 'genealogy_state.dart';
 import '../../../core/utils/hub_clock.dart';
 
 // Gia phả <-> bảng (Excel, Google Sheets). Export writes a CSV that Excel
 // opens; import reads cells copied from a sheet (tab-separated) or a CSV.
 
-/// Columns of the template, in order.
-const genealogyTableColumns = [
+/// Columns of the template, in order. The table is a file format: its
+/// Vietnamese column names and cell words (Nam, Nữ, đã mất) stay the same
+/// in every app language, so the import below can read any exported file.
+const genealogyTableColumns = [ // l10n-ignore: table file format
   'Mã',
   'Họ và tên',
   'Giới tính',
@@ -107,7 +110,7 @@ GenealogyImportResult importGenealogyTable(GenealogyState state, String text, {b
       .split(RegExp(r'\r?\n'))
       .where((l) => l.trim().isNotEmpty)
       .toList();
-  if (lines.length < 2) return const GenealogyImportResult(0, 0, ['Cần một dòng tiêu đề và ít nhất một người.']);
+  if (lines.length < 2) return GenealogyImportResult(0, 0, [appL10n.genealogyImportNeedRows]);
   final tab = lines.first.contains('\t');
   List<String> cells(String l) => (tab ? l.split('\t') : _splitCsv(l)).map((c) => c.trim()).toList();
   final head = cells(lines.first).map(_norm).toList();
@@ -126,7 +129,7 @@ GenealogyImportResult importGenealogyTable(GenealogyState state, String text, {b
   final cGio = col(['giỗ']);
   final cTaboo = col(['huý', 'húy']);
   final cNote = col(['ghi chú', 'tiểu sử']);
-  if (cName == -1) return const GenealogyImportResult(0, 0, ['Không thấy cột "Họ và tên".']);
+  if (cName == -1) return GenealogyImportResult(0, 0, [appL10n.genealogyImportNoNameColumn]);
 
   String at(List<String> r, int i) => i >= 0 && i < r.length ? r[i] : '';
   final problems = <String>[];
@@ -220,7 +223,7 @@ GenealogyImportResult importGenealogyTable(GenealogyState state, String text, {b
     }
   }
   for (final row in left) {
-    problems.add('Dòng ${row.line}: không tìm thấy cha "${at(row.r, cFather)}".');
+    problems.add(appL10n.genealogyImportFatherNotFound(row.line, at(row.r, cFather)));
   }
   if (!dryRun) {
     // Add fathers first so each child links to an existing parent.
