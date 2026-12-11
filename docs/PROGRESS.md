@@ -17,6 +17,8 @@
 
 ## Đã xong
 
+- 11/12/2026 — Đổi qua lại giữa các nhà không xoá dữ liệu nhà vừa rời nữa. Khi đổi sang nhà khác (`switchFamily`) hoặc tạo thêm nhà (`createAdditionalFamily`), dữ liệu Gia đình của nhà đang mở được cất lại trên máy (`exportFamilyData`, khoá `sync_local_copy_<id>`), giữ luôn shadow và mốc tải phần đổi của nhà đó. Quay lại nhà ấy thì trả dữ liệu về ngay (`restoreFamilyData`, gồm cả ảnh đại diện trong kho của nhà), rồi chỉ tải phần đã đổi trên máy chủ thay vì tải lại cả nhà; ảnh đã tải của nhà cũ cũng giữ. Bản cất chỉ dùng khi shadow của nhà đó còn; hỏng thì bỏ và tải cả nhà như trước. Đăng xuất, dọn máy (`_clearLocal`) xoá hết bản cất cùng shadow; không còn là thành viên của nhà nào thì bản cất của nhà đó bị xoá khi bấm vào. Không cần deploy. Test: `test/sync/multi_family_sync_test.dart` (đổi qua lại hai nhà, máy khác sửa và xoá trong lúc vắng, đăng xuất xoá hết).
+
 - 11/12/2026 — Đổi sang nhà khác phản hồi ngay: bấm một nhà trong bộ chọn Không gian là hiện liền hộp "Đang chuyển sang …" (`lib/app/space_switch_progress.dart`), chặn bấm thêm trong lúc app hỏi máy chủ và tải dữ liệu nhà đó, xong thì tự đóng, lỗi vẫn báo như cũ. Bớt thời gian chờ: `switchFamily` hỏi tài liệu thành viên, tài liệu tài khoản và gửi phần còn chờ cùng lúc, bỏ lần ghi tài khoản khi không có gì đổi; `findAllFamilies` hỏi mọi nhà cùng lúc thay vì lần lượt. Đổi Cá nhân/Gia đình/Họ trên máy vốn không hỏi máy chủ nên không đổi. Không cần deploy. Test: `test/space_switch_progress_test.dart`.
 
 - 11/12/2026 — Sửa trang đăng nhập QR trên web: nội dung xếp từ trên xuống thay vì căn giữa màn hình, nên logo trắng luôn nằm trên dải xanh và thẻ đè lên mép dưới dải, kể cả trên màn hình cao. Test: `test/web_qr_login_test.dart` (ba cỡ màn hình).

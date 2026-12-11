@@ -1058,6 +1058,153 @@ extension FamilyHubCloudSpaces on FamilyHubState {
     _changedWithoutSync();
   }
 
+  /// Chụp phần dữ liệu Gia đình đang có trên máy, đúng phần [clearFamilyData]
+  /// sẽ xoá, để quay lại nhà này thì [restoreFamilyData] trả về như cũ.
+  Map<String, dynamic> exportFamilyData() {
+    final json = toJson();
+    final routes = <String, dynamic>{};
+    for (final r in syncRoutes.values) {
+      if (r.defaultScope != SyncScope.family) continue;
+      if (r.jsonKey == 'persons') continue; // sổ người chung, không xoá
+      final v = json[r.jsonKey];
+      switch (r.shape) {
+        case RouteShape.list:
+          if (v is! List) continue;
+          routes[r.jsonKey] = [
+            for (final item in v)
+              if (item is Map &&
+                  scopeOfItem(r, Map<String, dynamic>.from(item)) ==
+                      SyncScope.family)
+                item,
+          ];
+        case RouteShape.mapOfDocs:
+          if (v is! Map) continue;
+          routes[r.jsonKey] = <String, dynamic>{
+            for (final e in v.entries)
+              if (e.value is Map &&
+                  scopeOfItem(r, Map<String, dynamic>.from(e.value as Map)) ==
+                      SyncScope.family)
+                e.key.toString(): e.value,
+          };
+        case RouteShape.singleDoc:
+          break;
+      }
+    }
+    final budgets = json['categoryBudgets'];
+    return jsonDecode(jsonEncode({
+      'v': 1,
+      'routes': routes,
+      'mealSlots': json['mealSlots'],
+      'familySettings': spaceSettings(AppSpace.family).toJson(),
+      if (budgets is Map && budgets.containsKey(AppSpace.family.name))
+        'familyBudgets': budgets[AppSpace.family.name],
+      'directMessages': json['directMessages'],
+      // Ảnh đại diện trong kho của nhà này: [clearFamilyData] bỏ đi, nên phải
+      // trả lại, kẻo lần đồng bộ sau coi như mình vừa xoá ảnh.
+      'avatars': <String, dynamic>{
+        if (FamilyHubState._isFamilyStorageRef(_userProfile.avatarPath))
+          '': _userProfile.avatarPath,
+        for (final e in _persons.entries)
+          if (FamilyHubState._isFamilyStorageRef(e.value.avatarPath))
+            e.key: e.value.avatarPath,
+      },
+    })) as Map<String, dynamic>;
+  }
+
+  /// Trả lại dữ liệu Gia đình đã chụp bằng [exportFamilyData]. Gọi ngay sau
+  /// [clearFamilyData]; dữ liệu Cá nhân, Dòng họ đang có giữ nguyên. Đặt lại
+  /// nhắc giờ của các bản ghi được trả về. Không phát [localChanges].
+  void restoreFamilyData(Map<String, dynamic> snapshot) {
+    if (snapshot['v'] != 1) {
+      throw const FormatException('Bản sao dữ liệu nhà không đúng dạng'); // l10n-ignore: developer message
+    }
+    final json = toJson();
+    final partial = <String, dynamic>{};
+    final routes = snapshot['routes'];
+    if (routes is Map) {
+      for (final e in routes.entries) {
+        final r = syncRoutes[e.key];
+        if (r == null ||
+            r.defaultScope != SyncScope.family ||
+            r.jsonKey == 'persons') {
+          continue;
+        }
+        final cur = json[r.jsonKey];
+        final saved = e.value;
+        switch (r.shape) {
+          case RouteShape.list:
+            if (saved is! List) continue;
+            partial[r.jsonKey] = [
+              if (cur is List)
+                for (final item in cur)
+                  if (item is Map &&
+                      scopeOfItem(r, Map<String, dynamic>.from(item)) !=
+                          SyncScope.family)
+                    item,
+              ...saved,
+            ];
+          case RouteShape.mapOfDocs:
+            if (saved is! Map) continue;
+            partial[r.jsonKey] = <String, dynamic>{
+              if (cur is Map)
+                for (final c in cur.entries)
+                  if (c.value is Map &&
+                      scopeOfItem(
+                              r, Map<String, dynamic>.from(c.value as Map)) !=
+                          SyncScope.family)
+                    c.key.toString(): c.value,
+              for (final s in saved.entries) s.key.toString(): s.value,
+            };
+          case RouteShape.singleDoc:
+            break;
+        }
+      }
+    }
+    if (snapshot['mealSlots'] is List) {
+      partial['mealSlots'] = snapshot['mealSlots'];
+    }
+    final family = snapshot['familySettings'];
+    if (family is Map) {
+      partial['spaceSettings'] = {
+        ...json['spaceSettings'] as Map<String, dynamic>,
+        AppSpace.family.name: family,
+      };
+    }
+    if (snapshot.containsKey('familyBudgets')) {
+      partial['categoryBudgets'] = {
+        for (final e in (json['categoryBudgets'] as Map).entries)
+          if (e.key != AppSpace.family.name) e.key: e.value,
+        AppSpace.family.name: snapshot['familyBudgets'],
+      };
+    }
+    if (snapshot['directMessages'] is List) {
+      partial['directMessages'] = snapshot['directMessages'];
+    }
+    if (partial.isNotEmpty) applyRemoteJson(partial);
+
+    final avatars = snapshot['avatars'];
+    if (avatars is Map && avatars.isNotEmpty) {
+      var changed = false;
+      for (final e in avatars.entries) {
+        final path = e.value;
+        if (path is! String || path.isEmpty) continue;
+        if (e.key == '') {
+          if ((_userProfile.avatarPath ?? '').isEmpty) {
+            _userProfile = _userProfile.copyWith(avatarPath: path);
+            changed = true;
+          }
+          continue;
+        }
+        final person = _persons[e.key];
+        if (person != null && (person.avatarPath ?? '').isEmpty) {
+          _persons[e.key] = person.copyWith(avatarPath: path);
+          changed = true;
+        }
+      }
+      if (changed) _changedWithoutSync();
+    }
+  }
+
   /// Xoá mọi bản ghi thuộc Dòng họ trên máy (Gia đình, Cá nhân, Két và dữ
   /// liệu không thuộc phía họ giữ nguyên). Đặt lại Dòng họ về trạng thái chưa
   /// bật (`hasClan == false`). Không phát [localChanges].

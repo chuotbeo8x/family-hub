@@ -14,7 +14,13 @@ import 'package:family_hub/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Future<({CloudServices cloud, FamilyHubState state, FakeAuthService auth})>
+Future<
+        ({
+          CloudServices cloud,
+          FamilyHubState state,
+          FakeAuthService auth,
+          MemoryKeyValueStore syncStore,
+        })>
     _buildSetup(MemoryBackend backend, [WidgetTester? t]) async {
   final appStore = MemoryKeyValueStore();
   final syncStore = MemoryKeyValueStore();
@@ -44,7 +50,7 @@ Future<({CloudServices cloud, FamilyHubState state, FakeAuthService auth})>
     }
     state.dispose();
   });
-  return (cloud: cloud, state: state, auth: auth);
+  return (cloud: cloud, state: state, auth: auth, syncStore: syncStore);
 }
 
 void main() {
@@ -387,5 +393,100 @@ void main() {
       isTrue,
     );
     expect(state.splits.any((s) => s.id == split.id), isTrue);
+  });
+
+  test(
+      'đổi qua lại hai nhà: nhà cũ giữ trên máy, quay lại chỉ nhận phần đổi, '
+      'đăng xuất thì xoá hết', () async {
+    final backend = MemoryBackend();
+    final setup = await _buildSetup(backend);
+    final cloud = setup.cloud;
+    final state = setup.state;
+    final user = await setup.auth.signInWithGoogle();
+
+    state.completeOnboardingCreateNew(
+      fullName: 'Nguyễn Hùng',
+      familyName: 'Nhà Nội',
+    );
+    final fid1 = await cloud.family.createFamily(user);
+    for (final id in ['task_a', 'task_b']) {
+      state.addTask(HouseholdTask(
+        id: id,
+        title: 'Việc $id',
+        assignee: 'Nguyễn Hùng',
+        dueDate: '09/12/2026',
+      ));
+    }
+    await cloud.sync.flush();
+
+    final fid2 = await cloud.family.createAdditionalFamily(
+      user,
+      name: 'Nhà Ngoại',
+    );
+    // Nhà Nội được cất lại trên máy, kèm shadow của nó.
+    expect(await setup.syncStore.readJson('sync_local_copy_$fid1'), isNotNull);
+    expect(await setup.syncStore.readJson('sync_shadow_$fid1'), isNotNull);
+    state.addTask(HouseholdTask(
+      id: 'task_ngoai',
+      title: 'Thăm ông bà ngoại',
+      assignee: 'Nguyễn Hùng',
+      dueDate: '10/12/2026',
+    ));
+    await cloud.sync.flush();
+
+    // Lúc mình đang ở Nhà Ngoại, máy khác thêm một việc và xoá một việc
+    // của Nhà Nội.
+    final other = MemoryRemoteStore.client(backend, 'other');
+    await other.apply([
+      UpsertOp(
+        'families/$fid1/tasks',
+        'task_moi',
+        HouseholdTask(
+          id: 'task_moi',
+          title: 'Việc mới từ máy khác',
+          assignee: 'Nguyễn Hùng',
+          dueDate: '11/12/2026',
+        ).toJson(),
+      ),
+      DeleteOp('families/$fid1/tasks', 'task_b'),
+      // App ghi sổ xoá cùng lệnh xoá; máy khác biết việc bị xoá qua sổ này.
+      UpsertOp(
+        'families/$fid1/$syncDeletesCollection',
+        syncDeleteLogId('tasks', 'task_b'),
+        const {'coll': 'tasks', 'docId': 'task_b'},
+      ),
+    ], deviceId: 'other');
+
+    await cloud.family.switchFamily(user, fid1);
+    expect(state.cloudFamilyId, fid1);
+    expect(state.spaceSettings(AppSpace.family).name, 'Nhà Nội');
+    final ids = state.tasks.map((t) => t.id).toSet();
+    expect(ids, containsAll(['task_a', 'task_moi']));
+    expect(ids, isNot(contains('task_b')),
+        reason: 'việc máy khác đã xoá không quay lại');
+    expect(ids, isNot(contains('task_ngoai')),
+        reason: 'không lẫn dữ liệu Nhà Ngoại');
+    await cloud.sync.flush();
+    final remote1 = (await other.fetchAll('families/$fid1/tasks')).keys;
+    expect(remote1, containsAll(['task_a', 'task_moi']));
+    expect(remote1, isNot(contains('task_b')),
+        reason: 'không gửi lại việc đã bị xoá');
+    expect(remote1, isNot(contains('task_ngoai')));
+    // Nhà Ngoại giờ là bản cất trên máy.
+    expect(await setup.syncStore.readJson('sync_local_copy_$fid2'), isNotNull);
+
+    await cloud.family.switchFamily(user, fid2);
+    expect(state.spaceSettings(AppSpace.family).name, 'Nhà Ngoại');
+    expect(state.tasks.any((t) => t.id == 'task_ngoai'), isTrue);
+    expect(state.tasks.any((t) => t.id == 'task_a'), isFalse);
+    final remote2 = (await other.fetchAll('families/$fid2/tasks')).keys;
+    expect(remote2, isNot(contains('task_a')));
+
+    await cloud.family.signOutAndClear();
+    for (final fid in [fid1, fid2]) {
+      expect(await setup.syncStore.readJson('sync_local_copy_$fid'), isNull);
+      expect(await setup.syncStore.readJson('sync_shadow_$fid'), isNull);
+    }
+    expect(await setup.syncStore.readJson('sync_local_copy_ids'), isNull);
   });
 }
