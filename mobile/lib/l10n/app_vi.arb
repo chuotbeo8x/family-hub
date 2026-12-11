@@ -908,8 +908,8 @@
   "@calendarNext": {
     "description": "Gợi ý nút tới tuần hoặc tháng sau."
   },
-  "calendarWeekRange": "Tuần {start} – {end}",
-  "@calendarWeekRange": {
+  "commonWeekRange": "Tuần {start} – {end}",
+  "@commonWeekRange": {
     "description": "Tiêu đề tuần đang xem.",
     "placeholders": {
       "start": {
@@ -9085,8 +9085,8 @@
   "@carePrescriptionPhoto": {
     "description": "Health and care screens"
   },
-  "careDietTitle": "Kiêng ăn và dị ứng",
-  "@careDietTitle": {
+  "commonDietTitle": "Kiêng ăn và dị ứng",
+  "@commonDietTitle": {
     "description": "Health and care screens"
   },
   "carePickPerson": "Chọn người.",
@@ -11031,8 +11031,8 @@
       }
     }
   },
-  "vehicleLogToMoney": "Ghi vào Thu chi",
-  "@vehicleLogToMoney": {
+  "commonLogToMoney": "Ghi vào Thu chi",
+  "@commonLogToMoney": {
     "description": "Vehicles (Xe) screens"
   },
   "vehicleRentLogged": "Đã ghi tiền thuê pin tháng {month}.",
@@ -11291,5 +11291,554 @@
   "vehicleLogBatteryRent": "Thuê pin",
   "@vehicleLogBatteryRent": {
     "description": "Vehicle log entry"
+  },
+  "commonWeekdayMon": "Thứ 2",
+  "@commonWeekdayMon": {
+    "description": "Weekday name"
+  },
+  "commonWeekdayTue": "Thứ 3",
+  "@commonWeekdayTue": {
+    "description": "Weekday name"
+  },
+  "commonWeekdayWed": "Thứ 4",
+  "@commonWeekdayWed": {
+    "description": "Weekday name"
+  },
+  "commonWeekdayThu": "Thứ 5",
+  "@commonWeekdayThu": {
+    "description": "Weekday name"
+  },
+  "commonWeekdayFri": "Thứ 6",
+  "@commonWeekdayFri": {
+    "description": "Weekday name"
+  },
+  "commonWeekdaySat": "Thứ 7",
+  "@commonWeekdaySat": {
+    "description": "Weekday name"
+  },
+  "commonWeekdaySun": "Chủ nhật",
+  "@commonWeekdaySun": {
+    "description": "Weekday name"
+  },
+  "commonPrevWeek": "Tuần trước",
+  "@commonPrevWeek": {
+    "description": "Week navigation"
+  },
+  "commonNextWeek": "Tuần sau",
+  "@commonNextWeek": {
+    "description": "Week navigation"
+  },
+  "commonThisWeek": "Tuần này",
+  "@commonThisWeek": {
+    "description": "Week navigation"
+  },
+  "kitchenShopping": "Đi chợ",
+  "@kitchenShopping": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenMenu": "Thực đơn",
+  "@kitchenMenu": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenShopForWeek": "Đi chợ cho tuần",
+  "@kitchenShopForWeek": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenShopForWeekTitle": "Đi chợ cho tuần {start} – {end}",
+  "@kitchenShopForWeekTitle": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenCopyLastWeek": "Chép thực đơn tuần trước",
+  "@kitchenCopyLastWeek": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenFamilyDishes": "Món của nhà",
+  "@kitchenFamilyDishes": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenChooseMeals": "Chọn bữa hiện trong thực đơn",
+  "@kitchenChooseMeals": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenNothingToCopy": "Tuần trước chưa có thực đơn, hoặc tuần này đã đủ.",
+  "@kitchenNothingToCopy": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenCopiedDays": "{count, plural, other{Đã chép {count} ngày từ tuần trước.}}",
+  "@kitchenCopiedDays": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "kitchenTodayPrefix": "Hôm nay · {date}",
+  "@kitchenTodayPrefix": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenDayDate": "{weekday}, {date}",
+  "@kitchenDayDate": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenNoMenuForDay": "Chưa lên thực đơn cho ngày này",
+  "@kitchenNoMenuForDay": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenDishesInDay": "{count, plural, other{{count} món trong ngày}}",
+  "@kitchenDishesInDay": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "kitchenWarningLine": "Lưu ý: {items}",
+  "@kitchenWarningLine": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenAddDish": "Thêm món",
+  "@kitchenAddDish": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenShopForDay": "Đi chợ cho ngày này",
+  "@kitchenShopForDay": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenShopForDayTitle": "Đi chợ cho {weekday} {date}",
+  "@kitchenShopForDayTitle": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenNoMenu": "Chưa lên thực đơn",
+  "@kitchenNoMenu": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenSearchOrNewDish": "Tìm hoặc gõ món mới",
+  "@kitchenSearchOrNewDish": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenNewDish": "Món mới: {name}",
+  "@kitchenNewDish": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenNoIngredients": "Chưa ghi nguyên liệu",
+  "@kitchenNoIngredients": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenNoIngredientsDot": "Chưa ghi nguyên liệu.",
+  "@kitchenNoIngredientsDot": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenMealsInMenu": "Bữa trong thực đơn",
+  "@kitchenMealsInMenu": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenPickOneMeal": "Chọn ít nhất một bữa.",
+  "@kitchenPickOneMeal": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenPlanFor": "Lên thực đơn cho",
+  "@kitchenPlanFor": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenAddToShopping": "Thêm vào danh sách đi chợ",
+  "@kitchenAddToShopping": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenNoIngredientChosen": "Chưa chọn nguyên liệu nào.",
+  "@kitchenNoIngredientChosen": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenAddedToShopping": "{count, plural, other{Đã thêm {count} món vào danh sách đi chợ.}}",
+  "@kitchenAddedToShopping": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "kitchenNothingMoreToBuy": "Không còn gì cần mua thêm",
+  "@kitchenNothingMoreToBuy": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenToBuyCount": "Cần mua ({chosen}/{total})",
+  "@kitchenToBuyCount": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "chosen": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "kitchenAlreadyOnList": "Đã có trong danh sách: {items}",
+  "@kitchenAlreadyOnList": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenDishesWithoutIngredients": "Món chưa ghi nguyên liệu",
+  "@kitchenDishesWithoutIngredients": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenWriteOnce": "Ghi một lần, lần sau app tự lên danh sách.",
+  "@kitchenWriteOnce": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenNoDishes": "Chưa có món nào",
+  "@kitchenNoDishes": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenNoDishesHint": "Thêm những món nhà hay nấu để gợi ý nguyên liệu khi lên thực đơn.",
+  "@kitchenNoDishesHint": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenNoDishesHintShort": "Thêm những món nhà hay nấu.",
+  "@kitchenNoDishesHintShort": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenIngredientCount": "{count, plural, other{{count} nguyên liệu}}",
+  "@kitchenIngredientCount": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "kitchenDeleteDish": "Xoá món",
+  "@kitchenDeleteDish": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenDishDeleted": "Đã xoá món.",
+  "@kitchenDishDeleted": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenDishLibraryHint": "Mỗi món ghi nguyên liệu một lần, khi lên thực đơn app tự gom thành danh sách đi chợ.",
+  "@kitchenDishLibraryHint": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenEditDish": "Sửa món",
+  "@kitchenEditDish": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenNeedDishName": "Nhập tên món.",
+  "@kitchenNeedDishName": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenDishExists": "Đã có món \"{name}\". Mở món đó để sửa.",
+  "@kitchenDishExists": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenDish": "Món",
+  "@kitchenDish": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenDishName": "Tên món",
+  "@kitchenDishName": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenIngredientsField": "Nguyên liệu, cách nhau bằng dấu phẩy",
+  "@kitchenIngredientsField": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenAlreadyOnListOne": "Món này đã có trong danh sách.",
+  "@kitchenAlreadyOnListOne": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenAddItemsField": "Thêm món, cách nhau bằng dấu phẩy",
+  "@kitchenAddItemsField": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenInputExample": "Ví dụ cách gõ: cà chua 1kg, 300g thịt bò, hành lá",
+  "@kitchenInputExample": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenNothingToBuy": "Chưa cần mua gì",
+  "@kitchenNothingToBuy": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenNothingToBuyHint": "Gõ món ở trên, hoặc lên danh sách từ Thực đơn.",
+  "@kitchenNothingToBuyHint": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenGroupTitle": "{group} ({count})",
+  "@kitchenGroupTitle": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "kitchenBoughtTitle": "Đã mua ({count})",
+  "@kitchenBoughtTitle": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "kitchenCheckout": "Chốt đơn & ghi Thu chi",
+  "@kitchenCheckout": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenClearedBought": "{count, plural, other{Đã dọn {count} món đã mua.}}",
+  "@kitchenClearedBought": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "kitchenClearOnly": "Chỉ dọn danh sách, không ghi tiền",
+  "@kitchenClearOnly": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenUnmarkBought": "Bỏ đánh dấu đã mua",
+  "@kitchenUnmarkBought": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenMarkBought": "Đánh dấu đã mua",
+  "@kitchenMarkBought": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenBoughtBy": "Đã mua: {name}",
+  "@kitchenBoughtBy": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenAddedBy": "Thêm bởi {name}",
+  "@kitchenAddedBy": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenBought": "Đã mua",
+  "@kitchenBought": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenQuantity": "Số lượng",
+  "@kitchenQuantity": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenAdder": "Người thêm",
+  "@kitchenAdder": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenBuyer": "Người mua",
+  "@kitchenBuyer": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenPrice": "Giá",
+  "@kitchenPrice": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenRemoveFromList": "Xoá khỏi danh sách",
+  "@kitchenRemoveFromList": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenItemDeleted": "Đã xoá món cần mua.",
+  "@kitchenItemDeleted": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenEditItem": "Sửa món cần mua",
+  "@kitchenEditItem": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenItem": "Món cần mua",
+  "@kitchenItem": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenQuantityField": "Số lượng (1 kg, 2 bó…)",
+  "@kitchenQuantityField": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenGroup": "Nhóm",
+  "@kitchenGroup": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenPriceField": "Giá (nếu muốn ghi)",
+  "@kitchenPriceField": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenItemNoteField": "Ghi chú (loại, hãng, chỗ mua…)",
+  "@kitchenItemNoteField": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenCheckoutTitle": "Chốt đơn đi chợ",
+  "@kitchenCheckoutTitle": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenNeedTotal": "Nhập tổng tiền đã trả.",
+  "@kitchenNeedTotal": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenLoggedTotal": "Đã ghi {amount} vào Thu chi.",
+  "@kitchenLoggedTotal": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenBoughtItems": "{count, plural, other{Đã mua ({count} món)}}",
+  "@kitchenBoughtItems": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "kitchenTotalPaid": "Tổng tiền đã trả",
+  "@kitchenTotalPaid": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenNoDietTags": "Chưa ghi ai kiêng ăn hay dị ứng gì.",
+  "@kitchenNoDietTags": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenDietHint": "Món có nguyên liệu trùng thẻ \"Dị ứng …\" hay \"Kiêng …\" sẽ được nhắc trong thực đơn.",
+  "@kitchenDietHint": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenNoDinner": "Chưa lên thực đơn tối nay",
+  "@kitchenNoDinner": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenTonight": "Bữa tối nay",
+  "@kitchenTonight": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenToBuyItems": "{count, plural, other{Cần mua {count} món}}",
+  "@kitchenToBuyItems": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "kitchenOpenShopping": "Mở danh sách đi chợ",
+  "@kitchenOpenShopping": {
+    "description": "Kitchen (Bếp) screens"
+  },
+  "kitchenBoughtWaiting": "{count, plural, other{{count} món đã mua, chờ chốt đơn}}",
+  "@kitchenBoughtWaiting": {
+    "description": "Kitchen (Bếp) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "kitchenMealBreakfast": "Bữa sáng",
+  "@kitchenMealBreakfast": {
+    "description": "Meal"
+  },
+  "kitchenMealLunch": "Bữa trưa",
+  "@kitchenMealLunch": {
+    "description": "Meal"
+  },
+  "kitchenMealDinner": "Bữa tối",
+  "@kitchenMealDinner": {
+    "description": "Meal"
+  },
+  "kitchenMealBreakfastShort": "Sáng",
+  "@kitchenMealBreakfastShort": {
+    "description": "Meal, short"
+  },
+  "kitchenMealLunchShort": "Trưa",
+  "@kitchenMealLunchShort": {
+    "description": "Meal, short"
+  },
+  "kitchenMealDinnerShort": "Tối",
+  "@kitchenMealDinnerShort": {
+    "description": "Meal, short"
+  },
+  "kitchenGroupProduce": "Rau củ quả",
+  "@kitchenGroupProduce": {
+    "description": "Shopping group"
+  },
+  "kitchenGroupMeatFish": "Thịt cá trứng",
+  "@kitchenGroupMeatFish": {
+    "description": "Shopping group"
+  },
+  "kitchenGroupDrinks": "Sữa & đồ uống",
+  "@kitchenGroupDrinks": {
+    "description": "Shopping group"
+  },
+  "kitchenGroupDryGoods": "Đồ khô & gia vị",
+  "@kitchenGroupDryGoods": {
+    "description": "Shopping group"
+  },
+  "kitchenGroupHousehold": "Đồ dùng nhà",
+  "@kitchenGroupHousehold": {
+    "description": "Shopping group"
   }
 }

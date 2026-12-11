@@ -751,7 +751,7 @@ class PersonHealthBody extends StatelessWidget {
           ]),
         HubGap.md,
         SectionHeader(
-          title: context.l10n.careDietTitle,
+          title: context.l10n.commonDietTitle,
           actionLabel: canEdit && personId != null ? context.l10n.commonEdit : null,
           onAction: canEdit && personId != null ? () => showDietTagsForm(context, personId: personId) : null,
         ),

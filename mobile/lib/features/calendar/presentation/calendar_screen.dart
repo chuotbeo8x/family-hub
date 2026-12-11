@@ -506,7 +506,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   children: [
                     Text(
                       _isWeekView
-                          ? context.l10n.calendarWeekRange('${weekStart.day}/${weekStart.month}', '${weekEnd.day}/${weekEnd.month}/${weekEnd.year}')
+                          ? context.l10n.commonWeekRange('${weekStart.day}/${weekStart.month}', '${weekEnd.day}/${weekEnd.month}/${weekEnd.year}')
                           : context.l10n.calendarMonthYear('${_focusedMonth.month}', '${_focusedMonth.year}'),
                       style: TextStyle(
                         fontSize: HubFontSize.body,
