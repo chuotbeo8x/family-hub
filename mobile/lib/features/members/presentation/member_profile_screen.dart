@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../scholarship/presentation/scholarship_screens.dart';
 
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/media/media_compress_service.dart';
 import '../../../core/media/media_pick_helper.dart';
 import '../../../core/platform/platform_capabilities.dart';
@@ -47,7 +48,13 @@ class MemberProfileScreen extends StatelessWidget {
       onEscape: () => Navigator.of(context).maybePop(),
       child: Scaffold(
         backgroundColor: AppTheme.canvasColor(context),
-        appBar: AppBar(title: Text(isSelf ? 'Hồ sơ của bạn' : 'Hồ sơ')),
+        appBar: AppBar(
+          title: Text(
+            isSelf
+                ? context.l10n.memberProfileSelfTitle
+                : context.l10n.genealogyProfile,
+          ),
+        ),
         body: MemberProfileBody(personId: personId, embedded: false),
       ),
     );
@@ -96,7 +103,7 @@ class MemberProfileBody extends StatelessWidget {
         media: MediaPickHelper.resolveMedia(context, state),
       );
       if (ref == null && context.mounted) {
-        showHubSnackBar(context, 'Chưa tải được ảnh Google. Thử lại sau.');
+        showHubSnackBar(context, context.l10n.commonGooglePhotoFailed);
       }
       return;
     }
@@ -165,6 +172,7 @@ class MemberProfileBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
+    final l10n = context.l10n;
     final pid = personId;
 
     // Where this person is a member, family first.
@@ -207,11 +215,11 @@ class MemberProfileBody extends StatelessWidget {
         .firstWhere((d) => d != null && d.trim().isNotEmpty, orElse: () => null);
     final birthYear = person?.birthYear ?? treeMember?.birthYear;
     final genderLabel = switch (person?.gender) {
-      PersonGender.male => 'Nam',
-      PersonGender.female => 'Nữ',
+      PersonGender.male => l10n.commonMale,
+      PersonGender.female => l10n.commonFemale,
       _ => switch (treeMember?.effectiveGender) {
-          'male' => 'Nam',
-          'female' => 'Nữ',
+          'male' => l10n.commonMale,
+          'female' => l10n.commonFemale,
           _ => '',
         },
     };
@@ -294,8 +302,8 @@ class MemberProfileBody extends StatelessWidget {
                 Text(
                   [
                     if (!isSelf) relation,
-                    if (age != null && isAlive) '$age tuổi',
-                    if (!isAlive) 'Đã khuất',
+                    if (age != null && isAlive) l10n.memberProfileAge(age),
+                    if (!isAlive) l10n.commonPassedAway,
                   ].join(' · '),
                   textAlign: TextAlign.center,
                   style: HubText.bodySmall(context)
@@ -319,7 +327,7 @@ class MemberProfileBody extends StatelessWidget {
                       for (final (space, m) in memberships)
                         StatusPill(
                           label:
-                              '${space.shortLabel}: ${m.accessLevel.shortLabelFor(space)}',
+                              '${space.labelIn(l10n)}: ${m.accessLevel.shortLabelFor(space, l10n)}',
                           backgroundColor:
                               AppTheme.tintSurface(context, m.accessLevel.color),
                           textColor:
@@ -352,19 +360,19 @@ class MemberProfileBody extends StatelessWidget {
                           if (phone.isNotEmpty && !isSelf)
                             _ProfileAction(
                               icon: Icons.call_rounded,
-                              label: 'Gọi',
+                              label: l10n.commonCall,
                               onTap: callMember,
                             ),
                           if (!isSelf)
                             _ProfileAction(
                               icon: Icons.chat_bubble_outline_rounded,
-                              label: 'Nhắn',
+                              label: l10n.memberProfileMessage,
                               onTap: () => openDirectConversation(context, pid),
                             ),
                           if (canEdit)
                             _ProfileAction(
                               icon: Icons.edit_outlined,
-                              label: 'Sửa',
+                              label: l10n.commonEdit,
                               onTap: () => showSpaceMemberEditor(
                                 context,
                                 state,
@@ -387,20 +395,20 @@ class MemberProfileBody extends StatelessWidget {
               birthDate != null ||
               genderLabel.isNotEmpty)
             HubSection(
-              title: 'Thông tin',
+              title: l10n.memberProfileInfo,
               child: HubListGroup(
                 children: [
                   if (genderLabel.isNotEmpty)
                     HubListRow(
                       icon: Icons.person_outline_rounded,
                       title: genderLabel,
-                      subtitle: 'Giới tính',
+                      subtitle: l10n.commonGender,
                     ),
                   if (phone.isNotEmpty)
                     HubListRow(
                       icon: Icons.phone_outlined,
                       title: state.maskPhone(phone),
-                      subtitle: 'Điện thoại',
+                      subtitle: l10n.memberProfilePhone,
                       onTap: isSelf ? null : callMember,
                     ),
                   if (birthDate != null && birthDate.isNotEmpty)
@@ -408,23 +416,27 @@ class MemberProfileBody extends StatelessWidget {
                       icon: Icons.cake_outlined,
                       title: birthDate,
                       subtitle: nextBirthday == null
-                          ? 'Ngày sinh'
+                          ? l10n.commonBirthDate
                           : (nextBirthday == 0
-                              ? 'Sinh nhật hôm nay'
-                              : 'Sinh nhật sau $nextBirthday ngày nữa'),
+                              ? l10n.memberProfileBirthdayToday
+                              : l10n.memberProfileBirthdayIn(nextBirthday)),
                     ),
                   if (province.isNotEmpty)
                     HubListRow(
                       icon: Icons.place_outlined,
                       title: province,
-                      subtitle: 'Nơi ở',
+                      subtitle: l10n.memberProfileLivesIn,
                     ),
                   if (treeMember != null)
                     HubListRow(
                       icon: Icons.account_tree_outlined,
-                      title: 'Đời thứ ${treeMember.generation}'
-                          '${treeMember.branch.isNotEmpty ? ' · ${treeMember.branch}' : ''}',
-                      subtitle: 'Gia phả',
+                      title: l10n.memberProfileGenerationNumber(
+                            treeMember.generation,
+                          ) +
+                          (treeMember.branch.isNotEmpty
+                              ? ' · ${treeMember.branch}'
+                              : ''),
+                      subtitle: l10n.commonGenealogy,
                     ),
                 ],
               ),
@@ -433,7 +445,7 @@ class MemberProfileBody extends StatelessWidget {
           // ---- Health ----
           if (meds.isNotEmpty || vaccines.isNotEmpty)
             HubSection(
-              title: 'Sức khoẻ',
+              title: l10n.memberProfileHealth,
               child: HubListGroup(
                 children: [
                   for (final d in meds)
@@ -451,8 +463,8 @@ class MemberProfileBody extends StatelessWidget {
                       iconColor: AppTheme.primaryEmerald,
                       title: v.name,
                       subtitle: v.completed
-                          ? 'Đã tiêm · ${v.scheduledDate}'
-                          : 'Dự kiến ${v.scheduledDate}',
+                          ? l10n.memberProfileVaccineDone(v.scheduledDate)
+                          : l10n.memberProfileVaccinePlanned(v.scheduledDate),
                       trailing: v.completed ? const _DoneMark() : null,
                       onTap: () => showVaccineDetail(context, state, v),
                     ),
@@ -463,7 +475,7 @@ class MemberProfileBody extends StatelessWidget {
           // ---- Tasks ----
           if (tasks.isNotEmpty)
             HubSection(
-              title: 'Việc đang làm',
+              title: l10n.memberProfileTasks,
               child: HubListGroup(
                 children: [
                   for (final t in tasks)
@@ -481,7 +493,7 @@ class MemberProfileBody extends StatelessWidget {
           // ---- Study ----
           if (exams.isNotEmpty || awards.isNotEmpty)
             HubSection(
-              title: 'Học tập',
+              title: l10n.memberProfileStudy,
               child: HubListGroup(
                 children: [
                   for (final e in exams)

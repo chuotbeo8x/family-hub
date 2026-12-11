@@ -836,7 +836,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                     icon: Icons.account_tree_rounded,
                     color: AppTheme.primaryAmber,
                     title: l10n.seniorGenealogyTile,
-                    subtitle: l10n.seniorMemberCount(state.genealogy.members.length),
+                    subtitle: l10n.commonMemberCount(state.genealogy.members.length),
                     onTap: () => _openLargeGenealogyModal(context, state),
                   ),
                 ),
@@ -1048,7 +1048,7 @@ class _SeniorInvitations extends StatelessWidget {
                       ),
                       Text(
                         context.l10n.seniorRsvpAnswered(
-                            state.myRsvpForEvent(inv.id, space: inv.space)!.status.label),
+                            state.myRsvpForEvent(inv.id, space: inv.space)!.status.labelIn(context.l10n)),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: HubText.body(context)

@@ -399,7 +399,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
               OutlinedButton.icon(
                 icon: const Icon(Icons.groups_rounded, size: 19),
                 label: Text(
-                  context.l10n.calendarInvitationLine(invitationStatusLine(state, invitation)),
+                  context.l10n.commonInvitationLine(invitationStatusLine(state, invitation, context.l10n)),
                 ),
                 onPressed: () {
                   if (!embedded) onClose?.call();

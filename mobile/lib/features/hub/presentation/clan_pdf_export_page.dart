@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -72,7 +73,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
         );
       }
       if (!mounted) return;
-      showHubSnackBar(context, 'Đã lưu file PDF.');
+      showHubSnackBar(context, context.l10n.clanPdfSaved);
     } catch (e, stack) {
       // Keep the technical detail for debugging; people only need to know
       // it did not work and how to try again.
@@ -80,10 +81,10 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
       if (!mounted) return;
       showHubSnackBar(
         context,
-        'Chưa xuất được file PDF. Bạn thử lại nhé.',
+        context.l10n.clanPdfFailed,
         icon: Icons.error_outline_rounded,
         accentColor: const Color(0xFFFDA4AF),
-        actionLabel: 'Thử lại',
+        actionLabel: context.l10n.commonRetry,
         onAction: _exportNow,
         duration: const Duration(seconds: 6),
       );
@@ -121,16 +122,17 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
 
     final currentYear = hubNow().year;
     final yearOptions = [currentYear, currentYear + 1, currentYear + 2];
+    final l10n = context.l10n;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Xuất PDF dòng họ'),
+        title: Text(l10n.clanPdfTitle),
       ),
       body: SafeArea(
         child: ListView(
           padding: hubPagePadding(context, top: 12, bottom: 36),
           children: [
-            const SectionHeader(title: 'Chọn loại tài liệu cần xuất'),
+            SectionHeader(title: l10n.clanPdfChooseKind),
             const SizedBox(height: HubSpacing.xs),
             Row(
               children: [
@@ -139,8 +141,8 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                     selected: _selectedKind == _ClanPdfKind.genealogyBook,
                     icon: Icons.menu_book_rounded,
                     color: AppTheme.primaryEmeraldDark,
-                    title: 'Sách gia phả',
-                    subtitle: '${members.length} hồ sơ các đời & lời tựa',
+                    title: l10n.clanPdfBook,
+                    subtitle: l10n.clanPdfBookHint(members.length),
                     onTap: () => setState(
                         () => _selectedKind = _ClanPdfKind.genealogyBook),
                   ),
@@ -151,8 +153,8 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                     selected: _selectedKind == _ClanPdfKind.anniversaryCalendar,
                     icon: Icons.event_note_rounded,
                     color: AppTheme.primaryAmberDark,
-                    title: 'Lịch giỗ chạp',
-                    subtitle: '${deceased.length} ngày giỗ',
+                    title: l10n.clanPdfCalendar,
+                    subtitle: l10n.clanPdfCalendarHint(deceased.length),
                     onTap: () => setState(
                         () => _selectedKind = _ClanPdfKind.anniversaryCalendar),
                   ),
@@ -162,7 +164,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
             const SizedBox(height: HubSpacing.md),
             if (_selectedKind == _ClanPdfKind.genealogyBook) ...[
               HubFormSection(
-                title: 'Nội dung Sách Gia Phả',
+                title: l10n.clanPdfBookContents,
                 children: [
                   Text(
                     state.spaceTitleFor(AppSpace.clan),
@@ -173,7 +175,11 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                   ),
                   const SizedBox(height: HubSpacing.xxs),
                   Text(
-                    '${state.clanHeadDisplayName.isEmpty ? '' : 'Trưởng họ: ${state.clanHeadDisplayName}\n'}Quê quán: ${clanCfg.clanHometown}',
+                    [
+                      if (state.clanHeadDisplayName.isNotEmpty)
+                        l10n.commonClanHeadLine(state.clanHeadDisplayName),
+                      l10n.clanPdfHometown(clanCfg.clanHometown),
+                    ].join('\n'),
                     style: TextStyle(
                       fontSize: HubFontSize.small,
                       height: 1.45,
@@ -183,8 +189,8 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                   const SizedBox(height: HubSpacing.xs),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Kèm bài viết Nếp nhà',
+                    title: Text(
+                      l10n.clanPdfIncludeHeritage,
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                     value: _includeHeritageAppendix,
@@ -195,7 +201,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
               ),
               const SizedBox(height: HubSpacing.md),
               HubFormSection(
-                title: 'Xem trước (${members.length} người)',
+                title: l10n.clanPdfPreviewPeople(members.length),
                 children: [
                   for (var i = 0; i < members.length; i++) ...[
                     if (i > 0) const Divider(height: 16),
@@ -208,8 +214,8 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                     ),
                     const SizedBox(height: HubSpacing.xxs),
                     Text(
-                      'Đời ${members[i].generation} • ${members[i].relation} • ${members[i].branch}'
-                      '${!members[i].isAlive && members[i].deathAnniversaryLunar != null ? " • Giỗ ${members[i].deathAnniversaryLunar}" : ""}',
+                      '${l10n.commonGeneration(members[i].generation)} • ${members[i].relation} • ${members[i].branch}'
+                      '${!members[i].isAlive && members[i].deathAnniversaryLunar != null ? ' • ${l10n.commonAnniversaryShort(members[i].deathAnniversaryLunar!)}' : ''}',
                       style: TextStyle(
                         fontSize: HubFontSize.small,
                         color: AppTheme.muted(context),
@@ -220,13 +226,13 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
               ),
             ] else ...[
               HubFormSection(
-                title: 'Chọn năm quy đổi Dương lịch',
+                title: l10n.clanPdfChooseYear,
                 children: [
                   Wrap(
                     spacing: 8,
                     children: yearOptions
                         .map((y) => ChoiceChip(
-                              label: Text('Năm $y'),
+                              label: Text(l10n.commonYearN(y)),
                               selected: _selectedYear == y,
                               onSelected: (_) =>
                                   setState(() => _selectedYear = y),
@@ -235,7 +241,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                   ),
                   const SizedBox(height: HubSpacing.xs),
                   Text(
-                    'Xếp theo ngày dương lịch năm $_selectedYear.',
+                    l10n.clanPdfSortedBySolar(_selectedYear),
                     style: TextStyle(
                       fontSize: HubFontSize.small,
                       height: 1.45,
@@ -246,12 +252,11 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
               ),
               const SizedBox(height: HubSpacing.md),
               HubFormSection(
-                title:
-                    'Xem trước (${anniversaryPreview.length} ngày)',
+                title: l10n.clanPdfPreviewDays(anniversaryPreview.length),
                 children: anniversaryPreview.isEmpty
                     ? [
                         Text(
-                          'Chưa có ngày giỗ nào trong gia phả.',
+                          l10n.clanPdfNoAnniversaries,
                           style: TextStyle(color: AppTheme.muted(context)),
                         ),
                       ]
@@ -259,7 +264,10 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                         for (var i = 0; i < anniversaryPreview.length; i++) ...[
                           if (i > 0) const Divider(height: 18),
                           Text(
-                            'Giỗ ${anniversaryPreview[i].member.relation} — ${anniversaryPreview[i].member.name}',
+                            l10n.clanPdfAnniversaryTitle(
+                              anniversaryPreview[i].member.relation,
+                              anniversaryPreview[i].member.name,
+                            ),
                             style: const TextStyle(
                               fontSize: HubFontSize.body,
                               fontWeight: FontWeight.w700,
@@ -267,7 +275,11 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                           ),
                           const SizedBox(height: HubSpacing.xxs),
                           Text(
-                            'Âm lịch: ${anniversaryPreview[i].member.deathAnniversaryLunar ?? "-"}  •  Dương lịch: ${anniversaryPreview[i].weekday}, ${anniversaryPreview[i].solar.formatted}',
+                            l10n.clanPdfLunarSolarLine(
+                              anniversaryPreview[i].member.deathAnniversaryLunar ?? '-',
+                              anniversaryPreview[i].weekday,
+                              anniversaryPreview[i].solar.formatted,
+                            ),
                             style: const TextStyle(
                               fontSize: HubFontSize.small,
                               fontWeight: FontWeight.w600,
@@ -275,7 +287,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                             ),
                           ),
                           Text(
-                            '${anniversaryPreview[i].member.branch} • Đời ${anniversaryPreview[i].member.generation}',
+                            '${anniversaryPreview[i].member.branch} • ${l10n.commonGeneration(anniversaryPreview[i].member.generation)}',
                             style: TextStyle(
                               fontSize: HubFontSize.caption,
                               color: AppTheme.muted(context),
@@ -302,8 +314,8 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                   : const Icon(Icons.picture_as_pdf_rounded),
               label: Text(
                 _selectedKind == _ClanPdfKind.genealogyBook
-                    ? 'In / gửi sách gia phả'
-                    : 'In / gửi lịch giỗ $_selectedYear',
+                    ? l10n.clanPdfShareBook
+                    : l10n.clanPdfShareCalendar(_selectedYear),
               ),
               onPressed: _exporting ? null : _exportNow,
             ),

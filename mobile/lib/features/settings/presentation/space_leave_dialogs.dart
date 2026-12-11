@@ -379,7 +379,7 @@ class _DeleteSpaceConfirmDialogState extends State<_DeleteSpaceConfirmDialog> {
     final l10n = context.l10n;
     final actionLabel = isFamily ? l10n.spaceDeleteFamily : l10n.spaceDeleteClan;
     final title = isFamily ? l10n.spaceConfirmDeleteFamily : l10n.spaceConfirmDeleteClan;
-    final fieldLabel = isFamily ? l10n.spaceFamilyName : l10n.spaceClanName;
+    final fieldLabel = isFamily ? l10n.spaceFamilyName : l10n.commonClanName;
     return AlertDialog(
       title: Text(title),
       content: SingleChildScrollView(

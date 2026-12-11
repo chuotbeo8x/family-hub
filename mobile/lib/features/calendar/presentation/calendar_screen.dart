@@ -1509,7 +1509,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 controller: titleCtrl,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
-                  labelText: context.l10n.calendarEventName,
+                  labelText: context.l10n.commonEventName,
                 ),
               ),
               const SizedBox(height: HubSpacing.sm),

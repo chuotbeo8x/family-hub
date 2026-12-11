@@ -1142,7 +1142,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             Expanded(
               child: OutlinedButton.icon(
                 icon: const Icon(Icons.edit_outlined, size: 18),
-                label: _fitLabel(context.l10n.genealogyEditProfile),
+                label: _fitLabel(context.l10n.commonEditProfile),
                 onPressed: () {
                   close();
                   _showMemberEditorDialog(state, existing: member);
