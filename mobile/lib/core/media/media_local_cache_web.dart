@@ -13,10 +13,10 @@ class WebMediaLocalCache implements MediaLocalCache {
     this.maxBytes = 64 * 1024 * 1024,
   }) {
     if (maxEntries <= 0) {
-      throw ArgumentError.value(maxEntries, 'maxEntries', 'Phải lớn hơn 0');
+      throw ArgumentError.value(maxEntries, 'maxEntries', 'Phải lớn hơn 0'); // l10n-ignore: developer message
     }
     if (maxBytes <= 0) {
-      throw ArgumentError.value(maxBytes, 'maxBytes', 'Phải lớn hơn 0');
+      throw ArgumentError.value(maxBytes, 'maxBytes', 'Phải lớn hơn 0'); // l10n-ignore: developer message
     }
   }
 

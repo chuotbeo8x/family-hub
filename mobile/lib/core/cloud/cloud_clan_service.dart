@@ -24,6 +24,7 @@ import '../sync/sync_engine.dart';
 import 'cloud_family_service.dart' show cloudSignOutStepLimit, inviteCodeAlphabet, inviteCodeLength;
 import 'invite_redeem_client.dart';
 import 'space_membership_client.dart';
+import '../l10n/app_locale.dart';
 
 export 'invite_redeem_client.dart' show JoinResult;
 
@@ -123,7 +124,7 @@ class CloudClanService {
   }
 
   Future<T> _exclusive<T>(Future<T> Function() run) async {
-    if (_busy) throw StateError('Đang xử lý một yêu cầu khác');
+    if (_busy) throw StateError('Đang xử lý một yêu cầu khác'); // l10n-ignore: developer message
     _busy = true;
     try {
       return await run();
@@ -134,7 +135,7 @@ class CloudClanService {
 
   void _checkCanEnter() {
     if (_state.isExploreMode) {
-      throw StateError('Đang dùng thử: không vào họ trên server');
+      throw StateError('Đang dùng thử: không vào họ trên server'); // l10n-ignore: developer message
     }
   }
 
@@ -223,10 +224,10 @@ class CloudClanService {
   Future<String> createClan(AuthUser user, {String? displayName}) =>
       _exclusive(() async {
         if (_state.isExploreMode) {
-          throw StateError('Đang dùng thử: không tạo họ trên server');
+          throw StateError('Đang dùng thử: không tạo họ trên server'); // l10n-ignore: developer message
         }
         if (_state.isClanCloudBound) {
-          throw StateError('Đã ở trong một họ');
+          throw StateError('Đã ở trong một họ'); // l10n-ignore: developer message
         }
         final cid = 'c_${_pick(_idAlphabet, 20)}';
         final at = _nowIso();
@@ -237,7 +238,7 @@ class CloudClanService {
             ? rawBranch
             : _state.spaceSettings(AppSpace.clan).clanBranch);
         final rawClanName = _state.spaceSettings(AppSpace.clan).name.trim();
-        final clanName = rawClanName.isNotEmpty ? rawClanName : 'Dòng họ';
+        final clanName = rawClanName.isNotEmpty ? rawClanName : 'Dòng họ'; // l10n-ignore: saved default name
         await _remote.apply([
           UpsertOp(_clans, cid, {
             'name': clanName,
@@ -283,19 +284,19 @@ class CloudClanService {
     final cid = _state.cloudClanId;
     final uid = _state.authAccount.cloudUid;
     if (cid == null || uid == null) {
-      throw StateError('Chưa ở trong họ nào');
+      throw StateError('Chưa ở trong họ nào'); // l10n-ignore: developer message
     }
     final level = _state.authAccount.cloudClanLevel;
     if (level != 'admin' && level != 'manager') {
       throw StateError(
-        'Chỉ quản trị hoặc phụ trách chi mới tạo được mã mời',
+        'Chỉ quản trị hoặc phụ trách chi mới tạo được mã mời', // l10n-ignore: developer message
       );
     }
     if (presetLevel != 'member' && presetLevel != 'viewer') {
       throw ArgumentError.value(
         presetLevel,
         'presetLevel',
-        'Chỉ hỗ trợ member hoặc viewer',
+        'Chỉ hỗ trợ member hoặc viewer', // l10n-ignore: developer message
       );
     }
     final expiresAt = _now().add(ttl).toUtc();
@@ -322,7 +323,7 @@ class CloudClanService {
         if (i == 7) rethrow;
       }
     }
-    if (code == null) throw StateError('Không tạo được mã mời');
+    if (code == null) throw StateError('Không tạo được mã mời'); // l10n-ignore: developer message
     _activeInviteClanId = cid;
     _activeInvite.value = ActiveClanInvite(
       code: code,
@@ -380,14 +381,14 @@ class CloudClanService {
           if (_state.cloudClanId == cid) {
             return JoinResult.alreadyMember;
           }
-          throw const InviteCallFailureException(
-            'Tài khoản đang ở một dòng họ khác. Hãy rời họ đó trước.',
+          throw InviteCallFailureException(
+            appL10n.inviteInOtherClan,
             code: 'failed-precondition',
           );
         }
         if (_state.isClanCloudBound) {
-          throw const InviteCallFailureException(
-            'Tài khoản đang ở một dòng họ khác. Hãy rời họ đó trước.',
+          throw InviteCallFailureException(
+            appL10n.inviteInOtherClan,
             code: 'failed-precondition',
           );
         }
@@ -546,7 +547,7 @@ class CloudClanService {
         if (member == null) return false;
         if (_state.isClanCloudBound) {
           if (_state.cloudClanId != cid) {
-            throw StateError('Đang ở một họ khác: rời họ đó trước');
+            throw StateError('Đang ở một họ khác: rời họ đó trước'); // l10n-ignore: developer message
           }
           return true;
         }
@@ -576,14 +577,14 @@ class CloudClanService {
     final cid = _state.cloudClanId;
     final myUid = _state.authAccount.cloudUid;
     if (cid == null || myUid == null) {
-      throw StateError('Chưa ở trong họ nào');
+      throw StateError('Chưa ở trong họ nào'); // l10n-ignore: developer message
     }
     if (_state.authAccount.cloudClanLevel != 'admin') {
-      throw StateError('Chỉ quản trị mới đổi được quyền thành viên');
+      throw StateError('Chỉ quản trị mới đổi được quyền thành viên'); // l10n-ignore: developer message
     }
     final cleanUid = targetUid.trim();
     if (cleanUid.isEmpty || cleanUid.contains('/')) {
-      throw ArgumentError.value(targetUid, 'uid', 'Mã thành viên không hợp lệ');
+      throw ArgumentError.value(targetUid, 'uid', 'Mã thành viên không hợp lệ'); // l10n-ignore: developer message
     }
     return (cid, cleanUid);
   }
@@ -594,7 +595,7 @@ class CloudClanService {
     final clean = <String>[];
     for (final raw in duties) {
       if (!_validDuties.contains(raw)) {
-        throw ArgumentError.value(duties, 'duties', 'Nhiệm vụ không hợp lệ');
+        throw ArgumentError.value(duties, 'duties', 'Nhiệm vụ không hợp lệ'); // l10n-ignore: developer message
       }
       if (!clean.contains(raw)) clean.add(raw);
     }
@@ -629,7 +630,7 @@ class CloudClanService {
   }) async {
     final (cid, cleanUid) = _requireAdmin(uid);
     if (!_validLevels.contains(level)) {
-      throw ArgumentError.value(level, 'level', 'Cấp quyền không hợp lệ');
+      throw ArgumentError.value(level, 'level', 'Cấp quyền không hợp lệ'); // l10n-ignore: developer message
     }
     await _remote.apply([
       UpsertOp(
@@ -668,7 +669,7 @@ class CloudClanService {
     final (cid, cleanUid) = _requireAdmin(uid);
     final cleanPid = personId.trim();
     if (cleanPid.isEmpty || cleanPid.contains('/')) {
-      throw ArgumentError.value(personId, 'personId', 'Mã người không hợp lệ');
+      throw ArgumentError.value(personId, 'personId', 'Mã người không hợp lệ'); // l10n-ignore: developer message
     }
     await _flush();
     await _membershipClient.setClanMemberPersonId(
@@ -692,7 +693,7 @@ class CloudClanService {
   Future<List<CloudMemberInfo>> fetchServerMembers() async {
     final cid = _state.cloudClanId;
     if (cid == null) {
-      throw StateError('Chưa ở trong họ nào');
+      throw StateError('Chưa ở trong họ nào'); // l10n-ignore: developer message
     }
     final docs = await _remote.fetchAll(_members(cid), serverOnly: true);
     final result = <CloudMemberInfo>[];
@@ -758,7 +759,7 @@ class CloudClanService {
         final cid = _state.cloudClanId;
         final uid = _state.authAccount.cloudUid;
         if (cid == null || uid == null) {
-          throw StateError('Chưa ở trong họ nào');
+          throw StateError('Chưa ở trong họ nào'); // l10n-ignore: developer message
         }
         await _flush();
         await _membershipClient.leaveClan(
@@ -776,7 +777,7 @@ class CloudClanService {
         final cid = _state.cloudClanId;
         final uid = _state.authAccount.cloudUid;
         if (cid == null || uid == null) {
-          throw StateError('Chưa ở trong họ nào');
+          throw StateError('Chưa ở trong họ nào'); // l10n-ignore: developer message
         }
         await _membershipClient.deleteClan(
           user: _currentAuthUser(uid),

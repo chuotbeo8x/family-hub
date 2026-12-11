@@ -21,7 +21,7 @@ abstract class MediaLocalCache {
 /// Kiểm tra khoá hợp lệ trước khi thao tác cache.
 void validateMediaCacheKey(String key) {
   if (key.isEmpty) {
-    throw ArgumentError.value(key, 'key', 'Khoá cache ảnh không được rỗng');
+    throw ArgumentError.value(key, 'key', 'Khoá cache ảnh không được rỗng'); // l10n-ignore: developer message
   }
 }
 

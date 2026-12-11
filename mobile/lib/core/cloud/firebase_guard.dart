@@ -38,7 +38,7 @@ class FirebaseGuard {
             : const AndroidPlayIntegrityProvider(),
       );
     } catch (e) {
-      debugPrint('App Check chưa bật được: $e');
+      debugPrint('App Check chưa bật được: $e'); // l10n-ignore: developer message
     }
   }
 
@@ -58,7 +58,7 @@ class FirebaseGuard {
         return true;
       };
     } catch (e) {
-      debugPrint('Crashlytics chưa bật được: $e');
+      debugPrint('Crashlytics chưa bật được: $e'); // l10n-ignore: developer message
     }
   }
 }

@@ -305,16 +305,16 @@ class _SosScreenState extends State<SosScreen> {
               color: _red,
               borderRadius: HubRadius.lgAll,
             ),
-            child: const Row(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.phone_in_talk_rounded,
+                const Icon(Icons.phone_in_talk_rounded,
                     color: Colors.white, size: 24),
-                SizedBox(width: HubSpacing.sm),
+                const SizedBox(width: HubSpacing.sm),
                 Expanded(
                   child: Text(
                     PlatformCapabilities.sosWebCallPrompt,
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: HubFontSize.body,
                       fontWeight: FontWeight.w700,

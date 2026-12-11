@@ -268,7 +268,7 @@ class FirestoreRemoteStore
         }
         if (snap.exists) {
           throw const RemotePermissionException(
-            'Mục này đã có rồi.',
+            'Mục này đã có rồi.', // l10n-ignore: developer message
           );
         }
         tx.set(ref, {

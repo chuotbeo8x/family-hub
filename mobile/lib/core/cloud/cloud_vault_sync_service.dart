@@ -1819,7 +1819,7 @@ class CloudVaultSyncService {
     final doc = VaultDocument(
       id: docId,
       title: plain['title'] as String? ?? '',
-      type: plain['type'] as String? ?? 'Khác',
+      type: plain['type'] as String? ?? 'Khác', // l10n-ignore: saved default name
       encryptedSize: plain['encryptedSize'] as String? ?? '',
       updatedAt: plain['updatedAt'] as String? ?? '',
       spaceOwner: plain['spaceOwner'] as String? ?? 'PERSONAL',

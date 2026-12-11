@@ -72,7 +72,7 @@ class MemoryBackend {
           final old = doc[op.field] ?? 0;
           if (old is! num) {
             throw ArgumentError(
-              'Trường ${op.field} không phải số: $old',
+              'Trường ${op.field} không phải số: $old', // l10n-ignore: developer message
             );
           }
           doc[op.field] = old + op.delta;
@@ -230,7 +230,7 @@ class MemoryRemoteStore
     final existing = _backend._docs[collectionPath]?[docId];
     if (existing != null) {
       throw const RemotePermissionException(
-        'Mục này đã có rồi.',
+        'Mục này đã có rồi.', // l10n-ignore: developer message
       );
     }
     _backend._apply([UpsertOp(collectionPath, docId, data)], deviceId);

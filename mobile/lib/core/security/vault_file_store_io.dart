@@ -61,7 +61,7 @@ class IoVaultFileStore implements VaultFileStore {
       throw ArgumentError.value(
         relativeRef,
         'fileRef',
-        'Đường dẫn tệp Két không hợp lệ',
+        'Đường dẫn tệp Két không hợp lệ', // l10n-ignore: developer message
       );
     }
     return File(fullPath);
@@ -73,7 +73,7 @@ class IoVaultFileStore implements VaultFileStore {
     final dir = await _resolveDirectory(createIfMissing: true);
     final targetPath = p.join(dir.path, fileName);
     if (!p.isWithin(dir.path, targetPath)) {
-      throw ArgumentError.value(fileId, 'fileId', 'Mã tệp Két không hợp lệ');
+      throw ArgumentError.value(fileId, 'fileId', 'Mã tệp Két không hợp lệ'); // l10n-ignore: developer message
     }
     final tempFile = File(
       p.join(

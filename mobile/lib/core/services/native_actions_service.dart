@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../features/genealogy/data/genealogy_state.dart';
+import '../l10n/app_locale.dart';
 import '../platform/platform_capabilities.dart';
 import '../platform/platform_runtime.dart';
 import '../state/clan_fund_models.dart';
@@ -123,7 +124,7 @@ class NativeActionsService {
   }) async {
     final pdf = pw.Document(
       title: 'Gia Pha $clanName',
-      author: 'Gia Ký',
+      author: 'Gia Ký', // l10n-ignore: brand name
     );
 
     final currentYear = DateTime.now().year;
@@ -326,8 +327,8 @@ class NativeActionsService {
         bytes: bytes,
         fileName: fileName,
         mimeType: 'application/pdf',
-        subject: 'Sách Gia Phả $clanName ($currentYear)',
-        text: 'Sách Gia Phả xuất từ Gia Ký',
+        subject: appL10n.shareGenealogyBookSubject(clanName, '$currentYear'),
+        text: appL10n.shareGenealogyBookText,
       );
     }
 
@@ -345,7 +346,7 @@ class NativeActionsService {
   }) async {
     final pdf = pw.Document(
       title: 'Lich Gio Chap $clanName Nam $year',
-      author: 'Gia Ký',
+      author: 'Gia Ký', // l10n-ignore: brand name
     );
     String asciiSafe(String input) => _stripVietnameseDiacritics(input);
 
@@ -498,8 +499,8 @@ class NativeActionsService {
         bytes: bytes,
         fileName: fileName,
         mimeType: 'application/pdf',
-        subject: 'Lịch Giỗ Chạp $clanName năm $year',
-        text: 'Lịch giỗ năm $year từ Gia Ký',
+        subject: appL10n.shareAnniversarySubject(clanName, '$year'),
+        text: appL10n.shareAnniversaryText('$year'),
       );
     }
 
@@ -531,7 +532,7 @@ class NativeActionsService {
     String day(FundEntry e) =>
         '${e.at.day.toString().padLeft(2, '0')}/${e.at.month.toString().padLeft(2, '0')}/${e.at.year}';
     final now = DateTime.now();
-    final pdf = pw.Document(title: 'Bao cao quy ${a(campaign.title)}', author: 'Gia Ký');
+    final pdf = pw.Document(title: 'Bao cao quy ${a(campaign.title)}', author: 'Gia Ký'); // l10n-ignore: brand name
     final rows = entries.where((e) => !e.isVoid).toList()
       ..sort((x, y) => x.atIso.compareTo(y.atIso));
     final voids = entries.where((e) => e.isVoid).toList();
@@ -626,8 +627,8 @@ class NativeActionsService {
         bytes: bytes,
         fileName: fileName,
         mimeType: 'application/pdf',
-        subject: 'Báo cáo thu chi ${campaign.title}',
-        text: 'Báo cáo thu chi ${campaign.title} từ Gia Ký',
+        subject: appL10n.shareFundReportSubject(campaign.title),
+        text: appL10n.shareFundReportText(campaign.title),
       );
     }
     return fileName;
@@ -643,16 +644,16 @@ class NativeActionsService {
       bytes: Uint8List.fromList(utf8.encode(jsonContent)),
       fileName: fileName,
       mimeType: 'application/json',
-      subject: 'Bản sao lưu dữ liệu Gia Ký ($stamp)',
-      text: 'Bản sao lưu Gia Ký.',
+      subject: appL10n.shareBackupSubject(stamp),
+      text: appL10n.shareBackupText,
     );
     return fileName;
   }
 
   static String _stripVietnameseDiacritics(String str) {
     const withDia =
-        'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ'
-        'ÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ';
+        'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ' // l10n-ignore: character table
+        'ÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ'; // l10n-ignore: character table
     const withoutDia =
         'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd'
         'AAAAAAAAAAAAAAAAAEEEEEEEEEEEIIIIIOOOOOOOOOOOOOOOOOUUUUUUUUUUUYYYYYD';

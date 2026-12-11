@@ -20,7 +20,7 @@ abstract class VaultFileStore {
 /// Kiểm tra mã tệp hợp lệ trước khi thao tác kho tệp Két.
 void validateVaultFileId(String fileId) {
   if (fileId.trim().isEmpty) {
-    throw ArgumentError.value(fileId, 'fileId', 'Mã tệp Két không được rỗng');
+    throw ArgumentError.value(fileId, 'fileId', 'Mã tệp Két không được rỗng'); // l10n-ignore: developer message
   }
 }
 

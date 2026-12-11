@@ -40,7 +40,7 @@ class FirebaseBootstrap {
         // Khi mở Web trước lúc cấu hình `flutterfire configure` hoặc
         // `--dart-define=FIREBASE_WEB_API_KEY=...`, rơi về cục bộ an toàn.
         debugPrint(
-          'Firebase Web chưa có cấu hình thật; chạy ở chế độ cục bộ an toàn.',
+          'Firebase Web chưa có cấu hình thật; chạy ở chế độ cục bộ an toàn.', // l10n-ignore: developer message
         );
         _ready = false;
         return false;
@@ -54,7 +54,7 @@ class FirebaseBootstrap {
         }
         _ready = true;
       } catch (e) {
-        debugPrint('Firebase Web chưa sẵn sàng: $e');
+        debugPrint('Firebase Web chưa sẵn sàng: $e'); // l10n-ignore: developer message
         _ready = false;
       }
       return _ready;

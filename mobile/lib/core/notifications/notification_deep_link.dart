@@ -17,6 +17,7 @@ import '../cloud/cloud_scope.dart';
 import '../cloud/sos_alert_service.dart';
 import '../state/app_state.dart';
 import '../widgets/hub_components.dart';
+import '../l10n/app_locale.dart';
 
 /// Dữ liệu điều hướng rút từ thông báo đẩy FCM hoặc thông báo cục bộ.
 class NotificationDeepLink {
@@ -225,12 +226,12 @@ class NotificationDeepLinkRouter {
     if (direct.isNotEmpty) return direct;
     var title = _str(extras['title']);
     if (title.isNotEmpty) {
-      title = title.replaceFirst(RegExp(r'^KHẨN CẤP:\s*'), '');
-      title = title.replaceFirst(RegExp(r'\s*vừa bấm SOS$'), '');
+      title = title.replaceFirst(RegExp(r'^KHẨN CẤP:\s*'), ''); // l10n-ignore: reads server title
+      title = title.replaceFirst(RegExp(r'\s*vừa bấm SOS$'), ''); // l10n-ignore: reads server title
       title = title.trim();
       if (title.isNotEmpty) return title;
     }
-    return 'Người thân';
+    return appL10n.commonRelative;
   }
 
   static IncomingSosAlert _fallbackSosAlert(
@@ -378,10 +379,10 @@ class NotificationDeepLinkRouter {
                 appBar: AppBar(
                   title: Text(
                     targetSpace == AppSpace.clan
-                        ? 'Việc họ'
+                        ? routeCtx.l10n.notebookModuleClanTasks
                         : (targetSpace == AppSpace.personal
-                            ? 'Việc cần làm'
-                            : 'Việc nhà'),
+                            ? routeCtx.l10n.notebookModuleTodo
+                            : routeCtx.l10n.notebookModuleChores),
                   ),
                 ),
                 body: AnimatedBuilder(
@@ -410,7 +411,7 @@ class NotificationDeepLinkRouter {
               routeCtx,
               nav,
               Scaffold(
-                appBar: AppBar(title: const Text('Âm lịch & dương lịch')),
+                appBar: AppBar(title: Text(appL10n.calendarLunarSolarTitle)),
                 body: const CalendarScreen(),
               ),
             ),
@@ -444,7 +445,7 @@ class NotificationDeepLinkRouter {
               routeCtx,
               nav,
               Scaffold(
-                appBar: AppBar(title: const Text('Phương tiện')),
+                appBar: AppBar(title: Text(appL10n.notebookModuleVehicles)),
                 body: AnimatedBuilder(
                   animation: state,
                   builder: (_, __) => const VehiclesView(),
@@ -468,7 +469,7 @@ class NotificationDeepLinkRouter {
               routeCtx,
               nav,
               Scaffold(
-                appBar: AppBar(title: const Text('Két giấy tờ')),
+                appBar: AppBar(title: Text(appL10n.vaultSafeTitle)),
                 body: const VaultScreen(),
               ),
             ),

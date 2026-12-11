@@ -195,7 +195,7 @@ class SosAlertService {
         ? rawSenderName
         : (fullName.isNotEmpty
             ? fullName
-            : (authName.isNotEmpty ? authName : 'Thành viên'));
+            : (authName.isNotEmpty ? authName : 'Thành viên')); // l10n-ignore: saved default name
 
     final alert = IncomingSosAlert(
       id: id,

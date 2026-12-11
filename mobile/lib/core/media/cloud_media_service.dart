@@ -67,7 +67,7 @@ class CloudMediaService {
         throw ArgumentError.value(
           spaceScope,
           'spaceScope',
-          'spaceScope phải là family hoặc clan',
+          'spaceScope phải là family hoặc clan', // l10n-ignore: developer message
         );
     }
   }
@@ -79,7 +79,7 @@ class CloudMediaService {
         clean == '..' ||
         clean.contains('/') ||
         clean.contains('\\')) {
-      throw ArgumentError.value(raw, name, '$name không hợp lệ');
+      throw ArgumentError.value(raw, name, '$name không hợp lệ'); // l10n-ignore: developer message
     }
     return clean;
   }
@@ -191,7 +191,7 @@ class CloudMediaService {
     final cleanRecordId = _validateSegment(recordId, 'recordId');
     final cleanField = fieldName.trim();
     if (cleanField.isEmpty) {
-      throw ArgumentError.value(fieldName, 'fieldName', 'fieldName không được rỗng');
+      throw ArgumentError.value(fieldName, 'fieldName', 'fieldName không được rỗng'); // l10n-ignore: developer message
     }
     final cleanSpaceId = spaceId?.trim();
     if (cleanSpaceId != null && cleanSpaceId.isNotEmpty) {

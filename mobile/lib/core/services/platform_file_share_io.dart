@@ -24,7 +24,7 @@ Future<Directory> _resolveTempDir(PlatformTempDirectoryResolver? resolver) async
   throw ArgumentError.value(
     resolved,
     'tempDirectoryResolver',
-    'Thư mục tạm không hợp lệ',
+    'Thư mục tạm không hợp lệ', // l10n-ignore: developer message
   );
 }
 
@@ -58,7 +58,7 @@ Future<void> shareGeneratedFilesImpl({
         throw ArgumentError.value(
           item.fileName,
           'fileName',
-          'Tên tệp chia sẻ không hợp lệ',
+          'Tên tệp chia sẻ không hợp lệ', // l10n-ignore: developer message
         );
       }
       final file = File(targetPath);

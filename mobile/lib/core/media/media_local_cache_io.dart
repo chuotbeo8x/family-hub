@@ -63,7 +63,7 @@ class IoMediaLocalCache implements MediaLocalCache {
     segments[segments.length - 1] = '${segments.last}$_fileExtension';
     final fullPath = p.joinAll(<String>[dir.path, ...segments]);
     if (!p.isWithin(dir.path, fullPath)) {
-      throw ArgumentError.value(key, 'key', 'Đường dẫn tệp cache không hợp lệ');
+      throw ArgumentError.value(key, 'key', 'Đường dẫn tệp cache không hợp lệ'); // l10n-ignore: developer message
     }
     return File(fullPath);
   }

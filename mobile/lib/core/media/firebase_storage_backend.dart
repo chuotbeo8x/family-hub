@@ -54,7 +54,7 @@ class FirebaseStorageBackend implements StorageBackend {
     if (_storage != null) return _storage;
     if (!FirebaseBootstrap.isReady) {
       throw const StorageNetworkException(
-        'Firebase chưa sẵn sàng để kết nối Cloud Storage',
+        'Firebase chưa sẵn sàng để kết nối Cloud Storage', // l10n-ignore: developer message
         'firebase-not-ready',
       );
     }
@@ -117,7 +117,7 @@ class FirebaseStorageBackend implements StorageBackend {
       final data = await fromRef.getData(15 * 1024 * 1024);
       if (data == null) {
         throw StorageNotFoundException(
-          'Không tìm thấy tệp nguồn $cleanFrom trên Cloud Storage',
+          'Không tìm thấy tệp nguồn $cleanFrom trên Cloud Storage', // l10n-ignore: developer message
         );
       }
       await _ref(cleanTo).putData(
