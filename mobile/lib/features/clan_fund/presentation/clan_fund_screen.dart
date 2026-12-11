@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/media/media_pick_helper.dart';
 import '../../../core/media/media_refs.dart';
 import '../../../core/services/native_actions_service.dart';
@@ -29,12 +30,25 @@ Future<void> openFundCampaign(BuildContext context, String id) =>
     Navigator.of(context).push(
         HubPageRoute<void>(builder: (_) => FundCampaignScreen(campaignId: id)));
 
-String _vnd(int v) => '${formatVndDigits(v)} đ';
-
 int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
 String _day(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+/// The unit a campaign counts in (male heir or household).
+String _unitName(AppLocalizations l10n, String mode) =>
+    mode == 'dinh' ? l10n.clanFundUnitDinh : l10n.clanFundUnitHousehold;
+
+String _unitCount(AppLocalizations l10n, String mode, int n) =>
+    mode == 'dinh' ? l10n.genealogyDinhCount(n) : l10n.clanFundHouseholdCount(n);
+
+/// How a campaign collects, in the device language ([fundModeLabels] keeps
+/// the Vietnamese names for the PDF report).
+String _modeLabel(AppLocalizations l10n, String mode) => switch (mode) {
+      'household' => l10n.clanFundModeHousehold,
+      'dinh' => l10n.clanFundModeDinh,
+      _ => l10n.clanFundModeFree,
+    };
 
 class ClanFundScreen extends StatefulWidget {
   const ClanFundScreen({super.key});
@@ -62,11 +76,11 @@ class _ClanFundScreenState extends State<ClanFundScreen> {
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
       appBar: AppBar(
-        title: const Text('Quỹ họ theo đợt'),
+        title: Text(context.l10n.clanFundTitleByCampaign),
         actions: [
           if (state.canManageFund)
             IconButton(
-              tooltip: 'Tài khoản nhận tiền',
+              tooltip: context.l10n.clanFundAccountTitle,
               icon: const Icon(Icons.account_balance_outlined),
               onPressed: () => showFundAccountForm(context),
             ),
@@ -75,7 +89,7 @@ class _ClanFundScreenState extends State<ClanFundScreen> {
       floatingActionButton: !usesSplit && state.canManageFund
           ? FloatingActionButton.extended(
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Tạo đợt quỹ'),
+              label: Text(context.l10n.clanFundCreate),
               onPressed: () => showFundCampaignForm(context),
             )
           : null,
@@ -93,13 +107,13 @@ class _ClanFundScreenState extends State<ClanFundScreen> {
                 )
               : hubPagePadding(innerCtx, top: 8, bottom: HubSpacing.fabSafe),
           children: [
-            const ClanModuleLockedBanner(moduleName: 'Quỹ họ'),
+            ClanModuleLockedBanner(moduleName: context.l10n.clanFundModuleName),
             ClanDutyHoldersLine(state: state, duty: ClanDuty.treasurer),
             const SizedBox(height: HubSpacing.sm),
             if (isSplit && state.canManageFund) ...[
               FilledButton.icon(
                 icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Tạo đợt quỹ'),
+                label: Text(context.l10n.clanFundCreate),
                 onPressed: () => showFundCampaignForm(innerCtx),
               ),
               HubGap.sm,
@@ -111,7 +125,7 @@ class _ClanFundScreenState extends State<ClanFundScreen> {
                 padding: const EdgeInsets.all(HubSpacing.md),
                 onTap: () => showFundAccountForm(innerCtx),
                 child: Text(
-                  'Chưa có tài khoản nhận tiền. Nhập để con cháu quét mã QR chuyển khoản.',
+                  context.l10n.clanFundNoAccount,
                   style: HubText.bodySmall(innerCtx)
                       .copyWith(color: HubColors.warning(innerCtx).onTint),
                 ),
@@ -119,7 +133,7 @@ class _ClanFundScreenState extends State<ClanFundScreen> {
               HubGap.sm,
             ],
             if (pending.isNotEmpty) ...[
-              SectionHeader(title: 'Chờ xác nhận (${pending.length})'),
+              SectionHeader(title: context.l10n.clanFundPendingHeading(pending.length)),
               HubGap.xs,
               HubListGroup(children: [
                 for (final e in pending)
@@ -128,11 +142,11 @@ class _ClanFundScreenState extends State<ClanFundScreen> {
               HubGap.md,
             ],
             if (campaigns.isEmpty)
-              const HubEmptyState(
+              HubEmptyState(
                 icon: Icons.volunteer_activism_outlined,
-                title: 'Chưa có đợt quỹ nào',
+                title: context.l10n.clanFundEmptyTitle,
                 subtitle:
-                    'Mỗi dịp (Giỗ Tổ, Khuyến học, tu sửa nhà thờ họ) là một đợt riêng.',
+                    context.l10n.clanFundEmptyHint,
               )
             else
               for (final c in campaigns) ...[
@@ -148,11 +162,11 @@ class _ClanFundScreenState extends State<ClanFundScreen> {
           ],
         ),
         detailPane: effectiveCampaignId == null
-            ? const HubEmptyState(
+            ? HubEmptyState(
                 icon: Icons.volunteer_activism_outlined,
-                title: 'Chưa có đợt quỹ nào',
+                title: context.l10n.clanFundEmptyTitle,
                 subtitle:
-                    'Mỗi dịp (Giỗ Tổ, Khuyến học, tu sửa nhà thờ họ) là một đợt riêng.',
+                    context.l10n.clanFundEmptyHint,
               )
             : FundCampaignBody(
                 key: ValueKey<String>(effectiveCampaignId),
@@ -198,7 +212,7 @@ class _CampaignCard extends StatelessWidget {
               Expanded(child: Text(c.title, style: HubText.title(context).copyWith(fontWeight: FontWeight.w700))),
               if (c.closed)
                 StatusPill(
-                  label: 'Đã đóng sổ',
+                  label: context.l10n.clanFundClosed,
                   backgroundColor: AppTheme.surfaceSecondary(context),
                   textColor: AppTheme.inkSecondaryOf(context),
                 ),
@@ -207,9 +221,9 @@ class _CampaignCard extends StatelessWidget {
           HubGap.xxs,
           Text(
             [
-              c.modeLabel,
-              if (c.mode != 'free' && c.perUnit > 0) '${_vnd(c.perUnit)}/${c.mode == 'dinh' ? 'đinh' : 'hộ'}',
-              if (c.deadline.isNotEmpty) 'hạn ${c.deadline}',
+              _modeLabel(context.l10n, c.mode),
+              if (c.mode != 'free' && c.perUnit > 0) '${formatVnd(c.perUnit)}/${_unitName(context.l10n, c.mode)}',
+              if (c.deadline.isNotEmpty) context.l10n.clanFundDeadline(c.deadline),
             ].join(' · '),
             style: HubText.caption(context),
           ),
@@ -231,10 +245,10 @@ class _CampaignCard extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               seeAmount
-                  ? 'Đã thu ${state.maskMoney(_vnd(t.collected))}'
-                      '${c.goal > 0 ? ' / ${state.maskMoney(_vnd(c.goal))}' : ''}'
-                      ' · ${t.contributors} người'
-                  : '${t.contributors} người đã đóng góp',
+                  ? '${context.l10n.clanFundCollectedOf(state.maskMoney(formatVnd(t.collected)))}'
+                      '${c.goal > 0 ? ' / ${state.maskMoney(formatVnd(c.goal))}' : ''}'
+                      ' · ${context.l10n.commonPeopleCount(t.contributors)}'
+                  : context.l10n.clanFundContributorsCount(t.contributors),
               style: HubText.bodySmall(context).copyWith(fontWeight: FontWeight.w600),
             ),
           ),
@@ -261,7 +275,7 @@ class FundCampaignScreen extends StatelessWidget {
         title: Text(c.title),
         actions: [
           IconButton(
-            tooltip: 'Thêm',
+            tooltip: context.l10n.commonMore,
             icon: const Icon(Icons.more_vert_rounded),
             onPressed: () => _showFundCampaignMenu(context, state, c),
           ),
@@ -303,7 +317,7 @@ class FundCampaignBody extends StatelessWidget {
         minimumSize: const Size(double.infinity, 52),
       ),
       icon: const Icon(Icons.qr_code_2_rounded),
-      label: const Text('Đóng góp'),
+      label: Text(context.l10n.clanFundContribute),
       onPressed: () => showContributeForm(context, c),
     );
 
@@ -320,13 +334,13 @@ class FundCampaignBody extends StatelessWidget {
               if (c.closed) ...[
                 HubGap.xs,
                 StatusPill(
-                  label: 'Đã đóng sổ',
+                  label: context.l10n.clanFundClosed,
                   backgroundColor: AppTheme.surfaceSecondary(context),
                   textColor: AppTheme.inkSecondaryOf(context),
                 ),
               ],
               IconButton(
-                tooltip: 'Thêm',
+                tooltip: context.l10n.commonMore,
                 icon: const Icon(Icons.more_vert_rounded),
                 onPressed: () => _showFundCampaignMenu(context, state, c),
               ),
@@ -341,10 +355,10 @@ class FundCampaignBody extends StatelessWidget {
             children: [
               Text(
                 [
-                  c.modeLabel,
+                  _modeLabel(context.l10n, c.mode),
                   if (c.mode != 'free' && c.perUnit > 0)
-                    '${_vnd(c.perUnit)}/${c.mode == 'dinh' ? 'đinh' : 'hộ'}',
-                  if (c.deadline.isNotEmpty) 'hạn ${c.deadline}',
+                    '${formatVnd(c.perUnit)}/${_unitName(context.l10n, c.mode)}',
+                  if (c.deadline.isNotEmpty) context.l10n.clanFundDeadline(c.deadline),
                 ].join(' · '),
                 style: HubText.caption(context),
               ),
@@ -353,17 +367,17 @@ class FundCampaignBody extends StatelessWidget {
                 Row(
                   children: [
                     _Stat(
-                        label: 'Đã thu',
-                        value: state.maskMoney(_vnd(t.collected))),
+                        label: context.l10n.clanFundCollected,
+                        value: state.maskMoney(formatVnd(t.collected))),
                     _Stat(
-                        label: 'Đã chi', value: state.maskMoney(_vnd(t.spent))),
+                        label: context.l10n.clanFundSpent, value: state.maskMoney(formatVnd(t.spent))),
                     _Stat(
-                        label: 'Còn lại',
-                        value: state.maskMoney(_vnd(t.balance))),
+                        label: context.l10n.clanFundBalance,
+                        value: state.maskMoney(formatVnd(t.balance))),
                   ],
                 )
               else
-                Text('${t.contributors} người đã đóng góp',
+                Text(context.l10n.clanFundContributorsCount(t.contributors),
                     style: HubText.heading(context)),
               if (c.goal > 0 && seeAll) ...[
                 HubGap.sm,
@@ -378,20 +392,20 @@ class FundCampaignBody extends StatelessWidget {
                   ),
                 ),
                 HubGap.xxs,
-                Text('Mục tiêu ${state.maskMoney(_vnd(c.goal))}',
+                Text(context.l10n.clanFundGoal(state.maskMoney(formatVnd(c.goal))),
                     style: HubText.caption(context)),
               ],
               if (seeAll && state.fundExpected(c) != null) ...[
                 HubGap.xs,
                 Text(
-                  'Dự kiến ${state.maskMoney(_vnd(state.fundExpected(c)!))} '
-                  '(${state.genealogy.dinhCount()} đinh) · đã đóng cho ${state.fundUnitsPaid(c.id)} đinh',
+                  '${context.l10n.clanFundExpected(state.maskMoney(formatVnd(state.fundExpected(c)!)))} '
+                  '(${context.l10n.genealogyDinhCount(state.genealogy.dinhCount())}) · ${context.l10n.clanFundPaidFor(context.l10n.genealogyDinhCount(state.fundUnitsPaid(c.id)))}',
                   style: HubText.caption(context),
                 ),
               ],
               if (!seeAll) ...[
                 HubGap.xs,
-                Text('Số tiền chỉ thủ quỹ và ban kiểm soát xem được.',
+                Text(context.l10n.clanFundAmountsHidden,
                     style: HubText.caption(context)),
               ],
             ],
@@ -412,16 +426,16 @@ class FundCampaignBody extends StatelessWidget {
         ],
         if (state.canManageFund && pending.isNotEmpty) ...[
           HubGap.md,
-          SectionHeader(title: 'Chờ xác nhận (${pending.length})'),
+          SectionHeader(title: context.l10n.clanFundPendingHeading(pending.length)),
           HubGap.xs,
           HubListGroup(
               children: [for (final e in pending) _PendingRow(entry: e)]),
         ],
         HubGap.md,
-        SectionHeader(title: 'Sổ cái (${ledger.length})'),
+        SectionHeader(title: context.l10n.clanFundLedgerHeading(ledger.length)),
         HubGap.xs,
         if (ledger.isEmpty)
-          Text('Chưa có khoản nào.', style: HubText.bodySmall(context))
+          Text(context.l10n.clanFundNoEntries, style: HubText.bodySmall(context))
         else
           HubPaged<FundEntry>(
             items: ledger,
@@ -431,7 +445,7 @@ class FundCampaignBody extends StatelessWidget {
           ),
         HubGap.xs,
         Text(
-            'Sổ cái không xoá. Ghi nhầm thì huỷ bằng bút toán điều chỉnh, vẫn lưu lại.',
+            context.l10n.clanFundLedgerNote,
             style: HubText.caption(context)),
       ],
     );
@@ -448,21 +462,21 @@ Future<void> _showFundCampaignMenu(
     title: c.title,
     actions: [
       if (state.canManageFund && !c.closed) ...[
-        const HubSheetAction(
-            'in', 'Ghi khoản thu tiền mặt', Icons.add_card_rounded),
-        const HubSheetAction('out', 'Ghi khoản chi', Icons.receipt_long_rounded),
+        HubSheetAction(
+            'in', context.l10n.clanFundRecordCashIn, Icons.add_card_rounded),
+        HubSheetAction('out', context.l10n.clanFundRecordExpense, Icons.receipt_long_rounded),
       ],
       if (state.canManageFund)
-        const HubSheetAction('edit', 'Sửa đợt quỹ', Icons.edit_outlined),
+        HubSheetAction('edit', context.l10n.clanFundEdit, Icons.edit_outlined),
       if (state.canManageFund &&
           state.fundTotals(c.id).balance > 0 &&
           state.fundCampaigns.any((x) => x.id != c.id && !x.closed))
-        const HubSheetAction(
-            'carry', 'Chuyển số dư sang đợt khác', Icons.move_down_rounded),
-      const HubSheetAction(
-          'pdf', 'Xuất báo cáo PDF', Icons.picture_as_pdf_outlined),
+        HubSheetAction(
+            'carry', context.l10n.clanFundCarry, Icons.move_down_rounded),
+      HubSheetAction(
+          'pdf', context.l10n.clanFundExportPdf, Icons.picture_as_pdf_outlined),
       if (state.canManageFund)
-        HubSheetAction('close', c.closed ? 'Mở lại đợt' : 'Đóng sổ đợt này',
+        HubSheetAction('close', c.closed ? context.l10n.clanFundReopen : context.l10n.clanFundCloseLedger,
             Icons.lock_outline_rounded),
     ],
   );
@@ -491,7 +505,7 @@ Future<void> _showFundCampaignMenu(
       final left = state.fundTotals(c.id).balance;
       final pick = await showHubSelectSheet<String>(
         context: context,
-        title: 'Chuyển ${_vnd(left)} sang đợt',
+        title: context.l10n.clanFundCarryTitle(formatVnd(left)),
         options: [
           for (final x in state.fundCampaigns)
             if (x.id != c.id && !x.closed)
@@ -504,7 +518,7 @@ Future<void> _showFundCampaignMenu(
       if (state.carryFundBalance(c.id, to)) {
         showHubSnackBar(
             context,
-            'Đã chuyển ${_vnd(left)} sang đợt ${state.fundCampaignById(to)!.title}.',
+            context.l10n.clanFundCarried(formatVnd(left), state.fundCampaignById(to)!.title),
             icon: Icons.check_rounded);
       }
     case 'close':
@@ -513,10 +527,10 @@ Future<void> _showFundCampaignMenu(
       if (!c.closed && waiting > 0) {
         final go = await showHubDialog(
           context: context,
-          title: 'Còn $waiting khoản chờ xác nhận',
+          title: context.l10n.clanFundStillPending(waiting),
           message:
-              'Đóng sổ thì không ghi thêm được. Các khoản chờ vẫn xác nhận được sau.',
-          confirmLabel: 'Vẫn đóng sổ',
+              context.l10n.clanFundCloseWarning,
+          confirmLabel: context.l10n.clanFundCloseAnyway,
         );
         if (!go || !context.mounted) return;
       }
@@ -560,36 +574,36 @@ class _PendingRow extends StatelessWidget {
     return HubListRow(
       icon: Icons.hourglass_top_rounded,
       iconColor: HubColors.warning(context).fg,
-      title: '${entry.personName} · ${state.maskMoney(_vnd(entry.amount))}',
+      title: '${entry.personName} · ${state.maskMoney(formatVnd(entry.amount))}',
       subtitle: [
         if (showCampaign && c != null) c.title,
         _day(entry.at),
         if (entry.note.isNotEmpty) entry.note,
       ].join(' · '),
       trailing: HubRowAction(
-        label: 'Xác nhận',
+        label: context.l10n.clanFundConfirm,
         onPressed: () {
           state.confirmFundEntry(entry.id);
-          showHubSnackBar(context, 'Đã xác nhận khoản của ${entry.personName}.',
+          showHubSnackBar(context, context.l10n.clanFundConfirmedOf(entry.personName),
               icon: Icons.check_rounded);
         },
       ),
       onTap: () async {
         final pick = await showHubActionSheet<String>(
           context: context,
-          title: '${entry.personName} · ${_vnd(entry.amount)}',
-          actions: const [
-            HubSheetAction('ok', 'Đã nhận được tiền', Icons.check_circle_outline_rounded),
-            HubSheetAction('no', 'Chưa thấy tiền về', Icons.report_gmailerrorred_rounded),
+          title: '${entry.personName} · ${formatVnd(entry.amount)}',
+          actions: [
+            HubSheetAction('ok', context.l10n.clanFundReceived, Icons.check_circle_outline_rounded),
+            HubSheetAction('no', context.l10n.clanFundNotReceived, Icons.report_gmailerrorred_rounded),
           ],
         );
         if (!context.mounted) return;
         if (pick == 'ok') {
           state.confirmFundEntry(entry.id);
-          showHubSnackBar(context, 'Đã xác nhận khoản của ${entry.personName}.', icon: Icons.check_rounded);
+          showHubSnackBar(context, context.l10n.clanFundConfirmedOf(entry.personName), icon: Icons.check_rounded);
         } else if (pick == 'no') {
           state.rejectFundEntry(entry.id, reason: 'Thủ quỹ chưa thấy tiền về tài khoản');
-          showHubSnackBar(context, 'Đã báo ${entry.personName} kiểm tra lại.', icon: Icons.info_outline_rounded);
+          showHubSnackBar(context, context.l10n.clanFundAskedRecheck(entry.personName), icon: Icons.info_outline_rounded);
         }
       },
     );
@@ -613,18 +627,18 @@ class _LedgerRow extends StatelessWidget {
     final IconData icon;
     final Color color;
     if (e.isVoid) {
-      title = 'Huỷ: ${target == null ? '' : (target.isIn ? target.personName : target.note)}';
-      amount = see ? state.maskMoney(_vnd(e.amount)) : '';
+      title = context.l10n.clanFundVoidOf(target == null ? '' : (target.isIn ? target.personName : target.note));
+      amount = see ? state.maskMoney(formatVnd(e.amount)) : '';
       icon = Icons.undo_rounded;
       color = AppTheme.muted(context);
     } else if (e.isIn) {
       title = e.personName;
-      amount = see ? '+${state.maskMoney(_vnd(e.amount))}' : 'Đã đóng';
+      amount = see ? '+${state.maskMoney(formatVnd(e.amount))}' : context.l10n.clanFundPaid;
       icon = Icons.south_west_rounded;
       color = HubColors.success(context).fg;
     } else {
-      title = e.note.isEmpty ? 'Khoản chi' : e.note;
-      amount = see ? '-${state.maskMoney(_vnd(e.amount))}' : '';
+      title = e.note.isEmpty ? context.l10n.clanFundExpense : e.note;
+      amount = see ? '-${state.maskMoney(formatVnd(e.amount))}' : '';
       icon = Icons.north_east_rounded;
       color = AppTheme.primaryAmber;
     }
@@ -634,10 +648,10 @@ class _LedgerRow extends StatelessWidget {
       title: title,
       subtitle: [
         _day(e.at),
-        if (e.isIn && e.units > 0) '${e.units} ${campaign.mode == 'dinh' ? 'đinh' : 'hộ'}',
+        if (e.isIn && e.units > 0) _unitCount(context.l10n, campaign.mode, e.units),
         if (e.isVoid && e.note.isNotEmpty) e.note,
-        if (voidEntry != null) 'Đã huỷ',
-        if (e.receiptPath != null) 'có ảnh hoá đơn',
+        if (voidEntry != null) context.l10n.clanFundVoided,
+        if (e.receiptPath != null) context.l10n.clanFundHasReceipt,
       ].join(' · '),
       trailing: amount.isEmpty
           ? null
@@ -662,25 +676,25 @@ class _LedgerRow extends StatelessWidget {
           ? Icons.undo_rounded
           : (e.isIn ? Icons.volunteer_activism_outlined : Icons.receipt_long_rounded),
       accent: e.isOut ? AppTheme.primaryAmber : AppTheme.primaryEmerald,
-      title: e.isVoid ? 'Bút toán điều chỉnh' : (e.isIn ? e.personName : (e.note.isEmpty ? 'Khoản chi' : e.note)),
-      subtitle: e.isVoid ? 'Huỷ một khoản ghi nhầm' : (e.isIn ? 'Đóng góp' : 'Khoản chi'),
+      title: e.isVoid ? context.l10n.clanFundAdjustment : (e.isIn ? e.personName : (e.note.isEmpty ? context.l10n.clanFundExpense : e.note)),
+      subtitle: e.isVoid ? context.l10n.clanFundAdjustmentHint : (e.isIn ? context.l10n.clanFundContribute : context.l10n.clanFundExpense),
       tags: [
-        if (voidEntry != null) 'Đã huỷ',
-        if (e.isIn && !e.confirmed) 'Chờ xác nhận',
+        if (voidEntry != null) context.l10n.clanFundVoided,
+        if (e.isIn && !e.confirmed) context.l10n.clanFundPending,
       ],
       lines: [
-        if (see) HubDetailLine(Icons.payments_outlined, 'Số tiền', state.maskMoney(_vnd(e.amount))),
-        HubDetailLine(Icons.event_outlined, 'Ngày', _day(e.at)),
+        if (see) HubDetailLine(Icons.payments_outlined, context.l10n.commonAmount, state.maskMoney(formatVnd(e.amount))),
+        HubDetailLine(Icons.event_outlined, context.l10n.commonDate, _day(e.at)),
         if (e.isIn && e.units > 0)
-          HubDetailLine(Icons.groups_outlined, campaign.mode == 'dinh' ? 'Số đinh' : 'Số hộ', '${e.units}'),
-        if (e.confirmedBy.isNotEmpty) HubDetailLine(Icons.verified_outlined, 'Xác nhận', e.confirmedBy),
-        if (e.recordedBy.isNotEmpty) HubDetailLine(Icons.edit_note_rounded, 'Người ghi', e.recordedBy),
+          HubDetailLine(Icons.groups_outlined, campaign.mode == 'dinh' ? context.l10n.genealogyDinh : context.l10n.clanFundHouseholdsLabel, '${e.units}'),
+        if (e.confirmedBy.isNotEmpty) HubDetailLine(Icons.verified_outlined, context.l10n.clanFundConfirmedBy, e.confirmedBy),
+        if (e.recordedBy.isNotEmpty) HubDetailLine(Icons.edit_note_rounded, context.l10n.clanFundRecordedBy, e.recordedBy),
         if (voidEntry != null)
-          HubDetailLine(Icons.undo_rounded, 'Huỷ ngày ${_day(voidEntry.at)}',
+          HubDetailLine(Icons.undo_rounded, context.l10n.clanFundVoidedOn(_day(voidEntry.at)),
               voidEntry.note.isEmpty ? voidEntry.personName : voidEntry.note),
       ],
       note: e.isIn && e.note.isNotEmpty ? e.note : null,
-      primaryLabel: e.receiptPath != null ? 'Xem ảnh hoá đơn' : null,
+      primaryLabel: e.receiptPath != null ? context.l10n.clanFundViewReceipt : null,
       primaryIcon: Icons.image_outlined,
       onPrimary: e.receiptPath == null
           ? null
@@ -690,14 +704,14 @@ class _LedgerRow extends StatelessWidget {
                   child: HubRemoteImage(
                     pathOrRef: e.receiptPath,
                     fit: BoxFit.contain,
-                    fallback: const Padding(
-                      padding: EdgeInsets.all(HubSpacing.lg),
-                      child: Text('Không mở được ảnh.'),
+                    fallback: Padding(
+                      padding: const EdgeInsets.all(HubSpacing.lg),
+                      child: Text(context.l10n.commonCannotOpenImage),
                     ),
                   ),
                 ),
               ),
-      deleteLabel: 'Huỷ bút toán',
+      deleteLabel: context.l10n.clanFundVoidEntry,
       onDelete: canVoid ? () => _askVoid(context, state) : null,
     );
   }
@@ -707,30 +721,30 @@ class _LedgerRow extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Huỷ bút toán này?'),
+        title: Text(context.l10n.clanFundVoidTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Khoản gốc vẫn nằm trong sổ, kèm dòng huỷ và lý do.'),
+            Text(context.l10n.clanFundVoidExplain),
             HubGap.sm,
             TextField(
               controller: ctrl,
               autofocus: true,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Lý do huỷ'),
+              decoration: InputDecoration(labelText: context.l10n.clanFundVoidReason),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Giữ lại')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l10n.commonKeep)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: HubColors.danger(ctx).fg),
             onPressed: () {
               if (ctrl.text.trim().isEmpty) return;
               Navigator.pop(ctx, true);
             },
-            child: const Text('Huỷ bút toán'),
+            child: Text(context.l10n.clanFundVoidEntry),
           ),
         ],
       ),
@@ -738,7 +752,7 @@ class _LedgerRow extends StatelessWidget {
     if (ok == true) {
       state.voidFundEntry(entry.id, reason: ctrl.text);
       if (context.mounted) {
-        showHubSnackBar(context, 'Đã ghi bút toán điều chỉnh.', icon: Icons.undo_rounded);
+        showHubSnackBar(context, context.l10n.clanFundVoidDone, icon: Icons.undo_rounded);
       }
     }
   }
@@ -747,11 +761,12 @@ class _LedgerRow extends StatelessWidget {
 /// Đóng góp: pick how many hộ/đinh (or type an amount), then scan the QR.
 /// [cash] is the treasurer recording money handed over in person.
 Future<void> showContributeForm(BuildContext context, FundCampaign c, {bool cash = false}) async {
-  if (await stopIfClanModuleLocked(context, 'Quỹ họ') ||
+  if (await stopIfClanModuleLocked(context, context.l10n.clanFundModuleName) ||
       !context.mounted) {
     return;
   }
   final state = FamilyHubScope.of(context);
+  final l10n = context.l10n;
   final nameCtrl = TextEditingController(text: cash ? '' : state.actingDisplayName);
   final amountCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
@@ -761,12 +776,12 @@ Future<void> showContributeForm(BuildContext context, FundCampaign c, {bool cash
 
   return openFullScreenForm(
     context: context,
-    title: cash ? 'Ghi khoản thu' : 'Đóng góp ${c.title}',
-    saveLabel: cash ? 'Ghi vào sổ' : 'Tạo mã QR',
+    title: cash ? l10n.clanFundRecordCashTitle : l10n.clanFundContributeTo(c.title),
+    saveLabel: cash ? l10n.clanFundRecordToLedger : l10n.clanFundMakeQr,
     onSave: (pageCtx, _) async {
       final name = nameCtrl.text.trim();
       if (name.isEmpty || amount() <= 0) {
-        showHubSnackBar(pageCtx, 'Nhập tên và số tiền.');
+        showHubSnackBar(pageCtx, l10n.clanFundNeedNameAmount);
         return false;
       }
       if (cash) {
@@ -778,10 +793,10 @@ Future<void> showContributeForm(BuildContext context, FundCampaign c, {bool cash
           note: noteCtrl.text,
         );
         if (e == null) {
-          showHubSnackBar(pageCtx, 'Đợt này đã đóng sổ, không ghi thêm được.');
+          showHubSnackBar(pageCtx, l10n.clanFundClosedNoMore);
           return false;
         }
-        showHubSnackBar(pageCtx, 'Đã ghi khoản của $name.', icon: Icons.check_rounded);
+        showHubSnackBar(pageCtx, l10n.clanFundRecordedOf(name), icon: Icons.check_rounded);
         return true;
       }
       Navigator.pop(pageCtx);
@@ -793,57 +808,57 @@ Future<void> showContributeForm(BuildContext context, FundCampaign c, {bool cash
     },
     builder: (ctx, setForm) => [
       HubFormSection(
-        title: cash ? 'Ai đóng' : 'Người đóng',
+        title: cash ? l10n.clanFundWhoPaid : l10n.clanFundPayer,
         children: [
           TextField(
             controller: nameCtrl,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Họ tên'),
+            decoration: InputDecoration(labelText: l10n.commonFullName),
           ),
         ],
       ),
       HubGap.md,
       HubFormSection(
-        title: 'Số tiền',
+        title: l10n.commonAmount,
         children: [
           if (perUnit > 0) ...[
-            Text('${c.modeLabel}: ${_vnd(perUnit)} mỗi ${c.mode == 'dinh' ? 'đinh' : 'hộ'}',
+            Text(l10n.clanFundPerUnitLine(_modeLabel(l10n, c.mode), formatVnd(perUnit), _unitName(l10n, c.mode)),
                 style: HubText.bodySmall(ctx)),
             HubGap.xs,
             Row(
               children: [
                 IconButton.outlined(
-                  tooltip: 'Bớt',
+                  tooltip: l10n.commonFewer,
                   onPressed: units > 1 ? () => setForm(() => units--) : null,
                   icon: const Icon(Icons.remove_rounded),
                 ),
                 Expanded(
                   child: Center(
-                    child: Text('$units ${c.mode == 'dinh' ? 'đinh' : 'hộ'}',
+                    child: Text(_unitCount(l10n, c.mode, units),
                         style: HubText.heading(ctx)),
                   ),
                 ),
                 IconButton.outlined(
-                  tooltip: 'Thêm',
+                  tooltip: l10n.commonMore,
                   onPressed: () => setForm(() => units++),
                   icon: const Icon(Icons.add_rounded),
                 ),
               ],
             ),
             HubGap.xs,
-            Text('Tổng: ${_vnd(amount())}', style: HubText.title(ctx).copyWith(fontWeight: FontWeight.w700)),
+            Text(l10n.clanFundTotal(formatVnd(amount())), style: HubText.title(ctx).copyWith(fontWeight: FontWeight.w700)),
           ] else
             TextField(
               controller: amountCtrl,
               keyboardType: TextInputType.number,
               onChanged: (_) => setForm(() {}),
-              decoration: const InputDecoration(labelText: 'Số tiền tuỳ tâm', suffixText: 'đ'),
+              decoration: InputDecoration(labelText: l10n.clanFundFreeAmount, suffixText: vndSign),
             ),
           if (cash) ...[
             HubGap.sm,
             TextField(
               controller: noteCtrl,
-              decoration: const InputDecoration(labelText: 'Ghi chú'),
+              decoration: InputDecoration(labelText: l10n.commonNote),
             ),
           ],
         ],
@@ -861,6 +876,7 @@ Future<void> showFundQrSheet(
   int units = 0,
 }) {
   final state = FamilyHubScope.of(context);
+  final l10n = context.l10n;
   final acc = state.fundAccount;
   final message = vietQrMessage(state.fundTransferMessage(c, personName));
   final payload = acc.isSet
@@ -883,14 +899,14 @@ Future<void> showFundQrSheet(
               if (!isDialog) ...[
                 const HubSheetHandle(),
                 HubGap.sm,
-                Text('Quét mã để chuyển khoản',
+                Text(l10n.clanFundScanToTransfer,
                     style: HubText.heading(ctx), textAlign: TextAlign.center),
               ] else
                 Row(
                   children: [
                     Expanded(
                       child: Text(
-                        'Quét mã để chuyển khoản',
+                        l10n.clanFundScanToTransfer,
                         style: HubText.heading(ctx),
                       ),
                     ),
@@ -900,7 +916,7 @@ Future<void> showFundQrSheet(
               HubGap.sm,
               if (payload == null)
                 Text(
-                    'Thủ quỹ chưa nhập tài khoản nhận tiền. Đóng tiền mặt cho thủ quỹ nhé.',
+                    l10n.clanFundNoAccountPayCash,
                     style: HubText.bodySmall(ctx),
                     textAlign: TextAlign.center)
               else ...[
@@ -920,21 +936,21 @@ Future<void> showFundQrSheet(
                       title: bankNameForBin(acc.bankBin),
                       subtitle: '${acc.accountNo} · ${acc.accountName}',
                       trailing: IconButton(
-                        tooltip: 'Chép số tài khoản',
+                        tooltip: l10n.clanFundCopyAccountNo,
                         icon: const Icon(Icons.copy_rounded),
                         onPressed: () => Clipboard.setData(
                             ClipboardData(text: acc.accountNo)),
                       )),
                   HubListRow(
                       icon: Icons.payments_outlined,
-                      title: _vnd(amount),
-                      subtitle: 'Số tiền'),
+                      title: formatVnd(amount),
+                      subtitle: l10n.commonAmount),
                   HubListRow(
                       icon: Icons.short_text_rounded,
                       title: message,
-                      subtitle: 'Nội dung chuyển khoản',
+                      subtitle: l10n.clanFundTransferContent,
                       trailing: IconButton(
-                        tooltip: 'Chép nội dung',
+                        tooltip: l10n.clanFundCopyContent,
                         icon: const Icon(Icons.copy_rounded),
                         onPressed: () =>
                             Clipboard.setData(ClipboardData(text: message)),
@@ -958,13 +974,13 @@ Future<void> showFundQrSheet(
                     showHubSnackBar(
                         context,
                         sent == null
-                            ? 'Đợt này đã đóng sổ. Hỏi thủ quỹ trước khi chuyển.'
-                            : 'Đã báo thủ quỹ. Khoản này vào sổ khi thủ quỹ xác nhận.',
+                            ? l10n.clanFundClosedAskTreasurer
+                            : l10n.clanFundTreasurerNotified,
                         icon: sent == null
                             ? Icons.info_outline_rounded
                             : Icons.check_rounded);
                   },
-                  child: const Text('Tôi đã chuyển khoản'),
+                  child: Text(l10n.clanFundIHaveTransferred),
                 ),
               ],
             ],
@@ -976,11 +992,12 @@ Future<void> showFundQrSheet(
 }
 
 Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}) async {
-  if (await stopIfClanModuleLocked(context, 'Quỹ họ') ||
+  if (await stopIfClanModuleLocked(context, context.l10n.clanFundModuleName) ||
       !context.mounted) {
     return;
   }
   final state = FamilyHubScope.of(context);
+  final l10n = context.l10n;
   final titleCtrl = TextEditingController(text: existing?.title ?? '');
   final goalCtrl = TextEditingController(text: (existing?.goal ?? 0) > 0 ? '${existing!.goal}' : '');
   final perCtrl = TextEditingController(text: (existing?.perUnit ?? 0) > 0 ? '${existing!.perUnit}' : '');
@@ -992,15 +1009,15 @@ Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}
   final lockMode = existing != null && state.fundEntriesFor(existing.id).isNotEmpty;
   return openFullScreenForm(
     context: context,
-    title: existing == null ? 'Tạo đợt quỹ' : 'Sửa đợt quỹ',
-    saveLabel: existing == null ? 'Tạo đợt' : 'Lưu',
+    title: existing == null ? l10n.clanFundCreate : l10n.clanFundEdit,
+    saveLabel: existing == null ? l10n.clanFundCreateShort : l10n.commonSave,
     onSave: (pageCtx, _) {
       if (titleCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Nhập tên đợt quỹ.');
+        showHubSnackBar(pageCtx, l10n.clanFundNeedTitle);
         return false;
       }
       if (mode != 'free' && _digits(perCtrl.text) <= 0) {
-        showHubSnackBar(pageCtx, 'Nhập số tiền mỗi ${mode == 'dinh' ? 'đinh' : 'hộ'}.');
+        showHubSnackBar(pageCtx, l10n.clanFundNeedPerUnit(_unitName(l10n, mode)));
         return false;
       }
       if (existing != null) {
@@ -1028,19 +1045,19 @@ Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}
     },
     builder: (ctx, setForm) => [
       HubFormSection(
-        title: 'Đợt quỹ',
+        title: l10n.clanFundCampaignSection,
         children: [
           TextField(
             controller: titleCtrl,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Tên đợt (Giỗ Tổ, Khuyến học…)'),
+            decoration: InputDecoration(labelText: l10n.clanFundCampaignName),
           ),
           HubGap.sm,
           if (!lockMode) HubChoiceChips<String>(
-            label: 'Cách đóng',
+            label: l10n.clanFundHowToPay,
             value: mode,
             options: [
-              for (final e in fundModeLabels.entries) HubSelectOption(value: e.key, label: e.value),
+              for (final m in fundModeLabels.keys) HubSelectOption(value: m, label: _modeLabel(l10n, m)),
             ],
             onChanged: (v) => setForm(() => mode = v),
           ),
@@ -1050,19 +1067,19 @@ Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}
               controller: perCtrl,
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
-                  labelText: 'Mỗi ${mode == 'dinh' ? 'đinh' : 'hộ'} đóng', suffixText: 'đ'),
+                  labelText: l10n.clanFundPerUnitPays(_unitName(l10n, mode)), suffixText: vndSign),
             ),
           ],
           HubGap.sm,
           TextField(
             controller: goalCtrl,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Mục tiêu (không bắt buộc)', suffixText: 'đ'),
+            decoration: InputDecoration(labelText: l10n.clanFundGoalOptional, suffixText: vndSign),
           ),
           HubGap.sm,
           OutlinedButton.icon(
             icon: const Icon(Icons.event_outlined),
-            label: Text(deadline == null ? 'Chọn hạn chót' : 'Hạn chót ${_day(deadline!)}'),
+            label: Text(deadline == null ? l10n.clanFundPickDeadline : l10n.clanFundDeadlineOn(_day(deadline!))),
             onPressed: () async {
               final now = hubNow();
               final d = await showDatePicker(
@@ -1078,8 +1095,8 @@ Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}
             contentPadding: EdgeInsets.zero,
             value: hide,
             onChanged: (v) => setForm(() => hide = v),
-            title: const Text('Ẩn số tiền với người ngoài'),
-            subtitle: const Text('Chỉ hiện "Tên – Đã đóng". Thủ quỹ và ban kiểm soát vẫn thấy đủ.'),
+            title: Text(l10n.clanFundHideAmounts),
+            subtitle: Text(l10n.clanFundHideAmountsHint),
           ),
         ],
       ),
@@ -1088,33 +1105,33 @@ Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}
 }
 
 Future<void> showFundExpenseForm(BuildContext context, FundCampaign c) async {
-  if (await stopIfClanModuleLocked(context, 'Quỹ họ') ||
+  if (await stopIfClanModuleLocked(context, context.l10n.clanFundModuleName) ||
       !context.mounted) {
     return;
   }
   final state = FamilyHubScope.of(context);
+  final l10n = context.l10n;
   final entryId = state.nextFundEntryId();
   final titleCtrl = TextEditingController();
   final amountCtrl = TextEditingController();
   String? receipt;
   return openFullScreenForm(
     context: context,
-    title: 'Ghi khoản chi',
-    saveLabel: 'Ghi vào sổ',
+    title: l10n.clanFundRecordExpense,
+    saveLabel: l10n.clanFundRecordToLedger,
     onSave: (pageCtx, _) async {
       final amount = _digits(amountCtrl.text);
       if (titleCtrl.text.trim().isEmpty || amount <= 0) {
-        showHubSnackBar(pageCtx, 'Nhập nội dung và số tiền.');
+        showHubSnackBar(pageCtx, l10n.clanFundNeedNoteAmount);
         return false;
       }
       final left = state.fundTotals(c.id).balance;
       if (amount > left) {
         final go = await showHubDialog(
           context: pageCtx,
-          title: 'Chi vượt số còn lại?',
-          message: 'Đợt này còn ${_vnd(left < 0 ? 0 : left)}, khoản chi ${_vnd(amount)}. '
-              'Số còn lại sẽ âm, cần thu thêm để bù.',
-          confirmLabel: 'Vẫn ghi',
+          title: l10n.clanFundOverspendTitle,
+          message: l10n.clanFundOverspendMessage(formatVnd(left < 0 ? 0 : left), formatVnd(amount)),
+          confirmLabel: l10n.clanFundRecordAnyway,
         );
         if (!go) return false;
       }
@@ -1147,31 +1164,31 @@ Future<void> showFundExpenseForm(BuildContext context, FundCampaign c) async {
           amount: amount,
           receiptPath: resolvedReceipt);
       if (e == null) {
-        showHubSnackBar(pageCtx, 'Đợt này đã đóng sổ, không ghi thêm được.');
+        showHubSnackBar(pageCtx, l10n.clanFundClosedNoMore);
         return false;
       }
       return true;
     },
     builder: (ctx, setForm) => [
       HubFormSection(
-        title: 'Khoản chi',
+        title: l10n.clanFundExpense,
         children: [
           TextField(
             controller: titleCtrl,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Chi cho việc gì'),
+            decoration: InputDecoration(labelText: l10n.clanFundSpentOn),
           ),
           HubGap.sm,
           TextField(
             controller: amountCtrl,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Số tiền', suffixText: 'đ'),
+            decoration: InputDecoration(labelText: l10n.commonAmount, suffixText: vndSign),
           ),
         ],
       ),
       HubGap.md,
       HubFormSection(
-        title: 'Ảnh hoá đơn',
+        title: l10n.clanFundReceiptPhoto,
         children: [
           if (receipt != null) ...[
             HubRemoteImage(
@@ -1182,15 +1199,15 @@ Future<void> showFundExpenseForm(BuildContext context, FundCampaign c) async {
             ),
             TextButton(
               onPressed: () => setForm(() => receipt = null),
-              child: hubButtonLabel('Bỏ ảnh'),
+              child: hubButtonLabel(l10n.commonRemovePhoto),
             ),
             HubGap.xs,
           ],
           Row(
             children: [
-              for (final (src, label, icon) in const [
-                (ImageSource.camera, 'Chụp', Icons.photo_camera_outlined),
-                (ImageSource.gallery, 'Chọn ảnh', Icons.photo_library_outlined),
+              for (final (src, label, icon) in [
+                (ImageSource.camera, l10n.commonTakePhoto, Icons.photo_camera_outlined),
+                (ImageSource.gallery, l10n.commonChoosePhoto, Icons.photo_library_outlined),
               ]) ...[
                 if (src == ImageSource.gallery) HubGap.xs,
                 Expanded(
@@ -1222,21 +1239,22 @@ Future<void> showFundExpenseForm(BuildContext context, FundCampaign c) async {
 }
 
 Future<void> showFundAccountForm(BuildContext context) async {
-  if (await stopIfClanModuleLocked(context, 'Quỹ họ') ||
+  if (await stopIfClanModuleLocked(context, context.l10n.clanFundModuleName) ||
       !context.mounted) {
     return;
   }
   final state = FamilyHubScope.of(context);
+  final l10n = context.l10n;
   final cur = state.fundAccount;
   var bin = cur.bankBin.isEmpty ? null : cur.bankBin;
   final noCtrl = TextEditingController(text: cur.accountNo);
   final nameCtrl = TextEditingController(text: cur.accountName);
   return openFullScreenForm(
     context: context,
-    title: 'Tài khoản nhận tiền',
+    title: l10n.clanFundAccountTitle,
     onSave: (pageCtx, _) {
       if (bin == null || noCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Chọn ngân hàng và nhập số tài khoản.');
+        showHubSnackBar(pageCtx, l10n.clanFundNeedBankAccount);
         return false;
       }
       state.setFundAccount(FundAccount(
@@ -1248,10 +1266,10 @@ Future<void> showFundAccountForm(BuildContext context) async {
     },
     builder: (ctx, setForm) => [
       HubFormSection(
-        title: 'Tài khoản của thủ quỹ',
+        title: l10n.clanFundTreasurerAccount,
         children: [
           HubSelectField<String>(
-            label: 'Ngân hàng',
+            label: l10n.clanFundBank,
             value: bin,
             options: [
               for (final b in vietQrBanks) HubSelectOption(value: b.bin, label: b.name),
@@ -1262,16 +1280,16 @@ Future<void> showFundAccountForm(BuildContext context) async {
           TextField(
             controller: noCtrl,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Số tài khoản'),
+            decoration: InputDecoration(labelText: l10n.clanFundAccountNo),
           ),
           HubGap.sm,
           TextField(
             controller: nameCtrl,
             textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(labelText: 'Tên chủ tài khoản'),
+            decoration: InputDecoration(labelText: l10n.clanFundAccountName),
           ),
           HubGap.xs,
-          Text('Mã QR theo chuẩn VietQR của Napas, quét được bằng mọi app ngân hàng.',
+          Text(l10n.clanFundVietQrNote,
               style: HubText.caption(ctx)),
         ],
       ),

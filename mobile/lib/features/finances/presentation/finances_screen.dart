@@ -907,7 +907,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
         focusNode: _qeAmountFocus,
         keyboardType: TextInputType.number,
         textInputAction: TextInputAction.done,
-        decoration: deco(context.l10n.financeAmount),
+        decoration: deco(context.l10n.commonAmount),
         onEditingComplete: () {},
         onSubmitted: (_) => _submitQuickEntry(state),
       ),
