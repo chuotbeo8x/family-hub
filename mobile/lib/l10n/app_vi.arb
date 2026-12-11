@@ -90,6 +90,10 @@
       }
     }
   },
+  "anniversaryVietnamTimeNote": "Ngày giỗ tính theo giờ Việt Nam.",
+  "@anniversaryVietnamTimeNote": {
+    "description": "Ghi chú dưới ngày giỗ sắp tới khi máy đặt múi giờ khác Việt Nam"
+  },
   "appPinLockedSeconds": "Bạn đã nhập sai mã PIN nhiều lần. Thử lại sau {seconds} giây.",
   "appPinLockedMinutes": "Bạn đã nhập sai mã PIN nhiều lần. Thử lại sau {minutes} phút.",
   "@appPinLockedSeconds": {
