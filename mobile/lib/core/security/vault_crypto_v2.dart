@@ -10,6 +10,8 @@ import 'dart:typed_data';
 
 import 'package:pointycastle/export.dart';
 
+import '../l10n/app_locale.dart';
+
 /// Lỗi phát sinh khi mã hoá, giải mã, xác thực thẻ GCM hoặc sai khoá Két v2.
 class VaultCryptoException implements Exception {
   final String message;
@@ -40,7 +42,7 @@ class VaultEncryptedBytes {
     try {
       return Uint8List.fromList(base64Decode(raw));
     } on FormatException {
-      throw VaultCryptoException('Dữ liệu mã hoá không hợp lệ ($field).');
+      throw VaultCryptoException(appL10n.vaultErrInvalidData(field));
     }
   }
 
@@ -55,7 +57,7 @@ class VaultEncryptedBytes {
     final cipher = json['cipherBase64'];
     final tag = json['tagBase64'];
     if (nonce is! String || cipher is! String || tag is! String) {
-      throw const VaultCryptoException('Thiếu trường dữ liệu mã hoá Két v2.');
+      throw VaultCryptoException(appL10n.vaultErrMissingField);
     }
     return VaultEncryptedBytes(
       nonceBase64: nonce,
@@ -71,10 +73,10 @@ class VaultEncryptedBytes {
     final cipher = cipherBytes;
     final tag = tagBytes;
     if (nonce.length != VaultCryptoV2.nonceLengthBytes) {
-      throw const VaultCryptoException('Độ dài nonce phải đúng 12 byte.');
+      throw VaultCryptoException(appL10n.vaultErrNonceLength);
     }
     if (tag.length != VaultCryptoV2.tagLengthBytes) {
-      throw const VaultCryptoException('Độ dài thẻ xác thực phải đúng 16 byte.');
+      throw VaultCryptoException(appL10n.vaultErrTagLength);
     }
     final out = Uint8List(nonce.length + cipher.length + tag.length);
     out.setRange(0, nonce.length, nonce);
@@ -88,8 +90,8 @@ class VaultEncryptedBytes {
     const minLen =
         VaultCryptoV2.nonceLengthBytes + VaultCryptoV2.tagLengthBytes;
     if (wireBytes.length < minLen) {
-      throw const VaultCryptoException(
-        'Tệp mã hoá Két v2 bị hỏng hoặc quá ngắn.',
+      throw VaultCryptoException(
+        appL10n.vaultErrFileTooShort,
       );
     }
     const nonceEnd = VaultCryptoV2.nonceLengthBytes;
@@ -126,7 +128,7 @@ class VaultWrappedKeyBundle {
     try {
       return Uint8List.fromList(base64Decode(saltBase64));
     } on FormatException {
-      throw const VaultCryptoException('Muối khoá Két không hợp lệ.');
+      throw VaultCryptoException(appL10n.vaultErrBadSalt);
     }
   }
 
@@ -166,7 +168,7 @@ class VaultWrappedKeyBundle {
         iterations <= 0 ||
         byPass is! Map<String, dynamic> ||
         byRec is! Map<String, dynamic>) {
-      throw const VaultCryptoException('Gói khoá Két v2 không hợp lệ.');
+      throw VaultCryptoException(appL10n.vaultErrBadKeyPackage);
     }
     return VaultWrappedKeyBundle(
       version: version,
@@ -209,7 +211,7 @@ class VaultCryptoV2 {
   /// Sinh muối ngẫu nhiên (mặc định 16 byte) cho PBKDF2.
   Uint8List generateSalt([int length = saltLengthBytes]) {
     if (length <= 0) {
-      throw const VaultCryptoException('Độ dài muối phải lớn hơn 0.');
+      throw VaultCryptoException(appL10n.vaultErrSaltLength);
     }
     return _randomBytes(length);
   }
@@ -260,13 +262,13 @@ class VaultCryptoV2 {
     int iterations = defaultPbkdf2Iterations,
   }) {
     if (secret.isEmpty) {
-      throw const VaultCryptoException('Mật khẩu hoặc mã bí mật không được rỗng.');
+      throw VaultCryptoException(appL10n.vaultErrEmptySecret);
     }
     if (salt.isEmpty) {
-      throw const VaultCryptoException('Muối suy khoá không được rỗng.');
+      throw VaultCryptoException(appL10n.vaultErrEmptyDeriveSalt);
     }
     if (iterations <= 0) {
-      throw const VaultCryptoException('Số vòng PBKDF2 phải lớn hơn 0.');
+      throw VaultCryptoException(appL10n.vaultErrIterations);
     }
     final derivator = PBKDF2KeyDerivator(HMac(SHA256Digest(), 64));
     derivator.init(Pbkdf2Parameters(salt, iterations, kekLengthBytes));
@@ -280,10 +282,10 @@ class VaultCryptoV2 {
     String aad = defaultWrapDekAad,
   }) {
     if (dek.length != dekLengthBytes) {
-      throw const VaultCryptoException('Khoá DEK phải dài đúng 32 byte.');
+      throw VaultCryptoException(appL10n.vaultErrDekLength);
     }
     if (kek.length != kekLengthBytes) {
-      throw const VaultCryptoException('Khoá KEK phải dài đúng 32 byte.');
+      throw VaultCryptoException(appL10n.vaultErrKekLength);
     }
     return encryptBytes(dek, kek, aad: aad);
   }
@@ -295,11 +297,11 @@ class VaultCryptoV2 {
     String aad = defaultWrapDekAad,
   }) {
     if (kek.length != kekLengthBytes) {
-      throw const VaultCryptoException('Khoá KEK phải dài đúng 32 byte.');
+      throw VaultCryptoException(appL10n.vaultErrKekLength);
     }
     final dek = decryptBytes(wrapped, kek, aad: aad);
     if (dek.length != dekLengthBytes) {
-      throw const VaultCryptoException('Khoá DEK giải mã có độ dài không hợp lệ.');
+      throw VaultCryptoException(appL10n.vaultErrDecryptedDekLength);
     }
     return dek;
   }
@@ -311,7 +313,7 @@ class VaultCryptoV2 {
     required String aad,
   }) {
     if (dek.length != dekLengthBytes) {
-      throw const VaultCryptoException('Khoá mã hoá phải dài đúng 32 byte.');
+      throw VaultCryptoException(appL10n.vaultErrEncryptKeyLength);
     }
     final nonce = _randomBytes(nonceLengthBytes);
     final aadBytes = Uint8List.fromList(utf8.encode(aad));
@@ -344,16 +346,16 @@ class VaultCryptoV2 {
     required String aad,
   }) {
     if (dek.length != dekLengthBytes) {
-      throw const VaultCryptoException('Khoá giải mã phải dài đúng 32 byte.');
+      throw VaultCryptoException(appL10n.vaultErrDecryptKeyLength);
     }
     final nonce = encrypted.nonceBytes;
     final cipherBytes = encrypted.cipherBytes;
     final tagBytes = encrypted.tagBytes;
     if (nonce.length != nonceLengthBytes) {
-      throw const VaultCryptoException('Nonce giải mã không hợp lệ.');
+      throw VaultCryptoException(appL10n.vaultErrDecryptNonce);
     }
     if (tagBytes.length != tagLengthBytes) {
-      throw const VaultCryptoException('Thẻ xác thực GCM không hợp lệ.');
+      throw VaultCryptoException(appL10n.vaultErrGcmTag);
     }
 
     final input = Uint8List(cipherBytes.length + tagBytes.length);
@@ -375,11 +377,11 @@ class VaultCryptoV2 {
       final plain = cipher.process(input);
       return Uint8List.fromList(plain);
     } on InvalidCipherTextException {
-      throw const VaultCryptoException(
-        'Giải mã thất bại: sai khoá, sai ngữ cảnh hoặc dữ liệu đã bị sửa.',
+      throw VaultCryptoException(
+        appL10n.vaultErrDecryptFailed,
       );
     } on ArgumentError catch (e) {
-      throw VaultCryptoException('Tham số giải mã không hợp lệ: ${e.message}');
+      throw VaultCryptoException(appL10n.vaultErrBadDecryptParam('${e.message}'));
     }
   }
 
@@ -403,11 +405,11 @@ class VaultCryptoV2 {
     try {
       final decoded = jsonDecode(utf8.decode(plain));
       if (decoded is! Map<String, dynamic>) {
-        throw const VaultCryptoException('Dữ liệu JSON Két không hợp lệ.');
+        throw VaultCryptoException(appL10n.vaultErrBadJson);
       }
       return decoded;
     } on FormatException {
-      throw const VaultCryptoException('Không đọc được nội dung JSON Két.');
+      throw VaultCryptoException(appL10n.vaultErrReadJson);
     }
   }
 
@@ -421,15 +423,15 @@ class VaultCryptoV2 {
     String aad = defaultWrapDekAad,
   }) {
     if (!isValidPassphrase(passphrase)) {
-      throw const VaultCryptoException(
-        'Mật khẩu Két cần tối thiểu $minPassphraseLength ký tự.',
+      throw VaultCryptoException(
+        appL10n.vaultSyncPassTooShort(minPassphraseLength),
       );
     }
     final dek = existingDek != null
         ? Uint8List.fromList(existingDek)
         : generateDek();
     if (dek.length != dekLengthBytes) {
-      throw const VaultCryptoException('Khoá DEK phải dài đúng 32 byte.');
+      throw VaultCryptoException(appL10n.vaultErrDekLength);
     }
     final salt = generateSalt();
     final recoveryCode = generateRecoveryCode();
@@ -471,7 +473,7 @@ class VaultCryptoV2 {
   }) {
     final normalized = normalizeRecoveryCode(recoveryCode);
     if (normalized.isEmpty) {
-      throw const VaultCryptoException('Vui lòng nhập Mã dự phòng.');
+      throw VaultCryptoException(appL10n.vaultErrEnterBackupCode);
     }
     final kek = deriveKek(
       normalized,
@@ -490,8 +492,8 @@ class VaultCryptoV2 {
     String aad = defaultWrapDekAad,
   }) {
     if (!isValidPassphrase(newPassphrase)) {
-      throw const VaultCryptoException(
-        'Mật khẩu Két mới cần tối thiểu $minPassphraseLength ký tự.',
+      throw VaultCryptoException(
+        appL10n.vaultSyncNewPassTooShort(minPassphraseLength),
       );
     }
     final dek = unlockWithPassphrase(currentBundle, oldPassphrase, aad: aad);
@@ -513,8 +515,8 @@ class VaultCryptoV2 {
     String aad = defaultWrapDekAad,
   }) {
     if (!isValidPassphrase(newPassphrase)) {
-      throw const VaultCryptoException(
-        'Mật khẩu Két mới cần tối thiểu $minPassphraseLength ký tự.',
+      throw VaultCryptoException(
+        appL10n.vaultSyncNewPassTooShort(minPassphraseLength),
       );
     }
     final dek =

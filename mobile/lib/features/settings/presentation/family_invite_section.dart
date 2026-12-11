@@ -317,7 +317,7 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
             ),
           ),
           IconButton.filledTonal(
-            tooltip: l10n.inviteCopyCode,
+            tooltip: l10n.commonCopyCode,
             icon: const Icon(Icons.copy_rounded, size: 20),
             onPressed: () => _copyInvite(invite),
           ),

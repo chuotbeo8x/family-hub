@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:local_auth/local_auth.dart';
 
+import '../l10n/app_locale.dart';
 import 'vault_crypto_v2.dart';
 import 'vault_file_store.dart';
 import 'vault_key_storage.dart';
@@ -213,13 +214,13 @@ class VaultCryptoService {
     if (isV2Iv(ivBase64)) {
       final effectiveDek = dek ?? _activeDek ?? await restoreDekFromStorage();
       if (effectiveDek == null) {
-        throw const VaultCryptoException('Két bảo mật v2 chưa được mở khoá.');
+        throw VaultCryptoException(appL10n.vaultErrNotUnlocked);
       }
       final parsed = VaultEncryptedBytes.fromWireBytes(rawBytes);
       final expectedNonce = ivBase64.substring(v2IvPrefix.length);
       if (parsed.nonceBase64 != expectedNonce) {
-        throw const VaultCryptoException(
-          'Nonce của tệp Két v2 không khớp thông tin đã lưu.',
+        throw VaultCryptoException(
+          appL10n.vaultErrNonceMismatch,
         );
       }
       final effectiveAad = aad ?? vaultFileAad(docId ?? '');
@@ -278,7 +279,7 @@ class VaultCryptoService {
               await fileStore.readEncryptedBytes(oldPair.fileRef);
           if (oldCipherBytes == null) {
             throw VaultCryptoException(
-              'Không tìm thấy tệp Két v1 cũ để nâng cấp: ${oldPair.fileRef}',
+              appL10n.vaultErrV1Missing('${oldPair.fileRef}'),
             );
           }
           final plainBytes = decryptBytes(oldCipherBytes, oldPair.ivBase64);
@@ -291,8 +292,8 @@ class VaultCryptoService {
               'v2_${doc.docId}_${slotTag}_${DateTime.now().microsecondsSinceEpoch}_${_migrationCounter++}';
           final newRef = await fileStore.writeEncryptedBytes(v2FileId, wireBytes);
           if (newRef == oldPair.fileRef) {
-            throw const VaultCryptoException(
-              'Khoá tệp Két v2 bị trùng với tệp v1 cũ.',
+            throw VaultCryptoException(
+              appL10n.vaultErrKeyClash,
             );
           }
           createdV2Refs.add(newRef);
@@ -300,21 +301,21 @@ class VaultCryptoService {
           // Bước 3: Đọc lại tệp v2 từ VaultFileStore và giải mã xác minh từng byte.
           final readBackWire = await fileStore.readEncryptedBytes(newRef);
           if (readBackWire == null) {
-            throw const VaultCryptoException(
-              'Không đọc lại được tệp Két v2 sau khi ghi.',
+            throw VaultCryptoException(
+              appL10n.vaultErrReread,
             );
           }
           final parsedV2 = VaultEncryptedBytes.fromWireBytes(readBackWire);
           if (parsedV2.nonceBase64 != encrypted.nonceBase64) {
-            throw const VaultCryptoException(
-              'Nonce đọc lại từ tệp Két v2 không khớp.',
+            throw VaultCryptoException(
+              appL10n.vaultErrRereadNonce,
             );
           }
           final verifiedPlain =
               cryptoV2.decryptBytes(parsedV2, dek, aad: aad);
           if (!_bytesEqual(verifiedPlain, plainBytes)) {
-            throw const VaultCryptoException(
-              'Nội dung giải mã từ tệp Két v2 không khớp bản gốc.',
+            throw VaultCryptoException(
+              appL10n.vaultErrRereadContent,
             );
           }
 
@@ -471,7 +472,7 @@ class VaultCryptoService {
   /// Triggers STRICT biometric-only prompt (`biometricOnly: true`) so Android NEVER overlaps
   /// device screen-lock PIN with the Family Hub app PIN (Method A).
   Future<({bool authenticated, bool supported})> authenticateBiometric({
-    String reason = 'Dùng vân tay hoặc khuôn mặt để mở',
+    String? reason,
   }) async {
     if (!_isMobileBiometricPlatform) {
       return (authenticated: false, supported: false);
@@ -482,7 +483,7 @@ class VaultCryptoService {
         return (authenticated: false, supported: false);
       }
       final didAuth = await _localAuth.authenticate(
-        localizedReason: reason,
+        localizedReason: reason ?? appL10n.vaultBiometricReason,
         biometricOnly: true,
         persistAcrossBackgrounding: true,
       );
