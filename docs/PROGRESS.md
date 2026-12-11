@@ -17,6 +17,8 @@
 
 ## Đã xong
 
+- 11/12/2026 — Đợt 4 Q3 bước 4: năm phần nhỏ của `FamilyHubState` chuyển sang extension theo cách của Két: tiêm chủng (`FamilyHubVaccines`), xe (`FamilyHubVehicles`), ghi chú chung (`FamilyHubSharedNotes`), lịch thi và giấy khen (`FamilyHubExams`), danh bạ gọi nhanh (`FamilyHubSeniorContacts`); 32 hàm. Biến dữ liệu ở lại trong lớp. Chưa kiểm được bằng CI.
+
 - 11/12/2026 — Đợt 4 Q3 bước 3 (thử cách tách thân lớp): phần Két giấy tờ của `FamilyHubState` (15 hàm: đọc, thêm, sửa, xoá giấy tờ, nhật ký, nhắc hạn) chuyển sang `extension FamilyHubVault` trong `core/state/app_state/vault.dart`. Biến dữ liệu, hàm `static`, `configureEmergencyBreakGlass` (test ghi đè) và `migrateVaultV1ToV2` (gọi `notifyListeners`) ở lại trong lớp. Màn hình và test gọi hàm như cũ. Chưa kiểm được bằng CI vì GitHub chưa chạy.
 
 - 11/12/2026 — Đợt 4 Q3 bước 2: `main.dart` (2.725 dòng) chỉ còn hàm `main` (khoảng 125 dòng). Phần còn lại chuyển nguyên văn sang 5 tệp `part` trong `lib/app/`: dựng dịch vụ đám mây, gốc app, khung màn chính, thanh điều hướng, băng báo hết phiên. Không đổi code; kiểm bằng cách so từng dòng trước và sau.
