@@ -17,6 +17,8 @@
 
 ## Đã xong
 
+- 11/12/2026 — Đợt 4 Q3 bước 8: hộp thư, tin nhắn, thiệp mời, gợi ý hỏi thăm (kèm vị trí và thời tiết), Nếp nhà, kế hoạch, việc nhà của `FamilyHubState` (155 hàm) chuyển sang 7 extension: `FamilyHubInbox`, `FamilyHubMessaging`, `FamilyHubInvitations`, `FamilyHubCareEngine`, `FamilyHubHeritage`, `FamilyHubPlans`, `FamilyHubTasks`. `app_state.dart` còn khoảng 8.500 dòng. Chưa kiểm được bằng CI.
+
 - 11/12/2026 — Đợt 4 Q3 bước 7: phần chăm sóc và tài sản của `FamilyHubState` (99 hàm) chuyển sang 8 extension: sức khoẻ (`FamilyHubHealth`), học tập (`FamilyHubStudy`), bảng việc gấp (`FamilyHubUrgent`), chăm sóc xe (`FamilyHubVehicleCare`), đồ dùng (`FamilyHubAppliances`), khuyến học (`FamilyHubScholarship`, `FamilyHubScholarshipReview`), đưa ảnh lên mây (`FamilyHubMediaPromote`). `app_state.dart` còn khoảng 11.300 dòng. Chưa kiểm được bằng CI.
 
 - 11/12/2026 — Đợt 4 Q3 bước 6: thu chi (`FamilyHubFinances`), vay nợ (`FamilyHubLoans`), bếp nhà (`FamilyHubKitchen`) và thuốc (`FamilyHubMedicine`) chuyển sang extension; 88 hàm. `app_state.dart` còn khoảng 13.600 dòng. Chưa kiểm được bằng CI.
