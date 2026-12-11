@@ -13,6 +13,7 @@ import '../../../core/widgets/hub_select.dart';
 import '../../care/presentation/care_screens.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../../core/widgets/usage_limit_sheet.dart';
+import '../../../core/l10n/app_locale.dart';
 import 'vault_sync_sheets.dart';
 import '../../../core/utils/hub_clock.dart';
 
@@ -207,11 +208,11 @@ class _VaultScreenState extends State<VaultScreen> {
     final ok = await verifySensitiveAccess(
       context,
       state,
-      title: 'Mở khoá Két giấy tờ',
+      title: context.l10n.vaultUnlockTitle,
     );
     if (!mounted || !ok) return;
     state.logVaultAudit('Mở khoá Két giấy tờ');
-    showHubSnackBar(context, 'Đã mở khoá Két giấy tờ.');
+    showHubSnackBar(context, context.l10n.vaultUnlocked);
   }
 
   Future<void> _showDocumentEditorDialog(
@@ -251,16 +252,18 @@ class _VaultScreenState extends State<VaultScreen> {
 
     await openFullScreenForm(
       context: context,
-      title: existing == null ? 'Thêm giấy tờ mới' : 'Sửa giấy tờ',
-      saveLabel: 'Lưu bảo mật',
+      title: existing == null
+          ? context.l10n.vaultAddDocTitle
+          : context.l10n.vaultEditDocTitle,
+      saveLabel: context.l10n.vaultSaveSecure,
       accentColor: AppTheme.accentIndigo,
-      deleteLabel: 'Xoá vĩnh viễn giấy tờ này',
+      deleteLabel: context.l10n.vaultDeleteDocForeverButton,
       onDelete: existing == null
           ? null
           : () => state.removeVaultDocument(existing.id),
       onSave: (pageCtx, setFormState) async {
         if (titleCtrl.text.trim().isEmpty || docType == null) {
-          showHubSnackBar(pageCtx, 'Nhập tên và chọn loại giấy tờ.');
+          showHubSnackBar(pageCtx, pageCtx.l10n.vaultNeedNameAndType);
           return false;
         }
         final now = hubNow();
@@ -316,18 +319,25 @@ class _VaultScreenState extends State<VaultScreen> {
             if (pageCtx.mounted) {
               showHubSnackBar(
                 pageCtx,
-                'Không thể đọc hoặc mã hoá ảnh mới. Giữ nguyên ảnh cũ.',
+                pageCtx.l10n.vaultPhotoEncryptFailed,
               );
             }
             return false;
           }
         }
         final pages = (encPath == null ? 0 : 1) + pagePaths.length;
+        // Saved as shown text, in the language in use when saving.
+        final t = pageCtx.l10n;
+        final sizeText = totalKb >= 1024
+            ? '${(totalKb / 1024).toStringAsFixed(1)} MB'
+            : '$totalKb KB';
         String sizeLabel = pages == 0
-            ? 'Chưa có ảnh · đã khoá'
+            ? t.vaultSizeNoPhotos
             : (pickedImages.isEmpty && !clearPhotos
-                ? (existing?.encryptedSize ?? '$pages ảnh · đã khoá')
-                : '$pages ảnh${totalKb > 0 ? ' · ${totalKb >= 1024 ? '${(totalKb / 1024).toStringAsFixed(1)} MB' : '$totalKb KB'}' : ''} · đã khoá');
+                ? (existing?.encryptedSize ?? t.vaultSizePages(pages))
+                : (totalKb > 0
+                    ? t.vaultSizePagesWithSize(pages, sizeText)
+                    : t.vaultSizePages(pages)));
 
         if (existing == null) {
           state.addVaultDocument(VaultDocument(
@@ -374,85 +384,115 @@ class _VaultScreenState extends State<VaultScreen> {
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Thông tin giấy tờ',
+          title: pageCtx.l10n.vaultDocInfo,
           children: [
             TextField(
               controller: titleCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Tên giấy tờ',
+              decoration: InputDecoration(
+                labelText: pageCtx.l10n.vaultDocName,
               ),
             ),
             const SizedBox(height: HubSpacing.sm),
             HubSelectField<String>(
-              label: 'Loại giấy tờ',
-              sheetTitle: 'Chọn loại giấy tờ',
-              placeholder: 'Chọn loại',
+              label: pageCtx.l10n.vaultDocType,
+              sheetTitle: pageCtx.l10n.vaultPickDocType,
+              placeholder: pageCtx.l10n.vaultPickType,
               value: docType,
               options: isClan
-                  ? const [
-                      HubSelectOption(value: 'Sắc phong', label: 'Sắc phong', icon: Icons.workspace_premium_outlined, color: AppTheme.primaryAmber),
-                      HubSelectOption(value: 'Gia phả cổ', label: 'Gia phả cổ', icon: Icons.menu_book_outlined, color: AppTheme.primaryAmberDark),
-                      HubSelectOption(value: 'Đất từ đường', label: 'Giấy tờ đất từ đường', icon: Icons.home_work_outlined, color: AppTheme.loveRose),
-                      HubSelectOption(value: 'Biên bản họp họ', label: 'Biên bản họp họ', icon: Icons.groups_outlined, color: AppTheme.accentIndigo),
-                      HubSelectOption(value: 'Ảnh tư liệu', label: 'Ảnh tư liệu', icon: Icons.photo_library_outlined, color: AppTheme.primaryEmerald),
-                      HubSelectOption(value: 'Khác', label: 'Tư liệu khác', icon: Icons.description_outlined, color: AppTheme.inkMuted),
+                  ? [
+                      HubSelectOption(
+                        value: 'Sắc phong', // l10n-ignore: saved value
+                        label: pageCtx.l10n.vaultTypeSacPhong,
+                        icon: Icons.workspace_premium_outlined,
+                        color: AppTheme.primaryAmber,
+                      ),
+                      HubSelectOption(
+                        value: 'Gia phả cổ', // l10n-ignore: saved value
+                        label: pageCtx.l10n.vaultTypeOldGenealogy,
+                        icon: Icons.menu_book_outlined,
+                        color: AppTheme.primaryAmberDark,
+                      ),
+                      HubSelectOption(
+                        value: 'Đất từ đường', // l10n-ignore: saved value
+                        label: pageCtx.l10n.vaultOptAncestralLand,
+                        icon: Icons.home_work_outlined,
+                        color: AppTheme.loveRose,
+                      ),
+                      HubSelectOption(
+                        value: 'Biên bản họp họ', // l10n-ignore: saved value
+                        label: pageCtx.l10n.vaultTypeClanMinutes,
+                        icon: Icons.groups_outlined,
+                        color: AppTheme.accentIndigo,
+                      ),
+                      HubSelectOption(
+                        value: 'Ảnh tư liệu', // l10n-ignore: saved value
+                        label: pageCtx.l10n.vaultTypeArchivePhotos,
+                        icon: Icons.photo_library_outlined,
+                        color: AppTheme.primaryEmerald,
+                      ),
+                      HubSelectOption(
+                        value: 'Khác', // l10n-ignore: saved value
+                        label: pageCtx.l10n.vaultOptOtherRecords,
+                        icon: Icons.description_outlined,
+                        color: AppTheme.inkMuted,
+                      ),
                     ]
-                  : const [
+                  : [
                 HubSelectOption(
                   value: 'CCCD',
-                  label: 'CCCD / Hộ chiếu',
-                  subtitle: 'Giấy tờ tuỳ thân, định danh',
+                  label: pageCtx.l10n.vaultOptIdCard,
+                  subtitle: pageCtx.l10n.vaultOptIdCardHint,
                   icon: Icons.badge_outlined,
-                  color: Color(0xFF2563EB),
+                  color: const Color(0xFF2563EB),
                 ),
                 HubSelectOption(
                   value: 'Hộ chiếu',
-                  label: 'Hộ chiếu',
+                  label: pageCtx.l10n.vaultTypePassport,
                   icon: Icons.flight_takeoff_rounded,
-                  color: Color(0xFF2563EB),
+                  color: const Color(0xFF2563EB),
                 ),
                 HubSelectOption(
                   value: 'Bằng lái',
-                  label: 'Bằng lái xe',
+                  label: pageCtx.l10n.vaultOptLicense,
                   icon: Icons.badge_outlined,
                   color: AppTheme.primaryAmber,
                 ),
                 HubSelectOption(
                   value: 'Bảo hiểm',
-                  label: 'Hợp đồng bảo hiểm',
+                  label: pageCtx.l10n.vaultOptInsurance,
                   icon: Icons.health_and_safety_outlined,
                   color: AppTheme.primaryEmerald,
                 ),
                 HubSelectOption(
                   value: 'Hợp đồng thuê nhà',
-                  label: 'Hợp đồng thuê nhà',
+                  label: pageCtx.l10n.vaultTypeLease,
                   icon: Icons.key_outlined,
                   color: AppTheme.loveRose,
                 ),
                 HubSelectOption(
                   value: 'Sổ Đỏ',
-                  label: 'Sổ Đỏ / Nhà đất',
-                  subtitle: 'Giấy chứng nhận quyền sử dụng đất, nhà ở',
+                  label: pageCtx.l10n.vaultOptLandTitle,
+                  subtitle: pageCtx.l10n.vaultOptLandTitleHint,
                   icon: Icons.home_work_outlined,
                   color: AppTheme.loveRose,
                 ),
                 HubSelectOption(
                   value: 'BHYT',
-                  label: 'BHYT / Bệnh án',
-                  subtitle: 'Thẻ bảo hiểm y tế, hồ sơ khám bệnh',
+                  label: pageCtx.l10n.vaultOptHealth,
+                  subtitle: pageCtx.l10n.vaultOptHealthHint,
                   icon: Icons.medical_information_outlined,
                   color: AppTheme.primaryEmerald,
                 ),
                 HubSelectOption(
                   value: 'Giấy tờ xe',
-                  label: 'Đăng ký / Bảo hiểm xe',
-                  subtitle: 'Cà vẹt, đăng kiểm, bảo hiểm phương tiện',
+                  label: pageCtx.l10n.vaultOptVehicle,
+                  subtitle: pageCtx.l10n.vaultOptVehicleHint,
                   icon: Icons.directions_car_outlined,
                   color: AppTheme.primaryAmber,
                 ),
                 HubSelectOption(
                   value: 'Khác',
-                  label: 'Giấy tờ quan trọng',
+                  label: pageCtx.l10n.vaultOptImportant,
                   icon: Icons.description_outlined,
                   color: AppTheme.inkMuted,
                 ),
@@ -466,7 +506,7 @@ class _VaultScreenState extends State<VaultScreen> {
               HubMemberPicker(
                 state: state,
                 space: AppSpace.family,
-                label: 'Giấy tờ của ai',
+                label: pageCtx.l10n.vaultWhoseDoc,
                 includeClanRelatives: false,
                 allowClear: true,
                 selectedIds: ownerIds,
@@ -479,16 +519,16 @@ class _VaultScreenState extends State<VaultScreen> {
               const SizedBox(height: HubSpacing.sm),
               TextField(
                 controller: numberCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Số giấy tờ (nếu có)',
-                  helperText: 'Hiện che bớt, bấm để chép khi cần điền giấy.',
+                decoration: InputDecoration(
+                  labelText: pageCtx.l10n.vaultDocNumberOptional,
+                  helperText: pageCtx.l10n.vaultDocNumberHelper,
                 ),
               ),
               const SizedBox(height: HubSpacing.sm),
             ],
             HubDatePickerField(
-              label: 'Ngày hết hạn',
-              placeholder: 'Không hết hạn',
+              label: pageCtx.l10n.vaultExpiryDate,
+              placeholder: pageCtx.l10n.vaultNoExpiry,
               value: expiryText(),
               allowClear: true,
               firstDate: DateTime(hubNow().year - 5),
@@ -498,24 +538,24 @@ class _VaultScreenState extends State<VaultScreen> {
             if (expiry != null)
               Padding(
                 padding: const EdgeInsets.only(top: HubSpacing.xxs),
-                child: Text('Nhắc trước 90 và 30 ngày, hiện trên Lịch.',
+                child: Text(pageCtx.l10n.vaultExpiryReminder,
                     style: HubText.caption(pageCtx)),
               ),
             const SizedBox(height: HubSpacing.sm),
             if (!isClan)
             HubChoiceChips<String>(
-              label: 'Không gian lưu trữ',
+              label: pageCtx.l10n.vaultStorageSpace,
               value: spaceOwner,
-              options: const [
+              options: [
                 HubSelectOption(
                   value: 'PERSONAL',
-                  label: 'Cá nhân',
+                  label: pageCtx.l10n.commonPersonal,
                   icon: Icons.person_rounded,
                   color: AppTheme.accentIndigo,
                 ),
                 HubSelectOption(
                   value: 'FAMILY',
-                  label: 'Gia đình',
+                  label: pageCtx.l10n.commonFamily,
                   icon: Icons.home_rounded,
                   color: AppTheme.primaryEmerald,
                 ),
@@ -526,14 +566,14 @@ class _VaultScreenState extends State<VaultScreen> {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Ghi chú & Vị trí lưu bản gốc',
+          title: pageCtx.l10n.vaultNoteSection,
           children: [
             TextField(
               controller: noteCtrl,
               minLines: 4,
               maxLines: 8,
-              decoration: const InputDecoration(
-                labelText: 'Số giấy tờ, ngày cấp, nơi cất bản gốc...',
+              decoration: InputDecoration(
+                labelText: pageCtx.l10n.vaultNoteHint,
                 alignLabelWithHint: true,
               ),
             ),
@@ -541,7 +581,7 @@ class _VaultScreenState extends State<VaultScreen> {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Bản chụp / Ảnh giấy tờ đính kèm',
+          title: pageCtx.l10n.vaultPhotosSection,
           children: [
             Row(
               children: [
@@ -551,7 +591,7 @@ class _VaultScreenState extends State<VaultScreen> {
                       minimumSize: const Size(0, 48),
                     ),
                     icon: const Icon(Icons.photo_library_outlined, size: 18),
-                    label: hubButtonLabel('Chọn từ máy'),
+                    label: hubButtonLabel(pageCtx.l10n.vaultPickFromDevice),
                     onPressed: () async {
                       try {
                         final xfile = await (widget.pickImageOverride
@@ -574,7 +614,7 @@ class _VaultScreenState extends State<VaultScreen> {
                       minimumSize: const Size(0, 48),
                     ),
                     icon: const Icon(Icons.camera_alt_outlined, size: 18),
-                    label: hubButtonLabel('Chụp ảnh'),
+                    label: hubButtonLabel(pageCtx.l10n.vaultTakePhoto),
                     onPressed: () async {
                       try {
                         final xfile = await (widget.pickImageOverride
@@ -594,24 +634,33 @@ class _VaultScreenState extends State<VaultScreen> {
             ),
             const SizedBox(height: HubSpacing.xs),
             Builder(builder: (_) {
-              final t = [
-                if (existing != null && existing.pageCount > 0 && !clearPhotos) 'Đang có ${existing.pageCount} ảnh',
-                if (pickedImages.isNotEmpty) 'thêm ${pickedImages.length} ảnh mới',
-                if (clearPhotos) 'sẽ bỏ ảnh cũ',
-              ].join(', ');
-              return Text(
-                t.isEmpty
-                    ? 'Chụp đủ các mặt, các trang (CCCD 2 mặt, sổ đỏ nhiều trang). Ảnh được khoá trên máy.'
-                    : '$t.',
-                style: HubText.caption(pageCtx),
-              );
+              final l10n = pageCtx.l10n;
+              final had = existing != null && !clearPhotos
+                  ? existing.pageCount
+                  : 0;
+              final added = pickedImages.length;
+              final String status;
+              if (clearPhotos) {
+                status = added > 0
+                    ? l10n.vaultPhotosClearAndNew(added)
+                    : l10n.vaultPhotosClear;
+              } else if (had > 0 && added > 0) {
+                status = l10n.vaultPhotosExistingAndNew(had, added);
+              } else if (had > 0) {
+                status = l10n.vaultPhotosExisting(had);
+              } else if (added > 0) {
+                status = l10n.vaultPhotosNew(added);
+              } else {
+                status = l10n.vaultPhotosHint;
+              }
+              return Text(status, style: HubText.caption(pageCtx));
             }),
             if (existing != null && existing.pageCount > 0 && !clearPhotos)
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
                   onPressed: () => setFormState(() => clearPhotos = true),
-                  child: const Text('Bỏ các ảnh cũ, chụp lại'),
+                  child: Text(pageCtx.l10n.vaultRetakePhotos),
                 ),
               ),
           ],
@@ -633,7 +682,7 @@ class _VaultScreenState extends State<VaultScreen> {
       return;
     }
     if (result.decryptFailed) {
-      showHubSnackBar(context, 'Không thể giải mã một số ảnh giấy tờ.');
+      showHubSnackBar(context, context.l10n.vaultDecryptSomeFailed);
     }
 
     showHubAdaptiveSheet<void>(
@@ -679,10 +728,10 @@ class _VaultScreenState extends State<VaultScreen> {
                           const SizedBox(height: HubSpacing.xxs),
                           Text(
                             [
-                              item.type,
+                              vaultDocTypeLabel(item.type, ctx.l10n),
                               if (item.ownerName.isNotEmpty) item.ownerName,
                               if (item.expiryDate.isNotEmpty)
-                                'hết hạn ${item.expiryDate}',
+                                ctx.l10n.vaultExpiresShort(item.expiryDate),
                               item.encryptedSize,
                             ].join(' • '),
                             style: const TextStyle(
@@ -695,7 +744,7 @@ class _VaultScreenState extends State<VaultScreen> {
                     ),
                     if (isDialog)
                       IconButton(
-                        tooltip: 'Đóng',
+                        tooltip: ctx.l10n.commonClose,
                         icon: const Icon(Icons.close_rounded),
                         onPressed: () => Navigator.pop(ctx),
                       ),
@@ -704,10 +753,10 @@ class _VaultScreenState extends State<VaultScreen> {
                 const SizedBox(height: HubSpacing.sm),
                 StatusPill(
                   label: item.spaceOwner == 'PERSONAL'
-                      ? 'Két cá nhân riêng tư'
+                      ? ctx.l10n.vaultSpacePersonal
                       : (item.spaceOwner == 'CLAN'
-                          ? 'Tư liệu dòng họ'
-                          : 'Két chung gia đình'),
+                          ? ctx.l10n.vaultSpaceClan
+                          : ctx.l10n.vaultSpaceFamily),
                   backgroundColor: HubColors.success(ctx).tint,
                   textColor: HubColors.success(ctx).onTint,
                 ),
@@ -732,12 +781,12 @@ class _VaultScreenState extends State<VaultScreen> {
                   const SizedBox(height: HubSpacing.sm),
                   if (item.ownerName.isNotEmpty)
                     Text(
-                      'Của: ${item.ownerName}',
+                      context.l10n.vaultOwnerLine(item.ownerName),
                       style: const TextStyle(fontSize: HubFontSize.small),
                     ),
                   if (item.expiryDate.isNotEmpty)
                     Text(
-                      'Hết hạn: ${item.expiryDate}',
+                      context.l10n.vaultExpiryLine(item.expiryDate),
                       style: const TextStyle(fontSize: HubFontSize.small),
                     ),
                   if (item.docNumber.isNotEmpty)
@@ -745,7 +794,7 @@ class _VaultScreenState extends State<VaultScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Số: ${item.maskedNumber}',
+                            context.l10n.vaultNumberLine(item.maskedNumber),
                             style: const TextStyle(
                               fontSize: HubFontSize.small,
                               fontWeight: FontWeight.w700,
@@ -754,14 +803,14 @@ class _VaultScreenState extends State<VaultScreen> {
                         ),
                         TextButton.icon(
                           icon: const Icon(Icons.copy_rounded, size: 16),
-                          label: const Text('Chép số'),
+                          label: Text(context.l10n.vaultCopyNumber),
                           onPressed: () async {
                             await Clipboard.setData(
                               ClipboardData(text: item.docNumber),
                             );
                             state.logVaultAudit('Chép số ${item.title}');
                             if (ctx.mounted) {
-                              showHubSnackBar(ctx, 'Đã chép số giấy tờ.');
+                              showHubSnackBar(ctx, ctx.l10n.vaultNumberCopied);
                             }
                           },
                         ),
@@ -772,8 +821,8 @@ class _VaultScreenState extends State<VaultScreen> {
                   const SizedBox(height: HubSpacing.sm),
                   Text(
                     pages.length == 1
-                        ? 'Ảnh giấy tờ'
-                        : 'Ảnh giấy tờ (${pages.length} trang, vuốt ngang)',
+                        ? ctx.l10n.vaultPhotoTitle
+                        : ctx.l10n.vaultPhotosTitlePages(pages.length),
                     style: const TextStyle(
                       fontSize: HubFontSize.caption,
                       fontWeight: FontWeight.w700,
@@ -801,14 +850,13 @@ class _VaultScreenState extends State<VaultScreen> {
                     width: double.infinity,
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.ios_share_rounded, size: 18),
-                      label: hubButtonLabel('Gửi ảnh giấy tờ'),
+                      label: hubButtonLabel(context.l10n.vaultSharePhotos),
                       onPressed: () async {
                         final ok = await confirmDeleteDialog(
                           ctx,
-                          title: 'Gửi ảnh giấy tờ?',
-                          message:
-                              'Ảnh sẽ rời khỏi két, không còn được khoá. Chỉ gửi cho người tin cậy.',
-                          confirmLabel: 'Gửi',
+                          title: ctx.l10n.vaultSharePhotosQ,
+                          message: ctx.l10n.vaultShareWarning,
+                          confirmLabel: ctx.l10n.commonSend,
                         );
                         if (!ok) return;
                         await shareVaultPagesWithTempCleanup(
@@ -830,7 +878,7 @@ class _VaultScreenState extends State<VaultScreen> {
                     Expanded(
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.edit_outlined, size: 18),
-                        label: hubButtonLabel('Sửa / Đính kèm ảnh'),
+                        label: hubButtonLabel(ctx.l10n.vaultEditAttach),
                         onPressed: () {
                           Navigator.pop(ctx);
                           _showDocumentEditorDialog(state, existing: item);
@@ -842,13 +890,13 @@ class _VaultScreenState extends State<VaultScreen> {
                       child: OutlinedButton.icon(
                         style: hubDangerOutlinedStyle(ctx),
                         icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                        label: hubButtonLabel('Xoá vĩnh viễn'),
+                        label: hubButtonLabel(ctx.l10n.vaultDeleteForever),
                         onPressed: () async {
                           final ok = await confirmDeleteDialog(
                             ctx,
-                            title: 'Xoá vĩnh viễn giấy tờ?',
-                            message: 'Xoá "${item.title}" và ảnh kèm theo.',
-                            confirmLabel: 'Xoá vĩnh viễn',
+                            title: ctx.l10n.vaultDeleteDocQ,
+                            message: ctx.l10n.vaultDeleteDocMsg(item.title),
+                            confirmLabel: ctx.l10n.vaultDeleteForever,
                           );
                           if (!ok) return;
                           await state.removeVaultDocument(item.id);
@@ -890,10 +938,10 @@ class _VaultScreenState extends State<VaultScreen> {
                 ],
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Nhật ký truy cập két',
-                        style: TextStyle(
+                        ctx.l10n.vaultAuditTitle,
+                        style: const TextStyle(
                           fontSize: HubFontSize.title,
                           fontWeight: FontWeight.w700,
                         ),
@@ -901,7 +949,7 @@ class _VaultScreenState extends State<VaultScreen> {
                     ),
                     if (isDialog)
                       IconButton(
-                        tooltip: 'Đóng',
+                        tooltip: ctx.l10n.commonClose,
                         icon: const Icon(Icons.close_rounded),
                         onPressed: () => Navigator.pop(ctx),
                       ),
@@ -951,17 +999,14 @@ class _VaultScreenState extends State<VaultScreen> {
   Future<void> _showBreakGlassDialog(FamilyHubState state) async {
     if (!PlatformCapabilities.canAccessVault) return;
     if (!state.canManageVaultBreakGlass(AppSpace.family)) {
-      showHubSnackBar(
-        context,
-        'Chỉ quản trị mới được cài đặt mở két khẩn cấp.',
-      );
+      showHubSnackBar(context, context.l10n.vaultBreakGlassAdminOnly);
       return;
     }
     if (!state.isSecuritySessionUnlocked) {
       final ok = await verifySensitiveAccess(
         context,
         state,
-        title: 'Xác nhận mở két khẩn cấp',
+        title: context.l10n.vaultBreakGlassConfirm,
         forcePrompt: true,
       );
       if (!mounted || !ok) return;
@@ -980,8 +1025,8 @@ class _VaultScreenState extends State<VaultScreen> {
 
     await openFullScreenForm(
       context: context,
-      title: 'Uỷ quyền khẩn cấp',
-      saveLabel: 'Cập nhật',
+      title: context.l10n.vaultBreakGlassTitle,
+      saveLabel: context.l10n.commonUpdate,
       accentColor: AppTheme.loveRose,
       onSave: (pageCtx, setFormState) {
         final ok = state.configureEmergencyBreakGlass(
@@ -995,19 +1040,16 @@ class _VaultScreenState extends State<VaultScreen> {
           duration: Duration(hours: selectedHours),
         );
         if (!ok) {
-          showHubSnackBar(
-            pageCtx,
-            'Chỉ quản trị mới được cài đặt mở két khẩn cấp.',
-          );
+          showHubSnackBar(pageCtx, pageCtx.l10n.vaultBreakGlassAdminOnly);
         }
         return ok;
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Người thân được tin cậy',
+          title: pageCtx.l10n.vaultTrustedRelative,
           children: [
             Text(
-              'Cho người thân mở két khi khẩn cấp. Tự hết hạn.',
+              pageCtx.l10n.vaultBreakGlassDesc,
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 height: 1.45,
@@ -1018,7 +1060,7 @@ class _VaultScreenState extends State<VaultScreen> {
             HubMemberPicker(
               state: state,
               space: AppSpace.family,
-              label: 'Người thân được uỷ quyền',
+              label: pageCtx.l10n.vaultDelegate,
               selectedIds: delegateIds,
               fallbackSelectedText: delegateName,
               onSelected: (picked) {
@@ -1036,20 +1078,20 @@ class _VaultScreenState extends State<VaultScreen> {
             HubRelationPicker(
               space: AppSpace.family,
               initialValue: delegateRelation,
-              labelText: 'Mối quan hệ',
+              labelText: pageCtx.l10n.commonRelationship,
               onChanged: (v) => delegateRelation = v,
             ),
           ],
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Thời hạn',
+          title: pageCtx.l10n.vaultDuration,
           children: [
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Kích hoạt truy cập khẩn cấp',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              title: Text(
+                pageCtx.l10n.vaultActivateEmergency,
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               value: active,
               onChanged: (v) => setFormState(() => active = v),
@@ -1057,12 +1099,21 @@ class _VaultScreenState extends State<VaultScreen> {
             if (active) ...[
               const SizedBox(height: HubSpacing.xs),
               HubChoiceChips<int>(
-                label: 'Thời hạn hiệu lực',
+                label: pageCtx.l10n.vaultValidFor,
                 value: selectedHours,
-                options: const [
-                  HubSelectOption(value: 1, label: '1 giờ'),
-                  HubSelectOption(value: 24, label: '24 giờ'),
-                  HubSelectOption(value: 72, label: '72 giờ (3 ngày)'),
+                options: [
+                  HubSelectOption(
+                    value: 1,
+                    label: pageCtx.l10n.commonHoursCount(1),
+                  ),
+                  HubSelectOption(
+                    value: 24,
+                    label: pageCtx.l10n.commonHoursCount(24),
+                  ),
+                  HubSelectOption(
+                    value: 72,
+                    label: pageCtx.l10n.vault72Hours,
+                  ),
                 ],
                 onChanged: (v) => setFormState(() => selectedHours = v),
               ),
@@ -1077,7 +1128,7 @@ class _VaultScreenState extends State<VaultScreen> {
     switch (type) {
       case 'CCCD':
         return const Color(0xFF2563EB);
-      case 'Sổ Đỏ':
+      case 'Sổ Đỏ': // l10n-ignore: saved value
         return AppTheme.loveRose;
       case 'BHYT':
         return AppTheme.primaryEmerald;
@@ -1091,11 +1142,10 @@ class _VaultScreenState extends State<VaultScreen> {
     FamilyHubState state,
     VaultDocument item,
   ) {
+    final t = context.l10n;
     final spaceLabel = item.spaceOwner == 'PERSONAL'
-        ? 'Két cá nhân riêng tư'
-        : (item.spaceOwner == 'CLAN'
-            ? 'Tư liệu dòng họ'
-            : 'Két chung gia đình');
+        ? t.vaultSpacePersonal
+        : (item.spaceOwner == 'CLAN' ? t.vaultSpaceClan : t.vaultSpaceFamily);
     final hasAnyEncryptedPhoto =
         item.hasEncryptedAttachment || item.pagePaths.isNotEmpty;
 
@@ -1126,10 +1176,10 @@ class _VaultScreenState extends State<VaultScreen> {
                     const SizedBox(height: HubSpacing.xxs),
                     Text(
                       [
-                        item.type,
+                        vaultDocTypeLabel(item.type, context.l10n),
                         if (item.ownerName.isNotEmpty) item.ownerName,
                         if (item.expiryDate.isNotEmpty)
-                          'hết hạn ${item.expiryDate}',
+                          context.l10n.vaultExpiresShort(item.expiryDate),
                         item.encryptedSize,
                       ].join(' • '),
                       style: const TextStyle(
@@ -1169,12 +1219,12 @@ class _VaultScreenState extends State<VaultScreen> {
             const SizedBox(height: HubSpacing.sm),
             if (item.ownerName.isNotEmpty)
               Text(
-                'Của: ${item.ownerName}',
+                context.l10n.vaultOwnerLine(item.ownerName),
                 style: const TextStyle(fontSize: HubFontSize.small),
               ),
             if (item.expiryDate.isNotEmpty)
               Text(
-                'Hết hạn: ${item.expiryDate}',
+                context.l10n.vaultExpiryLine(item.expiryDate),
                 style: const TextStyle(fontSize: HubFontSize.small),
               ),
             if (item.docNumber.isNotEmpty)
@@ -1182,7 +1232,7 @@ class _VaultScreenState extends State<VaultScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Số: ${item.maskedNumber}',
+                      context.l10n.vaultNumberLine(item.maskedNumber),
                       style: const TextStyle(
                         fontSize: HubFontSize.small,
                         fontWeight: FontWeight.w700,
@@ -1191,14 +1241,17 @@ class _VaultScreenState extends State<VaultScreen> {
                   ),
                   TextButton.icon(
                     icon: const Icon(Icons.copy_rounded, size: 16),
-                    label: const Text('Chép số'),
+                    label: Text(context.l10n.vaultCopyNumber),
                     onPressed: () async {
                       await Clipboard.setData(
                         ClipboardData(text: item.docNumber),
                       );
                       state.logVaultAudit('Chép số ${item.title}');
                       if (mounted) {
-                        showHubSnackBar(this.context, 'Đã chép số giấy tờ.');
+                        showHubSnackBar(
+                          this.context,
+                          this.context.l10n.vaultNumberCopied,
+                        );
                       }
                     },
                   ),
@@ -1221,8 +1274,8 @@ class _VaultScreenState extends State<VaultScreen> {
               if (_decryptedPages.isNotEmpty) ...[
                 Text(
                   _decryptedPages.length == 1
-                      ? 'Ảnh giấy tờ'
-                      : 'Ảnh giấy tờ (${_decryptedPages.length} trang, vuốt ngang)',
+                      ? t.vaultPhotoTitle
+                      : t.vaultPhotosTitlePages(_decryptedPages.length),
                   style: const TextStyle(
                     fontSize: HubFontSize.caption,
                     fontWeight: FontWeight.w700,
@@ -1251,15 +1304,14 @@ class _VaultScreenState extends State<VaultScreen> {
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.ios_share_rounded, size: 18),
-                    label: hubButtonLabel('Gửi ảnh giấy tờ'),
+                    label: hubButtonLabel(context.l10n.vaultSharePhotos),
                     onPressed: () async {
                       final genAtTap = _decryptGen;
                       final ok = await confirmDeleteDialog(
                         context,
-                        title: 'Gửi ảnh giấy tờ?',
-                        message:
-                            'Ảnh sẽ rời khỏi két, không còn được khoá. Chỉ gửi cho người tin cậy.',
-                        confirmLabel: 'Gửi',
+                        title: t.vaultSharePhotosQ,
+                        message: t.vaultShareWarning,
+                        confirmLabel: t.commonSend,
                       );
                       if (!ok ||
                           !mounted ||
@@ -1290,7 +1342,7 @@ class _VaultScreenState extends State<VaultScreen> {
               if (_decryptFailed) ...[
                 const SizedBox(height: HubSpacing.xs),
                 Text(
-                  'Không thể giải mã một số ảnh giấy tờ.',
+                  t.vaultDecryptSomeFailed,
                   style: TextStyle(
                     fontSize: HubFontSize.caption,
                     color: HubColors.danger(context).fg,
@@ -1305,7 +1357,7 @@ class _VaultScreenState extends State<VaultScreen> {
               Expanded(
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: hubButtonLabel('Sửa'),
+                  label: hubButtonLabel(t.commonEdit),
                   onPressed: () =>
                       _showDocumentEditorDialog(state, existing: item),
                 ),
@@ -1315,13 +1367,13 @@ class _VaultScreenState extends State<VaultScreen> {
                 child: OutlinedButton.icon(
                   style: hubDangerOutlinedStyle(context),
                   icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: hubButtonLabel('Xoá'),
+                  label: hubButtonLabel(t.commonDelete),
                   onPressed: () async {
                     final ok = await confirmDeleteDialog(
                       context,
-                      title: 'Xoá vĩnh viễn giấy tờ?',
-                      message: 'Xoá "${item.title}" và ảnh kèm theo.',
-                      confirmLabel: 'Xoá vĩnh viễn',
+                      title: t.vaultDeleteDocQ,
+                      message: t.vaultDeleteDocMsg(item.title),
+                      confirmLabel: t.vaultDeleteForever,
                     );
                     if (!ok || !mounted) return;
                     _decryptGen++;
@@ -1356,7 +1408,7 @@ class _VaultScreenState extends State<VaultScreen> {
             if (isSplit)
               Expanded(
                 child: Text(
-                  'Giấy Tờ (${docs.length})',
+                  context.l10n.vaultDocsHeader(docs.length),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -1369,7 +1421,7 @@ class _VaultScreenState extends State<VaultScreen> {
               )
             else
               Text(
-                'Giấy Tờ (${docs.length})',
+                context.l10n.vaultDocsHeader(docs.length),
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: HubFontSize.title,
@@ -1381,13 +1433,13 @@ class _VaultScreenState extends State<VaultScreen> {
               children: [
                 IconButton.filledTonal(
                   icon: const Icon(Icons.history_rounded, size: 20),
-                  tooltip: 'Lịch sử mở két',
+                  tooltip: context.l10n.vaultAccessHistory,
                   onPressed: () => _showAuditLogSheet(state),
                 ),
                 const SizedBox(width: HubSpacing.xxs),
                 IconButton.filledTonal(
                   icon: const Icon(Icons.add_rounded),
-                  tooltip: 'Thêm giấy tờ & chụp ảnh',
+                  tooltip: context.l10n.vaultAddDocAndPhoto,
                   onPressed: () => _showDocumentEditorDialog(state),
                 ),
                 const SizedBox(width: HubSpacing.xxs),
@@ -1397,7 +1449,7 @@ class _VaultScreenState extends State<VaultScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
                   ),
                   icon: const Icon(Icons.lock_rounded, size: 16),
-                  label: const Text('Khoá'),
+                  label: Text(context.l10n.commonLock),
                   onPressed: () {
                     HubHaptics.light();
                     _decryptGen++;
@@ -1431,7 +1483,7 @@ class _VaultScreenState extends State<VaultScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Mở két khẩn cấp',
+                        context.l10n.vaultEmergencyAccess,
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: HubFontSize.small,
@@ -1440,10 +1492,10 @@ class _VaultScreenState extends State<VaultScreen> {
                       ),
                       Text(
                         grantValid
-                            ? 'Đang cấp tạm cho ${grant.grantedToName}'
+                            ? context.l10n.vaultGrantedTemp(grant.grantedToName)
                             : (canManageBreakGlass
-                                ? 'Đang tắt'
-                                : 'Chỉ quản trị được cài đặt'),
+                                ? context.l10n.vaultOff
+                                : context.l10n.vaultAdminOnlySetup),
                         style: TextStyle(
                           fontSize: HubFontSize.caption,
                           color: AppTheme.muted(context),
@@ -1459,7 +1511,9 @@ class _VaultScreenState extends State<VaultScreen> {
                   )
                 else
                   StatusPill(
-                    label: grantValid ? 'Đang bật' : 'Quản trị',
+                    label: grantValid
+                        ? context.l10n.vaultOn
+                        : context.l10n.roleAdmin,
                     backgroundColor: AppTheme.surfaceSecondary(context),
                     textColor: AppTheme.ink(context),
                   ),
@@ -1477,7 +1531,7 @@ class _VaultScreenState extends State<VaultScreen> {
             padding: const EdgeInsets.all(20),
             child: Center(
               child: Text(
-                'Chưa có giấy tờ.',
+                context.l10n.vaultNoDocs,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppTheme.muted(context)),
               ),
@@ -1556,17 +1610,17 @@ class _VaultScreenState extends State<VaultScreen> {
                           size: 64,
                         ),
                         const SizedBox(height: HubSpacing.md),
-                        const StatusPill(
-                          label: 'CHỈ MỞ TRÊN ĐIỆN THOẠI',
-                          backgroundColor: Color(0x1E4F46E5),
+                        StatusPill(
+                          label: context.l10n.vaultPhoneOnly,
+                          backgroundColor: const Color(0x1E4F46E5),
                           textColor: AppTheme.royalIndigo,
                           fontSize: HubFontSize.caption,
                         ),
                         const SizedBox(height: HubSpacing.sm),
                         Text(
                           state.activeSpace == AppSpace.clan
-                              ? 'Tư liệu dòng họ'
-                              : 'Két giấy tờ',
+                              ? context.l10n.vaultSpaceClan
+                              : context.l10n.vaultSafeTitle,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: HubFontSize.heading,
@@ -1678,8 +1732,8 @@ class _VaultScreenState extends State<VaultScreen> {
                                 const SizedBox(height: HubSpacing.md),
                                 StatusPill(
                                   label: canAccessVault
-                                      ? 'KHOÁ BẢO MẬT RIÊNG TƯ'
-                                      : 'GIỚI HẠN QUYỀN TRUY CẬP',
+                                      ? context.l10n.vaultPrivateLock
+                                      : context.l10n.vaultLimitedAccess,
                                   backgroundColor: canAccessVault
                                       ? const Color(0x2210B981)
                                       : const Color(0x22F59E0B),
@@ -1691,10 +1745,10 @@ class _VaultScreenState extends State<VaultScreen> {
                                 const SizedBox(height: HubSpacing.sm),
                                 Text(
                                   state.activeSpace == AppSpace.clan
-                                      ? 'Tư liệu dòng họ'
+                                      ? context.l10n.vaultSpaceClan
                                       : (state.activeSpace == AppSpace.personal
-                                          ? 'Két giấy tờ cá nhân'
-                                          : 'Két giấy tờ gia đình'),
+                                          ? context.l10n.vaultSafePersonal
+                                          : context.l10n.vaultSafeFamily),
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     fontSize: HubFontSize.display,
@@ -1706,8 +1760,8 @@ class _VaultScreenState extends State<VaultScreen> {
                                 const SizedBox(height: HubSpacing.xs),
                                 Text(
                                   canAccessVault
-                                      ? '${docs.length} giấy tờ'
-                                      : 'Chỉ quản trị mở được Két giấy tờ.',
+                                      ? context.l10n.vaultDocCount(docs.length)
+                                      : context.l10n.vaultAdminOnlyOpen,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: HubFontSize.small,
@@ -1731,8 +1785,8 @@ class _VaultScreenState extends State<VaultScreen> {
                                     ),
                                     label: hubButtonLabel(
                                       canAccessVault
-                                          ? 'Mở két'
-                                          : 'Cần quyền Quản trị để mở',
+                                          ? context.l10n.vaultOpen
+                                          : context.l10n.vaultNeedAdminToOpen,
                                     ),
                                     onPressed: canAccessVault
                                         ? () => _unlockVault(state)
@@ -1765,7 +1819,7 @@ class _VaultScreenState extends State<VaultScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Mở két khẩn cấp',
+                                  context.l10n.vaultEmergencyAccess,
                                   style: TextStyle(
                                     fontWeight: FontWeight.w700,
                                     fontSize: HubFontSize.small,
@@ -1775,10 +1829,11 @@ class _VaultScreenState extends State<VaultScreen> {
                                 const SizedBox(height: HubSpacing.xxs),
                                 Text(
                                   grantValid
-                                      ? 'Đang bật cho ${grant.grantedToName}'
+                                      ? context.l10n
+                                          .vaultGrantOnFor(grant.grantedToName)
                                       : (canManageBreakGlass
-                                          ? 'Nhập mã PIN để đổi cài đặt'
-                                          : 'Chỉ quản trị được cài đặt'),
+                                          ? context.l10n.vaultEnterPinToChange
+                                          : context.l10n.vaultAdminOnlySetup),
                                   style: TextStyle(
                                     fontSize: HubFontSize.caption,
                                     color: AppTheme.muted(context),
@@ -1788,7 +1843,9 @@ class _VaultScreenState extends State<VaultScreen> {
                             ),
                           ),
                           StatusPill(
-                            label: canManageBreakGlass ? 'Cần PIN' : 'Quản trị',
+                            label: canManageBreakGlass
+                                ? context.l10n.vaultNeedPin
+                                : context.l10n.roleAdmin,
                             backgroundColor: AppTheme.surfaceSecondary(context),
                             textColor: AppTheme.ink(context),
                           ),
@@ -1871,10 +1928,9 @@ class _VaultScreenState extends State<VaultScreen> {
                     return HubEmptyState(
                       icon: Icons.description_outlined,
                       color: AppTheme.accentIndigo,
-                      title: 'Chọn hoặc thêm giấy tờ',
-                      subtitle:
-                          'Thêm giấy tờ quan trọng để mã hoá và lưu trữ an toàn trên máy.',
-                      actionLabel: 'Thêm giấy tờ',
+                      title: detailCtx.l10n.vaultPickOrAdd,
+                      subtitle: detailCtx.l10n.vaultEmptyDesc,
+                      actionLabel: detailCtx.l10n.vaultAddDoc,
                       onAction: () => _showDocumentEditorDialog(state),
                     );
                   }
@@ -1944,9 +2000,10 @@ class _VaultDocRow extends StatelessWidget {
                   const SizedBox(height: HubSpacing.xxs),
                   Text(
                     [
-                      item.type,
+                      vaultDocTypeLabel(item.type, context.l10n),
                       if (item.ownerName.isNotEmpty) item.ownerName,
-                      if (item.expiryDate.isNotEmpty) 'hết hạn ${item.expiryDate}',
+                      if (item.expiryDate.isNotEmpty)
+                        context.l10n.vaultExpiresShort(item.expiryDate),
                       item.encryptedSize,
                     ].join(' • '),
                     style: TextStyle(
@@ -1968,5 +2025,44 @@ class _VaultDocRow extends StatelessWidget {
       color: AppTheme.tintSurface(context, color),
       child: row,
     );
+  }
+}
+
+/// Name of a document type to show. Types are saved as Vietnamese text, so
+/// the saved value stays as it is and only the shown name is translated.
+/// Unknown values (typed by older versions) are shown as they are.
+String vaultDocTypeLabel(String type, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  switch (type) {
+    case 'Sắc phong': // l10n-ignore: saved value
+      return t.vaultTypeSacPhong;
+    case 'Gia phả cổ': // l10n-ignore: saved value
+      return t.vaultTypeOldGenealogy;
+    case 'Đất từ đường': // l10n-ignore: saved value
+      return t.vaultTypeAncestralLand;
+    case 'Biên bản họp họ': // l10n-ignore: saved value
+      return t.vaultTypeClanMinutes;
+    case 'Ảnh tư liệu': // l10n-ignore: saved value
+      return t.vaultTypeArchivePhotos;
+    case 'CCCD':
+      return t.vaultTypeIdCard;
+    case 'Hộ chiếu': // l10n-ignore: saved value
+      return t.vaultTypePassport;
+    case 'Bằng lái': // l10n-ignore: saved value
+      return t.vaultTypeLicense;
+    case 'Bảo hiểm': // l10n-ignore: saved value
+      return t.vaultTypeInsurance;
+    case 'Hợp đồng thuê nhà': // l10n-ignore: saved value
+      return t.vaultTypeLease;
+    case 'Sổ Đỏ': // l10n-ignore: saved value
+      return t.vaultTypeLandTitle;
+    case 'BHYT':
+      return t.vaultTypeHealthInsurance;
+    case 'Giấy tờ xe': // l10n-ignore: saved value
+      return t.vaultTypeVehiclePapers;
+    case 'Khác': // l10n-ignore: saved value
+      return t.commonOther;
+    default:
+      return type;
   }
 }

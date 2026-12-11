@@ -258,7 +258,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             HubRelationPicker(
               space: AppSpace.family,
               initialValue: relation,
-              labelText: l10n.seniorContactRelation,
+              labelText: l10n.commonRelationship,
               onChanged: (v) => relation = v,
             ),
             const SizedBox(height: HubSpacing.md),

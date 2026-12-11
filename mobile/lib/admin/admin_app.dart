@@ -1348,7 +1348,7 @@ class UserDetailPage extends StatelessWidget {
                   title: context.l10n.adminLockConfirmTitle,
                   message:
                       context.l10n.adminLockConfirmBody,
-                  confirmLabel: context.l10n.adminLock,
+                  confirmLabel: context.l10n.commonLock,
                 );
             if (!ok || !context.mounted) return;
             if (await _act(
