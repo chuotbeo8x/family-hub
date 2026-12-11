@@ -23,6 +23,17 @@ String formatDdMm(DateTime d) => '${twoDigits(d.day)}/${twoDigits(d.month)}';
 String formatHhMm(int hour, int minute) =>
     '${twoDigits(hour)}:${twoDigits(minute)}';
 
+/// Đọc giờ phút dạng `H:mm` hoặc `HH:mm` (`07:30`). Trống, sai dạng hoặc
+/// ngoài khoảng thì `null`.
+({int hour, int minute})? parseHhMm(String? raw) {
+  final match = RegExp(r'^\s*(\d{1,2}):(\d{2})\s*$').firstMatch(raw ?? '');
+  if (match == null) return null;
+  final hour = int.parse(match.group(1)!);
+  final minute = int.parse(match.group(2)!);
+  if (hour > 23 || minute > 59) return null;
+  return (hour: hour, minute: minute);
+}
+
 /// Đọc `d/m/yyyy` hoặc `dd/mm/yyyy` ở bất kỳ đâu trong chuỗi.
 /// Trả `null` khi không có ngày hoặc ngày, tháng ngoài khoảng.
 DateTime? parseDdMmYyyy(String raw) {

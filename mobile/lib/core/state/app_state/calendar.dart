@@ -144,12 +144,20 @@ extension FamilyHubCalendar on FamilyHubState {
   }
 
   /// Aggregates all scheduled items across every space and module for a date.
-  /// Past due and not done: one-time tasks, this month's bills, loan
-  /// installments, vaccines, vehicle inspections.
+  /// Past due and not done: one-time tasks (from their due time), this
+  /// month's bills, loan installments, vaccines, vehicle inspections.
   bool isCalendarItemOverdue(UnifiedCalendarItem it, [DateTime? now]) {
     final t = now ?? hubNow();
     final today = dateOnly(t);
-    if (it.isCompleted || !it.date.isBefore(today)) return false;
+    if (it.isCompleted) return false;
+    if (it.id.startsWith('u_task_')) {
+      // Việc một lần: quá hạn ngay khi qua giờ hạn (xem isOverdueAt).
+      for (final task in _tasks) {
+        if (task.id == it.sourceId) return task.isOverdueAt(t, it.date);
+      }
+      return false;
+    }
+    if (!it.date.isBefore(today)) return false;
     if (it.id.startsWith('u_bill_')) {
       return it.date.year == today.year && it.date.month == today.month;
     }
@@ -158,11 +166,6 @@ extension FamilyHubCalendar on FamilyHubState {
         it.id.startsWith('u_veh_insp_') ||
         it.id.startsWith('u_pstep_')) {
       return true;
-    }
-    if (it.id.startsWith('u_task_')) {
-      for (final task in _tasks) {
-        if (task.id == it.sourceId) return task.recurrence == 'Một lần';
-      }
     }
     return false;
   }

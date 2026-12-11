@@ -113,11 +113,17 @@ class HouseholdTask {
   /// A one-time task may have no due date ("khi nào rảnh").
   bool get hasDue => dueDate.trim().isNotEmpty;
 
-  /// One-time task whose day has passed and is still not done.
+  /// One-time task still not done whose day has passed, or whose due time
+  /// today has passed (a task with no time is late from the next day).
   bool isOverdueAt(DateTime now, DateTime? parsedDue) {
     if (recurrence != 'Một lần' || parsedDue == null || completed) return false; // l10n-ignore: saved value
-    final today = dateOnly(now);
-    return dateOnly(parsedDue).isBefore(today);
+    final day = dateOnly(parsedDue);
+    if (day.isBefore(dateOnly(now))) return true;
+    if (!isSameDay(day, now)) return false;
+    final time = parseHhMm(dueTime);
+    if (time == null) return false;
+    return now.isAfter(
+        DateTime(day.year, day.month, day.day, time.hour, time.minute));
   }
 
   /// Next day (from [from], inclusive) the task comes up, within ~2 months.
