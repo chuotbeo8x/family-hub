@@ -319,7 +319,7 @@ extension FamilyHubKitchen on FamilyHubState {
       category: 'Sinh hoạt',
       isShared: true,
       date:
-          '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}',
+          formatDdMmYyyy(now),
       note: [
         names.join(', '),
         if (buyers.isNotEmpty) appL10n.kitchenShopExpenseBuyers(buyers),

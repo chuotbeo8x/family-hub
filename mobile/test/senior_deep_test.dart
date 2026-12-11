@@ -5,6 +5,7 @@ import 'package:family_hub/core/theme/app_theme.dart';
 import 'package:family_hub/core/utils/lunar_calendar.dart';
 import 'package:family_hub/features/genealogy/data/genealogy_state.dart';
 import 'package:family_hub/features/senior/presentation/senior_dashboard_screen.dart';
+import 'package:family_hub/core/utils/date_format.dart';
 
 // Người cao tuổi: việc hôm nay của ông bà, người hay gọi lên đầu.
 void main() {
@@ -19,7 +20,7 @@ void main() {
     s.addCustomEvent(CustomCalendarEvent(
         id: 'e2', title: 'Việc của người khác', solarDate: today, lunarLabel: '', attendeeNames: const ['Ai đó']));
     s.saveMedicalVisit(MedicalVisit(
-        id: 'v1', personName: me, date: '01/11/2026', nextVisit: FamilyHubState.formatDdMmYyyy(now), place: 'BV Bạch Mai'));
+        id: 'v1', personName: me, date: '01/11/2026', nextVisit: formatDdMmYyyy(now), place: 'BV Bạch Mai'));
     final agenda = s.seniorAgendaToday(now);
     final titles = agenda.map((a) => a.title).toList();
     expect(titles, contains('Đi chùa'));

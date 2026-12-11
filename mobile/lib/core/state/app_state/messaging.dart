@@ -591,7 +591,7 @@ extension FamilyHubMessaging on FamilyHubState {
           : msg.content,
       assignee: actingDisplayName,
       assigneeIds: [actingMemberForSpace(msg.channel.space)?.id ?? 'self'],
-      dueDate: FamilyHubState._todayDdMmYyyy(),
+      dueDate: formatDdMmYyyy(hubNow()),
       recurrence: 'Một lần',
       category: msg.channel == MessageChannelType.clanBroadcast
           ? 'Việc họ'

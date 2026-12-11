@@ -96,8 +96,8 @@ extension FamilyHubStudy on FamilyHubState {
         .toList()
       ..sort((a, b) {
         if (a.paid != b.paid) return a.paid ? 1 : -1;
-        return (FamilyHubState.parseDdMmYyyy(a.dueDate) ?? DateTime(2100))
-            .compareTo(FamilyHubState.parseDdMmYyyy(b.dueDate) ?? DateTime(2100));
+        return (parseDdMmYyyy(a.dueDate) ?? DateTime(2100))
+            .compareTo(parseDdMmYyyy(b.dueDate) ?? DateTime(2100));
       });
     return list;
   }
@@ -131,14 +131,14 @@ extension FamilyHubStudy on FamilyHubState {
               f.amount, AppSpace.family, 'Học tập')
           .id;
     }
-    final due = FamilyHubState.parseDdMmYyyy(f.dueDate) ?? hubNow();
+    final due = parseDdMmYyyy(f.dueDate) ?? hubNow();
     final paidFee = f.copyWith(
         prevDueDate: f.dueDate,
         lastExpenseId: expenseId,
-        lastPaidOn: FamilyHubState.formatDdMmYyyy(hubNow()));
+        lastPaidOn: formatDdMmYyyy(hubNow()));
     _schoolFees[i] = switch (f.repeat) {
-      'monthly' => paidFee.copyWith(dueDate: FamilyHubState.formatDdMmYyyy(FamilyHubState.addMonths(due, 1))),
-      'term' => paidFee.copyWith(dueDate: FamilyHubState.formatDdMmYyyy(FamilyHubState.addMonths(due, 5))),
+      'monthly' => paidFee.copyWith(dueDate: formatDdMmYyyy(FamilyHubState.addMonths(due, 1))),
+      'term' => paidFee.copyWith(dueDate: formatDdMmYyyy(FamilyHubState.addMonths(due, 5))),
       _ => paidFee.copyWith(paid: true),
     };
     _commit();
@@ -196,7 +196,7 @@ extension FamilyHubStudy on FamilyHubState {
             : appL10n.notifDaysLeft(left);
     for (final e in _examSchedules
         .where((e) => e.spaceOwner == AppSpace.family && e.result.isEmpty)) {
-      final d = FamilyHubState.parseDdMmYyyy(e.examDate);
+      final d = parseDdMmYyyy(e.examDate);
       if (d == null) continue;
       final left = FamilyHubState._calendarDayDiff(today, d);
       if (left < 0 || left > 3) continue;
@@ -214,7 +214,7 @@ extension FamilyHubStudy on FamilyHubState {
     // Exams just taken (last 7 days) with no mark yet.
     for (final e in _examSchedules
         .where((e) => e.spaceOwner == AppSpace.family && e.result.isEmpty)) {
-      final d = FamilyHubState.parseDdMmYyyy(e.examDate);
+      final d = parseDdMmYyyy(e.examDate);
       if (d == null) continue;
       final ago = FamilyHubState._calendarDayDiff(d, today);
       if (ago < 1 || ago > 7) continue;
@@ -236,7 +236,7 @@ extension FamilyHubStudy on FamilyHubState {
       ));
     }
     for (final f in _schoolFees.where((f) => !f.paid)) {
-      final d = FamilyHubState.parseDdMmYyyy(f.dueDate);
+      final d = parseDdMmYyyy(f.dueDate);
       if (d == null) continue;
       final left = FamilyHubState._calendarDayDiff(today, d);
       if (left > 5) continue;

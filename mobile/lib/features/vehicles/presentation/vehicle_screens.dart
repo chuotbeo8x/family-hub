@@ -10,6 +10,7 @@ import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../../core/l10n/app_locale.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../../core/utils/date_format.dart';
 
 // Phương tiện: cars and motorbikes, petrol or electric. Each vehicle has a
 // detail page with its dates (inspection, insurance, road fee, battery
@@ -18,7 +19,7 @@ import '../../../core/utils/hub_clock.dart';
 
 int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 String _km(int km) => FamilyHubState.formatKm(km);
-String _dmy(DateTime d) => FamilyHubState.formatDdMmYyyy(d);
+String _dmy(DateTime d) => formatDdMmYyyy(d);
 
 /// "At 12,000 km or 01/06/2027", or only one of the two.
 String _nextLine(AppLocalizations t, MaintenanceLog log) {
@@ -298,7 +299,7 @@ class VehicleDetailBody extends StatelessWidget {
     final yearCost = state.vehicleCostThisYear(v.id);
 
     Widget dateRow(String label, String raw, IconData icon, {String? action, VoidCallback? onAction}) {
-      final d = FamilyHubState.parseDdMmYyyy(raw);
+      final d = parseDdMmYyyy(raw);
       final left = d?.difference(DateTime(today.year, today.month, today.day)).inDays;
       return HubListRow(
         icon: icon,
@@ -993,7 +994,7 @@ Future<void> showInspectionForm(BuildContext context, VehicleRecord v) {
     context: context,
     title: t.vehicleInspectionDoneTitle,
     onSave: (pageCtx, _) {
-      final d = FamilyHubState.parseDdMmYyyy(next);
+      final d = parseDdMmYyyy(next);
       if (d == null) {
         showHubSnackBar(pageCtx, t.vehicleNeedNewInspection);
         return false;

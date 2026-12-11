@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:family_hub/core/state/app_state.dart';
+import 'package:family_hub/core/utils/date_format.dart';
 
 // Hộp thư: tắt một loại nhắc, nhắc quá hạn lên đầu, tìm trong tin nhắn.
 void main() {
@@ -20,7 +21,7 @@ void main() {
     final now = DateTime.now();
     final late = DateTime(now.year, now.month, now.day).subtract(const Duration(days: 5));
     s.addTask(HouseholdTask(
-        id: 'zz_late', title: 'Việc trễ', assignee: '', dueDate: FamilyHubState.formatDdMmYyyy(late)));
+        id: 'zz_late', title: 'Việc trễ', assignee: '', dueDate: formatDdMmYyyy(late)));
     final list = s.computeInboxNotifications().where((n) => n.priority == NotificationPriority.p2Reminder && !n.isRead).toList();
     final i = list.indexWhere((n) => n.id == 'live_task_zz_late');
     expect(i, isNonNegative);

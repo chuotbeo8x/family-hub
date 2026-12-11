@@ -14,13 +14,11 @@ import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/utils/money_format.dart';
 import '../../notebook/presentation/health_study_forms.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../../core/utils/date_format.dart';
 
 // Đợt 2 nấc 2c: Sổ khám bệnh, tồn thuốc, chỉ số ông bà (DEC-013);
 // kiêng ăn & đi chợ từ thực đơn, lịch học thêm; hạn giấy tờ, bảo dưỡng
 // theo km, gia dụng & thợ (DEC-014); Sổ Vàng Khuyến Học (DEC-016).
-
-String _day(DateTime d) =>
-    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
 int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
@@ -365,7 +363,7 @@ class _VitalsScreenState extends State<VitalsScreen> {
                 id: 'task_vital_${hubNow().millisecondsSinceEpoch}',
                 title: context.l10n.careMeasureTaskTitle(vitalKindLabel(_kind, context.l10n).toLowerCase(), widget.personName),
                 assignee: 'Chưa giao', // l10n-ignore: saved value
-                dueDate: _day(hubNow()),
+                dueDate: formatDdMmYyyy(hubNow()),
                 dueTime: hhmm,
                 recurrence: 'Hằng ngày', // l10n-ignore: saved value
                 remindBefore: 0,
@@ -424,7 +422,7 @@ class _VitalsScreenState extends State<VitalsScreen> {
                     icon: w == null ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded,
                     iconColor: w == null ? HubColors.success(context).fg : HubColors.danger(context).fg,
                     title: r.display,
-                    subtitle: '${_day(r.at)} ${r.at.hour.toString().padLeft(2, '0')}:${r.at.minute.toString().padLeft(2, '0')}'
+                    subtitle: '${formatDdMmYyyy(r.at)} ${r.at.hour.toString().padLeft(2, '0')}:${r.at.minute.toString().padLeft(2, '0')}'
                         '${r.note.isEmpty ? '' : ' · ${r.note}'}',
                     meta: w,
                     onTap: () => showHubDetailSheet(
@@ -434,7 +432,7 @@ class _VitalsScreenState extends State<VitalsScreen> {
                       title: r.display,
                       subtitle: '${vitalKindLabel(r.kind, context.l10n)} · ${widget.personName}',
                       tags: [if (w != null) w],
-                      lines: [HubDetailLine(Icons.event_outlined, context.l10n.careMeasuredAt, _day(r.at))],
+                      lines: [HubDetailLine(Icons.event_outlined, context.l10n.careMeasuredAt, formatDdMmYyyy(r.at))],
                       note: r.note.isEmpty ? null : r.note,
                       deleteLabel: context.l10n.careDeleteReading,
                       onDelete: () => deleteWithUndo(context,
@@ -573,7 +571,7 @@ class MedicalVisitRow extends StatelessWidget {
 
 void showMedicalVisitDetail(BuildContext context, FamilyHubState state, MedicalVisit v) {
   final canEdit = state.canEditHealth(AppSpace.family);
-  final hasNext = FamilyHubState.parseDdMmYyyy(v.nextVisit) != null;
+  final hasNext = parseDdMmYyyy(v.nextVisit) != null;
   showHubDetailSheet(
     context,
     icon: Icons.local_hospital_outlined,
@@ -623,7 +621,7 @@ Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}
   final visitId = existing?.id ?? 'mv_${hubNow().microsecondsSinceEpoch}';
   var ids = existing == null || existing.personId.isEmpty ? <String>[] : [existing.personId];
   var name = existing?.personName ?? '';
-  var date = existing?.date ?? _day(hubNow());
+  var date = existing?.date ?? formatDdMmYyyy(hubNow());
   var next = existing?.nextVisit ?? '';
   final costCtrl = TextEditingController(text: existing == null || existing.cost == 0 ? '' : '${existing.cost}');
   var toFinance = true;
@@ -635,7 +633,7 @@ Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}
     context: context,
     title: existing == null ? context.l10n.careAddVisit : context.l10n.careEditVisit,
     onSave: (pageCtx, _) {
-      if (ids.isEmpty || FamilyHubState.parseDdMmYyyy(date) == null) {
+      if (ids.isEmpty || parseDdMmYyyy(date) == null) {
         showHubSnackBar(pageCtx, pageCtx.l10n.careVisitMissing);
         return false;
       }

@@ -11,6 +11,7 @@ import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/utils/tu_vi.dart';
 import '../../../core/l10n/app_locale.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../../core/utils/date_format.dart';
 
 // Tiện ích on Today: a small grid of mini apps. Web ones open in an in-app
 // browser tab (Custom Tab), the rest are built in.
@@ -100,9 +101,6 @@ class _ToolTile extends StatelessWidget {
 
 int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
-String _dmy(DateTime d) =>
-    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-
 // =========================================================================
 // CHIA TIỀN
 // =========================================================================
@@ -144,7 +142,7 @@ class SplitScreen extends StatelessWidget {
                       icon: r.settled ? Icons.check_circle_rounded : Icons.call_split_rounded,
                       iconColor: r.settled ? HubColors.success(context).fg : AppTheme.primaryEmerald,
                       title: '${r.title} · ${_vnd(state, r.total)}',
-                      subtitle: context.l10n.toolsDatePeople(_dmy(r.at), r.shares.length),
+                      subtitle: context.l10n.toolsDatePeople(formatDdMmYyyy(r.at), r.shares.length),
                       meta: r.settled
                           ? context.l10n.toolsSettled
                           : context.l10n.toolsPaidOfTotal(_vnd(state, r.advancedTotal), _vnd(state, r.total)),
@@ -193,8 +191,8 @@ class SplitDetailScreen extends StatelessWidget {
                       Text(
                         r.missing > 0
                             ? context.l10n.toolsSummaryLineMissing(
-                                _dmy(r.at), _vnd(state, r.advancedTotal), _vnd(state, r.missing))
-                            : context.l10n.toolsSummaryLine(_dmy(r.at), _vnd(state, r.advancedTotal)),
+                                formatDdMmYyyy(r.at), _vnd(state, r.advancedTotal), _vnd(state, r.missing))
+                            : context.l10n.toolsSummaryLine(formatDdMmYyyy(r.at), _vnd(state, r.advancedTotal)),
                         style: HubText.caption(context),
                       ),
                     ],
@@ -918,8 +916,8 @@ List<TuViPerson> tuViPeople(FamilyHubState state) {
   for (final m in state.spaceSettings(AppSpace.family).members) {
     final p = state.personForId(m.effectivePersonId);
     final y = p?.birthYear ??
-        int.tryParse((m.birthDate ?? '').split('/').last) ??
-        int.tryParse((p?.birthDate ?? '').split('/').last);
+        birthYearOf(m.birthDate) ??
+        birthYearOf(p?.birthDate);
     if (y == null || y < 1900) continue;
     out.add((name: m.name, year: y, male: p?.gender != PersonGender.female));
   }
@@ -1139,7 +1137,7 @@ class _TuViScreenState extends State<TuViScreen> {
               child: Column(
                 children: [
                   Text(
-                      context.l10n.commonWeekdayDate(weekdayName(_day.weekday, context.l10n), _dmy(_day)),
+                      context.l10n.commonWeekdayDate(weekdayName(_day.weekday, context.l10n), formatDdMmYyyy(_day)),
                       style: HubText.heading(context)),
                   Text(
                       d.lunar.leap

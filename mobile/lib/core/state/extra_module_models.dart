@@ -2,6 +2,7 @@ import '../l10n/app_locale.dart';
 import '../utils/lunar_calendar.dart';
 import 'settings_models.dart';
 import '../utils/hub_clock.dart';
+import '../utils/date_format.dart';
 
 AppSpace _parseSpaceSafe(dynamic raw, AppSpace fallback) {
   if (raw is String) {
@@ -205,9 +206,7 @@ class HouseholdTask {
     if (recurrence == 'Hằng tháng') { // l10n-ignore: saved value
       return clampedMonthDay(date.year, date.month, parsedDueDate.day).day == date.day;
     }
-    return parsedDueDate.year == date.year &&
-        parsedDueDate.month == date.month &&
-        parsedDueDate.day == date.day;
+    return isSameDay(parsedDueDate, date);
   }
 
   /// Returns true if the task is completed for the CURRENT period (auto-resets on new day / next hourly slot).
@@ -222,9 +221,7 @@ class HouseholdTask {
       final hrs = repeatIntervalHours ?? 2;
       return now.difference(last).inMinutes < hrs * 60;
     }
-    return last.year == now.year &&
-        last.month == now.month &&
-        last.day == now.day;
+    return isSameDay(last, now);
   }
 
   HouseholdTask copyWith({

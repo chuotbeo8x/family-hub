@@ -40,7 +40,7 @@ extension FamilyHubCalendar on FamilyHubState {
       if (ev.attendeeNames.isNotEmpty) ev.attendeeNames.join(', '),
       if (ev.endDate != null)
         appL10n.healthUntil(
-            '${ev.endDate!.day.toString().padLeft(2, '0')}/${ev.endDate!.month.toString().padLeft(2, '0')}'),
+            formatDdMm(ev.endDate!)),
       if (ev.note.isNotEmpty) ev.note,
     ].join(' • ');
     return t.isEmpty ? ev.branch : t;
@@ -312,9 +312,9 @@ extension FamilyHubCalendar on FamilyHubState {
 
     // 5. Loan Payment Deadlines
     for (final loan in _loans) {
-      final due = FamilyHubState.parseDdMmYyyy(loan.dueDate);
+      final due = parseDdMmYyyy(loan.dueDate);
       if (due != null &&
-          FamilyHubState._isSameDay(due, date) &&
+          isSameDay(due, date) &&
           matches(loan.spaceOwner, CalendarSourceType.finance)) {
         items.add(UnifiedCalendarItem(
           id: 'u_loan_${loan.id}',
@@ -332,9 +332,9 @@ extension FamilyHubCalendar on FamilyHubState {
 
     // 6. Vaccine Shots (Health)
     for (final shot in _vaccines) {
-      final dt = FamilyHubState.parseDdMmYyyy(shot.scheduledDate);
+      final dt = parseDdMmYyyy(shot.scheduledDate);
       if (dt != null &&
-          FamilyHubState._isSameDay(dt, date) &&
+          isSameDay(dt, date) &&
           matches(shot.spaceOwner, CalendarSourceType.health)) {
         items.add(UnifiedCalendarItem(
           id: 'u_vac_${shot.id}',
@@ -352,8 +352,8 @@ extension FamilyHubCalendar on FamilyHubState {
     // 6b. Follow-up visits (tái khám)
     if (matches(AppSpace.family, CalendarSourceType.health)) {
       for (final v in _medicalVisits) {
-        final dt = FamilyHubState.parseDdMmYyyy(v.nextVisit);
-        if (dt == null || !FamilyHubState._isSameDay(dt, date)) continue;
+        final dt = parseDdMmYyyy(v.nextVisit);
+        if (dt == null || !isSameDay(dt, date)) continue;
         items.add(UnifiedCalendarItem(
           id: 'u_revisit_${v.id}',
           sourceId: v.id,
@@ -371,9 +371,9 @@ extension FamilyHubCalendar on FamilyHubState {
 
     // 7. Exam Schedules (Education)
     for (final exam in _examSchedules) {
-      final dt = FamilyHubState.parseDdMmYyyy(exam.examDate);
+      final dt = parseDdMmYyyy(exam.examDate);
       if (dt != null &&
-          FamilyHubState._isSameDay(dt, date) &&
+          isSameDay(dt, date) &&
           matches(exam.spaceOwner, CalendarSourceType.education)) {
         items.add(UnifiedCalendarItem(
           id: 'u_exam_${exam.id}',
@@ -389,10 +389,10 @@ extension FamilyHubCalendar on FamilyHubState {
 
     // 8. Vehicle Inspection & Insurance Deadlines
     for (final v in _vehicles) {
-      final insp = v.kindInfo.isCar ? FamilyHubState.parseDdMmYyyy(v.inspectionDue) : null;
-      final road = v.kindInfo.isCar ? FamilyHubState.parseDdMmYyyy(v.roadFeeDue) : null;
+      final insp = v.kindInfo.isCar ? parseDdMmYyyy(v.inspectionDue) : null;
+      final road = v.kindInfo.isCar ? parseDdMmYyyy(v.roadFeeDue) : null;
       if (road != null &&
-          FamilyHubState._isSameDay(road, date) &&
+          isSameDay(road, date) &&
           matches(v.spaceOwner, CalendarSourceType.vehicle)) {
         items.add(UnifiedCalendarItem(
           id: 'u_veh_road_${v.id}',
@@ -406,7 +406,7 @@ extension FamilyHubCalendar on FamilyHubState {
       }
       final rent = batteryRentDue(v, now: date);
       if (rent != null &&
-          FamilyHubState._isSameDay(rent, date) &&
+          isSameDay(rent, date) &&
           matches(v.spaceOwner, CalendarSourceType.vehicle)) {
         items.add(UnifiedCalendarItem(
           id: 'u_veh_rent_${v.id}',
@@ -419,7 +419,7 @@ extension FamilyHubCalendar on FamilyHubState {
         ));
       }
       if (insp != null &&
-          FamilyHubState._isSameDay(insp, date) &&
+          isSameDay(insp, date) &&
           matches(v.spaceOwner, CalendarSourceType.vehicle)) {
         items.add(UnifiedCalendarItem(
           id: 'u_veh_insp_${v.id}',
@@ -431,9 +431,9 @@ extension FamilyHubCalendar on FamilyHubState {
           subtitle: appL10n.calItemInspectionSub,
         ));
       }
-      final ins = FamilyHubState.parseDdMmYyyy(v.insuranceDue);
+      final ins = parseDdMmYyyy(v.insuranceDue);
       if (ins != null &&
-          FamilyHubState._isSameDay(ins, date) &&
+          isSameDay(ins, date) &&
           matches(v.spaceOwner, CalendarSourceType.vehicle)) {
         items.add(UnifiedCalendarItem(
           id: 'u_veh_ins_${v.id}',
@@ -449,7 +449,7 @@ extension FamilyHubCalendar on FamilyHubState {
 
     // 9. Household Tasks & To-dos (due date, weekday repeat, hourly repeat)
     for (final task in _tasks) {
-      final dt = FamilyHubState.parseDdMmYyyy(task.dueDate);
+      final dt = parseDdMmYyyy(task.dueDate);
       final matchesRecurrence = task.occursOnDate(date, dt);
       if (matchesRecurrence &&
           matches(task.spaceOwner, CalendarSourceType.task)) {
@@ -473,8 +473,8 @@ extension FamilyHubCalendar on FamilyHubState {
       if (plan.closed || !matches(plan.spaceOwner, CalendarSourceType.plan))
         continue;
       for (final st in plan.steps) {
-        final d = FamilyHubState.parseDdMmYyyy(st.dueDate);
-        if (d == null || !FamilyHubState._isSameDay(d, date)) continue;
+        final d = parseDdMmYyyy(st.dueDate);
+        if (d == null || !isSameDay(d, date)) continue;
         items.add(UnifiedCalendarItem(
           id: 'u_pstep_${st.id}',
           sourceId: plan.id,
@@ -491,10 +491,10 @@ extension FamilyHubCalendar on FamilyHubState {
 
     // 10. Family / Clan Plans (start & end dates)
     for (final plan in _plans) {
-      final start = FamilyHubState.parseDdMmYyyy(plan.startDate);
-      final end = FamilyHubState.parseDdMmYyyy(plan.endDate);
+      final start = parseDdMmYyyy(plan.startDate);
+      final end = parseDdMmYyyy(plan.endDate);
       if (matches(plan.spaceOwner, CalendarSourceType.plan)) {
-        if (start != null && FamilyHubState._isSameDay(start, date)) {
+        if (start != null && isSameDay(start, date)) {
           items.add(UnifiedCalendarItem(
             id: 'u_plan_start_${plan.id}',
             sourceId: plan.id,
@@ -508,7 +508,7 @@ extension FamilyHubCalendar on FamilyHubState {
             isCompleted: plan.steps.isNotEmpty &&
                 plan.completedSteps == plan.steps.length,
           ));
-        } else if (end != null && FamilyHubState._isSameDay(end, date)) {
+        } else if (end != null && isSameDay(end, date)) {
           items.add(UnifiedCalendarItem(
             id: 'u_plan_end_${plan.id}',
             sourceId: plan.id,
@@ -529,7 +529,7 @@ extension FamilyHubCalendar on FamilyHubState {
     // 11. Paper expiry and the 90/30-day reminders (DEC-014)
     if (PlatformCapabilities.canAccessVault) {
       for (final d in _vaultDocs) {
-        final exp = FamilyHubState.parseDdMmYyyy(d.expiryDate);
+        final exp = parseDdMmYyyy(d.expiryDate);
         if (exp == null) continue;
         final space = ownerCodeToSpace(d.spaceOwner);
         if (!matches(space, CalendarSourceType.event)) continue;

@@ -37,7 +37,7 @@ extension FamilyHubUrgent on FamilyHubState {
     final today = DateTime(t.year, t.month, t.day);
     for (final (plan, step) in planStepsDue(now: t)) {
       if (!inSpace(plan.spaceOwner)) continue;
-      final d = FamilyHubState.parseDdMmYyyy(step.dueDate)!;
+      final d = parseDdMmYyyy(step.dueDate)!;
       if (!d.isBefore(today)) continue;
       out.add((
         kind: 'pstep',
@@ -57,7 +57,7 @@ extension FamilyHubUrgent on FamilyHubState {
     }
     if (inSpace(AppSpace.family)) {
       for (final f in _schoolFees.where((f) => !f.paid)) {
-        final d = FamilyHubState.parseDdMmYyyy(f.dueDate);
+        final d = parseDdMmYyyy(f.dueDate);
         if (d == null || !d.isBefore(today)) continue;
         out.add((
           kind: 'fee',
@@ -108,7 +108,7 @@ extension FamilyHubUrgent on FamilyHubState {
     final today = DateTime(at.year, at.month, at.day);
     final out = <({VaultDocument doc, int daysLeft})>[];
     for (final d in _vaultDocs) {
-      final exp = FamilyHubState.parseDdMmYyyy(d.expiryDate);
+      final exp = parseDdMmYyyy(d.expiryDate);
       if (exp == null) continue;
       final left = FamilyHubState._calendarDayDiff(today, exp);
       if (left <= docExpiryRemindDays.first) out.add((doc: d, daysLeft: left));

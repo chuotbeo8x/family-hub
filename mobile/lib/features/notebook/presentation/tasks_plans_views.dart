@@ -12,14 +12,12 @@ import '../../events/presentation/invitation_screens.dart';
 import '../../members/presentation/member_profile_screen.dart';
 import 'item_detail_sheets.dart';
 import '../../../core/utils/hub_clock.dart';
-
-String _fmt(DateTime dt) =>
-    '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
+import '../../../core/utils/date_format.dart';
 
 String _shortDate(String ddmmyyyy) {
-  final d = FamilyHubState.parseDdMmYyyy(ddmmyyyy);
+  final d = parseDdMmYyyy(ddmmyyyy);
   if (d == null) return ddmmyyyy;
-  return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+  return formatDdMm(d);
 }
 
 List<HubSelectOption<int>> _lunarOptions(AppLocalizations t) => [
@@ -58,7 +56,7 @@ void openTaskForm(
   Set<int> lunarDays = {...?existing?.lunarDays};
   Set<int> weekdays = {...?existing?.repeatWeekdays};
   if (recurrence == 'Theo thứ' && weekdays.isEmpty) { // l10n-ignore: saved value
-    final d = FamilyHubState.parseDdMmYyyy(dueDate);
+    final d = parseDdMmYyyy(dueDate);
     if (d != null) weekdays = {d.weekday};
   }
   int repeatIntervalHours = existing?.repeatIntervalHours ?? 2;
@@ -213,7 +211,7 @@ void openTaskForm(
                 value: dueDate,
                 onChanged: (v) => setFormState(() => dueDate = v),
               ),
-            if (recurrence == 'Hằng tháng' && (FamilyHubState.parseDdMmYyyy(dueDate)?.day ?? 0) > 28) ...[ // l10n-ignore: saved value
+            if (recurrence == 'Hằng tháng' && (parseDdMmYyyy(dueDate)?.day ?? 0) > 28) ...[ // l10n-ignore: saved value
               const SizedBox(height: HubSpacing.xxs),
               Text(
                 pageCtx.l10n.notebookMonthEndHint,
@@ -555,7 +553,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                 context,
                 space: task.spaceOwner == AppSpace.clan ? AppSpace.clan : AppSpace.family,
                 title: task.title,
-                date: FamilyHubState.parseDdMmYyyy(task.dueDate),
+                date: parseDdMmYyyy(task.dueDate),
               ),
             ),
             if (canEdit)
@@ -790,7 +788,7 @@ class _TaskCard extends StatelessWidget {
     final doneNow = group == TaskGroup.done;
     final late = group == TaskGroup.overdue;
     final assignee = state.resolveMemberNames(task.assigneeIds, task.assignee);
-    final due = FamilyHubState.parseDdMmYyyy(task.dueDate);
+    final due = parseDdMmYyyy(task.dueDate);
     final l10n = context.l10n;
     final String when;
     if (task.recurrence == 'Một lần') { // l10n-ignore: saved value
@@ -803,7 +801,7 @@ class _TaskCard extends StatelessWidget {
               : (late ? l10n.notebookOverdueOn(date) : l10n.notebookDueOn(date));
     } else if (group == TaskGroup.upcoming) {
       final next = task.nextOccurrence(now, due);
-      when = '${task.scheduleSummary}${next != null ? ' · ${l10n.notebookNextOn(_shortDate(_fmt(next)))}' : ''}';
+      when = '${task.scheduleSummary}${next != null ? ' · ${l10n.notebookNextOn(_shortDate(formatDdMmYyyy(next)))}' : ''}';
     } else {
       when = task.scheduleSummary;
     }
@@ -940,8 +938,8 @@ class PlansModuleView extends StatefulWidget {
           showHubSnackBar(pageCtx, pageCtx.l10n.notebookPickStartDate);
           return false;
         }
-        final s0 = FamilyHubState.parseDdMmYyyy(startDate);
-        final e0 = FamilyHubState.parseDdMmYyyy(endDate);
+        final s0 = parseDdMmYyyy(startDate);
+        final e0 = parseDdMmYyyy(endDate);
         if (s0 != null && e0 != null && e0.isBefore(s0)) {
           showHubSnackBar(pageCtx, pageCtx.l10n.calendarEndDateBeforeStart);
           return false;
@@ -1254,7 +1252,7 @@ String _planDates(FamilyPlan p) =>
 int _lateSteps(FamilyPlan p, DateTime now) {
   final today = DateTime(now.year, now.month, now.day);
   return p.steps.where((s) {
-    final d = FamilyHubState.parseDdMmYyyy(s.dueDate);
+    final d = parseDdMmYyyy(s.dueDate);
     return !s.done && d != null && d.isBefore(today);
   }).length;
 }
@@ -1769,8 +1767,8 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
                           context,
                           space: plan.spaceOwner == AppSpace.clan ? AppSpace.clan : AppSpace.family,
                           title: plan.title,
-                          date: FamilyHubState.parseDdMmYyyy(plan.endDate) ??
-                              FamilyHubState.parseDdMmYyyy(plan.startDate),
+                          date: parseDdMmYyyy(plan.endDate) ??
+                              parseDdMmYyyy(plan.startDate),
                           note: plan.note,
                         ),
                       ),
@@ -1848,7 +1846,7 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
   ) {
     final state = widget.state;
     final who = state.resolveMemberName(step.assigneeId, step.assignee);
-    final due = FamilyHubState.parseDdMmYyyy(step.dueDate);
+    final due = parseDdMmYyyy(step.dueDate);
     final late = !step.done && due != null && due.isBefore(today);
     final info = [
       if (step.dueDate.isNotEmpty) late ? context.l10n.notebookOverdueOn(_shortDate(step.dueDate)) : context.l10n.notebookDueOn(_shortDate(step.dueDate)),

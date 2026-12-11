@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:family_hub/core/state/app_state.dart';
+import 'package:family_hub/core/utils/date_format.dart';
 
 // Khuyến học: hết hạn thì không nộp, không nộp trùng, rút hồ sơ, quỹ đã
 // đóng sổ thì không trao qua quỹ, xoá suất đã trao trả lại tiền quỹ,
@@ -8,7 +9,7 @@ void main() {
   test('no submission after the deadline; no duplicate in the round', () {
     final s = FamilyHubState.sample();
     final r = s.openScholarshipRound!;
-    final due = FamilyHubState.parseDdMmYyyy(r.deadline)!;
+    final due = parseDdMmYyyy(r.deadline)!;
     expect(
         s.scholarshipBlockReason(studentName: 'An', personId: 'm8', category: 'hsg_tinh',
             now: due.add(const Duration(days: 1))),
@@ -53,7 +54,7 @@ void main() {
     final sub = s.submitScholarship(
         studentName: 'Con tôi', personId: s.currentActorPersonId, achievement: '', category: 'hsg_truong')!;
     s.reviewScholarship(sub.id, approve: true, reward: 200000);
-    final day = FamilyHubState.parseDdMmYyyy(r.awardDate)!;
+    final day = parseDdMmYyyy(r.awardDate)!;
     final notes = s.scholarshipCeremonyNotes(day.subtract(const Duration(days: 2)));
     expect(notes.single.body, contains('Con tôi'));
     expect(s.scholarshipCeremonyNotes(day.subtract(const Duration(days: 10))), isEmpty);
@@ -74,7 +75,7 @@ void main() {
   test('hết hạn nộp: lý do ghi rõ ngày', () {
     final s = FamilyHubState.sample();
     final r = s.openScholarshipRound!;
-    final due = FamilyHubState.parseDdMmYyyy(r.deadline)!;
+    final due = parseDdMmYyyy(r.deadline)!;
     expect(s.scholarshipSubmitClosedReason(now: due), isNull);
     expect(s.scholarshipSubmitClosedReason(now: due.add(const Duration(days: 1))),
         contains(r.deadline));

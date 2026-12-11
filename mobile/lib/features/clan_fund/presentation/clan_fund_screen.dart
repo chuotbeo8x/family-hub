@@ -18,6 +18,7 @@ import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../settings/presentation/clan_roles.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../../core/utils/date_format.dart';
 
 // DEC-008: clan fund by campaign. Relatives scan a VietQR with the amount
 // and message filled in; the treasurer confirms. Entries are never deleted:
@@ -31,9 +32,6 @@ Future<void> openFundCampaign(BuildContext context, String id) =>
         HubPageRoute<void>(builder: (_) => FundCampaignScreen(campaignId: id)));
 
 int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-
-String _day(DateTime d) =>
-    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
 /// The unit a campaign counts in (male heir or household).
 String _unitName(AppLocalizations l10n, String mode) =>
@@ -577,7 +575,7 @@ class _PendingRow extends StatelessWidget {
       title: '${entry.personName} · ${state.maskMoney(formatVnd(entry.amount))}',
       subtitle: [
         if (showCampaign && c != null) c.title,
-        _day(entry.at),
+        formatDdMmYyyy(entry.at),
         if (entry.note.isNotEmpty) entry.note,
       ].join(' · '),
       trailing: HubRowAction(
@@ -647,7 +645,7 @@ class _LedgerRow extends StatelessWidget {
       iconColor: color,
       title: title,
       subtitle: [
-        _day(e.at),
+        formatDdMmYyyy(e.at),
         if (e.isIn && e.units > 0) _unitCount(context.l10n, campaign.mode, e.units),
         if (e.isVoid && e.note.isNotEmpty) e.note,
         if (voidEntry != null) context.l10n.clanFundVoided,
@@ -684,13 +682,13 @@ class _LedgerRow extends StatelessWidget {
       ],
       lines: [
         if (see) HubDetailLine(Icons.payments_outlined, context.l10n.commonAmount, state.maskMoney(formatVnd(e.amount))),
-        HubDetailLine(Icons.event_outlined, context.l10n.commonDate, _day(e.at)),
+        HubDetailLine(Icons.event_outlined, context.l10n.commonDate, formatDdMmYyyy(e.at)),
         if (e.isIn && e.units > 0)
           HubDetailLine(Icons.groups_outlined, campaign.mode == 'dinh' ? context.l10n.genealogyDinh : context.l10n.clanFundHouseholdsLabel, '${e.units}'),
         if (e.confirmedBy.isNotEmpty) HubDetailLine(Icons.verified_outlined, context.l10n.clanFundConfirmedBy, e.confirmedBy),
         if (e.recordedBy.isNotEmpty) HubDetailLine(Icons.edit_note_rounded, context.l10n.clanFundRecordedBy, e.recordedBy),
         if (voidEntry != null)
-          HubDetailLine(Icons.undo_rounded, context.l10n.clanFundVoidedOn(_day(voidEntry.at)),
+          HubDetailLine(Icons.undo_rounded, context.l10n.clanFundVoidedOn(formatDdMmYyyy(voidEntry.at)),
               voidEntry.note.isEmpty ? voidEntry.personName : voidEntry.note),
       ],
       note: e.isIn && e.note.isNotEmpty ? e.note : null,
@@ -1004,7 +1002,7 @@ Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}
   var mode = existing?.mode ?? 'household';
   var hide = existing?.hideAmounts ?? true;
   DateTime? deadline =
-      existing == null || existing.deadline.isEmpty ? null : FamilyHubState.parseDdMmYyyy(existing.deadline);
+      existing == null || existing.deadline.isEmpty ? null : parseDdMmYyyy(existing.deadline);
   // Once money is in, the way of sharing stays as it was.
   final lockMode = existing != null && state.fundEntriesFor(existing.id).isNotEmpty;
   return openFullScreenForm(
@@ -1024,7 +1022,7 @@ Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}
         state.updateFundCampaign(existing.copyWith(
           title: titleCtrl.text.trim(),
           goal: _digits(goalCtrl.text),
-          deadline: deadline == null ? '' : _day(deadline!),
+          deadline: deadline == null ? '' : formatDdMmYyyy(deadline!),
           mode: mode,
           perUnit: mode == 'free' ? 0 : _digits(perCtrl.text),
           hideAmounts: hide,
@@ -1034,7 +1032,7 @@ Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}
       final c = state.createFundCampaign(
         title: titleCtrl.text,
         goal: _digits(goalCtrl.text),
-        deadline: deadline == null ? '' : _day(deadline!),
+        deadline: deadline == null ? '' : formatDdMmYyyy(deadline!),
         mode: mode,
         perUnit: _digits(perCtrl.text),
         hideAmounts: hide,
@@ -1079,7 +1077,7 @@ Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}
           HubGap.sm,
           OutlinedButton.icon(
             icon: const Icon(Icons.event_outlined),
-            label: Text(deadline == null ? l10n.clanFundPickDeadline : l10n.clanFundDeadlineOn(_day(deadline!))),
+            label: Text(deadline == null ? l10n.clanFundPickDeadline : l10n.clanFundDeadlineOn(formatDdMmYyyy(deadline!))),
             onPressed: () async {
               final now = hubNow();
               final d = await showDatePicker(

@@ -354,7 +354,7 @@ extension FamilyHubIdentity on FamilyHubState {
         gender: _userProfile.gender ?? PersonGender.other,
         birthDate:
             _userProfile.birthDate.isEmpty ? null : _userProfile.birthDate,
-        birthYear: int.tryParse(_userProfile.birthDate.split('/').last),
+        birthYear: birthYearOf(_userProfile.birthDate),
         phone: _userProfile.phone,
         province: _userProfile.province,
         bloodType: _userProfile.bloodType,
@@ -387,10 +387,7 @@ extension FamilyHubIdentity on FamilyHubState {
     final prev = _persons[personId];
     int? parsedBirthYear;
     if (!clearBirthDate && birthDate != null && birthDate.trim().isNotEmpty) {
-      final lastPart = birthDate.trim().split('/').last.trim();
-      if (RegExp(r'^\d{4}$').hasMatch(lastPart)) {
-        parsedBirthYear = int.tryParse(lastPart);
-      }
+      parsedBirthYear = birthYearOf(birthDate);
     }
     final next =
         (prev ?? PersonRecord(id: personId, fullName: fullName ?? '')).copyWith(

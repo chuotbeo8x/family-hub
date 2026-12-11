@@ -35,22 +35,20 @@ extension FamilyHubPlans on FamilyHubState {
             next.member.relation, next.member.name);
       }
     }
-    String fmt(DateTime d) =>
-        '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
     final planId = _newUniqueId('plan_${t.id}', _plans.map((p) => p.id));
     final stepSuffix = planId.substring('plan_${t.id}_'.length);
     final plan = FamilyPlan(
       id: planId,
       title: title,
-      startDate: fmt(start),
-      endDate: fmt(end),
+      startDate: formatDdMmYyyy(start),
+      endDate: formatDdMmYyyy(end),
       leader: '',
       steps: [
         for (var i = 0; i < t.steps.length; i++)
           PlanStep(
             id: 'st_${stepSuffix}_$i',
             title: t.steps[i],
-            dueDate: fmt(FamilyHubState._templateStepDue(t, i, start, end)),
+            dueDate: formatDdMmYyyy(FamilyHubState._templateStepDue(t, i, start, end)),
           ),
       ],
       spaceOwner:
@@ -83,12 +81,12 @@ extension FamilyHubPlans on FamilyHubState {
       if (p.closed || (spaceFilter != null && p.spaceOwner != spaceFilter))
         continue;
       for (final st in p.steps) {
-        final d = FamilyHubState.parseDdMmYyyy(st.dueDate);
+        final d = parseDdMmYyyy(st.dueDate);
         if (!st.done && d != null && !d.isAfter(today)) out.add((p, st));
       }
     }
     out.sort((a, b) =>
-        FamilyHubState.parseDdMmYyyy(a.$2.dueDate)!.compareTo(FamilyHubState.parseDdMmYyyy(b.$2.dueDate)!));
+        parseDdMmYyyy(a.$2.dueDate)!.compareTo(parseDdMmYyyy(b.$2.dueDate)!));
     return out;
   }
 
@@ -97,7 +95,7 @@ extension FamilyHubPlans on FamilyHubState {
   bool isPlanFinished(FamilyPlan p, [DateTime? now]) {
     if (p.closed) return true;
     final t0 = now ?? hubNow();
-    final end = FamilyHubState.parseDdMmYyyy(p.endDate);
+    final end = parseDdMmYyyy(p.endDate);
     return end != null &&
         end.isBefore(DateTime(t0.year, t0.month, t0.day)) &&
         p.steps.isNotEmpty &&
@@ -160,7 +158,7 @@ extension FamilyHubPlans on FamilyHubState {
         category: 'Kế hoạch',
         isShared: plan.spaceOwner == AppSpace.family,
         date:
-            '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}',
+            formatDdMmYyyy(now),
         spaceOwner: plan.spaceOwner,
       ));
     }

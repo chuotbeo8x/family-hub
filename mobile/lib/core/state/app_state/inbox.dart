@@ -239,7 +239,7 @@ extension FamilyHubInbox on FamilyHubState {
       // 6. P2 Today's unfinished Household Tasks
       for (final task in todayTasks(now: now)) {
         if (task.isCompletedAt(now)) continue;
-        final late = task.isOverdueAt(now, FamilyHubState.parseDdMmYyyy(task.dueDate));
+        final late = task.isOverdueAt(now, parseDdMmYyyy(task.dueDate));
         if (late) lateIds.add('live_task_${task.id}');
         addItem(HubNotification(
           id: 'live_task_${task.id}',
@@ -259,7 +259,7 @@ extension FamilyHubInbox on FamilyHubState {
         ));
       }
       for (final (plan, step) in planStepsDue(now: now)) {
-        final late = FamilyHubState.parseDdMmYyyy(step.dueDate)!
+        final late = parseDdMmYyyy(step.dueDate)!
             .isBefore(DateTime(now.year, now.month, now.day));
         if (late) lateIds.add('live_pstep_${step.id}');
         addItem(HubNotification(
@@ -281,7 +281,7 @@ extension FamilyHubInbox on FamilyHubState {
       for (final r in eventsToRemind(now)) {
         final ev = r.event;
         final when =
-            FamilyHubState._isSameDay(r.day, now) ? appL10n.commonToday : '${r.day.day}/${r.day.month}';
+            isSameDay(r.day, now) ? appL10n.commonToday : '${r.day.day}/${r.day.month}';
         addItem(HubNotification(
           id: 'live_event_${ev.id}',
           space: ev.spaceOwner,
@@ -380,7 +380,7 @@ extension FamilyHubInbox on FamilyHubState {
           ...applianceDeadlines(now: now),
         ]) {
           addItem(HubNotification(
-            id: 'live_asset_${d.assetId}_${d.kind}_${FamilyHubState.formatDdMmYyyy(d.date)}',
+            id: 'live_asset_${d.assetId}_${d.kind}_${formatDdMmYyyy(d.date)}',
             space: d.space,
             priority: d.daysLeft < 0
                 ? NotificationPriority.p1Action
@@ -391,7 +391,7 @@ extension FamilyHubInbox on FamilyHubState {
             title: '${d.what}: ${d.assetName}',
             body: FamilyHubState.deadlineText(d),
             createdAtIso: nowIso,
-            timeLabel: appL10n.notifDueDate(FamilyHubState.formatDdMmYyyy(d.date)),
+            timeLabel: appL10n.notifDueDate(formatDdMmYyyy(d.date)),
           ));
         }
       }
@@ -412,7 +412,7 @@ extension FamilyHubInbox on FamilyHubState {
       if (isModuleEnabled(OptionalModule.education, AppSpace.family)) {
         for (final r in studyReminders(now)) {
           if (r.id.startsWith('fee_') &&
-              (FamilyHubState.parseDdMmYyyy(r.when)
+              (parseDdMmYyyy(r.when)
                       ?.isBefore(DateTime(now.year, now.month, now.day)) ??
                   false)) {
             lateIds.add('live_study_${r.id}');
@@ -437,7 +437,7 @@ extension FamilyHubInbox on FamilyHubState {
       }
       // Scholarship round closing within a week.
       final round = openScholarshipRound;
-      final due = round == null ? null : FamilyHubState.parseDdMmYyyy(round.deadline);
+      final due = round == null ? null : parseDdMmYyyy(round.deadline);
       if (round != null &&
           due != null &&
           isModuleEnabled(OptionalModule.scholarship, AppSpace.clan)) {

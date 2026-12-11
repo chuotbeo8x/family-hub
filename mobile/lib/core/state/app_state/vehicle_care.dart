@@ -11,8 +11,8 @@ extension FamilyHubVehicleCare on FamilyHubState {
     final list =
         _maintenanceLogs.where((m) => m.vehicleId == vehicleId).toList()
           ..sort((a, b) {
-            final da = FamilyHubState.parseDdMmYyyy(a.date) ?? DateTime(2000);
-            final db = FamilyHubState.parseDdMmYyyy(b.date) ?? DateTime(2000);
+            final da = parseDdMmYyyy(a.date) ?? DateTime(2000);
+            final db = parseDdMmYyyy(b.date) ?? DateTime(2000);
             final c = db.compareTo(da);
             return c != 0 ? c : b.km.compareTo(a.km);
           });
@@ -32,7 +32,7 @@ extension FamilyHubVehicleCare on FamilyHubState {
     final out = <({MaintenanceLog log, int kmLeft, int? daysLeft})>[];
     for (final m in maintenanceFor(vehicleId)) {
       if (!m.isService || !seen.add(m.kind)) continue;
-      final nd = FamilyHubState.parseDdMmYyyy(m.nextDate);
+      final nd = parseDdMmYyyy(m.nextDate);
       if (m.nextKm <= 0 && nd == null) continue;
       out.add((
         log: m,
@@ -109,15 +109,15 @@ extension FamilyHubVehicleCare on FamilyHubState {
       final k = v.kindInfo;
       if (k.isCar) {
         add('inspection', appL10n.vehicleInspection,
-            FamilyHubState.parseDdMmYyyy(v.inspectionDue), window: withinDays);
-        add('roadFee', appL10n.vehicleRoadFee, FamilyHubState.parseDdMmYyyy(v.roadFeeDue),
+            parseDdMmYyyy(v.inspectionDue), window: withinDays);
+        add('roadFee', appL10n.vehicleRoadFee, parseDdMmYyyy(v.roadFeeDue),
             window: withinDays);
       }
       add('insurance', appL10n.vehicleInsurance,
-          FamilyHubState.parseDdMmYyyy(v.insuranceDue), window: withinDays);
+          parseDdMmYyyy(v.insuranceDue), window: withinDays);
       if (k.electric && !v.rentsBattery) {
         add('batteryWarranty', appL10n.vehicleBatteryWarranty,
-            FamilyHubState.parseDdMmYyyy(v.batteryWarrantyUntil),
+            parseDdMmYyyy(v.batteryWarrantyUntil),
             window: withinDays, keepPast: false);
       }
       add('batteryRent', appL10n.vehicleBatteryRentDue,
@@ -179,8 +179,8 @@ extension FamilyHubVehicleCare on FamilyHubState {
       nextDate: nextDate ??
           ((gap == null || gap.months == 0)
               ? ''
-              : FamilyHubState.formatDdMmYyyy(FamilyHubState.addMonths(day, gap.months))),
-      date: FamilyHubState.formatDdMmYyyy(day),
+              : formatDdMmYyyy(FamilyHubState.addMonths(day, gap.months))),
+      date: formatDdMmYyyy(day),
       cost: cost,
       note: note,
       expenseId: exp?.id,
@@ -211,13 +211,13 @@ extension FamilyHubVehicleCare on FamilyHubState {
       nextDate: '',
       cost: cost,
       at: at,
-      note: appL10n.vehicleInspectionNewDue(FamilyHubState.formatDdMmYyyy(nextDue)),
+      note: appL10n.vehicleInspectionNewDue(formatDdMmYyyy(nextDue)),
       toFinance: toFinance,
       prevValue: v.inspectionDue.isEmpty ? '-' : v.inspectionDue,
     );
     final i = _vehicles.indexWhere((x) => x.id == vehicleId);
     _vehicles[i] = _vehicles[i].copyWith(
-        inspectionDue: FamilyHubState.formatDdMmYyyy(nextDue), inspectionBooked: false);
+        inspectionDue: formatDdMmYyyy(nextDue), inspectionBooked: false);
     _commit();
   }
 
@@ -254,7 +254,7 @@ extension FamilyHubVehicleCare on FamilyHubState {
     final y = (now ?? hubNow()).year;
     return _maintenanceLogs
         .where(
-            (m) => m.vehicleId == vehicleId && FamilyHubState.parseDdMmYyyy(m.date)?.year == y)
+            (m) => m.vehicleId == vehicleId && parseDdMmYyyy(m.date)?.year == y)
         .fold(0, (a, m) => a + m.cost);
   }
 
@@ -316,7 +316,7 @@ extension FamilyHubVehicleCare on FamilyHubState {
     if (i == -1) return;
     _vehicles[i] = _vehicles[i].copyWith(
         batteryHealth: percent.clamp(0, 100),
-        batteryCheckedDate: FamilyHubState.formatDdMmYyyy(at ?? hubNow()));
+        batteryCheckedDate: formatDdMmYyyy(at ?? hubNow()));
     _commit();
   }
 }

@@ -26,8 +26,8 @@ extension FamilyHubAppliances on FamilyHubState {
   /// Newest first.
   List<ApplianceRepair> repairsFor(String applianceId) =>
       _applianceRepairs.where((r) => r.applianceId == applianceId).toList()
-        ..sort((a, b) => (FamilyHubState.parseDdMmYyyy(b.date) ?? DateTime(2000))
-            .compareTo(FamilyHubState.parseDdMmYyyy(a.date) ?? DateTime(2000)));
+        ..sort((a, b) => (parseDdMmYyyy(b.date) ?? DateTime(2000))
+            .compareTo(parseDdMmYyyy(a.date) ?? DateTime(2000)));
 
   ApplianceRepair addApplianceRepair({
     required String applianceId,
@@ -52,7 +52,7 @@ extension FamilyHubAppliances on FamilyHubState {
     final r = ApplianceRepair(
       id: 'rp_${hubNow().microsecondsSinceEpoch}',
       applianceId: applianceId,
-      date: FamilyHubState.formatDdMmYyyy(at ?? hubNow()),
+      date: formatDdMmYyyy(at ?? hubNow()),
       issue: issue,
       repairer: repairer,
       cost: cost,
@@ -64,8 +64,8 @@ extension FamilyHubAppliances on FamilyHubState {
     _applianceRepairs.add(r);
     if (isCare && a != null) {
       // A care written late (older date) does not move the date back.
-      final last = FamilyHubState.parseDdMmYyyy(a.lastCareDate);
-      final d = FamilyHubState.parseDdMmYyyy(r.date);
+      final last = parseDdMmYyyy(a.lastCareDate);
+      final d = parseDdMmYyyy(r.date);
       if (last == null || (d != null && d.isAfter(last))) {
         final i = _appliances.indexWhere((x) => x.id == applianceId);
         _appliances[i] = a.copyWith(lastCareDate: r.date);
@@ -84,11 +84,11 @@ extension FamilyHubAppliances on FamilyHubState {
     if (r.expenseId != null) _expenses.removeWhere((e) => e.id == r.expenseId);
     final i = _appliances.indexWhere((x) => x.id == r.applianceId);
     if (r.isCare && i != -1 && _appliances[i].lastCareDate == r.date) {
-      DateTime? best = FamilyHubState.parseDdMmYyyy(r.prevValue);
+      DateTime? best = parseDdMmYyyy(r.prevValue);
       var bestText = r.prevValue;
       for (final o in _applianceRepairs
           .where((x) => x.applianceId == r.applianceId && x.isCare)) {
-        final d = FamilyHubState.parseDdMmYyyy(o.date);
+        final d = parseDdMmYyyy(o.date);
         if (d != null && (best == null || d.isAfter(best))) {
           best = d;
           bestText = o.date;
@@ -103,7 +103,7 @@ extension FamilyHubAppliances on FamilyHubState {
   /// purchase date); null when the appliance has none.
   DateTime? nextCareDate(HomeAppliance a) {
     if (a.careEveryMonths <= 0) return null;
-    final base = FamilyHubState.parseDdMmYyyy(a.lastCareDate) ?? FamilyHubState.parseDdMmYyyy(a.boughtDate);
+    final base = parseDdMmYyyy(a.lastCareDate) ?? parseDdMmYyyy(a.boughtDate);
     if (base == null) return null;
     return FamilyHubState.addMonths(base, a.careEveryMonths);
   }
@@ -116,7 +116,7 @@ extension FamilyHubAppliances on FamilyHubState {
     final today = FamilyHubState._dateOnly(now ?? hubNow());
     final out = <AssetDeadline>[];
     for (final a in _appliances) {
-      final w = FamilyHubState.parseDdMmYyyy(a.warrantyUntil);
+      final w = parseDdMmYyyy(a.warrantyUntil);
       if (w != null) {
         final left = FamilyHubState._calendarDayDiff(today, w);
         if (left >= 0 && left <= withinDays) {

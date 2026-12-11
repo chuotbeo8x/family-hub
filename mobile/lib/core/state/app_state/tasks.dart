@@ -14,7 +14,7 @@ extension FamilyHubTasks on FamilyHubState {
     final today = now ?? hubNow();
     return _tasks.where((t) {
       if (spaceFilter != null && t.spaceOwner != spaceFilter) return false;
-      final due = FamilyHubState.parseDdMmYyyy(t.dueDate);
+      final due = parseDdMmYyyy(t.dueDate);
       return t.occursOnDate(today, due) || t.isOverdueAt(today, due);
     }).toList();
   }
@@ -24,15 +24,15 @@ extension FamilyHubTasks on FamilyHubState {
     final t0 = now ?? hubNow();
     final out = _tasks.where((t) {
       if (spaceFilter != null && t.spaceOwner != spaceFilter) return false;
-      return t.isOverdueAt(t0, FamilyHubState.parseDdMmYyyy(t.dueDate));
+      return t.isOverdueAt(t0, parseDdMmYyyy(t.dueDate));
     }).toList()
       ..sort((a, b) =>
-          FamilyHubState.parseDdMmYyyy(a.dueDate)!.compareTo(FamilyHubState.parseDdMmYyyy(b.dueDate)!));
+          parseDdMmYyyy(a.dueDate)!.compareTo(parseDdMmYyyy(b.dueDate)!));
     return out;
   }
 
   TaskGroup taskGroup(HouseholdTask t, [DateTime? now]) =>
-      t.groupAt(now ?? hubNow(), FamilyHubState.parseDdMmYyyy(t.dueDate));
+      t.groupAt(now ?? hubNow(), parseDdMmYyyy(t.dueDate));
 
   /// Tasks split into Quá hạn / Hôm nay / Sắp tới / Không có hạn / Đã xong,
   /// each sorted by its next day and time.
@@ -44,7 +44,7 @@ extension FamilyHubTasks on FamilyHubState {
       out[taskGroup(t, t0)]!.add(t);
     }
     DateTime key(HouseholdTask t) =>
-        t.nextOccurrence(t0, FamilyHubState.parseDdMmYyyy(t.dueDate)) ?? DateTime(9999);
+        t.nextOccurrence(t0, parseDdMmYyyy(t.dueDate)) ?? DateTime(9999);
     int cmp(HouseholdTask a, HouseholdTask b) {
       final c = key(a).compareTo(key(b));
       return c != 0 ? c : (a.dueTime ?? '99').compareTo(b.dueTime ?? '99');
@@ -162,14 +162,14 @@ extension FamilyHubTasks on FamilyHubState {
     final h = int.tryParse(parts.first);
     final m = parts.length > 1 ? int.tryParse(parts[1]) : 0;
     if (h == null || m == null) return null;
-    final due = FamilyHubState.parseDdMmYyyy(t.dueDate);
+    final due = parseDdMmYyyy(t.dueDate);
     var from = t0;
     for (var i = 0; i < 3; i++) {
       final day = t.nextOccurrence(from, due);
       if (day == null) return null;
       final at = DateTime(day.year, day.month, day.day, h, m)
           .subtract(Duration(minutes: t.remindBefore!));
-      final doneThisRound = FamilyHubState._isSameDay(day, t0) && t.isCompletedAt(t0);
+      final doneThisRound = isSameDay(day, t0) && t.isCompletedAt(t0);
       if (at.isAfter(t0) && !doneThisRound) return at;
       if (t.recurrence == 'Một lần') return null;
       from = DateTime(day.year, day.month, day.day + 1);

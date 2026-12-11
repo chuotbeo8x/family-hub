@@ -133,7 +133,7 @@ extension FamilyHubScholarshipReview on FamilyHubState {
     final me = actorPersonIdFor(AppSpace.clan);
     final today = DateTime(now.year, now.month, now.day);
     for (final r in _scholarshipRounds) {
-      final day = FamilyHubState.parseDdMmYyyy(r.awardDate);
+      final day = parseDdMmYyyy(r.awardDate);
       if (day == null) continue;
       final left = day.difference(today).inDays;
       if (left < 0 || left > 3) continue;

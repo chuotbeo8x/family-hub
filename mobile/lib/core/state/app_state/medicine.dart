@@ -116,7 +116,7 @@ extension FamilyHubMedicine on FamilyHubState {
         icon: Icons.event_rounded,
       ));
     }
-    final key = FamilyHubState.formatDdMmYyyy(t);
+    final key = formatDdMmYyyy(t);
     for (final v in _medicalVisits) {
       if (v.nextVisit == key && v.personName.toLowerCase() == me) {
         out.add((
@@ -183,7 +183,7 @@ extension FamilyHubMedicine on FamilyHubState {
   }
 
   bool _courseOver(MedicineDose d, DateTime now) {
-    final end = FamilyHubState.parseDdMmYyyy(d.endDate);
+    final end = parseDdMmYyyy(d.endDate);
     return end != null && DateTime(now.year, now.month, now.day).isAfter(end);
   }
 

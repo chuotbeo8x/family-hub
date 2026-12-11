@@ -6,9 +6,6 @@ part of 'app_state.dart';
 // Every id starts with `demo_` so tests can tell it from the hand-written
 // sample. A real (new) account clears all of this like the rest.
 
-String _dmy(DateTime d) =>
-    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-
 String _timeLabel(DateTime at, DateTime now) {
   final hm =
       '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
@@ -17,7 +14,7 @@ String _timeLabel(DateTime at, DateTime now) {
   final diff = today.difference(day).inDays;
   if (diff == 0) return 'Hôm nay, $hm';
   if (diff == 1) return 'Hôm qua, $hm';
-  return '${at.day.toString().padLeft(2, '0')}/${at.month.toString().padLeft(2, '0')}, $hm';
+  return '${formatDdMm(at)}, $hm';
 }
 
 extension _DemoExtras on FamilyHubState {
@@ -63,7 +60,7 @@ extension _DemoExtras on FamilyHubState {
         category: category,
         isShared: space == AppSpace.family,
         isIncome: income,
-        date: _dmy(date),
+        date: formatDdMmYyyy(date),
         note: note,
         familyId: space == AppSpace.family ? 'fam-100' : null,
         spaceOwner: space,
@@ -481,7 +478,7 @@ extension _DemoExtras on FamilyHubState {
         title: title,
         assignee: who,
         assigneeIds: ids,
-        dueDate: noDue ? '' : _dmy(due),
+        dueDate: noDue ? '' : formatDdMmYyyy(due),
         dueTime: time,
         remindBefore: remind,
         history: history,
@@ -593,13 +590,13 @@ extension _DemoExtras on FamilyHubState {
         done: done,
         assignee: 'Nguyễn Hùng',
         assigneeId: 'fm1',
-        dueDate: due == null ? '' : _dmy(today.add(Duration(days: due))));
+        dueDate: due == null ? '' : formatDdMmYyyy(today.add(Duration(days: due))));
     _plans.addAll([
       FamilyPlan(
         id: 'demo_plan_0',
         title: 'Sơn lại phòng ngủ của An',
-        startDate: _dmy(today.add(const Duration(days: 20))),
-        endDate: _dmy(today.add(const Duration(days: 23))),
+        startDate: formatDdMmYyyy(today.add(const Duration(days: 20))),
+        endDate: formatDdMmYyyy(today.add(const Duration(days: 23))),
         leader: 'Nguyễn Hùng',
         leaderId: 'fm1',
         budgetVnd: 4500000,
@@ -612,8 +609,8 @@ extension _DemoExtras on FamilyHubState {
       FamilyPlan(
         id: 'demo_plan_1',
         title: 'Chuẩn bị Tết cho cả nhà',
-        startDate: _dmy(today.subtract(const Duration(days: 3))),
-        endDate: _dmy(today.add(const Duration(days: 40))),
+        startDate: formatDdMmYyyy(today.subtract(const Duration(days: 3))),
+        endDate: formatDdMmYyyy(today.add(const Duration(days: 40))),
         leader: 'Trần Thị Mai',
         leaderId: 'fm2',
         budgetVnd: 15000000,
@@ -629,8 +626,8 @@ extension _DemoExtras on FamilyHubState {
       FamilyPlan(
         id: 'demo_plan_2',
         title: 'Mừng thọ bà 80 tuổi',
-        startDate: _dmy(today.subtract(const Duration(days: 40))),
-        endDate: _dmy(today.subtract(const Duration(days: 30))),
+        startDate: formatDdMmYyyy(today.subtract(const Duration(days: 40))),
+        endDate: formatDdMmYyyy(today.subtract(const Duration(days: 30))),
         leader: 'Nguyễn Hùng',
         leaderId: 'fm1',
         budgetVnd: 12000000,
@@ -644,8 +641,8 @@ extension _DemoExtras on FamilyHubState {
       FamilyPlan(
         id: 'demo_plan_3',
         title: 'Học bơi hè cho An',
-        startDate: _dmy(today.subtract(const Duration(days: 120))),
-        endDate: _dmy(today.subtract(const Duration(days: 90))),
+        startDate: formatDdMmYyyy(today.subtract(const Duration(days: 120))),
+        endDate: formatDdMmYyyy(today.subtract(const Duration(days: 90))),
         leader: 'Trần Thị Mai',
         leaderId: 'fm2',
         closed: true,
@@ -657,18 +654,18 @@ extension _DemoExtras on FamilyHubState {
       FamilyPlan(
         id: 'demo_plan_4',
         title: 'Tu sửa cổng từ đường',
-        startDate: _dmy(today.subtract(const Duration(days: 10))),
-        endDate: _dmy(today.add(const Duration(days: 25))),
+        startDate: formatDdMmYyyy(today.subtract(const Duration(days: 10))),
+        endDate: formatDdMmYyyy(today.add(const Duration(days: 25))),
         leader: 'Nguyễn Khắc Cường',
         leaderId: 'cm1',
         budgetVnd: 60000000,
         spentVnd: 18000000,
         spaceOwner: AppSpace.clan,
         steps: [
-          PlanStep(id: 'demo_ps_13', title: 'Xin ý kiến các chi', done: true, assignee: 'Nguyễn Khắc Cường', assigneeId: 'cm1', dueDate: _dmy(today.subtract(const Duration(days: 8)))),
-          PlanStep(id: 'demo_ps_14', title: 'Lấy báo giá 3 thợ', assignee: 'Nguyễn Minh Tuấn', assigneeId: 'cm2', dueDate: _dmy(today.subtract(const Duration(days: 2)))),
-          PlanStep(id: 'demo_ps_15', title: 'Chốt thợ và đặt cọc', assignee: 'Nguyễn Hùng', assigneeId: 'cm3', dueDate: _dmy(today.add(const Duration(days: 4)))),
-          PlanStep(id: 'demo_ps_16', title: 'Làm lễ động thổ', dueDate: _dmy(today.add(const Duration(days: 10)))),
+          PlanStep(id: 'demo_ps_13', title: 'Xin ý kiến các chi', done: true, assignee: 'Nguyễn Khắc Cường', assigneeId: 'cm1', dueDate: formatDdMmYyyy(today.subtract(const Duration(days: 8)))),
+          PlanStep(id: 'demo_ps_14', title: 'Lấy báo giá 3 thợ', assignee: 'Nguyễn Minh Tuấn', assigneeId: 'cm2', dueDate: formatDdMmYyyy(today.subtract(const Duration(days: 2)))),
+          PlanStep(id: 'demo_ps_15', title: 'Chốt thợ và đặt cọc', assignee: 'Nguyễn Hùng', assigneeId: 'cm3', dueDate: formatDdMmYyyy(today.add(const Duration(days: 4)))),
+          PlanStep(id: 'demo_ps_16', title: 'Làm lễ động thổ', dueDate: formatDdMmYyyy(today.add(const Duration(days: 10)))),
         ],
       ),
     ]);
@@ -852,12 +849,12 @@ extension _DemoExtras on FamilyHubState {
         id: 'demo_mv_$i',
         personId: p.$1,
         personName: p.$2,
-        date: _dmy(today.subtract(Duration(days: 9 + i * 11))),
+        date: formatDdMmYyyy(today.subtract(Duration(days: 9 + i * 11))),
         place: places[i % places.length],
         diagnosis: p.$3,
         note:
             i.isEven ? 'Uống thuốc đủ liều, tái khám nếu còn triệu chứng.' : '',
-        nextVisit: i == 0 ? _dmy(today.add(const Duration(days: 4))) : '',
+        nextVisit: i == 0 ? formatDdMmYyyy(today.add(const Duration(days: 4))) : '',
       ));
     }
     // A month of blood pressure for bà, a few high readings.
@@ -911,8 +908,8 @@ extension _DemoExtras on FamilyHubState {
         memberIds: const ['fm4'],
         groupId: 'demo_mg_amox',
         mealTiming: 'Sau ăn',
-        startDate: _dmy(today.subtract(const Duration(days: 4))),
-        endDate: _dmy(today.add(const Duration(days: 2))),
+        startDate: formatDdMmYyyy(today.subtract(const Duration(days: 4))),
+        endDate: formatDdMmYyyy(today.add(const Duration(days: 2))),
       ),
     ]);
     for (var i = 1; i <= 7; i++) {
@@ -948,33 +945,33 @@ extension _DemoExtras on FamilyHubState {
           id: 'demo_vx_0',
           memberName: 'Bé Bắp',
           name: 'Sởi, quai bị, rubella (nhắc lại)',
-          scheduledDate: _dmy(today.add(const Duration(days: 6))),
+          scheduledDate: formatDdMmYyyy(today.add(const Duration(days: 6))),
           memberIds: const ['fm4']),
       VaccineShot(
           id: 'demo_vx_1',
           memberName: 'Bé Bắp',
           name: 'Viêm não Nhật Bản mũi 3',
-          scheduledDate: _dmy(today.subtract(const Duration(days: 10))),
+          scheduledDate: formatDdMmYyyy(today.subtract(const Duration(days: 10))),
           memberIds: const ['fm4']),
       VaccineShot(
           id: 'demo_vx_2',
           memberName: 'Bà Nguyễn Thị Hoa',
           name: 'Cúm mùa',
-          scheduledDate: _dmy(today.subtract(const Duration(days: 30))),
+          scheduledDate: formatDdMmYyyy(today.subtract(const Duration(days: 30))),
           completed: true,
           memberIds: const ['fm5']),
       VaccineShot(
           id: 'demo_vx_3',
           memberName: 'Nguyễn Minh An',
           name: 'HPV mũi 2',
-          scheduledDate: _dmy(today.add(const Duration(days: 45))),
+          scheduledDate: formatDdMmYyyy(today.add(const Duration(days: 45))),
           memberIds: const ['fm3']),
     ]);
   }
 
   // ---------------------------------------------------------------- Két
   void _demoVault(DateTime today) {
-    String exp(int days) => _dmy(today.add(Duration(days: days)));
+    String exp(int days) => formatDdMmYyyy(today.add(Duration(days: days)));
     final rows = <(String, String, String, String)>[
       ('Bằng lái xe B2 (Hùng)', 'Bằng lái', 'PERSONAL', exp(-20)),
       ('Bảo hiểm xe Mazda', 'Bảo hiểm', 'FAMILY', exp(12)),
@@ -1007,7 +1004,7 @@ extension _DemoExtras on FamilyHubState {
         title: r.$1,
         type: r.$2,
         encryptedSize: '${400 + i * 37} KB · đã khoá',
-        updatedAt: _dmy(today.subtract(Duration(days: 5 + i * 9))),
+        updatedAt: formatDdMmYyyy(today.subtract(Duration(days: 5 + i * 9))),
         spaceOwner: r.$3,
         expiryDate: r.$4,
         // Whose paper, from the title.
@@ -1038,7 +1035,7 @@ extension _DemoExtras on FamilyHubState {
           kind: 'Thay má phanh',
           km: odo('veh_2') - 19700,
           nextKm: odo('veh_2') + 300,
-          date: _dmy(today.subtract(const Duration(days: 400))),
+          date: formatDdMmYyyy(today.subtract(const Duration(days: 400))),
           cost: 250000),
       // The SH is past its service.
       MaintenanceLog(
@@ -1047,7 +1044,7 @@ extension _DemoExtras on FamilyHubState {
           kind: 'Bảo dưỡng định kỳ',
           km: odo('veh_3') - 5400,
           nextKm: odo('veh_3') - 400,
-          date: _dmy(today.subtract(const Duration(days: 180))),
+          date: formatDdMmYyyy(today.subtract(const Duration(days: 180))),
           cost: 450000,
           note: 'Head Honda Giải Phóng'),
       MaintenanceLog(
@@ -1056,7 +1053,7 @@ extension _DemoExtras on FamilyHubState {
           kind: 'Thay lọc gió',
           km: odo('veh_1') - 2000,
           nextKm: odo('veh_1') + 8000,
-          date: _dmy(today.subtract(const Duration(days: 60))),
+          date: formatDdMmYyyy(today.subtract(const Duration(days: 60))),
           cost: 380000),
     ]);
     // Electric: a car with its own battery, a scooter on battery rent.
@@ -1069,13 +1066,13 @@ extension _DemoExtras on FamilyHubState {
         driverId: 'fm2',
         kind: 'ecar',
         odometerKm: 11800,
-        inspectionDue: _dmy(today.add(const Duration(days: 21))),
-        roadFeeDue: _dmy(today.add(const Duration(days: 21))),
-        insuranceDue: _dmy(today.add(const Duration(days: 150))),
-        batteryWarrantyUntil: _dmy(today.add(const Duration(days: 365 * 7))),
+        inspectionDue: formatDdMmYyyy(today.add(const Duration(days: 21))),
+        roadFeeDue: formatDdMmYyyy(today.add(const Duration(days: 21))),
+        insuranceDue: formatDdMmYyyy(today.add(const Duration(days: 150))),
+        batteryWarrantyUntil: formatDdMmYyyy(today.add(const Duration(days: 365 * 7))),
         batteryWarrantyKm: 160000,
         batteryHealth: 96,
-        batteryCheckedDate: _dmy(today.subtract(const Duration(days: 40))),
+        batteryCheckedDate: formatDdMmYyyy(today.subtract(const Duration(days: 40))),
       ),
       VehicleRecord(
         id: 'demo_veh_emoto',
@@ -1086,20 +1083,20 @@ extension _DemoExtras on FamilyHubState {
         kind: 'emoto',
         odometerKm: 5200,
         inspectionDue: '',
-        insuranceDue: _dmy(today.add(const Duration(days: 9))),
+        insuranceDue: formatDdMmYyyy(today.add(const Duration(days: 9))),
         batteryRent: 350000,
         batteryRentDay: (today.day + 3 > 28 ? 28 : today.day + 3),
         batteryHealth: 74,
-        batteryCheckedDate: _dmy(today.subtract(const Duration(days: 10))),
+        batteryCheckedDate: formatDdMmYyyy(today.subtract(const Duration(days: 10))),
       ),
     ]);
     _maintenanceLogs.addAll([
-      MaintenanceLog(id: 'demo_mt_3', vehicleId: 'demo_veh_ecar', kind: 'Kiểm tra pin và hệ thống điện', km: 0, nextKm: 12000, nextDate: _dmy(today.add(const Duration(days: 10))), date: _dmy(today.subtract(const Duration(days: 355))), cost: 0, note: 'Xưởng dịch vụ VinFast'),
-      MaintenanceLog(id: 'demo_mt_4', vehicleId: 'demo_veh_ecar', kind: 'Sạc điện', km: 11500, date: _dmy(today.subtract(const Duration(days: 6))), cost: 210000, note: 'Trạm sạc gần nhà'),
-      MaintenanceLog(id: 'demo_mt_5', vehicleId: 'demo_veh_ecar', kind: 'Sạc điện', km: 11200, date: _dmy(today.subtract(const Duration(days: 15))), cost: 185000),
-      MaintenanceLog(id: 'demo_mt_6', vehicleId: 'demo_veh_emoto', kind: 'Thuê pin', km: 4900, date: _dmy(today.subtract(const Duration(days: 27))), cost: 350000, note: 'Tháng trước'),
-      MaintenanceLog(id: 'demo_mt_7', vehicleId: 'demo_veh_emoto', kind: 'Bảo dưỡng định kỳ', km: 500, nextKm: 5500, nextDate: _dmy(today.add(const Duration(days: 20))), date: _dmy(today.subtract(const Duration(days: 160))), cost: 150000),
-      MaintenanceLog(id: 'demo_mt_8', vehicleId: 'veh_1', kind: 'Sửa chữa', km: 33000, date: _dmy(today.subtract(const Duration(days: 75))), cost: 2400000, note: 'Thay ắc quy'),
+      MaintenanceLog(id: 'demo_mt_3', vehicleId: 'demo_veh_ecar', kind: 'Kiểm tra pin và hệ thống điện', km: 0, nextKm: 12000, nextDate: formatDdMmYyyy(today.add(const Duration(days: 10))), date: formatDdMmYyyy(today.subtract(const Duration(days: 355))), cost: 0, note: 'Xưởng dịch vụ VinFast'),
+      MaintenanceLog(id: 'demo_mt_4', vehicleId: 'demo_veh_ecar', kind: 'Sạc điện', km: 11500, date: formatDdMmYyyy(today.subtract(const Duration(days: 6))), cost: 210000, note: 'Trạm sạc gần nhà'),
+      MaintenanceLog(id: 'demo_mt_5', vehicleId: 'demo_veh_ecar', kind: 'Sạc điện', km: 11200, date: formatDdMmYyyy(today.subtract(const Duration(days: 15))), cost: 185000),
+      MaintenanceLog(id: 'demo_mt_6', vehicleId: 'demo_veh_emoto', kind: 'Thuê pin', km: 4900, date: formatDdMmYyyy(today.subtract(const Duration(days: 27))), cost: 350000, note: 'Tháng trước'),
+      MaintenanceLog(id: 'demo_mt_7', vehicleId: 'demo_veh_emoto', kind: 'Bảo dưỡng định kỳ', km: 500, nextKm: 5500, nextDate: formatDdMmYyyy(today.add(const Duration(days: 20))), date: formatDdMmYyyy(today.subtract(const Duration(days: 160))), cost: 150000),
+      MaintenanceLog(id: 'demo_mt_8', vehicleId: 'veh_1', kind: 'Sửa chữa', km: 33000, date: formatDdMmYyyy(today.subtract(const Duration(days: 75))), cost: 2400000, note: 'Thay ắc quy'),
     ]);
     _loans.addAll([
       LoanRecord(
@@ -1109,7 +1106,7 @@ extension _DemoExtras on FamilyHubState {
         originalAmount: 30000000,
         remainingAmount: 12000000,
         monthlyPayment: 3000000,
-        dueDate: _dmy(today.subtract(const Duration(days: 4))),
+        dueDate: formatDdMmYyyy(today.subtract(const Duration(days: 4))),
         dueDay: 5,
         note: 'Không lãi, trả dần hằng tháng.',
       ),
@@ -1156,7 +1153,7 @@ extension _DemoExtras on FamilyHubState {
         originalAmount: 24000000,
         remainingAmount: 0,
         monthlyPayment: 2000000,
-        dueDate: _dmy(today.subtract(const Duration(days: 30))),
+        dueDate: formatDdMmYyyy(today.subtract(const Duration(days: 30))),
         paidThisMonth: true,
         note: 'Đã trả xong.',
       ),
@@ -1165,7 +1162,7 @@ extension _DemoExtras on FamilyHubState {
 
   // ------------------------------------------------------------ Gia dụng
   void _demoAppliances(DateTime today) {
-    String d(int days) => _dmy(today.add(Duration(days: days)));
+    String d(int days) => formatDdMmYyyy(today.add(Duration(days: days)));
     _appliances.addAll([
       HomeAppliance(id: 'demo_ap_0', name: 'Máy lọc nước', brand: 'Karofi 10 lõi', boughtDate: d(-400), warrantyUntil: d(-35), careEveryMonths: 6, careTask: 'Thay lõi lọc số 1, 2, 3', lastCareDate: d(-190), repairerName: 'Anh Sơn Karofi', repairerPhone: '0904111222'),
       HomeAppliance(id: 'demo_ap_1', name: 'Điều hoà phòng ngủ', brand: 'Panasonic 9000BTU', boughtDate: d(-700), warrantyUntil: d(15), careEveryMonths: 6, careTask: 'Vệ sinh điều hoà', lastCareDate: d(-170), repairerName: 'Anh Tuấn điện lạnh', repairerPhone: '0912345678'),
@@ -1236,7 +1233,7 @@ extension _DemoExtras on FamilyHubState {
 
   // ------------------------------------------------------------- Học tập
   void _demoEducation(DateTime today) {
-    String d(int days) => _dmy(today.add(Duration(days: days)));
+    String d(int days) => formatDdMmYyyy(today.add(Duration(days: days)));
     _studentProfiles.add(const StudentProfile(
       personId: 'fm4',
       school: 'Mầm non Hoa Sen',

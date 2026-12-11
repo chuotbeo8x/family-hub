@@ -25,6 +25,7 @@ import '../../notebook/presentation/item_detail_sheets.dart';
 import '../../notebook/presentation/tasks_plans_views.dart'
     show openPlanDetail, openTaskForm;
 import '../../vehicles/presentation/vehicle_screens.dart' show openVehicle;
+import '../../../core/utils/date_format.dart';
 
 /// Tab 1: Hôm Nay — Xem tổng hợp tất cả không gian trong ngày (có bộ lọc nhanh).
 /// Ngày lễ, mùng 1, rằm hay tiết khí: khung chào chỉ đổi màu lễ tới giờ này
@@ -2058,7 +2059,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           color: AppTheme.divider(context)),
                     Builder(builder: (_) {
                       final (plan, step) = stepsDue[i];
-                      final due = FamilyHubState.parseDdMmYyyy(step.dueDate)!;
+                      final due = parseDdMmYyyy(step.dueDate)!;
                       final late =
                           due.isBefore(DateTime(now.year, now.month, now.day));
                       final who = state.resolveMemberName(
