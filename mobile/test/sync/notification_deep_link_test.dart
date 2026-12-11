@@ -1481,4 +1481,39 @@ void main() {
 
     expect(t.takeException(), isNull);
   });
+
+  testWidgets(
+      'thông báo gộp việc trong ngày (type today) đóng màn đang mở và về tab Hôm nay',
+      (t) async {
+    await t.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+
+    final setup = await _setupCloudDevice(t);
+    final state = setup.state;
+    await t.pumpWidget(FamilyHubApp(initialState: state, cloud: setup.cloud));
+    await _settle(t);
+
+    state.setTabIndex(2);
+    setup.pushAdapter.emitMessageOpenedApp({
+      'type': 'vehicle',
+      'space': 'family',
+      'targetId': 'veh_unknown',
+      'familyId': state.cloudFamilyId!,
+    });
+    await _settle(t);
+    expect(find.byType(VehiclesView), findsOneWidget);
+
+    setup.pushAdapter.emitMessageOpenedApp({
+      'type': 'today',
+      'space': 'family',
+      'targetId': '',
+      'familyId': '',
+      'clanId': '',
+      'alertId': '',
+    });
+    await _settle(t);
+    expect(find.byType(VehiclesView), findsNothing);
+    expect(state.currentTabIndex, 0);
+    expect(t.takeException(), isNull);
+  });
 }

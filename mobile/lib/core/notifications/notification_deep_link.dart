@@ -398,6 +398,12 @@ class NotificationDeepLinkRouter {
         }
         return true;
 
+      case 'today':
+        // Thông báo gộp việc cần nhớ trong ngày: mở màn Hôm nay.
+        nav?.popUntil((route) => route.isFirst);
+        state.setTabIndex(0);
+        return true;
+
       case 'anniversary':
         final targetSpace = _resolveAvailableSpace(state, link.appSpace);
         final focusDate = _parseDateFromExtras(link.extras) ?? DateTime.now();

@@ -3,6 +3,7 @@ import { isAlreadyExistsError } from './firestore_errors';
 import {
   FieldValue,
   getFirestore,
+  type DocumentReference,
   type Firestore,
   type Query,
   type QueryDocumentSnapshot,
@@ -12,9 +13,9 @@ import { getMessaging } from 'firebase-admin/messaging';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import {
   sendPushToUids,
+  type DevicePush,
   type MessagingLike,
   type PushText,
-  type SendPushResult,
 } from './fcm';
 import {
   daysUntilLunarAnniversary,
@@ -201,8 +202,16 @@ interface ReminderCandidate {
   space: 'family' | 'clan';
   spaceId: string;
   markerKey: string;
-  /** Câu chữ theo ngôn ngữ của từng máy nhận. */
+  /** Câu chữ theo ngôn ngữ của từng máy nhận (khi máy chỉ có việc này). */
   text: (lang: Lang) => PushText;
+  /** Câu ngắn để ghép vào thông báo gộp nhiều việc. */
+  shortText: (lang: Lang) => string;
+  /**
+   * Thứ tự trong thông báo gộp: 0 giỗ hôm nay, 1 tiên thường hôm nay,
+   * 2 giỗ sắp tới, 3 hạn xe; cùng nhóm thì việc gần hơn đứng trước.
+   */
+  rank: number;
+  days: number;
   categoryKey: 'notifyAnniversary' | 'notifyBillsAndVehicles';
   data: Record<string, string>;
   /** Giỗ của người trên cây họ: chỉ nhắc tài khoản có người này trong phạm vi. */
@@ -428,9 +437,12 @@ export async function runDailyRemindersForDate(
     const lunarDate = `${String(lunarDay).padStart(2, '0')}/${String(lunarMonth).padStart(2, '0')}`;
     const savedLunarLabel = cleanText(data.deathAnniversaryLunar);
 
-    const text = (lang: Lang): PushText => {
+    const whoFor = (lang: Lang): string => {
       const personName = name || t('commonFamilyMember', {}, lang);
-      const who = relation ? `${relation} ${personName}` : personName;
+      return relation ? `${relation} ${personName}` : personName;
+    };
+    const text = (lang: Lang): PushText => {
+      const who = whoFor(lang);
       const lunarLabel =
         savedLunarLabel ||
         t(isLeap ? 'reminderLunarDateLeap' : 'reminderLunarDate', { date: lunarDate }, lang);
@@ -453,6 +465,14 @@ export async function runDailyRemindersForDate(
       spaceId: cid,
       markerKey: `${refVn.isoDate}_anniv_person_${personId}_${isEve ? 't' : 'd'}${daysUntil}`,
       text,
+      shortText: (lang) =>
+        isEve
+          ? t('reminderShortAnnivEve', { who: whoFor(lang) }, lang)
+          : daysUntil === 0
+            ? t('reminderShortAnnivToday', { who: whoFor(lang) }, lang)
+            : t('reminderShortAnnivSoon', { who: whoFor(lang), days: daysUntil }, lang),
+      rank: isEve ? 1 : daysUntil === 0 ? 0 : 2,
+      days: daysUntil,
       categoryKey: 'notifyAnniversary',
       clanPersonId: personId,
       data: {
@@ -528,8 +548,10 @@ export async function runDailyRemindersForDate(
     const savedLunarLabel = cleanText(data.lunarLabel);
     const place = cleanText(data.place);
 
+    const titleFor = (lang: Lang): string =>
+      savedTitle || t('reminderEventDefaultTitle', {}, lang);
     const text = (lang: Lang): PushText => {
-      const eventTitle = savedTitle || t('reminderEventDefaultTitle', {}, lang);
+      const eventTitle = titleFor(lang);
       const lunarLabel =
         savedLunarLabel ||
         t(
@@ -553,6 +575,12 @@ export async function runDailyRemindersForDate(
       spaceId,
       markerKey: `${refVn.isoDate}_anniv_event_${eventId}_d${daysUntil}`,
       text,
+      shortText: (lang) =>
+        daysUntil === 0
+          ? t('reminderShortEventToday', { title: titleFor(lang) }, lang)
+          : t('reminderShortEventSoon', { title: titleFor(lang), days: daysUntil }, lang),
+      rank: daysUntil === 0 ? 0 : 2,
+      days: daysUntil,
       categoryKey: 'notifyAnniversary',
       data: {
         type: 'anniversary',
@@ -633,6 +661,18 @@ export async function runDailyRemindersForDate(
         spaceId: fid,
         markerKey: `${refVn.isoDate}_vehicle_${vehicleId}_${f.kindKey}_d${daysLeft}`,
         text,
+        shortText: (lang) => {
+          const label = t(f.labelKey, {}, lang).toLocaleLowerCase(lang);
+          if (plate) {
+            return t('reminderShortVehicle', { name: plate, label, days: daysLeft }, lang);
+          }
+          if (savedName) {
+            return t('reminderShortVehicleNamed', { name: savedName, label, days: daysLeft }, lang);
+          }
+          return t('reminderShortVehicleNoName', { label, days: daysLeft }, lang);
+        },
+        rank: 3,
+        days: daysLeft,
         categoryKey: 'notifyBillsAndVehicles',
         data: {
           type: 'vehicle',
@@ -646,9 +686,12 @@ export async function runDailyRemindersForDate(
     }
   }
 
-  let sent = 0;
   let skippedDuplicates = 0;
 
+  // Bước 1: giữ dấu "đã gửi" cho từng việc trước khi gửi, để lần chạy lại
+  // trong ngày không gửi trùng (DEC-038 giữ cách chống trùng theo từng việc).
+  const claimed: Array<{ c: ReminderCandidate; markerRef: DocumentReference }> = [];
+  const itemsByUid = new Map<string, number[]>();
   for (const c of candidates) {
     let uids = await getMemberUids(c.space, c.spaceId);
     if (c.clanPersonId !== undefined) {
@@ -670,36 +713,115 @@ export async function runDailyRemindersForDate(
         skippedDuplicates += 1;
         continue;
       }
+      await releaseMarkers(claimed.map((x) => x.markerRef));
       throw err;
     }
-
-    let pushRes: SendPushResult;
-    try {
-      pushRes = await sendPushToUids(db, messaging, {
-        uids,
-        text: c.text,
-        channelId: CHANNEL_REMINDERS,
-        categoryKey: c.categoryKey,
-        isEmergency: false,
-        nowDate: now,
-        data: c.data,
-        deferIfQuiet: true,
-      });
-    } catch (err) {
-      await markerRef.delete().catch(() => {});
-      throw err;
-    }
-
-    if (pushRes.attemptedTokens === 0 && (pushRes.deferredTokens ?? 0) === 0) {
-      await markerRef.delete().catch(() => {});
-      continue;
-    }
-    if (pushRes.successCount > 0 || (pushRes.deferredTokens ?? 0) > 0) {
-      sent += 1;
+    const index = claimed.length;
+    claimed.push({ c, markerRef });
+    for (const uid of new Set(uids)) {
+      const list = itemsByUid.get(uid) ?? [];
+      list.push(index);
+      itemsByUid.set(uid, list);
     }
   }
 
-  return { sent, skippedDuplicates };
+  // Bước 2: mỗi người một thông báo gom mọi việc của người đó trong ngày.
+  const touched = new Set<number>();
+  const reached = new Set<number>();
+  try {
+    for (const [uid, indexes] of itemsByUid) {
+      const ordered = sortReminderIndexes(indexes, claimed.map((x) => x.c));
+      const included = new Set<number>();
+      const pushRes = await sendPushToUids(db, messaging, {
+        uids: [uid],
+        channelId: CHANNEL_REMINDERS,
+        isEmergency: false,
+        nowDate: now,
+        data: {},
+        deferIfQuiet: true,
+        perDevice: (lang, device) => {
+          const mine = ordered.filter(
+            (i) => device[claimed[i].c.categoryKey] !== false,
+          );
+          if (mine.length === 0) return null;
+          for (const i of mine) included.add(i);
+          return buildReminderPush(
+            mine.map((i) => claimed[i].c),
+            lang,
+          );
+        },
+      });
+      for (const i of included) touched.add(i);
+      if (pushRes.successCount > 0 || (pushRes.deferredTokens ?? 0) > 0) {
+        for (const i of included) reached.add(i);
+      }
+    }
+  } catch (err) {
+    await releaseMarkers(
+      claimed.filter((_, i) => !reached.has(i)).map((x) => x.markerRef),
+    );
+    throw err;
+  }
+
+  // Việc không tới được máy nào (mọi máy tắt loại này, chưa có máy) thì bỏ
+  // dấu, để lần chạy sau còn gửi được.
+  await releaseMarkers(
+    claimed.filter((_, i) => !touched.has(i)).map((x) => x.markerRef),
+  );
+
+  return { sent: reached.size, skippedDuplicates };
+}
+
+async function releaseMarkers(refs: DocumentReference[]): Promise<void> {
+  await Promise.all(refs.map((ref) => ref.delete().catch(() => {})));
+}
+
+/** Sắp việc theo thứ tự trong thông báo gộp (giữ thứ tự cũ khi bằng nhau). */
+function sortReminderIndexes(
+  indexes: number[],
+  items: ReminderCandidate[],
+): number[] {
+  return [...indexes].sort(
+    (a, b) =>
+      items[a].rank - items[b].rank ||
+      items[a].days - items[b].days ||
+      a - b,
+  );
+}
+
+/** Số việc tối đa ghi trong nội dung thông báo gộp, còn lại ghi "và … việc khác". */
+const GROUP_BODY_MAX_ITEMS = 3;
+
+/**
+ * Thông báo cho một máy: một việc thì giữ câu cũ, nhiều việc thì gom thành
+ * "Hôm nay có {số} việc cần nhớ", bấm vào mở màn Hôm nay.
+ */
+function buildReminderPush(
+  items: ReminderCandidate[],
+  lang: Lang,
+): DevicePush {
+  if (items.length === 1) {
+    const only = items[0];
+    return { text: only.text(lang), data: only.data, categoryKey: only.categoryKey };
+  }
+  const shown = items.slice(0, GROUP_BODY_MAX_ITEMS).map((c) => c.shortText(lang));
+  const rest = items.length - shown.length;
+  const body =
+    shown.join(' · ') +
+    (rest > 0 ? ` ${t('reminderGroupMore', { count: rest }, lang)}` : '');
+  const categories = new Set(items.map((c) => c.categoryKey));
+  return {
+    text: { title: t('reminderGroupTitle', { count: items.length }, lang), body },
+    data: {
+      type: 'today',
+      space: items[0].data.space,
+      targetId: '',
+      familyId: '',
+      clanId: '',
+      alertId: '',
+    },
+    categoryKey: categories.size === 1 ? items[0].categoryKey : '',
+  };
 }
 
 export const sendDailyReminders = onSchedule(
