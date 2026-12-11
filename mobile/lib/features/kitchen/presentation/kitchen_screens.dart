@@ -7,12 +7,22 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../care/presentation/care_screens.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/utils/hub_clock.dart';
 
 // Bếp nhà: menu by real date and meal, the family's dishes with their
 // ingredients, and the shared shopping list.
 
 String _dm(DateTime d) => '${d.day}/${d.month}';
+
+/// "Thứ 2, 3/12/2026", with "Hôm nay · " in front for today.
+String _dayTitle(AppLocalizations t, DateTime day, {bool isToday = false}) {
+  final s = t.kitchenDayDate(weekdayName(day.weekday, t), '${_dm(day)}/${day.year}');
+  return isToday ? t.kitchenTodayPrefix(s) : s;
+}
+
+String _shopDayTitle(AppLocalizations t, DateTime day) =>
+    t.kitchenShopForDayTitle(weekdayName(day.weekday, t), _dm(day));
 
 int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
@@ -21,7 +31,7 @@ Future<void> openKitchenPage(BuildContext context, {bool shopping = false}) =>
     Navigator.of(context).push(HubPageRoute<void>(
       builder: (_) => Scaffold(
         backgroundColor: AppTheme.canvasColor(context),
-        appBar: AppBar(title: Text(shopping ? 'Đi chợ' : 'Thực đơn')),
+        appBar: AppBar(title: Text(shopping ? context.l10n.kitchenShopping : context.l10n.kitchenMenu)),
         body: shopping ? const ShoppingListView() : const MealPlanView(),
       ),
     ));
@@ -80,7 +90,7 @@ class _MealPlanViewState extends State<MealPlanView> {
               Row(
                 children: [
                   IconButton(
-                    tooltip: 'Tuần trước',
+                    tooltip: listCtx.l10n.commonPrevWeek,
                     icon: const Icon(Icons.chevron_left_rounded),
                     onPressed: () => setState(() {
                       _monday = _monday.subtract(const Duration(days: 7));
@@ -92,7 +102,7 @@ class _MealPlanViewState extends State<MealPlanView> {
                       children: [
                         FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text(isThisWeek ? 'Tuần này' : 'Tuần ${_dm(_monday)} – ${_dm(sunday)}',
+                          child: Text(isThisWeek ? listCtx.l10n.commonThisWeek : listCtx.l10n.commonWeekRange(_dm(_monday), _dm(sunday)),
                               style: HubText.heading(listCtx)),
                         ),
                         if (isThisWeek)
@@ -101,7 +111,7 @@ class _MealPlanViewState extends State<MealPlanView> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Tuần sau',
+                    tooltip: listCtx.l10n.commonNextWeek,
                     icon: const Icon(Icons.chevron_right_rounded),
                     onPressed: () => setState(() {
                       _monday = _monday.add(const Duration(days: 7));
@@ -116,16 +126,16 @@ class _MealPlanViewState extends State<MealPlanView> {
                   Expanded(
                     child: FilledButton.icon(
                       icon: const Icon(Icons.shopping_cart_outlined, size: 18),
-                      label: hubButtonLabel('Đi chợ cho tuần'),
+                      label: hubButtonLabel(listCtx.l10n.kitchenShopForWeek),
                       onPressed: weekEmpty
                           ? null
                           : () => showShoppingFromMenu(listCtx, days,
-                              title: 'Đi chợ cho tuần ${_dm(_monday)} – ${_dm(sunday)}'),
+                              title: listCtx.l10n.kitchenShopForWeekTitle(_dm(_monday), _dm(sunday))),
                     ),
                   ),
                   HubGap.xs,
                   IconButton.outlined(
-                    tooltip: 'Thêm',
+                    tooltip: listCtx.l10n.commonMore,
                     icon: const Icon(Icons.more_horiz_rounded),
                     onPressed: () => _menu(listCtx, state),
                   ),
@@ -169,10 +179,10 @@ class _MealPlanViewState extends State<MealPlanView> {
   Future<void> _menu(BuildContext context, FamilyHubState state) async {
     final pick = await showHubActionSheet<String>(
       context: context,
-      actions: const [
-        HubSheetAction('copy', 'Chép thực đơn tuần trước', Icons.content_copy_rounded),
-        HubSheetAction('dishes', 'Món của nhà', Icons.menu_book_rounded),
-        HubSheetAction('slots', 'Chọn bữa hiện trong thực đơn', Icons.view_agenda_outlined),
+      actions: [
+        HubSheetAction('copy', context.l10n.kitchenCopyLastWeek, Icons.content_copy_rounded),
+        HubSheetAction('dishes', context.l10n.kitchenFamilyDishes, Icons.menu_book_rounded),
+        HubSheetAction('slots', context.l10n.kitchenChooseMeals, Icons.view_agenda_outlined),
       ],
     );
     if (!context.mounted) return;
@@ -180,7 +190,7 @@ class _MealPlanViewState extends State<MealPlanView> {
       case 'copy':
         final n = state.copyLastWeekMenu(_monday);
         showHubSnackBar(context,
-            n == 0 ? 'Tuần trước chưa có thực đơn, hoặc tuần này đã đủ.' : 'Đã chép $n ngày từ tuần trước.',
+            n == 0 ? context.l10n.kitchenNothingToCopy : context.l10n.kitchenCopiedDays(n),
             icon: Icons.content_copy_rounded);
       case 'dishes':
         Navigator.of(context).push(HubPageRoute<void>(builder: (_) => const DishLibraryScreen()));
@@ -224,14 +234,14 @@ class _DayMealDetailPane extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${isToday ? 'Hôm nay · ' : ''}${weekdayNames[day.weekday]}, ${_dm(day)}/${day.year}',
+                      _dayTitle(context.l10n, day, isToday: isToday),
                       style: HubText.heading(context),
                     ),
                     HubGap.xxs,
                     Text(
                       dishesOfDay.isEmpty
-                          ? 'Chưa lên thực đơn cho ngày này'
-                          : '${dishesOfDay.length} món trong ngày',
+                          ? context.l10n.kitchenNoMenuForDay
+                          : context.l10n.kitchenDishesInDay(dishesOfDay.length),
                       style: HubText.caption(context),
                     ),
                   ],
@@ -247,7 +257,7 @@ class _DayMealDetailPane extends StatelessWidget {
             boxShadow: const [],
             padding: const EdgeInsets.all(HubSpacing.sm),
             child: Text(
-              'Lưu ý: ${conflicts.join('; ')}',
+              context.l10n.kitchenWarningLine(conflicts.join('; ')),
               style: HubText.bodySmall(context).copyWith(color: HubColors.warning(context).onTint),
             ),
           ),
@@ -259,7 +269,7 @@ class _DayMealDetailPane extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(mealSlotLabels[slot]!, style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
+                Text(mealSlotLabel(slot, l10n: context.l10n), style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
                 HubGap.xs,
                 Wrap(
                   spacing: HubSpacing.xs,
@@ -274,7 +284,7 @@ class _DayMealDetailPane extends StatelessWidget {
                       ),
                     ActionChip(
                       avatar: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Thêm món'),
+                      label: Text(context.l10n.kitchenAddDish),
                       onPressed: () async {
                         final name = await pickDish(context);
                         if (name == null) return;
@@ -291,13 +301,13 @@ class _DayMealDetailPane extends StatelessWidget {
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
           icon: const Icon(Icons.shopping_cart_outlined),
-          label: hubButtonLabel('Đi chợ cho ngày này'),
+          label: hubButtonLabel(context.l10n.kitchenShopForDay),
           onPressed: dishesOfDay.isEmpty
               ? null
               : () => showShoppingFromMenu(
                     context,
                     [day],
-                    title: 'Đi chợ cho ${weekdayNames[day.weekday]!.toLowerCase()} ${_dm(day)}',
+                    title: _shopDayTitle(context.l10n, day),
                   ),
         ),
       ],
@@ -324,7 +334,7 @@ class _DayRow extends StatelessWidget {
     final lines = <String>[
       for (final s in slots)
         if (state.dishesFor(day, s).isNotEmpty)
-          '${slots.length > 1 ? '${mealSlotLabels[s]!.replaceFirst('Bữa ', '')}: ' : ''}${state.dishesFor(day, s).join(', ')}',
+          '${slots.length > 1 ? '${mealSlotLabel(s, short: true, l10n: context.l10n)}: ' : ''}${state.dishesFor(day, s).join(', ')}',
     ];
     final conflicts = state.dietConflictsForDishes(state.dishesOfDay(day));
     final accent = isToday ? AppTheme.primaryEmerald : AppTheme.accentTeal;
@@ -334,18 +344,18 @@ class _DayRow extends StatelessWidget {
       leading: CircleAvatar(
         backgroundColor: AppTheme.tintSurface(context, accent),
         child: Text(
-          day.weekday == 7 ? 'CN' : 'T${day.weekday + 1}',
+          weekdayShortName(day.weekday, context.l10n),
           style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.caption, color: accent),
         ),
       ),
       title: Text(
-        '${isToday ? 'Hôm nay' : weekdayNames[day.weekday]!}, ${_dm(day)}',
+        context.l10n.kitchenDayDate(isToday ? context.l10n.commonToday : weekdayName(day.weekday, context.l10n), _dm(day)),
         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
       ),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(lines.isEmpty ? 'Chưa lên thực đơn' : lines.join('\n'),
+          Text(lines.isEmpty ? context.l10n.kitchenNoMenu : lines.join('\n'),
               style: TextStyle(
                   fontSize: HubFontSize.caption,
                   color: lines.isEmpty ? AppTheme.muted(context) : null)),
@@ -393,12 +403,12 @@ Future<void> showDayMenuSheet(BuildContext context, DateTime day) {
                 Row(
                   children: [
                     Expanded(
-                      child: Text('${weekdayNames[day.weekday]}, ${_dm(day)}/${day.year}',
+                      child: Text(_dayTitle(ctx.l10n, day),
                           style: HubText.heading(ctx)),
                     ),
                     if (isDialog)
                       IconButton(
-                        tooltip: 'Đóng',
+                        tooltip: ctx.l10n.commonClose,
                         icon: const Icon(Icons.close_rounded),
                         onPressed: () => Navigator.pop(ctx),
                       ),
@@ -410,13 +420,13 @@ Future<void> showDayMenuSheet(BuildContext context, DateTime day) {
                     role: HubColors.warning(ctx),
                     boxShadow: const [],
                     padding: const EdgeInsets.all(HubSpacing.sm),
-                    child: Text('Lưu ý: ${conflicts.join('; ')}',
+                    child: Text(ctx.l10n.kitchenWarningLine(conflicts.join('; ')),
                         style: HubText.bodySmall(ctx).copyWith(color: HubColors.warning(ctx).onTint)),
                   ),
                 ],
                 for (final slot in state.mealSlots) ...[
                   HubGap.md,
-                  Text(mealSlotLabels[slot]!, style: HubText.title(ctx).copyWith(fontWeight: FontWeight.w700)),
+                  Text(mealSlotLabel(slot, l10n: ctx.l10n), style: HubText.title(ctx).copyWith(fontWeight: FontWeight.w700)),
                   HubGap.xs,
                   Wrap(
                     spacing: HubSpacing.xs,
@@ -432,7 +442,7 @@ Future<void> showDayMenuSheet(BuildContext context, DateTime day) {
                         ),
                       ActionChip(
                         avatar: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('Thêm món'),
+                        label: Text(ctx.l10n.kitchenAddDish),
                         onPressed: () async {
                           final name = await pickDish(ctx);
                           if (name == null) return;
@@ -447,12 +457,12 @@ Future<void> showDayMenuSheet(BuildContext context, DateTime day) {
                 FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
                   icon: const Icon(Icons.shopping_cart_outlined),
-                  label: const Text('Đi chợ cho ngày này'),
+                  label: Text(ctx.l10n.kitchenShopForDay),
                   onPressed: state.dishesOfDay(day).isEmpty
                       ? null
                       : () {
                           Navigator.pop(ctx);
-                          showShoppingFromMenu(context, [day], title: 'Đi chợ cho ${weekdayNames[day.weekday]!.toLowerCase()} ${_dm(day)}');
+                          showShoppingFromMenu(context, [day], title: _shopDayTitle(ctx.l10n, day));
                         },
                 ),
               ],
@@ -495,9 +505,9 @@ Future<String?> pickDish(BuildContext context) async {
                   onSubmitted: (v) {
                     if (v.trim().isNotEmpty) Navigator.pop(ctx, v.trim());
                   },
-                  decoration: const InputDecoration(
-                    labelText: 'Tìm hoặc gõ món mới',
-                    prefixIcon: Icon(Icons.search_rounded),
+                  decoration: InputDecoration(
+                    labelText: ctx.l10n.kitchenSearchOrNewDish,
+                    prefixIcon: const Icon(Icons.search_rounded),
                   ),
                 ),
               ),
@@ -508,14 +518,14 @@ Future<String?> pickDish(BuildContext context) async {
                     if (ctrl.text.trim().isNotEmpty && !exact)
                       ListTile(
                         leading: const Icon(Icons.add_rounded),
-                        title: Text('Món mới: ${ctrl.text.trim()}'),
+                        title: Text(ctx.l10n.kitchenNewDish(ctrl.text.trim())),
                         onTap: () => Navigator.pop(ctx, ctrl.text.trim()),
                       ),
                     for (final d in list)
                       ListTile(
                         leading: const Icon(Icons.restaurant_rounded),
                         title: Text(d.name),
-                        subtitle: Text(d.ingredients.isEmpty ? 'Chưa ghi nguyên liệu' : d.ingredients.join(', '),
+                        subtitle: Text(d.ingredients.isEmpty ? ctx.l10n.kitchenNoIngredients : d.ingredients.join(', '),
                             maxLines: 1, overflow: TextOverflow.ellipsis),
                         onTap: () => Navigator.pop(ctx, d.name),
                       ),
@@ -535,10 +545,10 @@ Future<void> showMealSlotsForm(BuildContext context) {
   final slots = <String>{...state.mealSlots};
   return openFullScreenForm(
     context: context,
-    title: 'Bữa trong thực đơn',
+    title: context.l10n.kitchenMealsInMenu,
     onSave: (pageCtx, _) {
       if (slots.isEmpty) {
-        showHubSnackBar(pageCtx, 'Chọn ít nhất một bữa.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.kitchenPickOneMeal);
         return false;
       }
       state.setMealSlots(slots.toList());
@@ -546,14 +556,14 @@ Future<void> showMealSlotsForm(BuildContext context) {
     },
     builder: (ctx, setForm) => [
       HubFormSection(
-        title: 'Lên thực đơn cho',
+        title: ctx.l10n.kitchenPlanFor,
         children: [
-          for (final e in mealSlotLabels.entries)
+          for (final slot in mealSlotKeys)
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
-              value: slots.contains(e.key),
-              title: Text(e.value),
-              onChanged: (v) => setForm(() => v == true ? slots.add(e.key) : slots.remove(e.key)),
+              value: slots.contains(slot),
+              title: Text(mealSlotLabel(slot, l10n: ctx.l10n)),
+              onChanged: (v) => setForm(() => v == true ? slots.add(slot) : slots.remove(slot)),
             ),
         ],
       ),
@@ -569,41 +579,43 @@ Future<void> showShoppingFromMenu(BuildContext context, List<DateTime> days, {re
   return openFullScreenForm(
     context: context,
     title: title,
-    saveLabel: 'Thêm vào danh sách đi chợ',
+    saveLabel: context.l10n.kitchenAddToShopping,
     onSave: (pageCtx, _) {
       if (chosen.isEmpty) {
-        showHubSnackBar(pageCtx, 'Chưa chọn nguyên liệu nào.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.kitchenNoIngredientChosen);
         return false;
       }
       final n = state.addShoppingFromMenu(needs.toBuy.where(chosen.contains).toList());
-      showHubSnackBar(context, 'Đã thêm $n món vào danh sách đi chợ.', icon: Icons.shopping_cart_outlined);
+      showHubSnackBar(context, context.l10n.kitchenAddedToShopping(n), icon: Icons.shopping_cart_outlined);
       return true;
     },
     builder: (ctx, setForm) => [
       HubFormSection(
-        title: needs.toBuy.isEmpty ? 'Không còn gì cần mua thêm' : 'Cần mua (${chosen.length}/${needs.toBuy.length})',
+        title: needs.toBuy.isEmpty
+            ? ctx.l10n.kitchenNothingMoreToBuy
+            : ctx.l10n.kitchenToBuyCount(chosen.length, needs.toBuy.length),
         children: [
           for (final i in needs.toBuy)
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: chosen.contains(i),
               title: Text(i),
-              subtitle: Text(shoppingCategoryFor(i)),
+              subtitle: Text(shoppingCategoryLabel(shoppingCategoryFor(i), ctx.l10n)),
               onChanged: (v) => setForm(() => v == true ? chosen.add(i) : chosen.remove(i)),
             ),
           if (needs.alreadyOnList.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: HubSpacing.xs),
-              child: Text('Đã có trong danh sách: ${needs.alreadyOnList.join(', ')}', style: HubText.caption(ctx)),
+              child: Text(ctx.l10n.kitchenAlreadyOnList(needs.alreadyOnList.join(', ')), style: HubText.caption(ctx)),
             ),
         ],
       ),
       if (needs.dishesWithout.isNotEmpty) ...[
         HubGap.md,
         HubFormSection(
-          title: 'Món chưa ghi nguyên liệu',
+          title: ctx.l10n.kitchenDishesWithoutIngredients,
           children: [
-            Text('Ghi một lần, lần sau app tự lên danh sách.', style: HubText.caption(ctx)),
+            Text(ctx.l10n.kitchenWriteOnce, style: HubText.caption(ctx)),
             for (final d in needs.dishesWithout)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -641,9 +653,9 @@ class _DishLibraryScreenState extends State<DishLibraryScreen> {
       return HubEmptyState(
         icon: Icons.menu_book_rounded,
         color: AppTheme.accentTeal,
-        title: 'Chưa có món nào',
-        subtitle: 'Thêm những món nhà hay nấu để gợi ý nguyên liệu khi lên thực đơn.',
-        actionLabel: 'Thêm món',
+        title: context.l10n.kitchenNoDishes,
+        subtitle: context.l10n.kitchenNoDishesHint,
+        actionLabel: context.l10n.kitchenAddDish,
         onAction: () => showDishForm(context),
       );
     }
@@ -671,7 +683,7 @@ class _DishLibraryScreenState extends State<DishLibraryScreen> {
                       children: [
                         Text(dish.name, style: HubText.heading(context)),
                         HubGap.xxs,
-                        Text('${dish.ingredients.length} nguyên liệu', style: HubText.caption(context)),
+                        Text(context.l10n.kitchenIngredientCount(dish.ingredients.length), style: HubText.caption(context)),
                       ],
                     ),
                   ),
@@ -679,7 +691,7 @@ class _DishLibraryScreenState extends State<DishLibraryScreen> {
               ),
               const Divider(height: 24),
               if (dish.ingredients.isEmpty)
-                Text('Chưa ghi nguyên liệu.', style: HubText.bodySmall(context))
+                Text(context.l10n.kitchenNoIngredientsDot, style: HubText.bodySmall(context))
               else
                 Wrap(
                   spacing: HubSpacing.xs,
@@ -702,7 +714,7 @@ class _DishLibraryScreenState extends State<DishLibraryScreen> {
             Expanded(
               child: OutlinedButton.icon(
                 icon: const Icon(Icons.edit_outlined, size: 18),
-                label: hubButtonLabel('Sửa'),
+                label: hubButtonLabel(context.l10n.commonEdit),
                 onPressed: () => showDishForm(context, existing: dish),
               ),
             ),
@@ -711,11 +723,11 @@ class _DishLibraryScreenState extends State<DishLibraryScreen> {
               child: OutlinedButton.icon(
                 style: hubDangerOutlinedStyle(context),
                 icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                label: hubButtonLabel('Xoá món'),
+                label: hubButtonLabel(context.l10n.kitchenDeleteDish),
                 onPressed: () => deleteWithUndo(
                   context,
                   state: state,
-                  message: 'Đã xoá món.',
+                  message: context.l10n.kitchenDishDeleted,
                   delete: () => state.removeDish(dish.id),
                 ),
               ),
@@ -744,11 +756,11 @@ class _DishLibraryScreenState extends State<DishLibraryScreen> {
 
         return Scaffold(
           backgroundColor: AppTheme.canvasColor(context),
-          appBar: AppBar(title: const Text('Món của nhà')),
+          appBar: AppBar(title: Text(context.l10n.kitchenFamilyDishes)),
           floatingActionButton: showFab
               ? FloatingActionButton.extended(
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Thêm món'),
+                  label: Text(context.l10n.kitchenAddDish),
                   onPressed: () => showDishForm(context),
                 )
               : null,
@@ -767,20 +779,20 @@ class _DishLibraryScreenState extends State<DishLibraryScreen> {
                     width: double.infinity,
                     child: FilledButton.icon(
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: hubButtonLabel('Thêm món'),
+                      label: hubButtonLabel(listCtx.l10n.kitchenAddDish),
                       onPressed: () => showDishForm(listCtx),
                     ),
                   ),
                   HubGap.sm,
                 ],
-                Text('Mỗi món ghi nguyên liệu một lần, khi lên thực đơn app tự gom thành danh sách đi chợ.',
+                Text(listCtx.l10n.kitchenDishLibraryHint,
                     style: HubText.caption(listCtx)),
                 HubGap.sm,
                 if (list.isEmpty)
-                  const HubEmptyState(
+                  HubEmptyState(
                     icon: Icons.menu_book_rounded,
-                    title: 'Chưa có món nào',
-                    subtitle: 'Thêm những món nhà hay nấu.',
+                    title: listCtx.l10n.kitchenNoDishes,
+                    subtitle: listCtx.l10n.kitchenNoDishesHintShort,
                   )
                 else
                   HubListGroup(children: [
@@ -789,7 +801,7 @@ class _DishLibraryScreenState extends State<DishLibraryScreen> {
                         icon: Icons.restaurant_rounded,
                         iconColor: AppTheme.accentTeal,
                         title: d.name,
-                        subtitle: d.ingredients.isEmpty ? 'Chưa ghi nguyên liệu' : d.ingredients.join(', '),
+                        subtitle: d.ingredients.isEmpty ? listCtx.l10n.kitchenNoIngredients : d.ingredients.join(', '),
                         highlight: split && selectedDish?.id == d.id
                             ? HubColors.accent(listCtx, AppTheme.accentTeal)
                             : null,
@@ -801,12 +813,14 @@ class _DishLibraryScreenState extends State<DishLibraryScreen> {
                                   icon: Icons.restaurant_rounded,
                                   accent: AppTheme.accentTeal,
                                   title: d.name,
-                                  subtitle: '${d.ingredients.length} nguyên liệu',
-                                  note: d.ingredients.isEmpty ? 'Chưa ghi nguyên liệu.' : d.ingredients.join('\n'),
+                                  subtitle: listCtx.l10n.kitchenIngredientCount(d.ingredients.length),
+                                  note: d.ingredients.isEmpty
+                                      ? listCtx.l10n.kitchenNoIngredientsDot
+                                      : d.ingredients.join('\n'),
                                   onEdit: () => showDishForm(listCtx, existing: d),
-                                  deleteLabel: 'Xoá món',
+                                  deleteLabel: listCtx.l10n.kitchenDeleteDish,
                                   onDelete: () => deleteWithUndo(listCtx,
-                                      state: state, message: 'Đã xoá món.', delete: () => state.removeDish(d.id)),
+                                      state: state, message: listCtx.l10n.kitchenDishDeleted, delete: () => state.removeDish(d.id)),
                                 ),
                       ),
                   ]),
@@ -828,14 +842,14 @@ Future<void> showDishForm(BuildContext context, {KitchenDish? existing}) {
   final ingCtrl = TextEditingController(text: existing?.ingredients.join(', ') ?? '');
   return openFullScreenForm(
     context: context,
-    title: existing == null ? 'Thêm món' : 'Sửa món',
+    title: existing == null ? context.l10n.kitchenAddDish : context.l10n.kitchenEditDish,
     onSave: (pageCtx, _) {
       if (nameCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Nhập tên món.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.kitchenNeedDishName);
         return false;
       }
       if (state.dishNameTaken(nameCtrl.text.trim(), exceptId: existing?.id)) {
-        showHubSnackBar(pageCtx, 'Đã có món "${nameCtrl.text.trim()}". Mở món đó để sửa.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.kitchenDishExists(nameCtrl.text.trim()));
         return false;
       }
       final ings = [
@@ -848,12 +862,12 @@ Future<void> showDishForm(BuildContext context, {KitchenDish? existing}) {
     },
     builder: (ctx, setForm) => [
       HubFormSection(
-        title: 'Món',
+        title: ctx.l10n.kitchenDish,
         children: [
           TextField(
             controller: nameCtrl,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Tên món'),
+            decoration: InputDecoration(labelText: ctx.l10n.kitchenDishName),
           ),
           HubGap.sm,
           TextField(
@@ -861,8 +875,8 @@ Future<void> showDishForm(BuildContext context, {KitchenDish? existing}) {
             minLines: 3,
             maxLines: 6,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Nguyên liệu, cách nhau bằng dấu phẩy',
+            decoration: InputDecoration(
+              labelText: ctx.l10n.kitchenIngredientsField,
               alignLabelWithHint: true,
             ),
           ),
@@ -901,7 +915,7 @@ class _ShoppingListViewState extends State<ShoppingListView> {
     _ctrl.clear();
     HubHaptics.light();
     if (added == 0) {
-      showHubSnackBar(context, 'Món này đã có trong danh sách.', icon: Icons.merge_rounded);
+      showHubSnackBar(context, context.l10n.kitchenAlreadyOnListOne, icon: Icons.merge_rounded);
     }
   }
 
@@ -935,17 +949,17 @@ class _ShoppingListViewState extends State<ShoppingListView> {
                   controller: _ctrl,
                   textCapitalization: TextCapitalization.sentences,
                   onSubmitted: (_) => _add(state),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     filled: false,
                     border: InputBorder.none,
                     focusedBorder: InputBorder.none,
                     isDense: true,
-                    labelText: 'Thêm món, cách nhau bằng dấu phẩy',
+                    labelText: context.l10n.kitchenAddItemsField,
                   ),
                 ),
               ),
               IconButton.filled(
-                tooltip: 'Thêm',
+                tooltip: context.l10n.commonAdd,
                 icon: const Icon(Icons.add_rounded),
                 onPressed: () => _add(state),
               ),
@@ -955,30 +969,30 @@ class _ShoppingListViewState extends State<ShoppingListView> {
         HubGap.xxs,
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
-          child: Text('Ví dụ cách gõ: cà chua 1kg, 300g thịt bò, hành lá', style: HubText.caption(context)),
+          child: Text(context.l10n.kitchenInputExample, style: HubText.caption(context)),
         ),
         HubGap.md,
         if (groups.isEmpty && bought.isEmpty)
-          const HubEmptyState(
+          HubEmptyState(
             icon: Icons.shopping_cart_outlined,
-            title: 'Chưa cần mua gì',
-            subtitle: 'Gõ món ở trên, hoặc lên danh sách từ Thực đơn.',
+            title: context.l10n.kitchenNothingToBuy,
+            subtitle: context.l10n.kitchenNothingToBuyHint,
           ),
         for (final g in groups) ...[
-          Text('${g.category} (${g.items.length})', style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
+          Text(context.l10n.kitchenGroupTitle(shoppingCategoryLabel(g.category, context.l10n), g.items.length), style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
           HubGap.xs,
           HubListGroup(children: [for (final i in g.items) _ShoppingRow(item: i)]),
           HubGap.md,
         ],
         if (bought.isNotEmpty) ...[
-          Text('Đã mua (${bought.length})', style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
+          Text(context.l10n.kitchenBoughtTitle(bought.length), style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
           HubGap.xs,
           HubListGroup(children: [for (final i in bought) _ShoppingRow(item: i)]),
           HubGap.sm,
           FilledButton.icon(
             style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
             icon: const Icon(Icons.receipt_long_rounded),
-            label: hubButtonLabel('Chốt đơn & ghi Thu chi'),
+            label: hubButtonLabel(context.l10n.kitchenCheckout),
             onPressed: () => showShoppingCheckout(context),
           ),
           HubGap.xs,
@@ -988,11 +1002,11 @@ class _ShoppingListViewState extends State<ShoppingListView> {
               final snap = state.takeUndoSnapshot();
               state.clearBoughtShopping();
               final after = state.takeUndoSnapshot();
-              showHubSnackBar(context, 'Đã dọn ${bought.length} món đã mua.',
+              showHubSnackBar(context, context.l10n.kitchenClearedBought(bought.length),
                   icon: Icons.cleaning_services_outlined,
                   onUndo: () => state.restoreUndoSnapshot(snap, after: after));
             },
-            child: const Text('Chỉ dọn danh sách, không ghi tiền'),
+            child: Text(context.l10n.kitchenClearOnly),
           ),
         ],
           ],
@@ -1012,7 +1026,7 @@ class _ShoppingRow extends StatelessWidget {
     final i = item;
     return HubListRow(
       leading: IconButton(
-        tooltip: i.bought ? 'Bỏ đánh dấu đã mua' : 'Đánh dấu đã mua',
+        tooltip: i.bought ? context.l10n.kitchenUnmarkBought : context.l10n.kitchenMarkBought,
         icon: Icon(
           i.bought ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
           color: i.bought ? AppTheme.primaryEmerald : AppTheme.muted(context),
@@ -1024,8 +1038,8 @@ class _ShoppingRow extends StatelessWidget {
       ),
       title: i.quantity.isEmpty ? i.name : '${i.name} · ${i.quantity}',
       subtitle: [
-        if (i.bought && i.boughtBy != null) 'Đã mua: ${i.boughtBy}',
-        if (!i.bought && i.addedBy.isNotEmpty) 'Thêm bởi ${i.addedBy}',
+        if (i.bought && i.boughtBy != null) context.l10n.kitchenBoughtBy(i.boughtBy!),
+        if (!i.bought && i.addedBy.isNotEmpty) context.l10n.kitchenAddedBy(i.addedBy),
         if (i.note.isNotEmpty) i.note,
       ].join(' · '),
       onTap: () => showShoppingItemDetail(context, i),
@@ -1035,27 +1049,28 @@ class _ShoppingRow extends StatelessWidget {
 
 void showShoppingItemDetail(BuildContext context, ShoppingItem i) {
   final state = FamilyHubScope.of(context);
+  final t = context.l10n;
   showHubDetailSheet(
     context,
     icon: Icons.shopping_basket_outlined,
     accent: AppTheme.primaryEmerald,
     title: i.name,
-    subtitle: i.category.isEmpty ? shoppingCategoryFor(i.name) : i.category,
-    tags: [if (i.bought) 'Đã mua'],
+    subtitle: shoppingCategoryLabel(i.category.isEmpty ? shoppingCategoryFor(i.name) : i.category, t),
+    tags: [if (i.bought) t.kitchenBought],
     lines: [
-      if (i.quantity.isNotEmpty) HubDetailLine(Icons.scale_outlined, 'Số lượng', i.quantity),
-      if (i.addedBy.isNotEmpty) HubDetailLine(Icons.person_outline_rounded, 'Người thêm', i.addedBy),
-      if (i.boughtBy != null) HubDetailLine(Icons.shopping_bag_outlined, 'Người mua', i.boughtBy!),
-      if (i.price > 0) HubDetailLine(Icons.payments_outlined, 'Giá', state.maskMoney('${formatVndDigits(i.price)} đ')),
+      if (i.quantity.isNotEmpty) HubDetailLine(Icons.scale_outlined, t.kitchenQuantity, i.quantity),
+      if (i.addedBy.isNotEmpty) HubDetailLine(Icons.person_outline_rounded, t.kitchenAdder, i.addedBy),
+      if (i.boughtBy != null) HubDetailLine(Icons.shopping_bag_outlined, t.kitchenBuyer, i.boughtBy!),
+      if (i.price > 0) HubDetailLine(Icons.payments_outlined, t.kitchenPrice, state.maskMoney(formatVnd(i.price))),
     ],
     note: i.note.isEmpty ? null : i.note,
-    primaryLabel: i.bought ? 'Bỏ đánh dấu đã mua' : 'Đánh dấu đã mua',
+    primaryLabel: i.bought ? t.kitchenUnmarkBought : t.kitchenMarkBought,
     primaryIcon: i.bought ? Icons.undo_rounded : Icons.check_rounded,
     onPrimary: () => state.toggleShoppingItem(i.id),
     onEdit: () => showShoppingItemForm(context, i),
-    deleteLabel: 'Xoá khỏi danh sách',
+    deleteLabel: t.kitchenRemoveFromList,
     onDelete: () => deleteWithUndo(context,
-        state: state, message: 'Đã xoá món cần mua.', delete: () => state.removeShoppingItem(i.id)),
+        state: state, message: t.kitchenItemDeleted, delete: () => state.removeShoppingItem(i.id)),
   );
 }
 
@@ -1068,10 +1083,10 @@ Future<void> showShoppingItemForm(BuildContext context, ShoppingItem i) {
   var category = i.category.isEmpty ? shoppingCategoryFor(i.name) : i.category;
   return openFullScreenForm(
     context: context,
-    title: 'Sửa món cần mua',
+    title: context.l10n.kitchenEditItem,
     onSave: (pageCtx, _) {
       if (nameCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Nhập tên món.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.kitchenNeedDishName);
         return false;
       }
       state.updateShoppingItem(i.copyWith(
@@ -1085,17 +1100,18 @@ Future<void> showShoppingItemForm(BuildContext context, ShoppingItem i) {
     },
     builder: (ctx, setForm) => [
       HubFormSection(
-        title: 'Món cần mua',
+        title: ctx.l10n.kitchenItem,
         children: [
-          TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tên')),
+          TextField(controller: nameCtrl, decoration: InputDecoration(labelText: ctx.l10n.commonName)),
           HubGap.sm,
-          TextField(controller: qtyCtrl, decoration: const InputDecoration(labelText: 'Số lượng (1 kg, 2 bó…)')),
+          TextField(controller: qtyCtrl, decoration: InputDecoration(labelText: ctx.l10n.kitchenQuantityField)),
           HubGap.sm,
           HubSelectField<String>(
-            label: 'Nhóm',
+            label: ctx.l10n.kitchenGroup,
             value: category,
             options: [
-              for (final c in [...shoppingCategories.keys, shoppingOtherCategory]) HubSelectOption(value: c, label: c),
+              for (final c in [...shoppingCategories.keys, shoppingOtherCategory])
+                HubSelectOption(value: c, label: shoppingCategoryLabel(c, ctx.l10n)),
             ],
             onChanged: (v) => setForm(() => category = v ?? category),
           ),
@@ -1103,13 +1119,13 @@ Future<void> showShoppingItemForm(BuildContext context, ShoppingItem i) {
           TextField(
             controller: priceCtrl,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Giá (nếu muốn ghi)', suffixText: 'đ'),
+            decoration: InputDecoration(labelText: ctx.l10n.kitchenPriceField, suffixText: vndSign),
           ),
           HubGap.sm,
           TextField(
             controller: noteCtrl,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Ghi chú (loại, hãng, chỗ mua…)'),
+            decoration: InputDecoration(labelText: ctx.l10n.kitchenItemNoteField),
           ),
         ],
       ),
@@ -1127,25 +1143,25 @@ Future<void> showShoppingCheckout(BuildContext context) {
   final noteCtrl = TextEditingController();
   return openFullScreenForm(
     context: context,
-    title: 'Chốt đơn đi chợ',
-    saveLabel: 'Ghi vào Thu chi',
+    title: context.l10n.kitchenCheckoutTitle,
+    saveLabel: context.l10n.commonLogToMoney,
     onSave: (pageCtx, _) {
       final total = _digits(totalCtrl.text);
       if (total <= 0) {
-        showHubSnackBar(pageCtx, 'Nhập tổng tiền đã trả.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.kitchenNeedTotal);
         return false;
       }
       final snap = state.takeUndoSnapshot();
       state.checkoutShopping(total: total, note: noteCtrl.text);
       final after = state.takeUndoSnapshot();
-      showHubSnackBar(context, 'Đã ghi ${formatVndDigits(total)} đ vào Thu chi.',
+      showHubSnackBar(context, context.l10n.kitchenLoggedTotal(formatVnd(total)),
           icon: Icons.check_rounded,
           onUndo: () => state.restoreUndoSnapshot(snap, after: after));
       return true;
     },
     builder: (ctx, setForm) => [
       HubFormSection(
-        title: 'Đã mua (${bought.length} món)',
+        title: ctx.l10n.kitchenBoughtItems(bought.length),
         children: [
           for (final b in bought)
             Padding(
@@ -1164,10 +1180,10 @@ Future<void> showShoppingCheckout(BuildContext context) {
             controller: totalCtrl,
             autofocus: sum == 0,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Tổng tiền đã trả', suffixText: 'đ'),
+            decoration: InputDecoration(labelText: ctx.l10n.kitchenTotalPaid, suffixText: vndSign),
           ),
           HubGap.sm,
-          TextField(controller: noteCtrl, decoration: const InputDecoration(labelText: 'Ghi chú')),
+          TextField(controller: noteCtrl, decoration: InputDecoration(labelText: ctx.l10n.commonNote)),
         ],
       ),
     ],
@@ -1189,13 +1205,13 @@ class DietTagsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeader(
-          title: 'Kiêng ăn & dị ứng',
-          actionLabel: 'Sửa',
+          title: context.l10n.commonDietTitle,
+          actionLabel: context.l10n.commonEdit,
           onAction: () => showDietTagsForm(context),
         ),
         HubGap.xs,
         if (tags.isEmpty)
-          Text('Chưa ghi ai kiêng ăn hay dị ứng gì.', style: HubText.bodySmall(context))
+          Text(context.l10n.kitchenNoDietTags, style: HubText.bodySmall(context))
         else
           HubListGroup(children: [
             for (final e in tags.entries)
@@ -1208,7 +1224,7 @@ class DietTagsSection extends StatelessWidget {
               ),
           ]),
         HubGap.xxs,
-        Text('Món có nguyên liệu trùng thẻ "Dị ứng …" hay "Kiêng …" sẽ được nhắc trong thực đơn.',
+        Text(context.l10n.kitchenDietHint,
             style: HubText.caption(context)),
       ],
     );
@@ -1233,8 +1249,8 @@ class TodayKitchenCard extends StatelessWidget {
       HubListRow(
         icon: Icons.restaurant_menu_rounded,
         iconColor: AppTheme.primaryEmerald,
-        title: dinner.isEmpty ? 'Chưa lên thực đơn tối nay' : dinner.join(', '),
-        subtitle: 'Bữa tối nay',
+        title: dinner.isEmpty ? context.l10n.kitchenNoDinner : dinner.join(', '),
+        subtitle: context.l10n.kitchenTonight,
         trailing: const Icon(Icons.chevron_right_rounded),
         onTap: () => showDayMenuSheet(context, today),
       ),
@@ -1242,9 +1258,9 @@ class TodayKitchenCard extends StatelessWidget {
       HubListRow(
         icon: Icons.shopping_cart_outlined,
         iconColor: AppTheme.primaryAmber,
-        title: pending.isEmpty ? 'Chưa cần mua gì' : 'Cần mua ${pending.length} món',
+        title: pending.isEmpty ? context.l10n.kitchenNothingToBuy : context.l10n.kitchenToBuyItems(pending.length),
         subtitle: pending.isEmpty
-            ? (bought.isEmpty ? 'Mở danh sách đi chợ' : '${bought.length} món đã mua, chờ chốt đơn')
+            ? (bought.isEmpty ? context.l10n.kitchenOpenShopping : context.l10n.kitchenBoughtWaiting(bought.length))
             : pending.take(4).map((s) => s.name).join(', ') + (pending.length > 4 ? '…' : ''),
         trailing: const Icon(Icons.chevron_right_rounded),
         onTap: () => openKitchenPage(context, shopping: true),

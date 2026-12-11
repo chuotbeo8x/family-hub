@@ -755,7 +755,7 @@ Future<void> showDietTagsForm(BuildContext context, {String? personId}) {
   const suggestions = ['Ăn nhạt', 'Kiêng mỡ', 'Kiêng đường', 'Ăn chay', 'Dị ứng tôm', 'Dị ứng sữa', 'Dị ứng lạc'];
   return openFullScreenForm(
     context: context,
-    title: context.l10n.careDietTitle,
+    title: context.l10n.commonDietTitle,
     onSave: (pageCtx, _) {
       if (ids.isEmpty) {
         showHubSnackBar(pageCtx, pageCtx.l10n.carePickPerson);

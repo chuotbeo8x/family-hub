@@ -1,3 +1,4 @@
+import '../l10n/app_locale.dart';
 import '../utils/vietnamese_utils.dart';
 
 // Bếp nhà: dishes the family cooks (with their ingredients), a menu by real
@@ -37,11 +38,18 @@ class KitchenDish {
 }
 
 /// Meals of a day, in order.
-const mealSlotLabels = <String, String>{
-  'sang': 'Bữa sáng',
-  'trua': 'Bữa trưa',
-  'toi': 'Bữa tối',
-};
+const mealSlotKeys = ['sang', 'trua', 'toi'];
+
+/// "Bữa sáng"; with [short], "Sáng".
+String mealSlotLabel(String slot, {bool short = false, AppLocalizations? l10n}) {
+  final t = l10n ?? appL10n;
+  return switch (slot) {
+    'sang' => short ? t.kitchenMealBreakfastShort : t.kitchenMealBreakfast,
+    'trua' => short ? t.kitchenMealLunchShort : t.kitchenMealLunch,
+    'toi' => short ? t.kitchenMealDinnerShort : t.kitchenMealDinner,
+    _ => slot,
+  };
+}
 
 /// yyyy-mm-dd key of a day in the menu.
 String menuDayKey(DateTime d) =>
@@ -52,16 +60,6 @@ DateTime weekStartOf(DateTime d) {
   final day = DateTime(d.year, d.month, d.day);
   return day.subtract(Duration(days: day.weekday - 1));
 }
-
-const weekdayNames = {
-  1: 'Thứ 2',
-  2: 'Thứ 3',
-  3: 'Thứ 4',
-  4: 'Thứ 5',
-  5: 'Thứ 6',
-  6: 'Thứ 7',
-  7: 'Chủ nhật',
-};
 
 /// Groups on the shopping list, in shop order, with words that place an
 /// item in them.
@@ -87,7 +85,22 @@ const shoppingCategories = <String, List<String>>{
   ],
 };
 
-const shoppingOtherCategory = 'Khác';
+const shoppingOtherCategory = 'Khác'; // l10n-ignore: saved value
+
+/// The name of a shopping group to show. Groups are saved in Vietnamese
+/// ([shoppingCategories]); a name not known here is shown as saved.
+String shoppingCategoryLabel(String group, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (group) {
+    'Rau củ quả' => t.kitchenGroupProduce, // l10n-ignore: saved value
+    'Thịt cá trứng' => t.kitchenGroupMeatFish, // l10n-ignore: saved value
+    'Sữa & đồ uống' => t.kitchenGroupDrinks, // l10n-ignore: saved value
+    'Đồ khô & gia vị' => t.kitchenGroupDryGoods, // l10n-ignore: saved value
+    'Đồ dùng nhà' => t.kitchenGroupHousehold, // l10n-ignore: saved value
+    shoppingOtherCategory => t.commonOther,
+    _ => group,
+  };
+}
 
 /// The group an item goes in, from its name.
 String shoppingCategoryFor(String name) {

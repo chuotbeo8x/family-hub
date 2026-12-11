@@ -49,6 +49,21 @@ String weekdayShortName(int weekday, [AppLocalizations? l10n]) {
   };
 }
 
+/// Tên đầy đủ của thứ trong tuần (Thứ 2…Chủ nhật), [weekday] theo [DateTime].
+String weekdayName(int weekday, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (weekday) {
+    DateTime.monday => t.commonWeekdayMon,
+    DateTime.tuesday => t.commonWeekdayTue,
+    DateTime.wednesday => t.commonWeekdayWed,
+    DateTime.thursday => t.commonWeekdayThu,
+    DateTime.friday => t.commonWeekdayFri,
+    DateTime.saturday => t.commonWeekdaySat,
+    DateTime.sunday => t.commonWeekdaySun,
+    _ => '',
+  };
+}
+
 /// Chữ của app ở nơi không có [BuildContext] (dịch vụ, trạng thái, thông báo
 /// trên máy). Trong màn hình thì dùng `context.l10n`.
 AppLocalizations get appL10n => lookupAppLocalizations(kAppLocale);

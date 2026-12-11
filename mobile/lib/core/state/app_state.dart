@@ -12513,7 +12513,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   // --- Thực đơn theo ngày
   List<String> get mealSlots => [
-        for (final k in mealSlotLabels.keys)
+        for (final k in mealSlotKeys)
           if (_mealSlots.contains(k)) k,
       ];
 
@@ -12530,7 +12530,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// All dishes of a day, every meal.
   List<String> dishesOfDay(DateTime day) => [
-        for (final slot in mealSlotLabels.keys) ...dishesFor(day, slot),
+        for (final slot in mealSlotKeys) ...dishesFor(day, slot),
       ];
 
   void setDishes(DateTime day, String slot, List<String> names) {
