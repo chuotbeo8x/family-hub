@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -21,25 +22,14 @@ String _shortDate(String ddmmyyyy) {
   return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
 }
 
-const _weekdayOptions = <HubSelectOption<int>>[
-  HubSelectOption(value: 1, label: 'T2'),
-  HubSelectOption(value: 2, label: 'T3'),
-  HubSelectOption(value: 3, label: 'T4'),
-  HubSelectOption(value: 4, label: 'T5'),
-  HubSelectOption(value: 5, label: 'T6'),
-  HubSelectOption(value: 6, label: 'T7'),
-  HubSelectOption(value: 7, label: 'CN'),
-];
-
-const _lunarOptions = <HubSelectOption<int>>[
-  HubSelectOption(value: 1, label: 'Mùng 1'),
-  HubSelectOption(value: 8, label: 'Ngày 8'),
-  HubSelectOption(value: 14, label: 'Ngày 14'),
-  HubSelectOption(value: 15, label: 'Rằm'),
-  HubSelectOption(value: 23, label: 'Ngày 23'),
-  HubSelectOption(value: 30, label: 'Cuối tháng'),
-];
-
+List<HubSelectOption<int>> _lunarOptions(AppLocalizations t) => [
+      HubSelectOption(value: 1, label: t.notebookLunarFirst),
+      HubSelectOption(value: 8, label: t.notebookLunarDay(8)),
+      HubSelectOption(value: 14, label: t.notebookLunarDay(14)),
+      HubSelectOption(value: 15, label: t.notebookLunarFull),
+      HubSelectOption(value: 23, label: t.notebookLunarDay(23)),
+      HubSelectOption(value: 30, label: t.notebookMonthEnd),
+    ];
 /// Add or edit a household task (full-screen form).
 void openTaskForm(
   BuildContext context,
@@ -84,28 +74,28 @@ void openTaskForm(
 
   openFullScreenForm(
     context: context,
-    title: existing == null ? 'Thêm việc' : 'Sửa việc',
-    saveLabel: 'Lưu',
+    title: existing == null ? context.l10n.notebookAddTask : context.l10n.notebookEditTask,
+    saveLabel: context.l10n.commonSave,
     accentColor: AppTheme.accentTeal,
-    deleteLabel: 'Xoá việc này',
+    deleteLabel: context.l10n.notebookDeleteThisTask,
     onDelete: (existing == null || !state.canDeleteRecords(targetSpace) || !state.canEditTask(existing))
         ? null
         : () => state.removeTask(existing.id),
     onSave: (pageCtx, setFormState) {
       if (titleCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Nhập tên việc.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.notebookEnterTaskName);
         return false;
       }
       if (recurrence == 'Hằng tháng' && dueDate.isEmpty) {
-        showHubSnackBar(pageCtx, 'Chọn ngày bắt đầu để biết làm vào ngày mấy hằng tháng.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.notebookPickMonthlyStart);
         return false;
       }
       if (recurrence == 'Theo thứ' && weekdays.isEmpty) {
-        showHubSnackBar(pageCtx, 'Chọn ít nhất một thứ trong tuần.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.notebookPickWeekday);
         return false;
       }
       if (recurrence == 'Theo ngày âm' && lunarDays.isEmpty) {
-        showHubSnackBar(pageCtx, 'Chọn ít nhất một ngày âm.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.notebookPickLunarDay);
         return false;
       }
       final time = (recurrence == 'Theo giờ' || dueTime.isEmpty) ? null : dueTime;
@@ -164,19 +154,19 @@ void openTaskForm(
       );
       return [
         HubFormSection(
-          title: 'Việc cần làm',
+          title: pageCtx.l10n.applianceCareTask,
           children: [
             TextField(
               controller: titleCtrl,
               minLines: 1,
               maxLines: 4,
-              decoration: const InputDecoration(labelText: 'Tên việc'),
+              decoration: InputDecoration(labelText: pageCtx.l10n.notebookTaskName),
             ),
             const SizedBox(height: HubSpacing.sm),
             HubMemberPicker(
               state: state,
               space: targetSpace,
-              label: 'Người làm',
+              label: pageCtx.l10n.notebookAssignee,
               multiSelect: true,
               allowClear: true,
               selectedIds: assigneeIds,
@@ -188,7 +178,7 @@ void openTaskForm(
             ),
             const SizedBox(height: HubSpacing.sm),
             HubChoiceChips<String>(
-              label: 'Nhóm việc',
+              label: pageCtx.l10n.notebookTaskGroup,
               value: category,
               options: [for (final c in categories) HubSelectOption(value: c, label: c)],
               onChanged: (v) => setFormState(() => category = v),
@@ -197,69 +187,65 @@ void openTaskForm(
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Khi nào làm',
+          title: pageCtx.l10n.notebookWhen,
           children: [
             HubChoiceChips<String>(
-              label: 'Lặp lại',
+              label: pageCtx.l10n.eduRepeat,
               value: recurrence,
-              options: const [
-                HubSelectOption(value: 'Một lần', label: 'Một lần'),
-                HubSelectOption(value: 'Hằng ngày', label: 'Hằng ngày'),
-                HubSelectOption(value: 'Theo thứ', label: 'Theo thứ'),
-                HubSelectOption(value: 'Hằng tháng', label: 'Hằng tháng'),
-                HubSelectOption(value: 'Theo ngày âm', label: 'Theo ngày âm'),
-                HubSelectOption(value: 'Theo giờ', label: 'Theo giờ'),
+              options: [
+                for (final r in kTaskRecurrences)
+                  HubSelectOption(value: r, label: taskRecurrenceLabel(r, pageCtx.l10n)),
               ],
               onChanged: (v) => setFormState(() => recurrence = v),
             ),
             const SizedBox(height: HubSpacing.sm),
             if (recurrence == 'Một lần')
               HubDatePickerField(
-                label: 'Hạn',
-                placeholder: 'Không có hạn',
+                label: pageCtx.l10n.financeBillDue,
+                placeholder: pageCtx.l10n.commonNoDue,
                 value: dueDate,
                 allowClear: true,
                 onChanged: (v) => setFormState(() => dueDate = v),
               ),
             if (recurrence == 'Hằng tháng')
               HubDatePickerField(
-                label: 'Bắt đầu từ ngày',
+                label: pageCtx.l10n.notebookStartFrom,
                 value: dueDate,
                 onChanged: (v) => setFormState(() => dueDate = v),
               ),
             if (recurrence == 'Hằng tháng' && (FamilyHubState.parseDdMmYyyy(dueDate)?.day ?? 0) > 28) ...[
               const SizedBox(height: HubSpacing.xxs),
               Text(
-                'Tháng nào không có ngày này thì làm vào ngày cuối tháng.',
+                pageCtx.l10n.notebookMonthEndHint,
                 style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(pageCtx)),
               ),
             ],
             if (recurrence == 'Theo thứ')
               HubMultiChips<int>(
-                label: 'Vào thứ',
+                label: pageCtx.l10n.notebookOnWeekdays,
                 values: weekdays,
-                options: _weekdayOptions,
+                options: weekdayShortOptions(pageCtx.l10n),
                 oneRow: true,
                 onChanged: (v) => setFormState(() => weekdays = v),
               ),
             if (recurrence == 'Theo ngày âm')
               HubMultiChips<int>(
-                label: 'Ngày âm trong tháng',
+                label: pageCtx.l10n.notebookLunarDaysField,
                 values: lunarDays,
-                options: _lunarOptions,
+                options: _lunarOptions(pageCtx.l10n),
                 onChanged: (v) => setFormState(() => lunarDays = v),
               ),
             if (recurrence == 'Theo giờ') ...[
               HubChoiceChips<int>(
-                label: 'Cách nhau',
+                label: pageCtx.l10n.notebookEvery,
                 value: repeatIntervalHours,
-                options: const [
-                  HubSelectOption(value: 1, label: '1 giờ'),
-                  HubSelectOption(value: 2, label: '2 giờ'),
-                  HubSelectOption(value: 3, label: '3 giờ'),
-                  HubSelectOption(value: 4, label: '4 giờ'),
-                  HubSelectOption(value: 6, label: '6 giờ'),
-                  HubSelectOption(value: 8, label: '8 giờ'),
+                options: [
+                  HubSelectOption(value: 1, label: pageCtx.l10n.commonHoursCount(1)),
+                  HubSelectOption(value: 2, label: pageCtx.l10n.commonHoursCount(2)),
+                  HubSelectOption(value: 3, label: pageCtx.l10n.commonHoursCount(3)),
+                  HubSelectOption(value: 4, label: pageCtx.l10n.commonHoursCount(4)),
+                  HubSelectOption(value: 6, label: pageCtx.l10n.commonHoursCount(6)),
+                  HubSelectOption(value: 8, label: pageCtx.l10n.commonHoursCount(8)),
                 ],
                 onChanged: (v) => setFormState(() => repeatIntervalHours = v),
               ),
@@ -268,8 +254,8 @@ void openTaskForm(
                 children: [
                   Expanded(
                     child: HubSelectField<int>(
-                      label: 'Từ giờ',
-                      sheetTitle: 'Chọn giờ bắt đầu',
+                      label: pageCtx.l10n.calendarFromTime,
+                      sheetTitle: pageCtx.l10n.notebookPickStartTime,
                       value: activeStartHour,
                       options: hours,
                       onChanged: (v) {
@@ -286,8 +272,8 @@ void openTaskForm(
                   const SizedBox(width: HubSpacing.xs),
                   Expanded(
                     child: HubSelectField<int>(
-                      label: 'Đến giờ',
-                      sheetTitle: 'Chọn giờ kết thúc',
+                      label: pageCtx.l10n.calendarToTime,
+                      sheetTitle: pageCtx.l10n.notebookPickEndTime,
                       value: activeEndHour,
                       options: hours,
                       onChanged: (v) {
@@ -301,7 +287,7 @@ void openTaskForm(
             if (recurrence != 'Theo giờ') ...[
               const SizedBox(height: HubSpacing.sm),
               HubTimePickerField(
-                label: 'Giờ (nếu cần)',
+                label: pageCtx.l10n.notebookTimeOptional,
                 value: dueTime,
                 allowClear: true,
                 showQuickPresets: false,
@@ -310,13 +296,13 @@ void openTaskForm(
               if (dueTime.isNotEmpty) ...[
                 const SizedBox(height: HubSpacing.sm),
                 HubChoiceChips<int>(
-                  label: 'Nhắc',
+                  label: pageCtx.l10n.commonRemind,
                   value: remind,
-                  options: const [
-                    HubSelectOption(value: -1, label: 'Không nhắc'),
-                    HubSelectOption(value: 0, label: 'Đúng giờ'),
-                    HubSelectOption(value: 15, label: 'Trước 15 phút'),
-                    HubSelectOption(value: 60, label: 'Trước 1 giờ'),
+                  options: [
+                    HubSelectOption(value: -1, label: pageCtx.l10n.calendarNoReminder),
+                    HubSelectOption(value: 0, label: pageCtx.l10n.commonOnTime),
+                    HubSelectOption(value: 15, label: pageCtx.l10n.commonRemindBeforeDuration(pageCtx.l10n.commonMinutesCount(15))),
+                    HubSelectOption(value: 60, label: pageCtx.l10n.commonRemindBeforeDuration(pageCtx.l10n.commonHoursCount(1))),
                   ],
                   onChanged: (v) => setFormState(() => remind = v),
                 ),
@@ -326,13 +312,13 @@ void openTaskForm(
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Ghi chú',
+          title: pageCtx.l10n.commonNote,
           children: [
             TextField(
               controller: noteCtrl,
               minLines: 2,
               maxLines: 6,
-              decoration: const InputDecoration(labelText: 'Ghi chú (nếu cần)'),
+              decoration: InputDecoration(labelText: pageCtx.l10n.commonNoteOptional),
             ),
           ],
         ),
@@ -373,11 +359,11 @@ class _TasksModuleViewState extends State<TasksModuleView> {
       return HubEmptyState(
         icon: Icons.task_alt_rounded,
         color: AppTheme.accentTeal,
-        title: _onlyMine ? 'Không có việc nào của ${state.actingDisplayName}' : 'Chưa có việc nào',
+        title: _onlyMine ? context.l10n.notebookNoTasksOf(state.actingDisplayName) : context.l10n.notebookNoTasksYet,
         subtitle: canAdd
-            ? 'Thêm việc mới hoặc chọn một việc ở danh sách bên trái.'
-            : 'Chọn một việc ở danh sách bên trái để xem chi tiết.',
-        actionLabel: canAdd ? 'Thêm việc' : null,
+            ? context.l10n.notebookAddOrPickTask
+            : context.l10n.notebookPickTaskHint,
+        actionLabel: canAdd ? context.l10n.notebookAddTask : null,
         onAction: canAdd ? () => openTaskForm(context, state) : null,
       );
     }
@@ -399,8 +385,8 @@ class _TasksModuleViewState extends State<TasksModuleView> {
             ? HubColors.danger(context)
             : HubColors.accent(context, AppTheme.accentTeal));
     final statusLabel = doneNow
-        ? 'Hoàn thành'
-        : (group == TaskGroup.overdue ? 'Quá hạn' : 'Đang làm');
+        ? context.l10n.commonCompleted
+        : (group == TaskGroup.overdue ? context.l10n.commonOverdue : context.l10n.commonInProgress);
 
     String whenHistory(String iso) {
       final d = DateTime.tryParse(iso);
@@ -412,30 +398,30 @@ class _TasksModuleViewState extends State<TasksModuleView> {
     final lines = <HubDetailLine>[
       HubDetailLine(
         Icons.person_outline_rounded,
-        'Người phụ trách',
-        assignees.isEmpty ? 'Chưa giao' : assignees,
+        context.l10n.notebookOwner,
+        assignees.isEmpty ? context.l10n.commonUnassigned : assignees,
         onTap: firstPid == null ? null : () => openMemberProfile(context, firstPid),
       ),
       if (task.recurrence == 'Một lần')
         HubDetailLine(
           Icons.event_rounded,
-          'Hạn',
+          context.l10n.financeBillDue,
           task.hasDue
-              ? '${task.dueDate}${task.dueTime != null ? ' lúc ${task.dueTime}' : ''}'
-              : 'Không có hạn',
+              ? (task.dueTime != null ? context.l10n.notebookDueAt(task.dueDate, task.dueTime!) : task.dueDate)
+              : context.l10n.commonNoDue,
         )
       else
-        HubDetailLine(Icons.event_repeat_rounded, 'Lặp lại', task.scheduleSummary),
+        HubDetailLine(Icons.event_repeat_rounded, context.l10n.eduRepeat, task.scheduleSummary),
       if (task.remindBefore != null && task.dueTime != null)
         HubDetailLine(
           Icons.notifications_active_outlined,
-          'Nhắc',
-          task.remindBefore == 0 ? 'Đúng giờ' : 'Trước ${remindLabel(task.remindBefore!)}',
+          context.l10n.commonRemind,
+          task.remindBefore == 0 ? context.l10n.commonOnTime : context.l10n.commonRemindBeforeDuration(remindLabel(task.remindBefore!, context.l10n)),
         ),
       if (task.createdByName.isNotEmpty)
-        HubDetailLine(Icons.assignment_ind_outlined, 'Người giao', task.createdByName),
+        HubDetailLine(Icons.assignment_ind_outlined, context.l10n.notebookAssigner, task.createdByName),
       for (final h in task.history.take(5))
-        HubDetailLine(Icons.check_rounded, 'Đã làm', '${h.byName} · ${whenHistory(h.atIso)}'),
+        HubDetailLine(Icons.check_rounded, context.l10n.applianceDidIt, '${h.byName} · ${whenHistory(h.atIso)}'),
     ];
 
     return ListView(
@@ -531,7 +517,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Ghi chú', style: HubText.caption(context)),
+                      Text(context.l10n.commonNote, style: HubText.caption(context)),
                       HubGap.xxs,
                       Text(
                         task.note.trim(),
@@ -550,7 +536,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
         HubGap.md,
         if (canComplete) ...[
           HubButton(
-            label: doneNow ? 'Đánh dấu chưa xong' : 'Đánh dấu xong',
+            label: doneNow ? context.l10n.calendarMarkNotDone : context.l10n.commonMarkDone,
             icon: doneNow ? Icons.undo_rounded : Icons.check_circle_rounded,
             expand: true,
             size: HubButtonSize.lg,
@@ -564,7 +550,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
           children: [
             OutlinedButton.icon(
               icon: const Icon(Icons.group_add_rounded, size: 18),
-              label: hubButtonLabel('Mời tham gia'),
+              label: hubButtonLabel(context.l10n.commonInviteJoin),
               onPressed: () => startInvitation(
                 context,
                 space: task.spaceOwner == AppSpace.clan ? AppSpace.clan : AppSpace.family,
@@ -575,26 +561,26 @@ class _TasksModuleViewState extends State<TasksModuleView> {
             if (canEdit)
               OutlinedButton.icon(
                 icon: const Icon(Icons.edit_outlined, size: 18),
-                label: hubButtonLabel('Sửa'),
+                label: hubButtonLabel(context.l10n.commonEdit),
                 onPressed: () => openTaskForm(context, state, existing: task),
               ),
             if (canDelete)
               OutlinedButton.icon(
                 style: hubDangerOutlinedStyle(context),
                 icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                label: hubButtonLabel('Xoá'),
+                label: hubButtonLabel(context.l10n.commonDelete),
                 onPressed: () async {
                   final confirmed = await confirmDeleteDialog(
                     context,
-                    title: 'Xoá việc này?',
-                    message: 'Xoá "${task.title}" khỏi danh sách việc.',
-                    confirmLabel: 'Xoá',
+                    title: context.l10n.notebookDeleteTaskQ,
+                    message: context.l10n.notebookDeleteTaskMsg(task.title),
+                    confirmLabel: context.l10n.commonDelete,
                   );
                   if (!confirmed || !context.mounted) return;
                   deleteWithUndo(
                     context,
                     state: state,
-                    message: 'Đã xoá việc.',
+                    message: context.l10n.notebookTaskDeleted,
                     delete: () => state.removeTask(task.id),
                   );
                 },
@@ -685,7 +671,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
               floatingActionButton: showFab && canAdd
                   ? FloatingActionButton.extended(
                       icon: const Icon(Icons.add_task_rounded),
-                      label: const Text('Thêm việc'),
+                      label: Text(context.l10n.notebookAddTask),
                       onPressed: () => openTaskForm(context, state),
                     )
                   : null,
@@ -698,7 +684,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                     dense: true,
                     value: _onlyMine,
                     onChanged: (v) => setState(() => _onlyMine = v),
-                    title: Text('Chỉ việc của ${state.actingDisplayName} ($myCount)'),
+                    title: Text(context.l10n.notebookOnlyMine(state.actingDisplayName, myCount)),
                   );
                   return ListView(
                     padding: hubPagePadding(
@@ -719,7 +705,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                               const SizedBox(width: HubSpacing.sm),
                               FilledButton.icon(
                                 icon: const Icon(Icons.add_task_rounded, size: 18),
-                                label: hubButtonLabel('Thêm việc'),
+                                label: hubButtonLabel(context.l10n.notebookAddTask),
                                 onPressed: () => openTaskForm(listCtx, state),
                               ),
                             ],
@@ -732,7 +718,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                             width: double.infinity,
                             child: FilledButton.icon(
                               icon: const Icon(Icons.add_task_rounded, size: 18),
-                              label: hubButtonLabel('Thêm việc'),
+                              label: hubButtonLabel(context.l10n.notebookAddTask),
                               onPressed: () => openTaskForm(listCtx, state),
                             ),
                           ),
@@ -744,8 +730,8 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                           padding: const EdgeInsets.all(20),
                           child: Text(
                             scope.isEmpty
-                                ? (_onlyMine ? 'Không có việc của ${state.actingDisplayName}.' : 'Chưa có việc.')
-                                : 'Xong hết việc rồi.',
+                                ? (_onlyMine ? context.l10n.notebookNoTasksOfShort(state.actingDisplayName) : context.l10n.notebookNoTasks)
+                                : context.l10n.notebookAllDone,
                             style: TextStyle(color: AppTheme.muted(listCtx)),
                           ),
                         ),
@@ -759,7 +745,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                           alignment: Alignment.centerLeft,
                           child: TextButton.icon(
                             icon: Icon(_showDone ? Icons.expand_less_rounded : Icons.expand_more_rounded),
-                            label: Text(_showDone ? 'Ẩn việc đã xong' : 'Xem việc đã xong (${done.length})'),
+                            label: Text(_showDone ? context.l10n.notebookHideDone : context.l10n.notebookShowDone(done.length)),
                             onPressed: () => setState(() => _showDone = !_showDone),
                           ),
                         ),
@@ -805,18 +791,24 @@ class _TaskCard extends StatelessWidget {
     final late = group == TaskGroup.overdue;
     final assignee = state.resolveMemberNames(task.assigneeIds, task.assignee);
     final due = FamilyHubState.parseDdMmYyyy(task.dueDate);
+    final l10n = context.l10n;
     final String when;
-    if (task.recurrence == 'Một lần') {
+    if (task.recurrence == 'Một lần') { // l10n-ignore: saved value
+      final date = _shortDate(task.dueDate);
+      final time = task.dueTime;
       when = !task.hasDue
-          ? 'Không có hạn'
-          : '${late ? 'Quá hạn' : 'Hạn'} ${_shortDate(task.dueDate)}${task.dueTime != null ? ' lúc ${task.dueTime}' : ''}';
+          ? l10n.commonNoDue
+          : time != null
+              ? (late ? l10n.notebookOverdueOnAt(date, time) : l10n.notebookDueOnAt(date, time))
+              : (late ? l10n.notebookOverdueOn(date) : l10n.notebookDueOn(date));
     } else if (group == TaskGroup.upcoming) {
       final next = task.nextOccurrence(now, due);
-      when = '${task.scheduleSummary}${next != null ? ' · lần tới ${_shortDate(_fmt(next))}' : ''}';
+      when = '${task.scheduleSummary}${next != null ? ' · ${l10n.notebookNextOn(_shortDate(_fmt(next)))}' : ''}';
     } else {
       when = task.scheduleSummary;
     }
-    final lastDone = task.history.isNotEmpty && doneNow ? ' · ${task.history.first.byName} làm' : '';
+    final lastDone =
+        task.history.isNotEmpty && doneNow ? ' · ${l10n.notebookDoneByName(task.history.first.byName)}' : '';
     final canTick = state.canCompleteTask(task);
     return Padding(
       padding: const EdgeInsets.only(bottom: HubSpacing.sm),
@@ -932,26 +924,26 @@ class PlansModuleView extends StatefulWidget {
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Tạo kế hoạch' : 'Sửa kế hoạch',
-      saveLabel: 'Lưu',
+      title: existing == null ? context.l10n.notebookCreatePlan : context.l10n.notebookEditPlan,
+      saveLabel: context.l10n.commonSave,
       accentColor: AppTheme.accentViolet,
-      deleteLabel: 'Xoá kế hoạch này',
+      deleteLabel: context.l10n.notebookDeletePlan,
       onDelete: (existing == null || !state.canDeleteRecords(targetSpace) || !state.canEditPlan(existing))
           ? null
           : () => state.removePlan(existing.id),
       onSave: (pageCtx, setFormState) {
         if (titleCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập tên kế hoạch.');
+          showHubSnackBar(pageCtx, pageCtx.l10n.notebookEnterPlanName);
           return false;
         }
         if (startDate.isEmpty) {
-          showHubSnackBar(pageCtx, 'Chọn ngày bắt đầu.');
+          showHubSnackBar(pageCtx, pageCtx.l10n.notebookPickStartDate);
           return false;
         }
         final s0 = FamilyHubState.parseDdMmYyyy(startDate);
         final e0 = FamilyHubState.parseDdMmYyyy(endDate);
         if (s0 != null && e0 != null && e0.isBefore(s0)) {
-          showHubSnackBar(pageCtx, 'Ngày kết thúc phải sau ngày bắt đầu.');
+          showHubSnackBar(pageCtx, pageCtx.l10n.calendarEndDateBeforeStart);
           return false;
         }
         final leaderId = leaderIds.isNotEmpty ? leaderIds.first : null;
@@ -985,19 +977,19 @@ class PlansModuleView extends StatefulWidget {
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Kế hoạch',
+          title: pageCtx.l10n.notebookPlan,
           children: [
             TextField(
               controller: titleCtrl,
               minLines: 1,
               maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Tên kế hoạch'),
+              decoration: InputDecoration(labelText: pageCtx.l10n.notebookPlanName),
             ),
             const SizedBox(height: HubSpacing.sm),
             HubMemberPicker(
               state: state,
               space: targetSpace,
-              label: 'Người lo chính',
+              label: pageCtx.l10n.notebookPlanLeader,
               allowClear: true,
               selectedIds: leaderIds,
               fallbackSelectedText: leaderText,
@@ -1010,13 +1002,13 @@ class PlansModuleView extends StatefulWidget {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Thời gian và tiền',
+          title: pageCtx.l10n.notebookTimeAndMoney,
           children: [
             Row(
               children: [
                 Expanded(
                   child: HubDatePickerField(
-                    label: 'Bắt đầu',
+                    label: pageCtx.l10n.commonStart,
                     value: startDate,
                     onChanged: (v) => setFormState(() => startDate = v),
                   ),
@@ -1024,8 +1016,8 @@ class PlansModuleView extends StatefulWidget {
                 const SizedBox(width: HubSpacing.sm),
                 Expanded(
                   child: HubDatePickerField(
-                    label: 'Ngày diễn ra',
-                    placeholder: 'Chưa định',
+                    label: pageCtx.l10n.notebookEventDate,
+                    placeholder: pageCtx.l10n.notebookNotSet,
                     value: endDate,
                     allowClear: true,
                     onChanged: (v) => setFormState(() => endDate = v),
@@ -1037,17 +1029,17 @@ class PlansModuleView extends StatefulWidget {
             TextField(
               controller: budgetCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Dự trù (nếu có)', suffixText: 'đ'),
+              decoration: InputDecoration(labelText: pageCtx.l10n.notebookBudgetOptional, suffixText: vndSign),
             ),
             if (existing != null) ...[
               const SizedBox(height: HubSpacing.sm),
               TextField(
                 controller: spentCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Đã chi',
-                  suffixText: 'đ',
-                  helperText: 'Tự cộng khi bấm "Ghi chi". Chỉ sửa tay khi cần chỉnh lại.',
+                decoration: InputDecoration(
+                  labelText: pageCtx.l10n.clanFundSpent,
+                  suffixText: vndSign,
+                  helperText: pageCtx.l10n.notebookSpentHelper,
                 ),
               ),
             ],
@@ -1056,7 +1048,7 @@ class PlansModuleView extends StatefulWidget {
               controller: noteCtrl,
               minLines: 2,
               maxLines: 8,
-              decoration: const InputDecoration(labelText: 'Ghi chú (nếu cần)'),
+              decoration: InputDecoration(labelText: pageCtx.l10n.commonNoteOptional),
             ),
           ],
         ),
@@ -1089,7 +1081,7 @@ class _PlansModuleViewState extends State<PlansModuleView> {
     final templates = planTemplatesFor(state.activeSpace);
     final pick = await showHubSelectSheet<String>(
       context: context,
-      title: 'Tạo từ mẫu',
+      title: context.l10n.notebookFromTemplate,
       selectedValue: null,
       searchable: false,
       options: [
@@ -1097,7 +1089,7 @@ class _PlansModuleViewState extends State<PlansModuleView> {
           HubSelectOption(
             value: t.id,
             label: t.title,
-            subtitle: '${t.steps.length} việc, có sẵn hạn từng việc',
+            subtitle: context.l10n.notebookTemplateSteps(t.steps.length),
             icon: _templateIcon(t.id),
           ),
       ],
@@ -1141,7 +1133,7 @@ class _PlansModuleViewState extends State<PlansModuleView> {
               floatingActionButton: showFab && canAdd
                   ? FloatingActionButton.extended(
                       icon: const Icon(Icons.add_rounded),
-                      label: const Text('Tạo kế hoạch'),
+                      label: Text(context.l10n.notebookCreatePlan),
                       onPressed: () => PlansModuleView.openPlanEditor(context, state),
                     )
                   : null,
@@ -1163,13 +1155,13 @@ class _PlansModuleViewState extends State<PlansModuleView> {
                           children: [
                             FilledButton.icon(
                               icon: const Icon(Icons.add_rounded, size: 18),
-                              label: hubButtonLabel('Tạo kế hoạch'),
+                              label: hubButtonLabel(context.l10n.notebookCreatePlan),
                               onPressed: () => PlansModuleView.openPlanEditor(listCtx, state),
                             ),
                             if (hasTemplates)
                               OutlinedButton.icon(
                                 icon: const Icon(Icons.checklist_rounded, size: 18),
-                                label: hubButtonLabel('Tạo từ mẫu có sẵn'),
+                                label: hubButtonLabel(context.l10n.notebookFromReadyTemplate),
                                 onPressed: () => _pickTemplate(isSplit: split),
                               ),
                           ],
@@ -1178,7 +1170,7 @@ class _PlansModuleViewState extends State<PlansModuleView> {
                       ] else if (hasTemplates) ...[
                         OutlinedButton.icon(
                           icon: const Icon(Icons.checklist_rounded, size: 18),
-                          label: hubButtonLabel('Tạo từ mẫu có sẵn'),
+                          label: hubButtonLabel(context.l10n.notebookFromReadyTemplate),
                           onPressed: () => _pickTemplate(isSplit: false),
                         ),
                         const SizedBox(height: HubSpacing.md),
@@ -1188,7 +1180,7 @@ class _PlansModuleViewState extends State<PlansModuleView> {
                       SoftSurfaceCard(
                         padding: const EdgeInsets.all(20),
                         child: Text(
-                          finished.isEmpty ? 'Chưa có kế hoạch.' : 'Không có kế hoạch nào đang làm.',
+                          finished.isEmpty ? context.l10n.notebookNoPlansShort : context.l10n.notebookNoActivePlans,
                           style: TextStyle(color: AppTheme.muted(listCtx)),
                         ),
                       )
@@ -1208,7 +1200,7 @@ class _PlansModuleViewState extends State<PlansModuleView> {
                         alignment: Alignment.centerLeft,
                         child: TextButton.icon(
                           icon: Icon(_showFinished ? Icons.expand_less_rounded : Icons.expand_more_rounded),
-                          label: Text(_showFinished ? 'Ẩn kế hoạch đã xong' : 'Kế hoạch đã xong (${finished.length})'),
+                          label: Text(_showFinished ? context.l10n.notebookHideDonePlans : context.l10n.notebookShowDonePlans(finished.length)),
                           onPressed: () => setState(() => _showFinished = !_showFinished),
                         ),
                       ),
@@ -1231,11 +1223,11 @@ class _PlansModuleViewState extends State<PlansModuleView> {
                         ? HubEmptyState(
                             icon: Icons.flag_rounded,
                             color: AppTheme.accentViolet,
-                            title: 'Chưa có kế hoạch nào',
+                            title: context.l10n.notebookNoPlans,
                             subtitle: canAdd
-                                ? 'Tạo kế hoạch mới hoặc bắt đầu từ mẫu có sẵn.'
-                                : 'Chưa có kế hoạch nào trong không gian này.',
-                            actionLabel: canAdd ? 'Tạo kế hoạch' : null,
+                                ? context.l10n.notebookNoPlansHint
+                                : context.l10n.notebookNoPlansInSpace,
+                            actionLabel: canAdd ? context.l10n.notebookCreatePlan : null,
                             onAction: canAdd
                                 ? () => PlansModuleView.openPlanEditor(context, state)
                                 : null,
@@ -1257,7 +1249,7 @@ class _PlansModuleViewState extends State<PlansModuleView> {
 }
 
 String _planDates(FamilyPlan p) =>
-    p.endDate.isEmpty ? 'Từ ${p.startDate}' : '${p.startDate} – ${p.endDate}';
+    p.endDate.isEmpty ? appL10n.notebookFromDate(p.startDate) : '${p.startDate} – ${p.endDate}';
 
 int _lateSteps(FamilyPlan p, DateTime now) {
   final today = DateTime(now.year, now.month, now.day);
@@ -1309,7 +1301,7 @@ class _PlanCard extends StatelessWidget {
             ),
             const SizedBox(height: HubSpacing.xxs),
             Text(
-              [_planDates(plan), if (leader.isNotEmpty) 'Lo chính: $leader'].join(' · '),
+              [_planDates(plan), if (leader.isNotEmpty) context.l10n.notebookLead(leader)].join(' · '),
               style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
             ),
             const SizedBox(height: HubSpacing.sm),
@@ -1317,7 +1309,7 @@ class _PlanCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Xong ${plan.completedSteps}/${plan.steps.length} việc${late > 0 ? ' · $late việc quá hạn' : ''}',
+                    '${context.l10n.notebookStepsDone(plan.completedSteps, plan.steps.length)}${late > 0 ? ' · ${context.l10n.notebookStepsLate(late)}' : ''}',
                     style: TextStyle(
                       fontSize: HubFontSize.caption,
                       fontWeight: FontWeight.w700,
@@ -1349,8 +1341,9 @@ class _PlanCard extends StatelessWidget {
               const SizedBox(height: HubSpacing.xs),
               Text(
                 plan.budgetVnd > 0
-                    ? 'Đã chi ${state.maskMoney('${formatVndDigits(plan.spentVnd)} đ')} / dự trù ${state.maskMoney('${formatVndDigits(plan.budgetVnd)} đ')}'
-                    : 'Đã chi ${state.maskMoney('${formatVndDigits(plan.spentVnd)} đ')}',
+                    ? context.l10n.notebookSpentOfBudget(
+                        state.maskMoney(formatVnd(plan.spentVnd)), state.maskMoney(formatVnd(plan.budgetVnd)))
+                    : context.l10n.notebookSpentAmount(state.maskMoney(formatVnd(plan.spentVnd))),
                 style: TextStyle(
                   fontSize: HubFontSize.caption,
                   fontWeight: FontWeight.w600,
@@ -1376,16 +1369,16 @@ void _openStepForm(BuildContext context, FamilyHubState state, FamilyPlan plan, 
   String due = existing?.dueDate ?? '';
   openFullScreenForm(
     context: context,
-    title: existing == null ? 'Thêm việc vào kế hoạch' : 'Sửa việc',
-    saveLabel: 'Lưu',
+    title: existing == null ? context.l10n.notebookAddStepToPlan : context.l10n.notebookEditTask,
+    saveLabel: context.l10n.commonSave,
     accentColor: AppTheme.accentViolet,
-    deleteLabel: 'Xoá việc này',
+    deleteLabel: context.l10n.notebookDeleteThisTask,
     onDelete: existing == null || !state.canEditPlan(plan)
         ? null
         : () => state.removePlanStep(plan.id, existing.id),
     onSave: (pageCtx, _) {
       if (titleCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Nhập việc cần làm.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.notebookEnterStep);
         return false;
       }
       final id = ids.isNotEmpty ? ids.first : null;
@@ -1419,19 +1412,19 @@ void _openStepForm(BuildContext context, FamilyHubState state, FamilyPlan plan, 
     },
     builder: (pageCtx, setFormState) => [
       HubFormSection(
-        title: 'Việc cần làm',
+        title: pageCtx.l10n.applianceCareTask,
         children: [
           TextField(
             controller: titleCtrl,
             minLines: 1,
             maxLines: 4,
-            decoration: const InputDecoration(labelText: 'Việc cần làm'),
+            decoration: InputDecoration(labelText: pageCtx.l10n.applianceCareTask),
           ),
           const SizedBox(height: HubSpacing.sm),
           HubMemberPicker(
             state: state,
             space: plan.spaceOwner,
-            label: 'Người làm',
+            label: pageCtx.l10n.notebookAssignee,
             allowClear: true,
             selectedIds: ids,
             fallbackSelectedText: text,
@@ -1442,8 +1435,8 @@ void _openStepForm(BuildContext context, FamilyHubState state, FamilyPlan plan, 
           ),
           const SizedBox(height: HubSpacing.sm),
           HubDatePickerField(
-            label: 'Hạn',
-            placeholder: 'Không có hạn',
+            label: pageCtx.l10n.financeBillDue,
+            placeholder: pageCtx.l10n.commonNoDue,
             value: due,
             allowClear: true,
             onChanged: (v) => setFormState(() => due = v),
@@ -1453,7 +1446,7 @@ void _openStepForm(BuildContext context, FamilyHubState state, FamilyPlan plan, 
             controller: noteCtrl,
             minLines: 1,
             maxLines: 4,
-            decoration: const InputDecoration(labelText: 'Ghi chú (nếu cần)'),
+            decoration: InputDecoration(labelText: pageCtx.l10n.commonNoteOptional),
           ),
         ],
       ),
@@ -1470,25 +1463,25 @@ void _openPlanExpenseForm(BuildContext context, FamilyHubState state, FamilyPlan
   String? campaignId = rounds.length == 1 ? rounds.first.id : null;
   openFullScreenForm(
     context: context,
-    title: 'Ghi chi cho kế hoạch',
-    saveLabel: 'Ghi chi',
+    title: context.l10n.notebookRecordPlanSpend,
+    saveLabel: context.l10n.notebookRecordSpend,
     accentColor: AppTheme.accentViolet,
     onSave: (pageCtx, _) {
       final amount = int.tryParse(amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
       if (amount <= 0) {
-        showHubSnackBar(pageCtx, 'Nhập số tiền.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.financeEnterAmount);
         return false;
       }
       if (titleCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Nhập chi cho việc gì.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.notebookEnterSpentOn);
         return false;
       }
       if (clan && campaignId == null) {
-        showHubSnackBar(pageCtx, 'Chọn đợt quỹ để chi.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.notebookPickFundRound);
         return false;
       }
       final ok = state.recordPlanExpense(plan.id, amount: amount, title: titleCtrl.text, campaignId: campaignId);
-      if (!ok) showHubSnackBar(pageCtx, 'Chưa ghi được khoản chi.');
+      if (!ok) showHubSnackBar(pageCtx, pageCtx.l10n.notebookSpendFailed);
       return ok;
     },
     builder: (pageCtx, setFormState) => [
@@ -1497,19 +1490,19 @@ void _openPlanExpenseForm(BuildContext context, FamilyHubState state, FamilyPlan
         children: [
           TextField(
             controller: titleCtrl,
-            decoration: const InputDecoration(labelText: 'Chi cho việc gì'),
+            decoration: InputDecoration(labelText: pageCtx.l10n.clanFundSpentOn),
           ),
           const SizedBox(height: HubSpacing.sm),
           TextField(
             controller: amountCtrl,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Số tiền', suffixText: 'đ'),
+            decoration: InputDecoration(labelText: pageCtx.l10n.commonAmount, suffixText: vndSign),
           ),
           const SizedBox(height: HubSpacing.sm),
           if (clan)
             HubSelectField<String>(
-              label: 'Chi từ đợt quỹ',
-              sheetTitle: 'Chọn đợt quỹ họ',
+              label: pageCtx.l10n.notebookSpendFromFund,
+              sheetTitle: pageCtx.l10n.notebookPickClanFundRound,
               value: campaignId,
               searchable: false,
               options: [for (final c in rounds) HubSelectOption(value: c.id, label: c.title)],
@@ -1517,7 +1510,7 @@ void _openPlanExpenseForm(BuildContext context, FamilyHubState state, FamilyPlan
             )
           else
             Text(
-              'Khoản chi được ghi vào Thu chi (nhóm "Kế hoạch") và cộng vào "Đã chi" của kế hoạch.',
+              pageCtx.l10n.notebookSpendHint,
               style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(pageCtx)),
             ),
         ],
@@ -1547,8 +1540,8 @@ class _PlanDetailPageState extends State<_PlanDetailPage> {
         final match = state.plans.where((p) => p.id == widget.planId).toList();
         if (match.isEmpty) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Kế hoạch')),
-            body: const Center(child: Text('Kế hoạch đã được xoá.')),
+            appBar: AppBar(title: Text(context.l10n.notebookPlan)),
+            body: Center(child: Text(context.l10n.notebookPlanDeleted)),
           );
         }
         final plan = match.first;
@@ -1557,17 +1550,17 @@ class _PlanDetailPageState extends State<_PlanDetailPage> {
         return Scaffold(
           appBar: AppBar(
             leading: hubDetailLeading(context),
-            title: const Text('Kế hoạch'),
+            title: Text(context.l10n.notebookPlan),
             actions: [
               if (canEdit && plan.steps.length > 1)
                 IconButton(
-                  tooltip: _sorting ? 'Xong sắp xếp' : 'Sắp xếp việc',
+                  tooltip: _sorting ? context.l10n.notebookDoneSorting : context.l10n.notebookSortTasks,
                   icon: Icon(_sorting ? Icons.check_rounded : Icons.swap_vert_rounded),
                   onPressed: () => setState(() => _sorting = !_sorting),
                 ),
               if (canEdit)
                 IconButton(
-                  tooltip: 'Sửa kế hoạch',
+                  tooltip: context.l10n.notebookEditPlan,
                   icon: const Icon(Icons.edit_outlined),
                   onPressed: () => PlansModuleView.openPlanEditor(context, state, existing: plan),
                 ),
@@ -1576,7 +1569,7 @@ class _PlanDetailPageState extends State<_PlanDetailPage> {
           floatingActionButton: canEdit && !plan.closed
               ? FloatingActionButton.extended(
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Thêm việc'),
+                  label: Text(context.l10n.notebookAddTask),
                   onPressed: () => _openStepForm(context, state, plan),
                 )
               : null,
@@ -1630,14 +1623,14 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
       icon: Icons.checklist_rounded,
       accent: AppTheme.accentViolet,
       title: step.title,
-      subtitle: step.done ? 'Đã xong' : null,
+      subtitle: step.done ? context.l10n.adminDone : null,
       tags: [plan.title],
       lines: [
-        HubDetailLine(Icons.person_outline_rounded, 'Người làm', who.isEmpty ? 'Chưa giao' : who),
-        HubDetailLine(Icons.event_rounded, 'Hạn', step.dueDate.isEmpty ? 'Không có hạn' : step.dueDate),
+        HubDetailLine(Icons.person_outline_rounded, context.l10n.notebookAssignee, who.isEmpty ? context.l10n.commonUnassigned : who),
+        HubDetailLine(Icons.event_rounded, context.l10n.financeBillDue, step.dueDate.isEmpty ? context.l10n.commonNoDue : step.dueDate),
       ],
       note: step.note,
-      primaryLabel: canEdit ? (step.done ? 'Đánh dấu chưa xong' : 'Đánh dấu xong') : null,
+      primaryLabel: canEdit ? (step.done ? context.l10n.calendarMarkNotDone : context.l10n.commonMarkDone) : null,
       primaryIcon: step.done ? Icons.undo_rounded : Icons.check_circle_rounded,
       onPrimary: canEdit ? () => state.togglePlanStep(plan.id, step.id) : null,
       onEdit: canEdit ? () => _openStepForm(context, state, plan, existing: step) : null,
@@ -1645,7 +1638,7 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
           ? () => deleteWithUndo(
                 context,
                 state: state,
-                message: 'Đã xoá việc.',
+                message: context.l10n.notebookTaskDeleted,
                 delete: () => state.removePlanStep(plan.id, step.id),
               )
           : null,
@@ -1660,7 +1653,7 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
       builder: (context, _) {
         final match = state.plans.where((p) => p.id == widget.planId).toList();
         if (match.isEmpty) {
-          return const Center(child: Text('Kế hoạch đã được xoá.'));
+          return Center(child: Text(context.l10n.notebookPlanDeleted));
         }
         final plan = match.first;
         final now = hubNow();
@@ -1697,8 +1690,8 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
                   Text(
                     [
                       _planDates(plan),
-                      if (leader.isNotEmpty) 'Lo chính: $leader',
-                      if (plan.closed) 'Đã xong',
+                      if (leader.isNotEmpty) context.l10n.notebookLead(leader),
+                      if (plan.closed) context.l10n.adminDone,
                     ].join(' · '),
                     style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)),
                   ),
@@ -1714,7 +1707,7 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Xong ${plan.completedSteps}/${plan.steps.length} việc',
+                          context.l10n.notebookStepsDone(plan.completedSteps, plan.steps.length),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
@@ -1741,13 +1734,13 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
                         Expanded(
                           child: Text(
                             plan.budgetVnd > 0
-                                ? 'Dự trù ${state.maskMoney('${formatVndDigits(plan.budgetVnd)} đ')}'
-                                : 'Chưa dự trù',
+                                ? context.l10n.notebookBudgetAmount(state.maskMoney(formatVnd(plan.budgetVnd)))
+                                : context.l10n.notebookNoBudget,
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ),
                         Text(
-                          'Đã chi ${state.maskMoney('${formatVndDigits(plan.spentVnd)} đ')}',
+                          context.l10n.notebookSpentAmount(state.maskMoney(formatVnd(plan.spentVnd))),
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: plan.budgetVnd > 0 && plan.spentVnd > plan.budgetVnd
@@ -1766,12 +1759,12 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
                       if (canSpend && !plan.closed)
                         FilledButton.tonalIcon(
                           icon: const Icon(Icons.payments_outlined, size: 18),
-                          label: hubButtonLabel('Ghi chi'),
+                          label: hubButtonLabel(context.l10n.notebookRecordSpend),
                           onPressed: () => _openPlanExpenseForm(context, state, plan),
                         ),
                       OutlinedButton.icon(
                         icon: const Icon(Icons.group_add_rounded, size: 18),
-                        label: hubButtonLabel('Mời dự'),
+                        label: hubButtonLabel(context.l10n.invitationStart),
                         onPressed: () => startInvitation(
                           context,
                           space: plan.spaceOwner == AppSpace.clan ? AppSpace.clan : AppSpace.family,
@@ -1784,13 +1777,13 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
                       if (canEdit)
                         OutlinedButton.icon(
                           icon: Icon(plan.closed ? Icons.replay_rounded : Icons.flag_circle_outlined, size: 18),
-                          label: hubButtonLabel(plan.closed ? 'Mở lại' : 'Đánh dấu đã xong'),
+                          label: hubButtonLabel(plan.closed ? context.l10n.commonReopen : context.l10n.notebookMarkFinished),
                           onPressed: () => state.setPlanClosed(plan.id, !plan.closed),
                         ),
                       if (widget.embeddedInSplit && canEdit)
                         OutlinedButton.icon(
                           icon: const Icon(Icons.edit_outlined, size: 18),
-                          label: hubButtonLabel('Sửa'),
+                          label: hubButtonLabel(context.l10n.commonEdit),
                           onPressed: () => PlansModuleView.openPlanEditor(context, state, existing: plan),
                         ),
                     ],
@@ -1804,7 +1797,7 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
                 children: [
                   Expanded(
                     child: Text(
-                      isSorting ? 'Sắp xếp việc' : 'Các việc cần làm',
+                      isSorting ? context.l10n.notebookSortTasks : context.l10n.notebookTodoList,
                       style: TextStyle(
                         fontSize: HubFontSize.body,
                         fontWeight: FontWeight.w700,
@@ -1815,25 +1808,25 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
                   ),
                   if (canEdit && plan.steps.length > 1)
                     IconButton(
-                      tooltip: isSorting ? 'Xong sắp xếp' : 'Sắp xếp việc',
+                      tooltip: isSorting ? context.l10n.notebookDoneSorting : context.l10n.notebookSortTasks,
                       icon: Icon(isSorting ? Icons.check_rounded : Icons.swap_vert_rounded),
                       onPressed: () => setState(() => _localSorting = !_localSorting),
                     ),
                   if (canEdit && !plan.closed)
                     FilledButton.tonalIcon(
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: hubButtonLabel('Thêm bước'),
+                      label: hubButtonLabel(context.l10n.notebookAddStep),
                       onPressed: () => _openStepForm(context, state, plan),
                     ),
                 ],
               )
             else
-              SectionHeader(title: isSorting ? 'Sắp xếp việc' : 'Các việc cần làm'),
+              SectionHeader(title: isSorting ? context.l10n.notebookSortTasks : context.l10n.notebookTodoList),
             const SizedBox(height: HubSpacing.xs),
             if (plan.steps.isEmpty)
               SoftSurfaceCard(
                 padding: const EdgeInsets.all(HubSpacing.md),
-                child: Text('Chưa có việc nào.', style: TextStyle(color: AppTheme.muted(context))),
+                child: Text(context.l10n.notebookNoTasksDot, style: TextStyle(color: AppTheme.muted(context))),
               )
             else
               for (var i = 0; i < plan.steps.length; i++)
@@ -1858,7 +1851,7 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
     final due = FamilyHubState.parseDdMmYyyy(step.dueDate);
     final late = !step.done && due != null && due.isBefore(today);
     final info = [
-      if (step.dueDate.isNotEmpty) '${late ? 'Quá hạn' : 'Hạn'} ${_shortDate(step.dueDate)}',
+      if (step.dueDate.isNotEmpty) late ? context.l10n.notebookOverdueOn(_shortDate(step.dueDate)) : context.l10n.notebookDueOn(_shortDate(step.dueDate)),
       if (who.isNotEmpty) who,
     ].join(' · ');
     return Padding(
@@ -1908,12 +1901,12 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
             ),
             if (sorting) ...[
               IconButton(
-                tooltip: 'Lên trên',
+                tooltip: context.l10n.commonMoveUp,
                 icon: const Icon(Icons.arrow_upward_rounded, size: 20),
                 onPressed: i == 0 ? null : () => state.movePlanStep(plan.id, step.id, -1),
               ),
               IconButton(
-                tooltip: 'Xuống dưới',
+                tooltip: context.l10n.commonMoveDown,
                 icon: const Icon(Icons.arrow_downward_rounded, size: 20),
                 onPressed: i == plan.steps.length - 1 ? null : () => state.movePlanStep(plan.id, step.id, 1),
               ),

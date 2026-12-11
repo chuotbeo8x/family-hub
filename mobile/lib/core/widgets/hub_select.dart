@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_locale.dart';
 import '../theme/app_theme.dart';
 import '../utils/vietnamese_utils.dart';
 import 'hub_components.dart';
@@ -27,6 +28,12 @@ class HubSelectOption<T> {
     this.subtitleForQuery,
   });
 }
+
+/// Lựa chọn thứ trong tuần (T2…CN), giá trị theo [DateTime] (1 = thứ Hai).
+List<HubSelectOption<int>> weekdayShortOptions([AppLocalizations? l10n]) => [
+      for (var d = DateTime.monday; d <= DateTime.sunday; d++)
+        HubSelectOption(value: d, label: weekdayShortName(d, l10n)),
+    ];
 
 /// Opens the custom bottom-sheet picker directly (useful for compact filter pills).
 Future<HubSelectPickResult<T>?> showHubSelectSheet<T>({

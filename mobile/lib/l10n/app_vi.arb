@@ -10286,12 +10286,12 @@
   "@eduRepeat": {
     "description": "Study (Học tập) screens"
   },
-  "eduRepeatOnce": "Một lần",
-  "@eduRepeatOnce": {
+  "commonRepeatOnce": "Một lần",
+  "@commonRepeatOnce": {
     "description": "Study (Học tập) screens"
   },
-  "eduRepeatMonthly": "Hằng tháng",
-  "@eduRepeatMonthly": {
+  "commonRepeatMonthly": "Hằng tháng",
+  "@commonRepeatMonthly": {
     "description": "Study (Học tập) screens"
   },
   "eduRepeatTerm": "Mỗi học kỳ",
@@ -13683,6 +13683,760 @@
     "description": "Safe error",
     "placeholders": {
       "id": {
+        "type": "String"
+      }
+    }
+  },
+  "commonNotChosen": "Chưa chọn",
+  "@commonNotChosen": {
+    "description": "Notebook"
+  },
+  "commonUnassigned": "Chưa giao",
+  "@commonUnassigned": {
+    "description": "Notebook"
+  },
+  "commonNoDue": "Không có hạn",
+  "@commonNoDue": {
+    "description": "Notebook"
+  },
+  "commonOnTime": "Đúng giờ",
+  "@commonOnTime": {
+    "description": "Notebook"
+  },
+  "commonMarkDone": "Đánh dấu xong",
+  "@commonMarkDone": {
+    "description": "Notebook"
+  },
+  "commonInviteJoin": "Mời tham gia",
+  "@commonInviteJoin": {
+    "description": "Notebook"
+  },
+  "commonRemind": "Nhắc",
+  "@commonRemind": {
+    "description": "Notebook"
+  },
+  "commonNoteOptional": "Ghi chú (nếu cần)",
+  "@commonNoteOptional": {
+    "description": "Notebook"
+  },
+  "commonStart": "Bắt đầu",
+  "@commonStart": {
+    "description": "Notebook"
+  },
+  "commonRepeatDaily": "Hằng ngày",
+  "@commonRepeatDaily": {
+    "description": "Notebook"
+  },
+  "commonRepeatByWeekday": "Theo thứ",
+  "@commonRepeatByWeekday": {
+    "description": "Notebook"
+  },
+  "commonRepeatLunar": "Theo ngày âm",
+  "@commonRepeatLunar": {
+    "description": "Notebook"
+  },
+  "commonRepeatHourly": "Theo giờ",
+  "@commonRepeatHourly": {
+    "description": "Notebook"
+  },
+  "commonReopen": "Mở lại",
+  "@commonReopen": {
+    "description": "Notebook"
+  },
+  "commonInProgress": "Đang làm",
+  "@commonInProgress": {
+    "description": "Notebook"
+  },
+  "commonCompleted": "Hoàn thành",
+  "@commonCompleted": {
+    "description": "Notebook"
+  },
+  "commonMoveUp": "Lên trên",
+  "@commonMoveUp": {
+    "description": "Notebook"
+  },
+  "commonMoveDown": "Xuống dưới",
+  "@commonMoveDown": {
+    "description": "Notebook"
+  },
+  "notebookTaskDeleted": "Đã xoá việc.",
+  "@notebookTaskDeleted": {
+    "description": "Notebook"
+  },
+  "notebookVaccinated": "Đã tiêm",
+  "@notebookVaccinated": {
+    "description": "Notebook"
+  },
+  "notebookNotVaccinated": "Chưa tiêm",
+  "@notebookNotVaccinated": {
+    "description": "Notebook"
+  },
+  "notebookVaccinee": "Người tiêm",
+  "@notebookVaccinee": {
+    "description": "Notebook"
+  },
+  "notebookVaccineDate": "Ngày tiêm",
+  "@notebookVaccineDate": {
+    "description": "Notebook"
+  },
+  "notebookVaccineDeleted": "Đã xoá mũi tiêm.",
+  "@notebookVaccineDeleted": {
+    "description": "Notebook"
+  },
+  "notebookStudent": "Học sinh",
+  "@notebookStudent": {
+    "description": "Notebook"
+  },
+  "notebookExamDeleted": "Đã xoá lịch thi.",
+  "@notebookExamDeleted": {
+    "description": "Notebook"
+  },
+  "notebookAssignee": "Người làm",
+  "@notebookAssignee": {
+    "description": "Notebook"
+  },
+  "notebookAssigner": "Người giao",
+  "@notebookAssigner": {
+    "description": "Notebook"
+  },
+  "notebookAddVaccine": "Thêm mũi tiêm",
+  "@notebookAddVaccine": {
+    "description": "Notebook"
+  },
+  "notebookEditVaccine": "Sửa mũi tiêm",
+  "@notebookEditVaccine": {
+    "description": "Notebook"
+  },
+  "notebookDeleteVaccine": "Xoá mũi tiêm này",
+  "@notebookDeleteVaccine": {
+    "description": "Notebook"
+  },
+  "notebookPickVaccinee": "Chọn người tiêm.",
+  "@notebookPickVaccinee": {
+    "description": "Notebook"
+  },
+  "notebookEnterVaccineName": "Nhập tên vắc-xin.",
+  "@notebookEnterVaccineName": {
+    "description": "Notebook"
+  },
+  "notebookPickVaccineDate": "Chọn ngày tiêm.",
+  "@notebookPickVaccineDate": {
+    "description": "Notebook"
+  },
+  "notebookVaccineDose": "Mũi tiêm",
+  "@notebookVaccineDose": {
+    "description": "Notebook"
+  },
+  "notebookVaccineNameField": "Tên vắc-xin, mũi mấy",
+  "@notebookVaccineNameField": {
+    "description": "Notebook"
+  },
+  "notebookVaccineDateField": "Ngày tiêm (đã tiêm hoặc hẹn)",
+  "@notebookVaccineDateField": {
+    "description": "Notebook"
+  },
+  "notebookVaccinePlaceField": "Nơi tiêm, ghi chú (nếu cần)",
+  "@notebookVaccinePlaceField": {
+    "description": "Notebook"
+  },
+  "notebookEditMed": "Sửa thuốc",
+  "@notebookEditMed": {
+    "description": "Notebook"
+  },
+  "notebookDeleteMed": "Xoá thuốc này",
+  "@notebookDeleteMed": {
+    "description": "Notebook"
+  },
+  "notebookEnterMedName": "Nhập tên thuốc.",
+  "@notebookEnterMedName": {
+    "description": "Notebook"
+  },
+  "notebookPickMedTaker": "Chọn người uống.",
+  "@notebookPickMedTaker": {
+    "description": "Notebook"
+  },
+  "notebookPickMedTime": "Chọn giờ uống.",
+  "@notebookPickMedTime": {
+    "description": "Notebook"
+  },
+  "notebookPickMedDays": "Chọn ngày uống trong tuần.",
+  "@notebookPickMedDays": {
+    "description": "Notebook"
+  },
+  "notebookMedEndAfterStart": "Ngày uống xong phải sau ngày bắt đầu.",
+  "@notebookMedEndAfterStart": {
+    "description": "Notebook"
+  },
+  "notebookMedName": "Tên thuốc",
+  "@notebookMedName": {
+    "description": "Notebook"
+  },
+  "notebookMedTaker": "Người uống",
+  "@notebookMedTaker": {
+    "description": "Notebook"
+  },
+  "notebookDoseNote": "Ghi chú liều (nếu cần)",
+  "@notebookDoseNote": {
+    "description": "Notebook"
+  },
+  "notebookRemoveTime": "Bỏ giờ này",
+  "@notebookRemoveTime": {
+    "description": "Notebook"
+  },
+  "notebookAddMedTime": "Thêm giờ uống",
+  "@notebookAddMedTime": {
+    "description": "Notebook"
+  },
+  "notebookTakeWhen": "Uống lúc",
+  "@notebookTakeWhen": {
+    "description": "Notebook"
+  },
+  "careMealBefore": "Trước ăn",
+  "@careMealBefore": {
+    "description": "Notebook"
+  },
+  "careMealAfter": "Sau ăn",
+  "@careMealAfter": {
+    "description": "Notebook"
+  },
+  "careMealBedtime": "Trước ngủ",
+  "@careMealBedtime": {
+    "description": "Notebook"
+  },
+  "careMealAnytime": "Lúc nào cũng được",
+  "@careMealAnytime": {
+    "description": "Notebook"
+  },
+  "notebookMedDays": "Ngày uống",
+  "@notebookMedDays": {
+    "description": "Notebook"
+  },
+  "notebookSomeDays": "Một số ngày",
+  "@notebookSomeDays": {
+    "description": "Notebook"
+  },
+  "notebookFromToday": "Từ hôm nay",
+  "@notebookFromToday": {
+    "description": "Notebook"
+  },
+  "notebookTakeUntil": "Uống đến ngày",
+  "@notebookTakeUntil": {
+    "description": "Notebook"
+  },
+  "notebookDeviceAlarm": "Chuông nhắc trên máy",
+  "@notebookDeviceAlarm": {
+    "description": "Notebook"
+  },
+  "notebookAlarmOnHint": "Kêu đúng giờ mỗi ngày uống.",
+  "@notebookAlarmOnHint": {
+    "description": "Notebook"
+  },
+  "notebookAlarmOffHint": "Chỉ nhắc trong app.",
+  "@notebookAlarmOffHint": {
+    "description": "Notebook"
+  },
+  "notebookLunarFirst": "Mùng 1",
+  "@notebookLunarFirst": {
+    "description": "Notebook"
+  },
+  "notebookLunarFull": "Rằm",
+  "@notebookLunarFull": {
+    "description": "Notebook"
+  },
+  "notebookMonthEnd": "Cuối tháng",
+  "@notebookMonthEnd": {
+    "description": "Notebook"
+  },
+  "notebookAddTask": "Thêm việc",
+  "@notebookAddTask": {
+    "description": "Notebook"
+  },
+  "notebookEditTask": "Sửa việc",
+  "@notebookEditTask": {
+    "description": "Notebook"
+  },
+  "notebookDeleteThisTask": "Xoá việc này",
+  "@notebookDeleteThisTask": {
+    "description": "Notebook"
+  },
+  "notebookEnterTaskName": "Nhập tên việc.",
+  "@notebookEnterTaskName": {
+    "description": "Notebook"
+  },
+  "notebookPickMonthlyStart": "Chọn ngày bắt đầu để biết làm vào ngày mấy hằng tháng.",
+  "@notebookPickMonthlyStart": {
+    "description": "Notebook"
+  },
+  "notebookPickWeekday": "Chọn ít nhất một thứ trong tuần.",
+  "@notebookPickWeekday": {
+    "description": "Notebook"
+  },
+  "notebookPickLunarDay": "Chọn ít nhất một ngày âm.",
+  "@notebookPickLunarDay": {
+    "description": "Notebook"
+  },
+  "notebookTaskName": "Tên việc",
+  "@notebookTaskName": {
+    "description": "Notebook"
+  },
+  "notebookTaskGroup": "Nhóm việc",
+  "@notebookTaskGroup": {
+    "description": "Notebook"
+  },
+  "notebookWhen": "Khi nào làm",
+  "@notebookWhen": {
+    "description": "Notebook"
+  },
+  "notebookStartFrom": "Bắt đầu từ ngày",
+  "@notebookStartFrom": {
+    "description": "Notebook"
+  },
+  "notebookMonthEndHint": "Tháng nào không có ngày này thì làm vào ngày cuối tháng.",
+  "@notebookMonthEndHint": {
+    "description": "Notebook"
+  },
+  "notebookOnWeekdays": "Vào thứ",
+  "@notebookOnWeekdays": {
+    "description": "Notebook"
+  },
+  "notebookLunarDaysField": "Ngày âm trong tháng",
+  "@notebookLunarDaysField": {
+    "description": "Notebook"
+  },
+  "notebookEvery": "Cách nhau",
+  "@notebookEvery": {
+    "description": "Notebook"
+  },
+  "notebookPickStartTime": "Chọn giờ bắt đầu",
+  "@notebookPickStartTime": {
+    "description": "Notebook"
+  },
+  "notebookPickEndTime": "Chọn giờ kết thúc",
+  "@notebookPickEndTime": {
+    "description": "Notebook"
+  },
+  "notebookTimeOptional": "Giờ (nếu cần)",
+  "@notebookTimeOptional": {
+    "description": "Notebook"
+  },
+  "notebookNoTasksYet": "Chưa có việc nào",
+  "@notebookNoTasksYet": {
+    "description": "Notebook"
+  },
+  "notebookAddOrPickTask": "Thêm việc mới hoặc chọn một việc ở danh sách bên trái.",
+  "@notebookAddOrPickTask": {
+    "description": "Notebook"
+  },
+  "notebookPickTaskHint": "Chọn một việc ở danh sách bên trái để xem chi tiết.",
+  "@notebookPickTaskHint": {
+    "description": "Notebook"
+  },
+  "notebookOwner": "Người phụ trách",
+  "@notebookOwner": {
+    "description": "Notebook"
+  },
+  "notebookDeleteTaskQ": "Xoá việc này?",
+  "@notebookDeleteTaskQ": {
+    "description": "Notebook"
+  },
+  "notebookNoTasks": "Chưa có việc.",
+  "@notebookNoTasks": {
+    "description": "Notebook"
+  },
+  "notebookAllDone": "Xong hết việc rồi.",
+  "@notebookAllDone": {
+    "description": "Notebook"
+  },
+  "notebookHideDone": "Ẩn việc đã xong",
+  "@notebookHideDone": {
+    "description": "Notebook"
+  },
+  "notebookCreatePlan": "Tạo kế hoạch",
+  "@notebookCreatePlan": {
+    "description": "Notebook"
+  },
+  "notebookEditPlan": "Sửa kế hoạch",
+  "@notebookEditPlan": {
+    "description": "Notebook"
+  },
+  "notebookDeletePlan": "Xoá kế hoạch này",
+  "@notebookDeletePlan": {
+    "description": "Notebook"
+  },
+  "notebookEnterPlanName": "Nhập tên kế hoạch.",
+  "@notebookEnterPlanName": {
+    "description": "Notebook"
+  },
+  "notebookPickStartDate": "Chọn ngày bắt đầu.",
+  "@notebookPickStartDate": {
+    "description": "Notebook"
+  },
+  "notebookPlan": "Kế hoạch",
+  "@notebookPlan": {
+    "description": "Notebook"
+  },
+  "notebookPlanName": "Tên kế hoạch",
+  "@notebookPlanName": {
+    "description": "Notebook"
+  },
+  "notebookPlanLeader": "Người lo chính",
+  "@notebookPlanLeader": {
+    "description": "Notebook"
+  },
+  "notebookTimeAndMoney": "Thời gian và tiền",
+  "@notebookTimeAndMoney": {
+    "description": "Notebook"
+  },
+  "notebookEventDate": "Ngày diễn ra",
+  "@notebookEventDate": {
+    "description": "Notebook"
+  },
+  "notebookNotSet": "Chưa định",
+  "@notebookNotSet": {
+    "description": "Notebook"
+  },
+  "notebookBudgetOptional": "Dự trù (nếu có)",
+  "@notebookBudgetOptional": {
+    "description": "Notebook"
+  },
+  "notebookSpentHelper": "Tự cộng khi bấm \"Ghi chi\". Chỉ sửa tay khi cần chỉnh lại.",
+  "@notebookSpentHelper": {
+    "description": "Notebook"
+  },
+  "notebookFromTemplate": "Tạo từ mẫu",
+  "@notebookFromTemplate": {
+    "description": "Notebook"
+  },
+  "notebookFromReadyTemplate": "Tạo từ mẫu có sẵn",
+  "@notebookFromReadyTemplate": {
+    "description": "Notebook"
+  },
+  "notebookNoPlansShort": "Chưa có kế hoạch.",
+  "@notebookNoPlansShort": {
+    "description": "Notebook"
+  },
+  "notebookNoActivePlans": "Không có kế hoạch nào đang làm.",
+  "@notebookNoActivePlans": {
+    "description": "Notebook"
+  },
+  "notebookHideDonePlans": "Ẩn kế hoạch đã xong",
+  "@notebookHideDonePlans": {
+    "description": "Notebook"
+  },
+  "notebookNoPlans": "Chưa có kế hoạch nào",
+  "@notebookNoPlans": {
+    "description": "Notebook"
+  },
+  "notebookNoPlansHint": "Tạo kế hoạch mới hoặc bắt đầu từ mẫu có sẵn.",
+  "@notebookNoPlansHint": {
+    "description": "Notebook"
+  },
+  "notebookNoPlansInSpace": "Chưa có kế hoạch nào trong không gian này.",
+  "@notebookNoPlansInSpace": {
+    "description": "Notebook"
+  },
+  "notebookNoBudget": "Chưa dự trù",
+  "@notebookNoBudget": {
+    "description": "Notebook"
+  },
+  "notebookAddStepToPlan": "Thêm việc vào kế hoạch",
+  "@notebookAddStepToPlan": {
+    "description": "Notebook"
+  },
+  "notebookEnterStep": "Nhập việc cần làm.",
+  "@notebookEnterStep": {
+    "description": "Notebook"
+  },
+  "notebookRecordPlanSpend": "Ghi chi cho kế hoạch",
+  "@notebookRecordPlanSpend": {
+    "description": "Notebook"
+  },
+  "notebookRecordSpend": "Ghi chi",
+  "@notebookRecordSpend": {
+    "description": "Notebook"
+  },
+  "notebookEnterSpentOn": "Nhập chi cho việc gì.",
+  "@notebookEnterSpentOn": {
+    "description": "Notebook"
+  },
+  "notebookPickFundRound": "Chọn đợt quỹ để chi.",
+  "@notebookPickFundRound": {
+    "description": "Notebook"
+  },
+  "notebookSpendFailed": "Chưa ghi được khoản chi.",
+  "@notebookSpendFailed": {
+    "description": "Notebook"
+  },
+  "notebookSpendFromFund": "Chi từ đợt quỹ",
+  "@notebookSpendFromFund": {
+    "description": "Notebook"
+  },
+  "notebookPickClanFundRound": "Chọn đợt quỹ họ",
+  "@notebookPickClanFundRound": {
+    "description": "Notebook"
+  },
+  "notebookSpendHint": "Khoản chi được ghi vào Thu chi (nhóm \"Kế hoạch\") và cộng vào \"Đã chi\" của kế hoạch.",
+  "@notebookSpendHint": {
+    "description": "Notebook"
+  },
+  "notebookPlanDeleted": "Kế hoạch đã được xoá.",
+  "@notebookPlanDeleted": {
+    "description": "Notebook"
+  },
+  "notebookDoneSorting": "Xong sắp xếp",
+  "@notebookDoneSorting": {
+    "description": "Notebook"
+  },
+  "notebookSortTasks": "Sắp xếp việc",
+  "@notebookSortTasks": {
+    "description": "Notebook"
+  },
+  "notebookMarkFinished": "Đánh dấu đã xong",
+  "@notebookMarkFinished": {
+    "description": "Notebook"
+  },
+  "notebookTodoList": "Các việc cần làm",
+  "@notebookTodoList": {
+    "description": "Notebook"
+  },
+  "notebookAddStep": "Thêm bước",
+  "@notebookAddStep": {
+    "description": "Notebook"
+  },
+  "notebookNoTasksDot": "Chưa có việc nào.",
+  "@notebookNoTasksDot": {
+    "description": "Notebook"
+  },
+  "commonRemindBeforeDuration": "Trước {duration}",
+  "@commonRemindBeforeDuration": {
+    "description": "Notebook",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookDueAt": "{date} lúc {time}",
+  "@notebookDueAt": {
+    "description": "Notebook",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookDoseTimeN": "Lần {n}",
+  "@notebookDoseTimeN": {
+    "description": "Notebook",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookLunarDay": "Ngày {day}",
+  "@notebookLunarDay": {
+    "description": "Notebook",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookNoTasksOf": "Không có việc nào của {name}",
+  "@notebookNoTasksOf": {
+    "description": "Notebook",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookDeleteTaskMsg": "Xoá \"{title}\" khỏi danh sách việc.",
+  "@notebookDeleteTaskMsg": {
+    "description": "Notebook",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookOnlyMine": "Chỉ việc của {name} ({count})",
+  "@notebookOnlyMine": {
+    "description": "Notebook",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookNoTasksOfShort": "Không có việc của {name}.",
+  "@notebookNoTasksOfShort": {
+    "description": "Notebook",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookShowDone": "Xem việc đã xong ({count})",
+  "@notebookShowDone": {
+    "description": "Notebook",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookDueOn": "Hạn {date}",
+  "@notebookDueOn": {
+    "description": "Notebook",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookDueOnAt": "Hạn {date} lúc {time}",
+  "@notebookDueOnAt": {
+    "description": "Notebook",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookOverdueOn": "Quá hạn {date}",
+  "@notebookOverdueOn": {
+    "description": "Notebook",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookOverdueOnAt": "Quá hạn {date} lúc {time}",
+  "@notebookOverdueOnAt": {
+    "description": "Notebook",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookNextOn": "lần tới {date}",
+  "@notebookNextOn": {
+    "description": "Notebook",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookDoneByName": "{name} làm",
+  "@notebookDoneByName": {
+    "description": "Notebook",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookTemplateSteps": "{count, plural, other{{count} việc, có sẵn hạn từng việc}}",
+  "@notebookTemplateSteps": {
+    "description": "Notebook",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookShowDonePlans": "Kế hoạch đã xong ({count})",
+  "@notebookShowDonePlans": {
+    "description": "Notebook",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookFromDate": "Từ {date}",
+  "@notebookFromDate": {
+    "description": "Notebook",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookLead": "Lo chính: {name}",
+  "@notebookLead": {
+    "description": "Notebook",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookStepsDone": "Xong {done}/{total} việc",
+  "@notebookStepsDone": {
+    "description": "Notebook",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookStepsLate": "{count, plural, other{{count} việc quá hạn}}",
+  "@notebookStepsLate": {
+    "description": "Notebook",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookSpentOfBudget": "Đã chi {spent} / dự trù {budget}",
+  "@notebookSpentOfBudget": {
+    "description": "Notebook",
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookSpentAmount": "Đã chi {amount}",
+  "@notebookSpentAmount": {
+    "description": "Notebook",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookBudgetAmount": "Dự trù {amount}",
+  "@notebookBudgetAmount": {
+    "description": "Notebook",
+    "placeholders": {
+      "amount": {
         "type": "String"
       }
     }

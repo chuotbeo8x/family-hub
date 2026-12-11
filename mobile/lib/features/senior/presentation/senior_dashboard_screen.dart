@@ -746,7 +746,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                         ? l10n.seniorDoseTakenAt(dose.takenAtLabel ?? '')
                                         : (missed
                                             ? l10n.seniorDoseMissed(dose.timeLabel)
-                                            : '${dose.partOfDay} ${dose.timeLabel} · ${dose.mealTiming}'),
+                                            : '${dose.partOfDay} ${dose.timeLabel} · ${mealTimingLabel(dose.mealTiming, l10n)}'),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(

@@ -29,9 +29,9 @@ int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 String _vnd(FamilyHubState s, int v) => s.maskMoney(formatVnd(v));
 
 String _feeRepeatLabel(AppLocalizations t, String repeat) => switch (repeat) {
-      'monthly' => t.eduRepeatMonthly,
+      'monthly' => t.commonRepeatMonthly,
       'term' => t.eduRepeatTerm,
-      _ => t.eduRepeatOnce,
+      _ => t.commonRepeatOnce,
     };
 
 String _classWhen(AppLocalizations t, ClassSchedule c) {

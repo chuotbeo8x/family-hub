@@ -1,3 +1,4 @@
+import '../l10n/app_locale.dart';
 import '../utils/lunar_calendar.dart';
 import 'settings_models.dart';
 import '../utils/hub_clock.dart';
@@ -143,26 +144,7 @@ class HouseholdTask {
     return TaskGroup.upcoming;
   }
 
-  static String weekdayShortLabel(int weekday) {
-    switch (weekday) {
-      case DateTime.monday:
-        return 'T2';
-      case DateTime.tuesday:
-        return 'T3';
-      case DateTime.wednesday:
-        return 'T4';
-      case DateTime.thursday:
-        return 'T5';
-      case DateTime.friday:
-        return 'T6';
-      case DateTime.saturday:
-        return 'T7';
-      case DateTime.sunday:
-        return 'CN';
-      default:
-        return 'T$weekday';
-    }
-  }
+  static String weekdayShortLabel(int weekday) => weekdayShortName(weekday);
 
   /// Human-friendly recurrence & time badge (e.g. "T2, T4, T6 • 18:30", "Mỗi 2 giờ (07h–21h)").
   String get scheduleSummary {
@@ -635,3 +617,27 @@ const prayerOccasionLabels = <String, String>{
   'Giao Thừa': 'Giao thừa',
   'Ông Táo': 'Ông Công Ông Táo',
 };
+
+/// Các kiểu lặp của việc nhà, lưu bằng chữ tiếng Việt nên giữ nguyên.
+const kTaskRecurrences = [
+  'Một lần', // l10n-ignore: saved value
+  'Hằng ngày', // l10n-ignore: saved value
+  'Theo thứ', // l10n-ignore: saved value
+  'Hằng tháng', // l10n-ignore: saved value
+  'Theo ngày âm', // l10n-ignore: saved value
+  'Theo giờ', // l10n-ignore: saved value
+];
+
+/// Chữ hiển thị cho kiểu lặp đã lưu của việc nhà; giá trị lạ trả về nguyên văn.
+String taskRecurrenceLabel(String value, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (value) {
+    'Một lần' => t.commonRepeatOnce, // l10n-ignore: saved value
+    'Hằng ngày' => t.commonRepeatDaily, // l10n-ignore: saved value
+    'Theo thứ' || 'Hằng tuần' => t.commonRepeatByWeekday, // l10n-ignore: saved value
+    'Hằng tháng' => t.commonRepeatMonthly, // l10n-ignore: saved value
+    'Theo ngày âm' => t.commonRepeatLunar, // l10n-ignore: saved value
+    'Theo giờ' => t.commonRepeatHourly, // l10n-ignore: saved value
+    _ => value,
+  };
+}
