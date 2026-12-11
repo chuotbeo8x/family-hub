@@ -14951,5 +14951,343 @@
         "type": "String"
       }
     }
+  },
+  "notebookPersonalTitle": "Sổ tay cá nhân",
+  "@notebookPersonalTitle": {
+    "description": "Notebook home"
+  },
+  "notebookFamilyTitle": "Sổ tay gia đình",
+  "@notebookFamilyTitle": {
+    "description": "Notebook home"
+  },
+  "notebookClanTitle": "Sổ tay dòng họ",
+  "@notebookClanTitle": {
+    "description": "Notebook home"
+  },
+  "notebookClanRecords": "Tư liệu họ",
+  "@notebookClanRecords": {
+    "description": "Notebook home"
+  },
+  "notebookModuleFundFinance": "Quỹ & thu chi",
+  "@notebookModuleFundFinance": {
+    "description": "Notebook home"
+  },
+  "notebookModuleFinance": "Thu chi",
+  "@notebookModuleFinance": {
+    "description": "Notebook home"
+  },
+  "notebookModuleLoans": "Vay & trả góp",
+  "@notebookModuleLoans": {
+    "description": "Notebook home"
+  },
+  "notebookGroupFinance": "Tài chính",
+  "@notebookGroupFinance": {
+    "description": "Notebook home"
+  },
+  "notebookModuleChores": "Việc nhà",
+  "@notebookModuleChores": {
+    "description": "Notebook home"
+  },
+  "notebookModuleClanTasks": "Việc họ",
+  "@notebookModuleClanTasks": {
+    "description": "Notebook home"
+  },
+  "notebookModuleTodo": "Việc cần làm",
+  "@notebookModuleTodo": {
+    "description": "Notebook home"
+  },
+  "notebookGroupWork": "Công việc & kế hoạch",
+  "@notebookGroupWork": {
+    "description": "Notebook home"
+  },
+  "notebookPlansHint": "Checklist & ngân sách",
+  "@notebookPlansHint": {
+    "description": "Notebook home"
+  },
+  "notebookModuleHealth": "Y tế & thuốc",
+  "@notebookModuleHealth": {
+    "description": "Notebook home"
+  },
+  "notebookGroupLife": "Chăm sóc & đời sống",
+  "@notebookGroupLife": {
+    "description": "Notebook home"
+  },
+  "notebookExamsHint": "Lịch thi & ôn tập",
+  "@notebookExamsHint": {
+    "description": "Notebook home"
+  },
+  "notebookModuleVehicles": "Phương tiện",
+  "@notebookModuleVehicles": {
+    "description": "Notebook home"
+  },
+  "notebookModuleAppliances": "Gia dụng",
+  "@notebookModuleAppliances": {
+    "description": "Notebook home"
+  },
+  "notebookGroupAssetsDevices": "Tài sản & thiết bị",
+  "@notebookGroupAssetsDevices": {
+    "description": "Notebook home"
+  },
+  "notebookGroupAssetsDocs": "Tài sản & giấy tờ",
+  "@notebookGroupAssetsDocs": {
+    "description": "Notebook home"
+  },
+  "notebookVaultHint": "Bảo mật riêng tư",
+  "@notebookVaultHint": {
+    "description": "Notebook home"
+  },
+  "notebookVehiclesHint": "Đăng kiểm, bảo dưỡng",
+  "@notebookVehiclesHint": {
+    "description": "Notebook home"
+  },
+  "notebookAppliancesHint": "Bảo hành & bảo trì",
+  "@notebookAppliancesHint": {
+    "description": "Notebook home"
+  },
+  "notebookModuleHeritage": "Nếp nhà",
+  "@notebookModuleHeritage": {
+    "description": "Notebook home"
+  },
+  "notebookModuleQuickNotes": "Ghi chú nhanh",
+  "@notebookModuleQuickNotes": {
+    "description": "Notebook home"
+  },
+  "notebookGroupKnowledge": "Nếp nhà & ghi chép",
+  "@notebookGroupKnowledge": {
+    "description": "Notebook home"
+  },
+  "notebookHeritageShort": "Văn cúng, gia phong",
+  "@notebookHeritageShort": {
+    "description": "Notebook home"
+  },
+  "notebookHeritageHint": "Văn cúng, gia phong, kinh nghiệm",
+  "@notebookHeritageHint": {
+    "description": "Notebook home"
+  },
+  "notebookNotesHint": "WiFi, mã cửa, ghi chép nhanh",
+  "@notebookNotesHint": {
+    "description": "Notebook home"
+  },
+  "notebookModuleExportPdf": "Xuất PDF",
+  "@notebookModuleExportPdf": {
+    "description": "Notebook home"
+  },
+  "notebookGroupRoots": "Cội nguồn & khuyến học",
+  "@notebookGroupRoots": {
+    "description": "Notebook home"
+  },
+  "notebookExportBookHint": "Xuất sách gia phả & lịch giỗ",
+  "@notebookExportBookHint": {
+    "description": "Notebook home"
+  },
+  "notebookSpentThisMonth": "Chi tháng này",
+  "@notebookSpentThisMonth": {
+    "description": "Notebook home"
+  },
+  "notebookFundBalance": "Số dư quỹ",
+  "@notebookFundBalance": {
+    "description": "Notebook home"
+  },
+  "notebookPendingTasks": "Việc chưa xong",
+  "@notebookPendingTasks": {
+    "description": "Notebook home"
+  },
+  "notebookTotalItems": "Tổng mục lưu",
+  "@notebookTotalItems": {
+    "description": "Notebook home"
+  },
+  "notebookPrintTreeBook": "In sách gia phả, lịch giỗ",
+  "@notebookPrintTreeBook": {
+    "description": "Notebook home"
+  },
+  "notebookTreeMembersList": "Danh sách thành viên trong gia phả",
+  "@notebookTreeMembersList": {
+    "description": "Notebook home"
+  },
+  "commonMoneyMillions": "{amount}tr",
+  "@commonMoneyMillions": {
+    "description": "Notebook home",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "commonMoneyThousands": "{amount}k",
+  "@commonMoneyThousands": {
+    "description": "Notebook home",
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookSpentShort": "Chi {amount}",
+  "@notebookSpentShort": {
+    "description": "Notebook home",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookBalanceShort": "Dư {amount}",
+  "@notebookBalanceShort": {
+    "description": "Notebook home",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookTxWithDebt": "{count, plural, other{{count} giao dịch • Dư nợ {debt}}}",
+  "@notebookTxWithDebt": {
+    "description": "Notebook home",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "debt": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookUnpaidBills": "{count, plural, other{{count} hoá đơn chưa trả}}",
+  "@notebookUnpaidBills": {
+    "description": "Notebook home",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookTxRecorded": "{count, plural, other{{count} giao dịch đã ghi}}",
+  "@notebookTxRecorded": {
+    "description": "Notebook home",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookPlanCount": "{count, plural, other{{count} kế hoạch}}",
+  "@notebookPlanCount": {
+    "description": "Notebook home",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookPendingTaskCount": "{count, plural, other{{count} việc chưa xong}}",
+  "@notebookPendingTaskCount": {
+    "description": "Notebook home",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookMedsTaken": "Thuốc {taken}/{total}",
+  "@notebookMedsTaken": {
+    "description": "Notebook home",
+    "placeholders": {
+      "taken": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookExamCount": "{count, plural, other{{count} kỳ thi}}",
+  "@notebookExamCount": {
+    "description": "Notebook home",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookExamScheduleCount": "{count, plural, other{{count} lịch thi}}",
+  "@notebookExamScheduleCount": {
+    "description": "Notebook home",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookVaultDocCount": "{count, plural, other{{count} giấy tờ két}}",
+  "@notebookVaultDocCount": {
+    "description": "Notebook home",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookVehicleCount": "{count, plural, other{{count} phương tiện}}",
+  "@notebookVehicleCount": {
+    "description": "Notebook home",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookDeviceCount": "{count, plural, other{{count} thiết bị}}",
+  "@notebookDeviceCount": {
+    "description": "Notebook home",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookApplianceCount": "{count, plural, other{{count} thiết bị gia dụng}}",
+  "@notebookApplianceCount": {
+    "description": "Notebook home",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookArticleCount": "{count, plural, other{{count} bài viết}}",
+  "@notebookArticleCount": {
+    "description": "Notebook home",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookPinnedNotes": "{count, plural, other{{count} ghi chú đang ghim}}",
+  "@notebookPinnedNotes": {
+    "description": "Notebook home",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookAwardCount": "{count, plural, other{{count} suất thưởng}}",
+  "@notebookAwardCount": {
+    "description": "Notebook home",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookHonourCount": "{count, plural, other{{count} suất khen thưởng}}",
+  "@notebookHonourCount": {
+    "description": "Notebook home",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }
