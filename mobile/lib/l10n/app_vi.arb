@@ -19270,5 +19270,346 @@
         "type": "String"
       }
     }
+  },
+  "claimMatchInTree": "Khớp hồ sơ \"{name}\" trên cây gia phả — chờ Quản trị duyệt",
+  "@claimMatchInTree": {
+    "description": "Why a profile claim is pending.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "claimMatchInSpace": "Khớp hồ sơ \"{name}\" trên {space} — chờ Quản trị duyệt",
+  "@claimMatchInSpace": {
+    "description": "Why a profile claim is pending.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "space": {
+        "type": "String"
+      }
+    }
+  },
+  "spaceDefaultFamilyName": "Gia đình {nick}",
+  "@spaceDefaultFamilyName": {
+    "description": "Default name of a new family space, from the creator’s nickname.",
+    "placeholders": {
+      "nick": {
+        "type": "String"
+      }
+    }
+  },
+  "auditFamilyCreated": "Tạo gia đình mới",
+  "@auditFamilyCreated": {
+    "description": "First line of the safe activity log in a new family."
+  },
+  "inviteRedeemNotFound": "Không tìm thấy mã mời này. Vui lòng kiểm tra lại 6 ký tự mã.",
+  "@inviteRedeemNotFound": {
+    "description": "Invite code error."
+  },
+  "inviteRedeemExpired": "Mã mời đã hết hạn, đã dùng hết lượt hoặc đã bị thu hồi.",
+  "@inviteRedeemExpired": {
+    "description": "Invite code error."
+  },
+  "inviteRedeemSeniorNoProfile": "Mã ghép nối Ông/Bà không gắn hồ sơ hợp lệ.",
+  "@inviteRedeemSeniorNoProfile": {
+    "description": "Invite code error."
+  },
+  "inviteRedeemSeniorPaired": "Đã ghép nối thành công máy cho {name} và bật Chế Độ Người Cao Tuổi!",
+  "@inviteRedeemSeniorPaired": {
+    "description": "Grandparent phone paired.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteRedeemTargetMissing": "Hồ sơ đích không tồn tại hoặc không thể nhận.",
+  "@inviteRedeemTargetMissing": {
+    "description": "Invite code error."
+  },
+  "inviteRedeemLinked": "Đã liên kết thành công hồ sơ \"{name}\" trong {space}!",
+  "@inviteRedeemLinked": {
+    "description": "Invite joined with a reserved profile.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "space": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteRedeemPhoneMatched": "Khớp số điện thoại! Đã tự động nhận hồ sơ \"{name}\".",
+  "@inviteRedeemPhoneMatched": {
+    "description": "Invite joined by phone match.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteRedeemClaimSent": "Đã gửi yêu cầu nhận hồ sơ \"{name}\". Quản trị sẽ xác nhận để liên kết.",
+  "@inviteRedeemClaimSent": {
+    "description": "Invite joined, claim pending.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteRedeemJoinedOwn": "Đã vào {space} bằng hồ sơ của bạn.",
+  "@inviteRedeemJoinedOwn": {
+    "description": "Invite joined.",
+    "placeholders": {
+      "space": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteRedeemJoinedNew": "Đã vào {space} với hồ sơ mới \"{name}\"!",
+  "@inviteRedeemJoinedNew": {
+    "description": "Invite joined.",
+    "placeholders": {
+      "space": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "auditClaimApproved": "Duyệt liên kết hồ sơ \"{name}\" cho {requester}",
+  "@auditClaimApproved": {
+    "description": "Activity log line.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "requester": {
+        "type": "String"
+      }
+    }
+  },
+  "auditProfilesMerged": "Gộp hồ sơ trùng \"{dup}\" ({dupId}) vào \"{merged}\" ({mergedId})",
+  "@auditProfilesMerged": {
+    "description": "Activity log line.",
+    "placeholders": {
+      "dup": {
+        "type": "String"
+      },
+      "dupId": {
+        "type": "String"
+      },
+      "merged": {
+        "type": "String"
+      },
+      "mergedId": {
+        "type": "String"
+      }
+    }
+  },
+  "auditAdminTransferred": "Chuyển quyền quản trị cho {name}",
+  "@auditAdminTransferred": {
+    "description": "Activity log line.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "moduleTitleTasks": "Việc nhà & việc cần làm",
+  "@moduleTitleTasks": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleTitlePlans": "Kế hoạch & dự án",
+  "@moduleTitlePlans": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleTitleHealth": "Y tế & tiêm chủng",
+  "@moduleTitleHealth": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleTitleStudy": "Học tập & kỳ thi",
+  "@moduleTitleStudy": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleTitleVehicles": "Phương tiện & bảo dưỡng",
+  "@moduleTitleVehicles": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleTitleAppliances": "Gia dụng & thợ",
+  "@moduleTitleAppliances": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleTitleScholarship": "Quỹ khuyến học & Sổ vàng",
+  "@moduleTitleScholarship": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleSubLoans": "Theo dõi dư nợ và kỳ trả góp hàng tháng",
+  "@moduleSubLoans": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleSubTasks": "Phân công việc lặp định kỳ và đầu việc trong ngày",
+  "@moduleSubTasks": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleSubPlans": "Du lịch, sửa nhà, tổ chức giỗ họ kèm checklist & ngân sách",
+  "@moduleSubPlans": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleSubHealth": "Tủ thuốc, lịch uống thuốc và sổ tiêm chủng",
+  "@moduleSubHealth": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleSubMenu": "Thực đơn theo ngày, món của nhà, kiêng ăn & dị ứng",
+  "@moduleSubMenu": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleSubStudy": "Theo dõi lịch thi và tiến độ học tập của con",
+  "@moduleSubStudy": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleSubShopping": "Danh sách mua chung, chốt đơn vào Thu chi",
+  "@moduleSubShopping": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleSubVehicles": "Hạn đăng kiểm, bảo hiểm và lịch thay dầu xe",
+  "@moduleSubVehicles": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleSubAppliances": "Hạn bảo hành, thợ ruột, gọi thợ một chạm",
+  "@moduleSubAppliances": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleSubHeritage": "Tủ bài viết văn cúng, gia phong, kinh nghiệm & ký ức",
+  "@moduleSubHeritage": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleSubQuickNotes": "Lưu mật khẩu Wifi, mã khoá cửa, dặn dò hằng ngày",
+  "@moduleSubQuickNotes": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleSubScholarship": "Vinh danh và trao thưởng học tập trong dòng họ",
+  "@moduleSubScholarship": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleSubPdf": "Xuất Sách Gia Phả hoặc Lịch Giỗ Chạp cả năm dạng PDF",
+  "@moduleSubPdf": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleSubTodoPersonal": "Việc của riêng mình, lặp định kỳ hoặc trong ngày",
+  "@moduleSubTodoPersonal": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleSubChoresFamily": "Phân công việc nhà lặp định kỳ và đầu việc trong ngày",
+  "@moduleSubChoresFamily": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "moduleSubClanTasks": "Phân công việc chung của dòng họ: dọn nhà thờ họ, sắm lễ…",
+  "@moduleSubClanTasks": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "pickerGroupHousehold": "Thành viên trong nhà",
+  "@pickerGroupHousehold": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "pickerGroupClanMembers": "Ban quản trị & Thành viên họ",
+  "@pickerGroupClanMembers": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "pickerGroupFamilyTree": "Người thân từ Gia phả",
+  "@pickerGroupFamilyTree": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "pickerGroupClanTree": "Thành viên trên Cây Gia Phả",
+  "@pickerGroupClanTree": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "pickerGroupAncestors": "Tiền nhân (Gia phả)",
+  "@pickerGroupAncestors": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "occasionDeletedEvent": "Sự kiện đã xoá",
+  "@occasionDeletedEvent": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "occasionDeletedPerson": "người đã xoá",
+  "@occasionDeletedPerson": {
+    "description": "Text in the app core (modules, pickers, occasions)."
+  },
+  "branchMergeSummary": "Ghép nhánh {name}: thêm {added}, gộp {merged}",
+  "@branchMergeSummary": {
+    "description": "Summary of a branch graft.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "added": {
+        "type": "int"
+      },
+      "merged": {
+        "type": "int"
+      }
+    }
+  },
+  "spacePersonalTitleFor": "Sổ Cá Nhân ({name})",
+  "@spacePersonalTitleFor": {
+    "description": "Title of the personal space with the owner name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifTimeToday": "Hôm nay, {time}",
+  "@notifTimeToday": {
+    "description": "Time shown on a new notification.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notifTaskAssigned": "{who} giao việc cho {names}",
+  "@notifTaskAssigned": {
+    "description": "Notification title.",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "notifTaskDue": " · hạn {date}",
+  "@notifTaskDue": {
+    "description": "Due date appended to a task notification (keep the leading space and dot).",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "taskReminderSoon": "Sắp đến giờ: {title}",
+  "@taskReminderSoon": {
+    "description": "Task reminder title before the time.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "taskReminderNow": "Đến giờ: {title}",
+  "@taskReminderNow": {
+    "description": "Task reminder title at the time.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
   }
 }

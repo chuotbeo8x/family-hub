@@ -4759,7 +4759,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       requesterAccountId: requesterAccountId,
       matchReason: matchReason.isNotEmpty
           ? matchReason
-          : 'Khớp hồ sơ "$targetPersonName" trên cây gia phả — chờ Quản trị duyệt',
+          : appL10n.claimMatchInTree(targetPersonName),
       status: ClaimRequestStatus.pending,
       createdAtIso: hubNow().toIso8601String(),
     );
@@ -5554,7 +5554,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     partial['mealSlots'] = ['toi'];
     final me = myPersonId;
     final family = SpaceSettings.createDefaults()[AppSpace.family]!.copyWith(
-      name: 'Gia đình',
+      name: appL10n.commonFamily,
       members: [
         for (final m in spaceSettings(AppSpace.family).members)
           if (m.effectivePersonId == me)
@@ -6158,7 +6158,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           : defaults.copyWith(
               name: f.familyName.trim().isNotEmpty
                   ? f.familyName.trim()
-                  : 'Gia đình',
+                  : appL10n.commonFamily,
               members: const [],
             );
       _spaceInstances.add(SpaceInstance(
@@ -6608,7 +6608,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// [storageKey], không đặt nhắc giờ và không phát [localChanges].
   Future<void> enterExploreMode({bool? withDemoExtras}) async {
     if (isAnyCloudBound) {
-      throw StateError('Đăng xuất trước khi dùng dữ liệu mẫu.');
+      throw StateError(appL10n.settingsSignOutBeforeSample);
     }
     _persistDebounceTimer?.cancel();
     _persistDebounceTimer = null;
@@ -6679,7 +6679,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         : cleanName.split(' ').last;
     final cleanFam = familyName.trim().isNotEmpty
         ? familyName.trim()
-        : 'Gia đình $cleanNick';
+        : appL10n.spaceDefaultFamilyName(cleanNick);
     final selfPersonId = _newUniqueId('p_self', _persons.keys);
     final parsedBirthYear = int.tryParse(birthDate.split('/').last);
 
@@ -6703,9 +6703,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _vaultDocs.clear();
     _vaultAuditLogs
       ..clear()
-      ..add(const VaultAuditEntry(
-        timestamp: 'Vừa xong',
-        action: 'Tạo gia đình mới',
+      ..add(VaultAuditEntry(
+        timestamp: appL10n.sosIncomingJustNow,
+        action: appL10n.auditFamilyCreated,
       ));
     _emergencyGrant = EmergencyBreakGlassGrant(
       grantedToName: '',
@@ -7079,15 +7079,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final baseProfile = newUser ? blankProfile : _userProfile;
     final invite = findInviteByCode(code);
     if (invite == null) {
-      return const InviteRedemptionResult(
+      return InviteRedemptionResult(
         success: false,
-        message: 'Không tìm thấy mã mời này. Vui lòng kiểm tra lại 6 ký tự mã.',
+        message: appL10n.inviteRedeemNotFound,
       );
     }
     if (!invite.isValidAt(hubNow())) {
-      return const InviteRedemptionResult(
+      return InviteRedemptionResult(
         success: false,
-        message: 'Mã mời đã hết hạn, đã dùng hết lượt hoặc đã bị thu hồi.',
+        message: appL10n.inviteRedeemExpired,
       );
     }
 
@@ -7105,9 +7105,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (invite.isSeniorPairing) {
       final pid = invite.targetPersonId;
       if (pid == null || !_persons.containsKey(pid)) {
-        return const InviteRedemptionResult(
+        return InviteRedemptionResult(
           success: false,
-          message: 'Mã ghép nối Ông/Bà không gắn hồ sơ hợp lệ.',
+          message: appL10n.inviteRedeemSeniorNoProfile,
         );
       }
       final target = _persons[pid]!;
@@ -7144,7 +7144,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         enteredSeniorMode: true,
         linkedPersonId: pid,
         message:
-            'Đã ghép nối thành công máy cho ${target.fullName} và bật Chế Độ Người Cao Tuổi!',
+            appL10n.inviteRedeemSeniorPaired(target.fullName),
       );
     }
 
@@ -7153,9 +7153,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final pid = invite.targetPersonId!;
       final target = _persons[pid];
       if (target == null || !target.isAlive) {
-        return const InviteRedemptionResult(
+        return InviteRedemptionResult(
           success: false,
-          message: 'Hồ sơ đích không tồn tại hoặc không thể nhận.',
+          message: appL10n.inviteRedeemTargetMissing,
         );
       }
       consumeInvite();
@@ -7193,7 +7193,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         success: true,
         linkedPersonId: pid,
         message:
-            'Đã liên kết thành công hồ sơ "${target.fullName}" trong ${invite.spaceName}!',
+            appL10n.inviteRedeemLinked(target.fullName, invite.spaceName),
       );
     }
 
@@ -7231,7 +7231,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           success: true,
           linkedPersonId: target.id,
           message:
-              'Khớp số điện thoại! Đã tự động nhận hồ sơ "${target.fullName}".',
+              appL10n.inviteRedeemPhoneMatched(target.fullName),
         );
       }
     }
@@ -7266,7 +7266,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         requesterPhone: requesterPhone.trim(),
         requesterAccountId: _authAccount.id,
         matchReason:
-            'Khớp hồ sơ "${shadowCandidate.fullName}" trên ${invite.spaceName} — chờ Quản trị duyệt',
+            appL10n.claimMatchInSpace(
+                shadowCandidate.fullName, invite.spaceName),
         status: ClaimRequestStatus.pending,
         createdAtIso: hubNow().toIso8601String(),
       );
@@ -7283,7 +7284,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         linkedPersonId: shadowCandidate.id,
         claimRequestId: req.id,
         message:
-            'Đã gửi yêu cầu nhận hồ sơ "${shadowCandidate.fullName}". Quản trị sẽ xác nhận để liên kết.',
+            appL10n.inviteRedeemClaimSent(shadowCandidate.fullName),
       );
     }
 
@@ -7322,7 +7323,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       return InviteRedemptionResult(
         success: true,
         linkedPersonId: mine,
-        message: 'Đã vào ${invite.spaceName} bằng hồ sơ của bạn.',
+        message: appL10n.inviteRedeemJoinedOwn(invite.spaceName),
       );
     }
     final newPid = _newUniqueId('p_join', _persons.keys);
@@ -7364,7 +7365,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return InviteRedemptionResult(
       success: true,
       linkedPersonId: newPid,
-      message: 'Đã vào ${invite.spaceName} với hồ sơ mới "$cleanName"!',
+      message: appL10n.inviteRedeemJoinedNew(invite.spaceName, cleanName),
     );
   }
 
@@ -7381,7 +7382,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       claimedByAccountId: req.requesterAccountId,
     );
     logVaultAudit(
-      'Duyệt liên kết hồ sơ "${req.targetPersonName}" cho ${req.requesterName}',
+      appL10n.auditClaimApproved(req.targetPersonName, req.requesterName),
     );
     _commit();
   }
@@ -7518,7 +7519,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
 
     logVaultAudit(
-      'Gộp hồ sơ trùng "${dup.fullName}" ($duplicatePersonId) vào "${merged.fullName}" ($primaryPersonId)',
+      appL10n.auditProfilesMerged(
+          dup.fullName, duplicatePersonId, merged.fullName, primaryPersonId),
     );
     _commit();
     return true;
@@ -7564,7 +7566,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     );
     _syncActiveSpaceInstance();
     logVaultAudit(
-      'Chuyển quyền quản trị cho ${newHeadName ?? toMemberId}',
+      appL10n.auditAdminTransferred(newHeadName ?? toMemberId),
     );
     _commit();
     return true;
@@ -8389,9 +8391,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (mapped == null) return null;
     final added = mapped.values.where((v) => v.startsWith('mg_')).length;
     final merged = mapped.length - added;
-    final summary =
-        'Ghép nhánh ${plan.package.clanName.isEmpty ? plan.package.senderName : plan.package.clanName}: '
-        'thêm $added, gộp $merged';
+    final summary = appL10n.branchMergeSummary(
+        plan.package.clanName.isEmpty
+            ? plan.package.senderName
+            : plan.package.clanName,
+        added,
+        merged);
     final now = hubNow();
     _mergeSnapshots.insert(0, {
       'id': 'merge_${now.microsecondsSinceEpoch}',
@@ -8523,7 +8528,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         name: _userProfile.fullName,
         relation: 'Bản thân',
         phone: _userProfile.phone,
-        groupLabel: 'Cá nhân',
+        groupLabel: appL10n.commonPersonal,
         accessLevel: SpaceAccessLevel.admin,
       ));
       seenNames.add(_userProfile.fullName.toLowerCase());
@@ -8535,7 +8540,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
               name: m.name,
               relation: m.relationSummary,
               phone: m.phone,
-              groupLabel: 'Gia đình',
+              groupLabel: appL10n.commonFamily,
               accessLevel: m.accessLevel,
             ));
           }
@@ -8546,8 +8551,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
     // Group 1: Primary space members
     final group1Label = space == AppSpace.family
-        ? 'Thành viên trong nhà'
-        : 'Ban quản trị & Thành viên họ';
+        ? appL10n.pickerGroupHousehold
+        : appL10n.pickerGroupClanMembers;
     for (final m in spaceSettings(space).members) {
       if (seenNames.add(m.name.toLowerCase())) {
         list.add(MemberCandidate(
@@ -8564,8 +8569,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     // Group 2: Relatives from Genealogy (living, or including ancestors when writing Nếp Nhà)
     if (includeClanRelatives) {
       final group2Label = space == AppSpace.family
-          ? 'Người thân từ Gia phả'
-          : 'Thành viên trên Cây Gia Phả';
+          ? appL10n.pickerGroupFamilyTree
+          : appL10n.pickerGroupClanTree;
       for (final gm in genealogy.members) {
         if (!includeDeceased && !gm.isAlive) continue;
         if (seenNames.add(gm.name.toLowerCase())) {
@@ -8574,7 +8579,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             name: gm.name,
             relation: '${gm.relation} • ${gm.branch}',
             phone: gm.phone,
-            groupLabel: gm.isAlive ? group2Label : 'Tiền nhân (Gia phả)',
+            groupLabel: gm.isAlive ? group2Label : appL10n.pickerGroupAncestors,
             isDeceased: !gm.isAlive,
           ));
         }
@@ -8646,7 +8651,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   String spaceTitleFor(AppSpace space) {
     final cfg = spaceSettings(space);
     if (space == AppSpace.personal && cfg.name == 'Sổ Cá Nhân') {
-      return 'Sổ Cá Nhân (${_userProfile.fullName})';
+      return appL10n.spacePersonalTitleFor(_userProfile.fullName);
     }
     if (space == AppSpace.clan && cfg.clanBranch.isNotEmpty) {
       return '${cfg.name} (${cfg.clanBranch})';
@@ -8659,11 +8664,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   String get spaceHubNavLabel {
     switch (_activeSpace) {
       case AppSpace.personal:
-        return 'Cá nhân';
+        return appL10n.commonPersonal;
       case AppSpace.family:
-        return 'Gia đình';
+        return appL10n.commonFamily;
       case AppSpace.clan:
-        return 'Dòng họ';
+        return appL10n.commonClan;
     }
   }
 
@@ -8773,97 +8778,97 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // ==================== PER-SPACE MODULES (2-TIER GROUPED) ====================
-  static const List<ModuleMeta> optionalModulesMeta = [
+  static List<ModuleMeta> get optionalModulesMeta => [
     ModuleMeta(
       id: OptionalModule.loans,
-      title: 'Vay & trả góp',
-      subtitle: 'Theo dõi dư nợ và kỳ trả góp hàng tháng',
+      title: appL10n.notebookModuleLoans,
+      subtitle: appL10n.moduleSubLoans,
       icon: Icons.credit_card_rounded,
-      groupTitle: 'Tài chính',
+      groupTitle: appL10n.notebookGroupFinance,
     ),
     ModuleMeta(
       id: OptionalModule.tasks,
-      title: 'Việc nhà & việc cần làm',
-      subtitle: 'Phân công việc lặp định kỳ và đầu việc trong ngày',
+      title: appL10n.moduleTitleTasks,
+      subtitle: appL10n.moduleSubTasks,
       icon: Icons.task_alt_rounded,
-      groupTitle: 'Công việc & kế hoạch',
+      groupTitle: appL10n.notebookGroupWork,
     ),
     ModuleMeta(
       id: OptionalModule.plans,
-      title: 'Kế hoạch & dự án',
-      subtitle: 'Du lịch, sửa nhà, tổ chức giỗ họ kèm checklist & ngân sách',
+      title: appL10n.moduleTitlePlans,
+      subtitle: appL10n.moduleSubPlans,
       icon: Icons.flag_rounded,
-      groupTitle: 'Công việc & kế hoạch',
+      groupTitle: appL10n.notebookGroupWork,
     ),
     ModuleMeta(
       id: OptionalModule.health,
-      title: 'Y tế & tiêm chủng',
-      subtitle: 'Tủ thuốc, lịch uống thuốc và sổ tiêm chủng',
+      title: appL10n.moduleTitleHealth,
+      subtitle: appL10n.moduleSubHealth,
       icon: Icons.medical_services_rounded,
-      groupTitle: 'Chăm sóc & đời sống',
+      groupTitle: appL10n.notebookGroupLife,
     ),
     ModuleMeta(
       id: OptionalModule.mealPlan,
-      title: 'Thực đơn',
-      subtitle: 'Thực đơn theo ngày, món của nhà, kiêng ăn & dị ứng',
+      title: appL10n.kitchenMenu,
+      subtitle: appL10n.moduleSubMenu,
       icon: Icons.restaurant_menu_rounded,
-      groupTitle: 'Chăm sóc & đời sống',
+      groupTitle: appL10n.notebookGroupLife,
     ),
     ModuleMeta(
       id: OptionalModule.education,
-      title: 'Học tập & kỳ thi',
-      subtitle: 'Theo dõi lịch thi và tiến độ học tập của con',
+      title: appL10n.moduleTitleStudy,
+      subtitle: appL10n.moduleSubStudy,
       icon: Icons.school_rounded,
-      groupTitle: 'Chăm sóc & đời sống',
+      groupTitle: appL10n.notebookGroupLife,
     ),
     ModuleMeta(
       id: OptionalModule.shopping,
-      title: 'Đi chợ',
-      subtitle: 'Danh sách mua chung, chốt đơn vào Thu chi',
+      title: appL10n.kitchenShopping,
+      subtitle: appL10n.moduleSubShopping,
       icon: Icons.shopping_cart_rounded,
-      groupTitle: 'Chăm sóc & đời sống',
+      groupTitle: appL10n.notebookGroupLife,
     ),
     ModuleMeta(
       id: OptionalModule.vehicles,
-      title: 'Phương tiện & bảo dưỡng',
-      subtitle: 'Hạn đăng kiểm, bảo hiểm và lịch thay dầu xe',
+      title: appL10n.moduleTitleVehicles,
+      subtitle: appL10n.moduleSubVehicles,
       icon: Icons.directions_car_rounded,
-      groupTitle: 'Tài sản & giấy tờ',
+      groupTitle: appL10n.notebookGroupAssetsDocs,
     ),
     ModuleMeta(
       id: OptionalModule.appliances,
-      title: 'Gia dụng & thợ',
-      subtitle: 'Hạn bảo hành, thợ ruột, gọi thợ một chạm',
+      title: appL10n.moduleTitleAppliances,
+      subtitle: appL10n.moduleSubAppliances,
       icon: Icons.kitchen_rounded,
-      groupTitle: 'Tài sản & giấy tờ',
+      groupTitle: appL10n.notebookGroupAssetsDocs,
     ),
     ModuleMeta(
       id: OptionalModule.heritage,
-      title: 'Nếp nhà',
-      subtitle: 'Tủ bài viết văn cúng, gia phong, kinh nghiệm & ký ức',
+      title: appL10n.notebookModuleHeritage,
+      subtitle: appL10n.moduleSubHeritage,
       icon: Icons.auto_stories_rounded,
-      groupTitle: 'Nếp nhà & ghi chép',
+      groupTitle: appL10n.notebookGroupKnowledge,
     ),
     ModuleMeta(
       id: OptionalModule.notes,
-      title: 'Ghi chú nhanh',
-      subtitle: 'Lưu mật khẩu Wifi, mã khoá cửa, dặn dò hằng ngày',
+      title: appL10n.notebookModuleQuickNotes,
+      subtitle: appL10n.moduleSubQuickNotes,
       icon: Icons.sticky_note_2_rounded,
-      groupTitle: 'Nếp nhà & ghi chép',
+      groupTitle: appL10n.notebookGroupKnowledge,
     ),
     ModuleMeta(
       id: OptionalModule.scholarship,
-      title: 'Quỹ khuyến học & Sổ vàng',
-      subtitle: 'Vinh danh và trao thưởng học tập trong dòng họ',
+      title: appL10n.moduleTitleScholarship,
+      subtitle: appL10n.moduleSubScholarship,
       icon: Icons.emoji_events_rounded,
-      groupTitle: 'Cội nguồn & khuyến học',
+      groupTitle: appL10n.notebookGroupRoots,
     ),
     ModuleMeta(
       id: OptionalModule.genealogyBook,
-      title: 'Xuất PDF gia phả & lịch giỗ',
-      subtitle: 'Xuất Sách Gia Phả hoặc Lịch Giỗ Chạp cả năm dạng PDF',
+      title: appL10n.hubExportPdf,
+      subtitle: appL10n.moduleSubPdf,
       icon: Icons.menu_book_rounded,
-      groupTitle: 'Cội nguồn & khuyến học',
+      groupTitle: appL10n.notebookGroupRoots,
     ),
   ];
 
@@ -8879,16 +8884,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (m.id == OptionalModule.tasks) {
       return switch (space) {
         AppSpace.personal => (
-            title: 'Việc cần làm',
-            subtitle: 'Việc của riêng mình, lặp định kỳ hoặc trong ngày'
+            title: appL10n.notebookModuleTodo,
+            subtitle: appL10n.moduleSubTodoPersonal
           ),
         AppSpace.family => (
-            title: 'Việc nhà',
-            subtitle: 'Phân công việc nhà lặp định kỳ và đầu việc trong ngày'
+            title: appL10n.notebookModuleChores,
+            subtitle: appL10n.moduleSubChoresFamily
           ),
         AppSpace.clan => (
-            title: 'Việc họ',
-            subtitle: 'Phân công việc chung của dòng họ: dọn nhà thờ họ, sắm lễ…'
+            title: appL10n.notebookModuleClanTasks,
+            subtitle: appL10n.moduleSubClanTasks
           ),
       };
     }
@@ -9047,7 +9052,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (ids.isEmpty) return;
     final names = resolveMemberNames(ids, '');
     final now = hubNow();
-    final due = t.hasDue ? ' · hạn ${t.dueDate}' : '';
+    final due = t.hasDue ? appL10n.notifTaskDue(t.dueDate) : '';
     _savedNotifications.insert(
       0,
       HubNotification(
@@ -9055,14 +9060,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         space: t.spaceOwner,
         priority: NotificationPriority.p2Reminder,
         category: NotificationCategory.task,
-        title: '$actingDisplayName giao việc cho $names',
+        title: appL10n.notifTaskAssigned(actingDisplayName, names),
         body: '${t.title}$due',
         createdAtIso: now.toIso8601String(),
-        timeLabel:
-            'Hôm nay, ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
+        timeLabel: appL10n.notifTimeToday(
+            '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}'),
         actionType: NotificationActionType.completeTask,
         actionTargetId: t.id,
-        actionLabel: 'Hoàn thành',
+        actionLabel: appL10n.commonCompleted,
       ),
     );
   }
@@ -9108,8 +9113,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       await alarmService.scheduleOneShotReminder(
         id: id,
         title: t.remindBefore == 0
-            ? 'Đến giờ: ${t.title}'
-            : 'Sắp đến giờ: ${t.title}',
+            ? appL10n.taskReminderNow(t.title)
+            : appL10n.taskReminderSoon(t.title),
         body: '${t.dueTime} · ${resolveMemberNames(t.assigneeIds, t.assignee)}',
         time: at,
       );
@@ -9473,14 +9478,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   String occasionLabel(String key) {
     if (key.startsWith('anniv:')) {
       final m = genealogy.findMember(key.substring(6));
-      return m == null ? 'Giỗ (người đã xoá)' : 'Giỗ ${m.name}';
+      return appL10n.commonAnniversaryShort(
+          m == null ? '(${appL10n.occasionDeletedPerson})' : m.name);
     }
     if (key.startsWith('event:')) {
       final id = key.substring(6);
       for (final e in _customEvents) {
         if (e.id == id) return e.title;
       }
-      return 'Sự kiện đã xoá';
+      return appL10n.occasionDeletedEvent;
     }
     return prayerOccasionLabels[key] ?? key;
   }
@@ -10275,7 +10281,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         recipientName: recipient,
         content: cleanMsg,
         createdAtIso: now.toIso8601String(),
-        timeLabel: 'Hôm nay, $hh:$mm',
+        timeLabel: appL10n.notifTimeToday('$hh:$mm'),
         readByPersonIds: [actorId],
       ),
     );
@@ -10851,7 +10857,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         body:
             'Kênh thông báo đang hoạt động tốt lúc $hh:$mm! Bản tin sáng: ${_appSettings.dailyDigestEnabled ? _appSettings.dailyDigestTime : "Đang tắt"}.',
         createdAtIso: now.toIso8601String(),
-        timeLabel: 'Hôm nay, $hh:$mm',
+        timeLabel: appL10n.notifTimeToday('$hh:$mm'),
       ),
     );
   }
@@ -11489,7 +11495,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
                   : 'Cả nhà')),
       content: clean,
       createdAtIso: now.toIso8601String(),
-      timeLabel: 'Hôm nay, $hh:$mm',
+      timeLabel: appL10n.notifTimeToday('$hh:$mm'),
       isPinned: pinImmediately,
       readByPersonIds: [actorId],
       replyToMessageId: replyToMessageId,
@@ -11532,7 +11538,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       recipientName: 'Con cháu',
       content: replyText,
       createdAtIso: now.toIso8601String(),
-      timeLabel: 'Hôm nay, $hh:$mm',
+      timeLabel: appL10n.notifTimeToday('$hh:$mm'),
       readByPersonIds: [actorId],
     );
     _familyMessages.insert(0, msg);
@@ -11556,7 +11562,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         title: 'Phản hồi nhanh từ $senderName',
         body: replyText,
         createdAtIso: now.toIso8601String(),
-        timeLabel: 'Hôm nay, $hh:$mm',
+        timeLabel: appL10n.notifTimeToday('$hh:$mm'),
         actionType: NotificationActionType.openMessages,
         actionTargetId: 'seniorMailbox',
         actionLabel: 'Xem hộp thư',
@@ -11870,7 +11876,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             ? dateLabel
             : '$dateLabel • Trả lời trước ${inv.deadlineLabel}',
         createdAtIso: now.toIso8601String(),
-        timeLabel: 'Hôm nay, $hh:$mm',
+        timeLabel: appL10n.notifTimeToday('$hh:$mm'),
         actionType: NotificationActionType.openRsvp,
         actionTargetId: id,
         actionLabel: 'Trả lời',
@@ -15461,7 +15467,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
                 ? 'Mở để sửa và nộp lại.'
                 : 'Lý do: ${note.trim()}. Mở để sửa và nộp lại.'),
         createdAtIso: now.toIso8601String(),
-        timeLabel: 'Hôm nay, $hh:$mm',
+        timeLabel: appL10n.notifTimeToday('$hh:$mm'),
       ),
     );
     _commit();
