@@ -15,7 +15,7 @@ extension FamilyHubTools on FamilyHubState {
   }) {
     final r = SplitRecord(
       id: 'split_${hubNow().microsecondsSinceEpoch}',
-      title: title.trim().isEmpty ? 'Chia tiền' : title.trim(),
+      title: title.trim().isEmpty ? appL10n.toolsSplit : title.trim(),
       total: total,
       atIso: (at ?? hubNow()).toIso8601String(),
       shares: [for (final n in names) SplitShare(name: n, amount: 0)],

@@ -708,7 +708,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 if (member.traditionalTitle.isNotEmpty) ...[
                   const SizedBox(height: HubSpacing.xs),
                   StatusPill(
-                    label: member.traditionalTitle,
+                    label: clanTraditionalTitleLabel(member.traditionalTitle, ctx.l10n),
                     icon: Icons.workspace_premium_rounded,
                     backgroundColor: AppTheme.tintAmber(ctx),
                     textColor: AppTheme.onTintAmber(ctx),
@@ -1856,7 +1856,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
               options: [
                 HubSelectOption(value: '', label: context.l10n.commonNone),
                 for (final t in clanTraditionalTitles)
-                  HubSelectOption(value: t, label: t),
+                  HubSelectOption(value: t, label: clanTraditionalTitleLabel(t, context.l10n)),
               ],
               onChanged: (v) => setFormState(() => clanTitle = v),
             ),

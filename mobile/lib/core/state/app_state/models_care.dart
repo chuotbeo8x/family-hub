@@ -97,7 +97,7 @@ class CareSuggestion {
     this.province = '',
     required this.reason,
     required this.suggestedMessage,
-    this.contextTag = 'Hỏi thăm',
+    this.contextTag = 'Hỏi thăm', // l10n-ignore: saved tag, shown through careTagLabel
     this.priorityScore = 50,
     this.distanceKm,
     this.contacted = false,
@@ -163,7 +163,7 @@ class CareSuggestion {
         province: j['province'] as String? ?? '',
         reason: j['reason'] as String,
         suggestedMessage: j['suggestedMessage'] as String,
-        contextTag: j['contextTag'] as String? ?? 'Hỏi thăm',
+        contextTag: j['contextTag'] as String? ?? 'Hỏi thăm', // l10n-ignore: saved tag
         priorityScore: (j['priorityScore'] as num?)?.toInt() ?? 50,
         distanceKm: (j['distanceKm'] as num?)?.toDouble(),
         contacted: j['contacted'] as bool? ?? false,
@@ -269,28 +269,22 @@ class MedicineDose {
   /// Sáng / Trưa / Chiều / Tối from the time.
   String get partOfDay {
     final m = minuteOfDay;
-    if (m < 11 * 60) return 'Sáng';
-    if (m < 14 * 60) return 'Trưa';
-    if (m < 18 * 60) return 'Chiều';
-    return 'Tối';
+    if (m < 11 * 60) return appL10n.medPartOfDayMorning;
+    if (m < 14 * 60) return appL10n.medPartOfDayNoon;
+    if (m < 18 * 60) return appL10n.medPartOfDayAfternoon;
+    return appL10n.medPartOfDayEvening;
   }
 
   String get repeatLabel {
-    if (repeatDays.isEmpty || repeatDays.length == 7) return 'Hằng ngày';
-    const names = {
-      1: 'T2',
-      2: 'T3',
-      3: 'T4',
-      4: 'T5',
-      5: 'T6',
-      6: 'T7',
-      7: 'CN'
-    };
+    if (repeatDays.isEmpty || repeatDays.length == 7) {
+      return appL10n.commonRepeatDaily;
+    }
     final sorted = List<int>.from(repeatDays)..sort();
-    return sorted.map((d) => names[d] ?? 'T$d').join(', ');
+    return sorted.map((d) => weekdayShortName(d)).join(', ');
   }
 
-  String get scheduleSummary => '$timeLabel • $repeatLabel • $mealTiming';
+  String get scheduleSummary =>
+      '$timeLabel • $repeatLabel • ${mealTimingLabel(mealTiming)}';
 
   /// The day it was taken, seed flag turned into today's date.
   String get _storedTakenOn =>

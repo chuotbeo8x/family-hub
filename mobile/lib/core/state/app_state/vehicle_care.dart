@@ -205,7 +205,7 @@ extension FamilyHubVehicleCare on FamilyHubState {
     if (v == null) return;
     addMaintenance(
       vehicleId: vehicleId,
-      kind: 'Đăng kiểm',
+      kind: 'Đăng kiểm', // l10n-ignore: saved value, shown through its label
       km: v.odometerKm,
       nextKm: 0,
       nextDate: '',
@@ -230,7 +230,7 @@ extension FamilyHubVehicleCare on FamilyHubState {
     final due = batteryRentDue(v, now: now)!;
     addMaintenance(
       vehicleId: vehicleId,
-      kind: 'Thuê pin',
+      kind: 'Thuê pin', // l10n-ignore: saved value, shown through its label
       km: v.odometerKm,
       nextKm: 0,
       nextDate: '',
@@ -269,10 +269,10 @@ extension FamilyHubVehicleCare on FamilyHubState {
     if (m.expenseId != null) _expenses.removeWhere((e) => e.id == m.expenseId);
     final i = _vehicles.indexWhere((v) => v.id == m.vehicleId);
     if (i != -1 && latestOfKind?.id == m.id && m.prevValue.isNotEmpty) {
-      if (m.kind == 'Đăng kiểm') {
+      if (m.kind == 'Đăng kiểm') { // l10n-ignore: saved value
         _vehicles[i] = _vehicles[i]
             .copyWith(inspectionDue: m.prevValue == '-' ? '' : m.prevValue);
-      } else if (m.kind == 'Thuê pin') {
+      } else if (m.kind == 'Thuê pin') { // l10n-ignore: saved value
         _vehicles[i] = _vehicles[i].copyWith(
             batteryRentPaidMonth: m.prevValue == '-' ? '' : m.prevValue);
       }
