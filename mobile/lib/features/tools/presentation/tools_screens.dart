@@ -289,7 +289,7 @@ class SplitDetailScreen extends StatelessWidget {
             style: hubDangerOutlinedStyle(context).copyWith(
                 minimumSize: const WidgetStatePropertyAll(Size(double.infinity, 48))),
             icon: const Icon(Icons.delete_outline_rounded),
-            label: Text(context.l10n.toolsRemoveFromHistory),
+            label: Text(context.l10n.commonRemoveFromHistory),
             onPressed: () {
               Navigator.pop(context);
               deleteWithUndo(context,

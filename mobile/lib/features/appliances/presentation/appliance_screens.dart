@@ -12,6 +12,7 @@ import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/utils/hub_clock.dart';
 
 // Gia dụng & thợ (DEC-014): each appliance has its warranty (reminded a
@@ -62,7 +63,7 @@ class _AppliancesViewState extends State<AppliancesView> {
           floatingActionButton: showFab
               ? FloatingActionButton.extended(
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Thêm thiết bị'),
+                  label: Text(context.l10n.applianceAdd),
                   onPressed: () => showApplianceForm(context),
                 )
               : null,
@@ -81,19 +82,19 @@ class _AppliancesViewState extends State<AppliancesView> {
                     width: double.infinity,
                     child: FilledButton.icon(
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: hubButtonLabel('Thêm thiết bị'),
+                      label: hubButtonLabel(listCtx.l10n.applianceAdd),
                       onPressed: () => showApplianceForm(listCtx),
                     ),
                   ),
                   HubGap.sm,
                 ],
                 if (due.isNotEmpty) ...[
-                  SectionHeader(title: 'Sắp đến hạn (${due.length})'),
+                  SectionHeader(title: listCtx.l10n.commonDueSoonCount(due.length)),
                   HubGap.xs,
                   HubListGroup(children: [
                     for (final d in due)
                       HubListRow(
-                        icon: d.what == 'Hết bảo hành'
+                        icon: d.what == 'Hết bảo hành' // l10n-ignore: value from app_state
                             ? Icons.verified_user_outlined
                             : Icons.cleaning_services_outlined,
                         iconColor: d.daysLeft < 0
@@ -109,13 +110,13 @@ class _AppliancesViewState extends State<AppliancesView> {
                   ]),
                   HubGap.md,
                 ],
-                SectionHeader(title: 'Thiết bị (${list.length})'),
+                SectionHeader(title: listCtx.l10n.applianceListTitle(list.length)),
                 HubGap.xs,
                 if (list.isEmpty)
-                  const HubEmptyState(
+                  HubEmptyState(
                     icon: Icons.kitchen_outlined,
-                    title: 'Chưa có thiết bị nào',
-                    subtitle: 'Thêm để nhớ hạn bảo hành, lịch vệ sinh và số thợ quen.',
+                    title: listCtx.l10n.applianceNone,
+                    subtitle: listCtx.l10n.applianceNoneHint,
                   )
                 else
                   HubPaged<HomeAppliance>(
@@ -132,9 +133,12 @@ class _AppliancesViewState extends State<AppliancesView> {
                             title: a.name,
                             subtitle: [
                               if (a.brand.isNotEmpty) a.brand,
-                              if (w != null) inWarranty ? 'Bảo hành tới ${a.warrantyUntil}' : 'Hết bảo hành',
+                              if (w != null)
+                                inWarranty
+                                    ? context.l10n.applianceWarrantyUntil(a.warrantyUntil)
+                                    : context.l10n.applianceWarrantyEnded,
                             ].join(' · '),
-                            meta: a.repairerName.isEmpty ? null : 'Thợ: ${a.repairerName}',
+                            meta: a.repairerName.isEmpty ? null : context.l10n.applianceRepairerLine(a.repairerName),
                             highlight: isSelected
                                 ? HubColors.accent(context, AppTheme.royalIndigo)
                                 : null,
@@ -155,9 +159,9 @@ class _AppliancesViewState extends State<AppliancesView> {
                     ? HubEmptyState(
                         icon: Icons.kitchen_outlined,
                         color: AppTheme.royalIndigo,
-                        title: 'Chưa có thiết bị nào',
-                        subtitle: 'Thêm để nhớ hạn bảo hành, lịch vệ sinh và số thợ quen.',
-                        actionLabel: 'Thêm thiết bị',
+                        title: context.l10n.applianceNone,
+                        subtitle: context.l10n.applianceNoneHint,
+                        actionLabel: context.l10n.applianceAdd,
                         onAction: () => showApplianceForm(context),
                       )
                     : ApplianceDetailBody(
@@ -197,7 +201,7 @@ class ApplianceDetailScreen extends StatelessWidget {
         title: Text(a.name),
         actions: [
           IconButton(
-            tooltip: 'Sửa thiết bị',
+            tooltip: context.l10n.applianceEdit,
             icon: const Icon(Icons.edit_outlined),
             onPressed: () => showApplianceForm(context, existing: a),
           ),
@@ -205,7 +209,7 @@ class ApplianceDetailScreen extends StatelessWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.handyman_outlined),
-        label: const Text('Ghi sửa chữa'),
+        label: Text(context.l10n.applianceLogRepair),
         onPressed: () => showRepairForm(context, a),
       ),
       body: ApplianceDetailBody(applianceId: applianceId),
@@ -275,12 +279,12 @@ class ApplianceDetailBody extends StatelessWidget {
                   children: [
                     FilledButton.icon(
                       icon: const Icon(Icons.handyman_outlined, size: 18),
-                      label: hubButtonLabel('Ghi sửa chữa'),
+                      label: hubButtonLabel(context.l10n.applianceLogRepair),
                       onPressed: () => showRepairForm(context, a),
                     ),
                     OutlinedButton.icon(
                       icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: hubButtonLabel('Sửa thiết bị'),
+                      label: hubButtonLabel(context.l10n.applianceEdit),
                       onPressed: () => showApplianceForm(context, existing: a),
                     ),
                   ],
@@ -296,7 +300,7 @@ class ApplianceDetailBody extends StatelessWidget {
               icon: Icons.kitchen_outlined,
               iconColor: AppTheme.royalIndigo,
               title: a.brand.isEmpty ? a.name : a.brand,
-              subtitle: a.boughtDate.isEmpty ? '' : 'Mua ngày ${a.boughtDate}',
+              subtitle: a.boughtDate.isEmpty ? '' : context.l10n.applianceBoughtOn(a.boughtDate),
             ),
           HubListRow(
             icon: Icons.verified_user_outlined,
@@ -307,27 +311,31 @@ class ApplianceDetailBody extends StatelessWidget {
                     : wLeft <= 30
                         ? HubColors.warning(context).fg
                         : HubColors.success(context).fg,
-            title: w == null ? 'Bảo hành: chưa nhập' : (wLeft! < 0 ? 'Hết bảo hành' : 'Bảo hành tới ${a.warrantyUntil}'),
-            meta: wLeft == null || wLeft < 0 ? null : 'Còn $wLeft ngày',
+            title: w == null
+                ? context.l10n.applianceNoWarranty
+                : (wLeft! < 0
+                    ? context.l10n.applianceWarrantyEnded
+                    : context.l10n.applianceWarrantyUntil(a.warrantyUntil)),
+            meta: wLeft == null || wLeft < 0 ? null : context.l10n.commonDaysLeft(wLeft),
           ),
           if (a.repairerName.isNotEmpty || a.repairerPhone.isNotEmpty)
             HubListRow(
               icon: Icons.engineering_outlined,
               iconColor: AppTheme.accentTeal,
-              title: a.repairerName.isEmpty ? 'Thợ quen' : a.repairerName,
+              title: a.repairerName.isEmpty ? context.l10n.applianceRepairer : a.repairerName,
               subtitle: a.repairerPhone,
               trailing: a.repairerPhone.isEmpty ? null : _callButton(context, a.repairerPhone),
             ),
           HubListRow(
             icon: Icons.payments_outlined,
             iconColor: AppTheme.primaryEmerald,
-            title: 'Đã tốn cho sửa chữa, bảo dưỡng',
-            meta: state.maskMoney('${formatVndDigits(total)} đ'),
+            title: context.l10n.applianceSpent,
+            meta: state.maskMoney(formatVnd(total)),
           ),
         ]),
         if (a.careEveryMonths > 0) ...[
           HubGap.md,
-          const SectionHeader(title: 'Việc định kỳ'),
+          SectionHeader(title: context.l10n.applianceRegularCare),
           HubGap.xs,
           HubListGroup(children: [
             HubListRow(
@@ -339,25 +347,26 @@ class ApplianceDetailBody extends StatelessWidget {
                       : careLeft <= 7
                           ? HubColors.warning(context).fg
                           : HubColors.success(context).fg,
-              title: '${a.careTask.isEmpty ? 'Bảo dưỡng' : a.careTask} mỗi ${a.careEveryMonths} tháng',
+              title: context.l10n.applianceCareEvery(
+                  a.careTask.isEmpty ? context.l10n.applianceDefaultCare : a.careTask, a.careEveryMonths),
               subtitle: [
-                if (a.lastCareDate.isNotEmpty) 'Lần trước ${a.lastCareDate}',
-                if (care != null) 'lần tới ${_dmy(care)}',
+                if (a.lastCareDate.isNotEmpty) context.l10n.applianceLastCare(a.lastCareDate),
+                if (care != null) context.l10n.applianceNextCare(_dmy(care)),
               ].join(', '),
               trailing: TextButton(
                 onPressed: () => showRepairForm(context, a, care: true),
-                child: const Text('Đã làm'),
+                child: Text(context.l10n.applianceDidIt),
               ),
             ),
           ]),
         ],
         HubGap.md,
-        SectionHeader(title: 'Phiếu bảo hành, hoá đơn (${a.photos.length})'),
+        SectionHeader(title: context.l10n.appliancePhotos(a.photos.length)),
         HubGap.xs,
         _PhotoStrip(appliance: a),
         if (a.note.isNotEmpty) ...[
           HubGap.md,
-          const SectionHeader(title: 'Ghi chú'),
+          SectionHeader(title: context.l10n.commonNote),
           HubGap.xs,
           SoftSurfaceCard(
             padding: const EdgeInsets.all(HubSpacing.md),
@@ -365,10 +374,10 @@ class ApplianceDetailBody extends StatelessWidget {
           ),
         ],
         HubGap.md,
-        SectionHeader(title: 'Lịch sử (${repairs.length})'),
+        SectionHeader(title: context.l10n.applianceHistory(repairs.length)),
         HubGap.xs,
         if (repairs.isEmpty)
-          Text('Chưa sửa lần nào.', style: HubText.bodySmall(context))
+          Text(context.l10n.applianceNoRepairs, style: HubText.bodySmall(context))
         else
           HubPaged<ApplianceRepair>(
             items: repairs,
@@ -379,7 +388,7 @@ class ApplianceDetailBody extends StatelessWidget {
                   iconColor: AppTheme.muted(context),
                   title: r.issue,
                   subtitle: [r.date, if (r.repairer.isNotEmpty) r.repairer].join(' · '),
-                  meta: r.cost > 0 ? state.maskMoney('${formatVndDigits(r.cost)} đ') : null,
+                  meta: r.cost > 0 ? state.maskMoney(formatVnd(r.cost)) : null,
                   onTap: () => showHubDetailSheet(
                     context,
                     icon: r.isCare ? Icons.cleaning_services_outlined : Icons.handyman_outlined,
@@ -387,15 +396,16 @@ class ApplianceDetailBody extends StatelessWidget {
                     title: r.issue,
                     subtitle: a.name,
                     lines: [
-                      HubDetailLine(Icons.event_outlined, 'Ngày', r.date),
-                      if (r.repairer.isNotEmpty) HubDetailLine(Icons.engineering_outlined, 'Ai làm', r.repairer),
+                      HubDetailLine(Icons.event_outlined, context.l10n.commonDate, r.date),
+                      if (r.repairer.isNotEmpty)
+                        HubDetailLine(Icons.engineering_outlined, context.l10n.applianceWho, r.repairer),
                       if (r.cost > 0)
-                        HubDetailLine(Icons.payments_outlined, 'Chi phí', state.maskMoney('${formatVndDigits(r.cost)} đ')),
+                        HubDetailLine(Icons.payments_outlined, context.l10n.commonCost, state.maskMoney(formatVnd(r.cost))),
                     ],
                     note: r.note.isEmpty ? null : r.note,
-                    deleteLabel: 'Xoá khỏi lịch sử',
+                    deleteLabel: context.l10n.commonRemoveFromHistory,
                     onDelete: () => deleteWithUndo(context,
-                        state: state, message: 'Đã xoá.', delete: () => state.removeApplianceRepair(r.id)),
+                        state: state, message: context.l10n.commonDeleted, delete: () => state.removeApplianceRepair(r.id)),
                   ),
                 ),
             ]),
@@ -407,7 +417,7 @@ class ApplianceDetailBody extends StatelessWidget {
 
 /// Small call icon at the end of a row (no filled circle).
 IconButton _callButton(BuildContext context, String phone) => IconButton(
-      tooltip: 'Gọi thợ',
+      tooltip: context.l10n.applianceCallRepairer,
       visualDensity: VisualDensity.compact,
       color: AppTheme.accentText(context, AppTheme.primaryEmerald),
       icon: const Icon(Icons.call_rounded, size: 20),
@@ -467,16 +477,16 @@ class _PhotoStrip extends StatelessWidget {
                           child: HubRemoteImage(
                             pathOrRef: p,
                             fit: BoxFit.contain,
-                            fallback: const Padding(
-                              padding: EdgeInsets.all(HubSpacing.lg),
-                              child: Text('Không mở được ảnh.'),
+                            fallback: Padding(
+                              padding: const EdgeInsets.all(HubSpacing.lg),
+                              child: Text(ctx.l10n.commonCannotOpenImage),
                             ),
                           ),
                         ),
                         TextButton.icon(
                           style: TextButton.styleFrom(foregroundColor: HubColors.danger(ctx).fg),
                           icon: const Icon(Icons.delete_outline_rounded),
-                          label: const Text('Xoá ảnh'),
+                          label: Text(ctx.l10n.applianceDeletePhoto),
                           onPressed: () {
                             state.saveAppliance(appliance.copyWith(
                                 photos: [...appliance.photos]..remove(p)));
@@ -502,9 +512,9 @@ class _PhotoStrip extends StatelessWidget {
                 ),
               ),
             ),
-          _AddTile(icon: Icons.photo_camera_outlined, label: 'Chụp', onTap: () => _add(context, ImageSource.camera)),
+          _AddTile(icon: Icons.photo_camera_outlined, label: context.l10n.commonTakePhoto, onTap: () => _add(context, ImageSource.camera)),
           HubGap.xs,
-          _AddTile(icon: Icons.photo_library_outlined, label: 'Chọn ảnh', onTap: () => _add(context, ImageSource.gallery)),
+          _AddTile(icon: Icons.photo_library_outlined, label: context.l10n.commonChoosePhoto, onTap: () => _add(context, ImageSource.gallery)),
         ],
       ),
     );
@@ -543,7 +553,8 @@ class _AddTile extends StatelessWidget {
 /// A repair, or the periodic care when [care] is true.
 Future<void> showRepairForm(BuildContext context, HomeAppliance a, {bool care = false}) {
   final state = FamilyHubScope.of(context);
-  final issueCtrl = TextEditingController(text: care ? (a.careTask.isEmpty ? 'Bảo dưỡng' : a.careTask) : '');
+  final issueCtrl =
+      TextEditingController(text: care ? (a.careTask.isEmpty ? context.l10n.applianceDefaultCare : a.careTask) : '');
   final whoCtrl = TextEditingController(text: a.repairerName);
   final costCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
@@ -551,10 +562,10 @@ Future<void> showRepairForm(BuildContext context, HomeAppliance a, {bool care = 
   var toFinance = true;
   return openFullScreenForm(
     context: context,
-    title: care ? 'Đã làm việc định kỳ' : 'Ghi sửa chữa',
+    title: care ? context.l10n.applianceCareDone : context.l10n.applianceLogRepair,
     onSave: (pageCtx, _) {
       if (issueCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, care ? 'Nhập việc đã làm.' : 'Nhập hỏng gì.');
+        showHubSnackBar(pageCtx, care ? pageCtx.l10n.applianceNeedCareTask : pageCtx.l10n.applianceNeedIssue);
         return false;
       }
       state.addApplianceRepair(
@@ -576,11 +587,11 @@ Future<void> showRepairForm(BuildContext context, HomeAppliance a, {bool care = 
           TextField(
             controller: issueCtrl,
             textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(labelText: care ? 'Việc đã làm' : 'Hỏng gì, sửa gì'),
+            decoration: InputDecoration(labelText: care ? ctx.l10n.applianceTaskDone : ctx.l10n.applianceIssue),
           ),
           HubGap.sm,
           HubDatePickerField(
-            label: 'Ngày',
+            label: ctx.l10n.commonDate,
             value: date,
             lastDate: hubNow(),
             onChanged: (x) => setForm(() => date = x),
@@ -589,24 +600,24 @@ Future<void> showRepairForm(BuildContext context, HomeAppliance a, {bool care = 
           TextField(
             controller: whoCtrl,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Ai làm'),
+            decoration: InputDecoration(labelText: ctx.l10n.applianceWho),
           ),
           HubGap.sm,
           TextField(
             controller: costCtrl,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Chi phí', suffixText: 'đ'),
+            decoration: InputDecoration(labelText: ctx.l10n.commonCost, suffixText: vndSign),
           ),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             value: toFinance,
             onChanged: (x) => setForm(() => toFinance = x),
-            title: const Text('Ghi vào Thu chi'),
+            title: Text(ctx.l10n.commonLogToMoney),
           ),
           TextField(
             controller: noteCtrl,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Ghi chú'),
+            decoration: InputDecoration(labelText: ctx.l10n.commonNote),
           ),
         ],
       ),
@@ -627,22 +638,22 @@ Future<void> showApplianceForm(BuildContext context, {HomeAppliance? existing}) 
   var careMonths = existing?.careEveryMonths ?? 0;
   return openFullScreenForm(
     context: context,
-    title: existing == null ? 'Thêm thiết bị' : 'Sửa thiết bị',
-    deleteLabel: 'Xoá thiết bị',
+    title: existing == null ? context.l10n.applianceAdd : context.l10n.applianceEdit,
+    deleteLabel: context.l10n.applianceDelete,
     onDelete: existing == null ? null : () => state.removeAppliance(existing.id),
     onSave: (pageCtx, _) {
       if (nameCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Nhập tên thiết bị.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.applianceNeedName);
         return false;
       }
       final b = FamilyHubState.parseDdMmYyyy(bought);
       final w = FamilyHubState.parseDdMmYyyy(warranty);
       if (b != null && w != null && w.isBefore(b)) {
-        showHubSnackBar(pageCtx, 'Ngày hết bảo hành phải sau ngày mua.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.applianceWarrantyBeforeBought);
         return false;
       }
       if (careMonths > 0 && careCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Nhập việc định kỳ, ví dụ vệ sinh hay thay lõi lọc.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.applianceNeedCare);
         return false;
       }
       state.saveAppliance(HomeAppliance(
@@ -663,21 +674,21 @@ Future<void> showApplianceForm(BuildContext context, {HomeAppliance? existing}) 
     },
     builder: (ctx, setForm) => [
       HubFormSection(
-        title: 'Thiết bị',
+        title: ctx.l10n.applianceSection,
         children: [
           TextField(
             controller: nameCtrl,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Tên thiết bị'),
+            decoration: InputDecoration(labelText: ctx.l10n.applianceName),
           ),
           HubGap.sm,
           TextField(
             controller: brandCtrl,
-            decoration: const InputDecoration(labelText: 'Hãng, đời máy'),
+            decoration: InputDecoration(labelText: ctx.l10n.applianceBrand),
           ),
           HubGap.sm,
           HubDatePickerField(
-            label: 'Ngày mua',
+            label: ctx.l10n.applianceBoughtDate,
             value: bought,
             allowClear: true,
             lastDate: hubNow(),
@@ -685,7 +696,7 @@ Future<void> showApplianceForm(BuildContext context, {HomeAppliance? existing}) 
           ),
           HubGap.sm,
           HubDatePickerField(
-            label: 'Bảo hành tới',
+            label: ctx.l10n.applianceWarrantyField,
             value: warranty,
             allowClear: true,
             onChanged: (x) => setForm(() => warranty = x),
@@ -694,16 +705,16 @@ Future<void> showApplianceForm(BuildContext context, {HomeAppliance? existing}) 
       ),
       HubGap.md,
       HubFormSection(
-        title: 'Việc định kỳ',
+        title: ctx.l10n.applianceRegularCare,
         children: [
           HubChoiceChips<int>(
-            label: 'Bao lâu một lần',
+            label: ctx.l10n.applianceHowOften,
             value: careMonths,
-            options: const [
-              HubSelectOption(value: 0, label: 'Không có'),
-              HubSelectOption(value: 3, label: '3 tháng'),
-              HubSelectOption(value: 6, label: '6 tháng'),
-              HubSelectOption(value: 12, label: '1 năm'),
+            options: [
+              HubSelectOption(value: 0, label: ctx.l10n.commonNone),
+              HubSelectOption(value: 3, label: ctx.l10n.applianceEveryMonths(3)),
+              HubSelectOption(value: 6, label: ctx.l10n.applianceEveryMonths(6)),
+              HubSelectOption(value: 12, label: ctx.l10n.applianceOneYear),
             ],
             onChanged: (x) => setForm(() => careMonths = x),
           ),
@@ -712,31 +723,31 @@ Future<void> showApplianceForm(BuildContext context, {HomeAppliance? existing}) 
             TextField(
               controller: careCtrl,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Việc cần làm'),
+              decoration: InputDecoration(labelText: ctx.l10n.applianceCareTask),
             ),
           ],
         ],
       ),
       HubGap.md,
       HubFormSection(
-        title: 'Thợ quen',
+        title: ctx.l10n.applianceRepairer,
         children: [
           TextField(
             controller: repName,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Tên thợ'),
+            decoration: InputDecoration(labelText: ctx.l10n.applianceRepairerName),
           ),
           HubGap.sm,
           TextField(
             controller: repPhone,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'Số điện thoại'),
+            decoration: InputDecoration(labelText: ctx.l10n.commonPhoneNumber),
           ),
           HubGap.sm,
           TextField(
             controller: noteCtrl,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Ghi chú'),
+            decoration: InputDecoration(labelText: ctx.l10n.commonNote),
           ),
         ],
       ),

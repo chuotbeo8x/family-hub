@@ -200,7 +200,7 @@ class VehicleDueSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionHeader(title: context.l10n.vehicleDueTitle(services.length + dates.length)),
+          SectionHeader(title: context.l10n.commonDueSoonCount(services.length + dates.length)),
           HubGap.xs,
           HubListGroup(children: [
             for (final d in dates)
@@ -521,7 +521,7 @@ class VehicleDetailBody extends StatelessWidget {
         if (m.nextKm > 0) HubDetailLine(Icons.flag_outlined, t.vehicleNextTime, '${_km(m.nextKm)} km'),
         if (m.nextDate.isNotEmpty) HubDetailLine(Icons.event_repeat_outlined, t.vehicleOrDate, m.nextDate),
         if (m.cost > 0)
-          HubDetailLine(Icons.payments_outlined, t.vehicleCost, state.maskMoney(formatVnd(m.cost))),
+          HubDetailLine(Icons.payments_outlined, t.commonCost, state.maskMoney(formatVnd(m.cost))),
       ],
       note: m.note.isEmpty ? null : m.note,
       deleteLabel: t.vehicleRemoveFromLog,
@@ -961,7 +961,7 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
             TextField(
               controller: costCtrl,
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: t.vehicleCost, suffixText: vndSign),
+              decoration: InputDecoration(labelText: t.commonCost, suffixText: vndSign),
             ),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,

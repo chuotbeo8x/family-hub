@@ -10770,8 +10770,8 @@
       }
     }
   },
-  "vehicleDueTitle": "Sắp đến hạn ({count})",
-  "@vehicleDueTitle": {
+  "commonDueSoonCount": "Sắp đến hạn ({count})",
+  "@commonDueSoonCount": {
     "description": "Vehicles (Xe) screens",
     "placeholders": {
       "count": {
@@ -10972,8 +10972,8 @@
   "@vehicleOrDate": {
     "description": "Vehicles (Xe) screens"
   },
-  "vehicleCost": "Chi phí",
-  "@vehicleCost": {
+  "commonCost": "Chi phí",
+  "@commonCost": {
     "description": "Vehicles (Xe) screens"
   },
   "vehicleRemoveFromLog": "Xoá khỏi nhật ký",
@@ -12030,8 +12030,8 @@
       }
     }
   },
-  "toolsRemoveFromHistory": "Xoá khỏi lịch sử",
-  "@toolsRemoveFromHistory": {
+  "commonRemoveFromHistory": "Xoá khỏi lịch sử",
+  "@commonRemoveFromHistory": {
     "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
   },
   "toolsTotal": "Tổng tiền",
@@ -12416,5 +12416,234 @@
   "toolsViewOnly": "Chỉ xem trong lúc này, không lưu lại.",
   "@toolsViewOnly": {
     "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "applianceAdd": "Thêm thiết bị",
+  "@applianceAdd": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceListTitle": "Thiết bị ({count})",
+  "@applianceListTitle": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "applianceNone": "Chưa có thiết bị nào",
+  "@applianceNone": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceNoneHint": "Thêm để nhớ hạn bảo hành, lịch vệ sinh và số thợ quen.",
+  "@applianceNoneHint": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceWarrantyUntil": "Bảo hành tới {date}",
+  "@applianceWarrantyUntil": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "applianceWarrantyEnded": "Hết bảo hành",
+  "@applianceWarrantyEnded": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceRepairerLine": "Thợ: {name}",
+  "@applianceRepairerLine": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "applianceEdit": "Sửa thiết bị",
+  "@applianceEdit": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceLogRepair": "Ghi sửa chữa",
+  "@applianceLogRepair": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceBoughtOn": "Mua ngày {date}",
+  "@applianceBoughtOn": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "applianceNoWarranty": "Bảo hành: chưa nhập",
+  "@applianceNoWarranty": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceRepairer": "Thợ quen",
+  "@applianceRepairer": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceSpent": "Đã tốn cho sửa chữa, bảo dưỡng",
+  "@applianceSpent": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceRegularCare": "Việc định kỳ",
+  "@applianceRegularCare": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceDefaultCare": "Bảo dưỡng",
+  "@applianceDefaultCare": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceCareEvery": "{count, plural, other{{task} mỗi {count} tháng}}",
+  "@applianceCareEvery": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens",
+    "placeholders": {
+      "task": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "applianceLastCare": "Lần trước {date}",
+  "@applianceLastCare": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "applianceNextCare": "lần tới {date}",
+  "@applianceNextCare": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "applianceDidIt": "Đã làm",
+  "@applianceDidIt": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "appliancePhotos": "Phiếu bảo hành, hoá đơn ({count})",
+  "@appliancePhotos": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "applianceHistory": "Lịch sử ({count})",
+  "@applianceHistory": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "applianceNoRepairs": "Chưa sửa lần nào.",
+  "@applianceNoRepairs": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceWho": "Ai làm",
+  "@applianceWho": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceCallRepairer": "Gọi thợ",
+  "@applianceCallRepairer": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceDeletePhoto": "Xoá ảnh",
+  "@applianceDeletePhoto": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceCareDone": "Đã làm việc định kỳ",
+  "@applianceCareDone": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceNeedCareTask": "Nhập việc đã làm.",
+  "@applianceNeedCareTask": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceNeedIssue": "Nhập hỏng gì.",
+  "@applianceNeedIssue": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceTaskDone": "Việc đã làm",
+  "@applianceTaskDone": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceIssue": "Hỏng gì, sửa gì",
+  "@applianceIssue": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceDelete": "Xoá thiết bị",
+  "@applianceDelete": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceNeedName": "Nhập tên thiết bị.",
+  "@applianceNeedName": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceWarrantyBeforeBought": "Ngày hết bảo hành phải sau ngày mua.",
+  "@applianceWarrantyBeforeBought": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceNeedCare": "Nhập việc định kỳ, ví dụ vệ sinh hay thay lõi lọc.",
+  "@applianceNeedCare": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceSection": "Thiết bị",
+  "@applianceSection": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceName": "Tên thiết bị",
+  "@applianceName": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceBrand": "Hãng, đời máy",
+  "@applianceBrand": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceBoughtDate": "Ngày mua",
+  "@applianceBoughtDate": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceWarrantyField": "Bảo hành tới",
+  "@applianceWarrantyField": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceHowOften": "Bao lâu một lần",
+  "@applianceHowOften": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceEveryMonths": "{count, plural, other{{count} tháng}}",
+  "@applianceEveryMonths": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "applianceOneYear": "1 năm",
+  "@applianceOneYear": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceCareTask": "Việc cần làm",
+  "@applianceCareTask": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
+  },
+  "applianceRepairerName": "Tên thợ",
+  "@applianceRepairerName": {
+    "description": "Appliances (Đồ dùng, gia dụng và thợ) screens"
   }
 }
