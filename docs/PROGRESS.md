@@ -17,6 +17,8 @@
 
 ## Đã xong
 
+- 11/12/2026 — Đợt 4 Q3 bước 1: 23 lớp và hàm mô hình dữ liệu ở đầu `app_state.dart` (khoảng 1.800 dòng) chuyển nguyên văn sang 7 tệp `part` trong `core/state/app_state/` theo khu vực (chăm sóc, tiền, Két, xe, học tập, lịch, sổ tay). Không đổi code, chỉ đổi chỗ; kiểm bằng cách so từng dòng trước và sau. `app_state.dart` còn khoảng 16.500 dòng.
+
 - 11/12/2026 — Đợt 4 Q1: chữ của các mục lịch tự tạo (hạn hoá đơn, trả góp, tiêm chủng, tái khám, xe, kế hoạch, giấy tờ, giỗ, Rằm và Mùng 1) chuyển sang tệp ngôn ngữ. Tên ngày Rằm/Mùng 1 nay viết "Âm lịch" chữ thường như các chỗ khác. 24 khoá mới, dùng lại 9 khoá có sẵn. Kiểm: test/calendar_items_l10n_test.dart.
 
 - 11/12/2026 — Đợt 4 Q1: Két và SOS. Nhắc hạn giấy tờ trên máy, nhật ký truy cập Két (thêm, sửa, xoá, mở, khoá, chép số, gửi ảnh, uỷ quyền khẩn cấp), câu kiểm số SOS, tên "Cấp cứu 115" và tin nhắn SOS gửi người thân sang tệp ngôn ngữ, 24 khoá mới. Nhật ký Két ghi theo ngôn ngữ của máy lúc ghi. Tin SOS vẫn theo đúng thứ tự cũ (ai, giờ, vị trí, nhà, pin) để phần quan trọng không bị cắt. Kiểm: test/vault_sos_l10n_test.dart.
