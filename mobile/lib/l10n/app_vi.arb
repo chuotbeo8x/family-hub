@@ -90,6 +90,46 @@
       }
     }
   },
+  "syncEditedElsewhere": "\"{name}\" vừa được người khác sửa. Bạn xem lại giúp nhé.",
+  "@syncEditedElsewhere": {
+    "description": "Báo khi máy khác sửa sau cùng một chỗ bạn vừa sửa",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Tiền điện"
+      }
+    }
+  },
+  "syncEditedElsewhereNoName": "Một mục vừa được người khác sửa. Bạn xem lại giúp nhé.",
+  "@syncEditedElsewhereNoName": {
+    "description": "Như syncEditedElsewhere khi mục không có tên"
+  },
+  "syncDeletedElsewhereTitle": "Người khác đã xoá mục này",
+  "@syncDeletedElsewhereTitle": {
+    "description": "Tiêu đề hộp hỏi khi máy khác xoá mục bạn đang sửa"
+  },
+  "syncDeletedElsewhereMessage": "\"{name}\" vừa bị xoá ở máy khác trong lúc bạn đang sửa. Bạn muốn giữ lại hay xoá theo?",
+  "@syncDeletedElsewhereMessage": {
+    "description": "Nội dung hộp hỏi khi máy khác xoá mục bạn đang sửa",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Tiền điện"
+      }
+    }
+  },
+  "syncDeletedElsewhereMessageNoName": "Một mục vừa bị xoá ở máy khác trong lúc bạn đang sửa. Bạn muốn giữ lại hay xoá theo?",
+  "@syncDeletedElsewhereMessageNoName": {
+    "description": "Như syncDeletedElsewhereMessage khi mục không có tên"
+  },
+  "syncKeepItem": "Giữ lại",
+  "@syncKeepItem": {
+    "description": "Nút giữ lại mục đã bị xoá ở máy khác (tạo lại cho cả nhà)"
+  },
+  "syncDeleteToo": "Xoá theo",
+  "@syncDeleteToo": {
+    "description": "Nút xoá luôn mục trên máy này"
+  },
   "anniversaryVietnamTimeNote": "Ngày giỗ tính theo giờ Việt Nam.",
   "@anniversaryVietnamTimeNote": {
     "description": "Ghi chú dưới ngày giỗ sắp tới khi máy đặt múi giờ khác Việt Nam"

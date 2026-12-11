@@ -21,6 +21,13 @@
   "clanLinkPersonMissing": "This person is not on the clan tree yet. Please try again in a few minutes.",
   "clanLinkPersonTaken": "Another account is already linked to this person.",
   "fundDuePendingBody": "The transfer you reported is waiting for the treasurer to confirm. The deadline is {deadline}.",
+  "syncEditedElsewhere": "\"{name}\" was just changed by someone else. Please take a look.",
+  "syncEditedElsewhereNoName": "An item was just changed by someone else. Please take a look.",
+  "syncDeletedElsewhereTitle": "Someone else deleted this",
+  "syncDeletedElsewhereMessage": "\"{name}\" was deleted on another device while you were editing it. Keep it or delete it here too?",
+  "syncDeletedElsewhereMessageNoName": "An item was deleted on another device while you were editing it. Keep it or delete it here too?",
+  "syncKeepItem": "Keep it",
+  "syncDeleteToo": "Delete too",
   "anniversaryVietnamTimeNote": "Anniversary dates follow Vietnam time.",
   "appPinLockedSeconds": "Too many wrong PIN attempts. Try again in {seconds} seconds.",
   "appPinLockedMinutes": "Too many wrong PIN attempts. Try again in {minutes} minutes."

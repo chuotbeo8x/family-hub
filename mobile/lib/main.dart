@@ -43,6 +43,7 @@ import 'core/theme/app_theme.dart';
 import 'core/widgets/app_update_gate.dart';
 import 'core/widgets/hub_components.dart';
 import 'core/widgets/intro_splash.dart';
+import 'core/widgets/sync_conflict_prompter.dart';
 import 'features/calendar/presentation/calendar_screen.dart';
 import 'features/hub/presentation/clan_start.dart';
 import 'features/hub/presentation/space_hub_screen.dart';
@@ -354,6 +355,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
   String? _lastSyncedPushUid;
   DeviceNotificationPrefs? _lastSyncedPushPrefs;
   SyncEngine? _watchedSync;
+  SyncConflictPrompter? _conflictPrompter;
   SyncEngine? _watchedClanSync;
   SyncStatus? _lastFamilySyncStatus;
   SyncStatus? _lastClanSyncStatus;
@@ -377,6 +379,16 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     );
     unawaited(_state.refreshLocationAndWeather());
     final cloud = widget.cloud;
+    if (cloud != null) {
+      _conflictPrompter = SyncConflictPrompter(
+        navigatorKey: _navKey,
+        engines: [
+          cloud.sync,
+          if (cloud.clanSync != null) cloud.clanSync!,
+          if (cloud.personalSync != null) cloud.personalSync!,
+        ],
+      )..attach();
+    }
     if (cloud != null && cloud.media != null) {
       _state.mediaService ??= cloud.media;
       _watchedSync = cloud.sync;
@@ -924,6 +936,8 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     _foregroundMsgSub = null;
     _openedAppSub?.cancel();
     _openedAppSub = null;
+    _conflictPrompter?.detach();
+    _conflictPrompter = null;
     _watchedSync?.status.removeListener(_onFamilySyncStatusChanged);
     _watchedSync?.pushCompletedSeq.removeListener(_onSyncPushCompleted);
     _watchedSync = null;
