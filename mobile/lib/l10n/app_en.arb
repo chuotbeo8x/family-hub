@@ -3308,6 +3308,7 @@
   "sosHoldToCall": "Hold to call SOS",
   "spacePersonalBookNamed": "Personal book ({name})",
   "spaceSwitchedTo": "Switched to \"{name}\".",
+  "spaceSwitching": "Switching to \"{name}\"…",
   "spaceSwitchFailed": "Couldn't switch family right now. {reason}",
   "spaceSettingsFor": "{space} settings",
   "actingAs": "Viewing as {name}",

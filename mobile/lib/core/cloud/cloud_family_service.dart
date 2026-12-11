@@ -443,28 +443,37 @@ class CloudFamilyService {
           _state.setSpace(AppSpace.family);
           return;
         }
-        await _flush();
-        final member = await _remote.getDoc(_members(targetFamilyId), user.uid);
+        // Gửi phần còn chờ và hỏi hai tài liệu cùng lúc, không chờ lần lượt.
+        final reads = await Future.wait<Map<String, dynamic>?>([
+          _remote.getDoc(_members(targetFamilyId), user.uid),
+          _remote.getDoc(_users, user.uid),
+          _flush().then((_) => null),
+        ]);
+        final member = reads[0];
         if (member == null) {
           throw StateError('Bạn không còn là thành viên của nhà này.'); // l10n-ignore: developer message
         }
-        final pointer = await _remote.getDoc(_users, user.uid);
+        final pointer = reads[1];
         final existingIds = _extractFamilyIds(pointer);
         final nextIds = <String>[
           ...existingIds,
           if (!existingIds.contains(targetFamilyId)) targetFamilyId,
         ];
-        await _remote.apply([
-          UpsertOp(
-            _users,
-            user.uid,
-            {
-              'familyId': targetFamilyId,
-              'familyIds': nextIds,
-            },
-            merge: true,
-          ),
-        ], deviceId: _sync.deviceId);
+        final pointerUnchanged = pointer?['familyId'] == targetFamilyId &&
+            existingIds.contains(targetFamilyId);
+        if (!pointerUnchanged) {
+          await _remote.apply([
+            UpsertOp(
+              _users,
+              user.uid,
+              {
+                'familyId': targetFamilyId,
+                'familyIds': nextIds,
+              },
+              merge: true,
+            ),
+          ], deviceId: _sync.deviceId);
+        }
         await _enter(
           user,
           targetFamilyId,
@@ -479,21 +488,32 @@ class CloudFamilyService {
   Future<List<FamilyMembership>> findAllFamilies(AuthUser user) async {
     final pointer = await _remote.getDoc(_users, user.uid);
     final fids = _extractFamilyIds(pointer);
-    final results = <FamilyMembership>[];
-    for (final fid in fids) {
-      final member = await _remote.getDoc(_members(fid), user.uid);
-      if (member == null) continue;
-      var familyName = 'Gia đình'; // l10n-ignore: saved default name
-      try {
-        final fam = await _remote.getDoc(_families, fid);
-        final rawName = fam?['name'];
-        if (rawName is String && rawName.trim().isNotEmpty) {
-          familyName = rawName.trim();
-        }
-      } catch (_) {}
-      results.add(FamilyMembership(fid, member, familyName: familyName));
+    // Hỏi mọi nhà cùng lúc; giữ đúng thứ tự trong danh sách của tài khoản.
+    final found = await Future.wait([
+      for (final fid in fids) _membershipOf(user, fid),
+    ]);
+    return [
+      for (final m in found)
+        if (m != null) m,
+    ];
+  }
+
+  Future<FamilyMembership?> _membershipOf(AuthUser user, String fid) async {
+    final results = await Future.wait<Map<String, dynamic>?>([
+      _remote.getDoc(_members(fid), user.uid),
+      _remote.getDoc(_families, fid).then<Map<String, dynamic>?>(
+            (doc) => doc,
+            onError: (Object _) => null,
+          ),
+    ]);
+    final member = results[0];
+    if (member == null) return null;
+    var familyName = 'Gia đình'; // l10n-ignore: saved default name
+    final rawName = results[1]?['name'];
+    if (rawName is String && rawName.trim().isNotEmpty) {
+      familyName = rawName.trim();
     }
-    return results;
+    return FamilyMembership(fid, member, familyName: familyName);
   }
 
   /// Nạp lại danh sách các nhà đang tham gia vào bộ chọn Không gian.

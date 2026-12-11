@@ -234,7 +234,11 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
             !state.isExploreMode &&
             instance.id != state.cloudFamilyId) {
           try {
-            await cloud.family.switchFamily(user, instance.id);
+            await runSpaceSwitchWithProgress(
+              parentContext,
+              title: displayTitle,
+              action: () => cloud.family.switchFamily(user, instance.id),
+            );
             if (parentContext.mounted) {
               showHubSnackBar(
                 parentContext,
