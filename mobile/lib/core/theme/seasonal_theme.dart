@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show ValueListenable, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
+import '../l10n/app_locale.dart';
 import '../utils/lunar_calendar.dart';
 
 /// Seasonal / Festive theme identifiers supported offline via Solar & Lunar calendar.
@@ -33,12 +34,68 @@ enum SeasonalAmbientMotif {
 
 /// Material 3 ThemeExtension carrying subtle global seasonal accents,
 /// soft canvas tints, Hero gradients, and ambient motif metadata.
+/// Words of a seasonal theme in the app language.
+({String label, String badge, String greeting}) seasonalThemeText(
+    SeasonalThemeId id,
+    [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (id) {
+      SeasonalThemeId.none => (
+          label: t.seasonNoneLabel,
+          badge: '',
+          greeting: '',
+        ),
+      SeasonalThemeId.tet => (
+          label: t.seasonTetLabel,
+          badge: t.seasonTetBadge,
+          greeting: t.seasonTetGreeting,
+        ),
+      SeasonalThemeId.newYear => (
+          label: t.seasonNewYearLabel,
+          badge: t.seasonNewYearBadge,
+          greeting: t.seasonNewYearGreeting,
+        ),
+      SeasonalThemeId.christmas => (
+          label: t.seasonChristmasLabel,
+          badge: t.seasonChristmasBadge,
+          greeting: t.seasonChristmasGreeting,
+        ),
+      SeasonalThemeId.valentine => (
+          label: t.seasonValentineLabel,
+          badge: t.seasonValentineBadge,
+          greeting: t.seasonValentineGreeting,
+        ),
+      SeasonalThemeId.womensDay => (
+          label: t.seasonWomensDayLabel,
+          badge: t.seasonWomensDayBadge,
+          greeting: t.seasonWomensDayGreeting,
+        ),
+      SeasonalThemeId.midAutumn => (
+          label: t.seasonMidAutumnLabel,
+          badge: t.seasonMidAutumnBadge,
+          greeting: t.seasonMidAutumnGreeting,
+        ),
+      SeasonalThemeId.vuLan => (
+          label: t.seasonVuLanLabel,
+          badge: t.seasonVuLanBadge,
+          greeting: t.seasonVuLanGreeting,
+        ),
+      SeasonalThemeId.ancestralHeritage => (
+          label: t.seasonAncestralHeritageLabel,
+          badge: t.seasonAncestralHeritageBadge,
+          greeting: t.seasonAncestralHeritageGreeting,
+        ),
+      SeasonalThemeId.birthday => (
+          label: t.seasonBirthdayLabel,
+          badge: t.seasonBirthdayBadge,
+          greeting: t.seasonBirthdayGreeting,
+        ),
+  };
+}
+
 @immutable
 class HubSeasonalTheme extends ThemeExtension<HubSeasonalTheme> {
   final SeasonalThemeId id;
-  final String label;
-  final String shortBadge;
-  final String greeting;
   final IconData icon;
   final Color primaryLight;
   final Color primaryDark;
@@ -50,9 +107,6 @@ class HubSeasonalTheme extends ThemeExtension<HubSeasonalTheme> {
 
   const HubSeasonalTheme({
     required this.id,
-    required this.label,
-    required this.shortBadge,
-    required this.greeting,
     required this.icon,
     required this.primaryLight,
     required this.primaryDark,
@@ -65,6 +119,13 @@ class HubSeasonalTheme extends ThemeExtension<HubSeasonalTheme> {
 
   bool get isActive => id != SeasonalThemeId.none;
 
+  String get label => seasonalThemeText(id).label;
+  String get shortBadge => seasonalThemeText(id).badge;
+  String get greeting => seasonalThemeText(id).greeting;
+  String labelIn(AppLocalizations l10n) => seasonalThemeText(id, l10n).label;
+  String greetingIn(AppLocalizations l10n) =>
+      seasonalThemeText(id, l10n).greeting;
+
   Color primaryFor(Brightness brightness) =>
       brightness == Brightness.dark ? primaryDark : primaryLight;
 
@@ -76,9 +137,6 @@ class HubSeasonalTheme extends ThemeExtension<HubSeasonalTheme> {
   @override
   HubSeasonalTheme copyWith({
     SeasonalThemeId? id,
-    String? label,
-    String? shortBadge,
-    String? greeting,
     IconData? icon,
     Color? primaryLight,
     Color? primaryDark,
@@ -90,9 +148,6 @@ class HubSeasonalTheme extends ThemeExtension<HubSeasonalTheme> {
   }) {
     return HubSeasonalTheme(
       id: id ?? this.id,
-      label: label ?? this.label,
-      shortBadge: shortBadge ?? this.shortBadge,
-      greeting: greeting ?? this.greeting,
       icon: icon ?? this.icon,
       primaryLight: primaryLight ?? this.primaryLight,
       primaryDark: primaryDark ?? this.primaryDark,
@@ -109,9 +164,6 @@ class HubSeasonalTheme extends ThemeExtension<HubSeasonalTheme> {
     if (other is! HubSeasonalTheme) return this;
     return HubSeasonalTheme(
       id: t < 0.5 ? id : other.id,
-      label: t < 0.5 ? label : other.label,
-      shortBadge: t < 0.5 ? shortBadge : other.shortBadge,
-      greeting: t < 0.5 ? greeting : other.greeting,
       icon: t < 0.5 ? icon : other.icon,
       primaryLight: Color.lerp(primaryLight, other.primaryLight, t) ?? primaryLight,
       primaryDark: Color.lerp(primaryDark, other.primaryDark, t) ?? primaryDark,
@@ -134,9 +186,6 @@ class SeasonalThemeResolver {
 
   static const HubSeasonalTheme none = HubSeasonalTheme(
     id: SeasonalThemeId.none,
-    label: 'Mặc định (Thanh lịch)',
-    shortBadge: '',
-    greeting: '',
     icon: Icons.palette_outlined,
     primaryLight: Color(0xFF059669),
     primaryDark: Color(0xFF10B981),
@@ -149,9 +198,6 @@ class SeasonalThemeResolver {
 
   static const HubSeasonalTheme tet = HubSeasonalTheme(
     id: SeasonalThemeId.tet,
-    label: 'Tết Nguyên Đán',
-    shortBadge: 'Tết Cổ Truyền',
-    greeting: 'Chúc Mừng Năm Mới • An Khang Thịnh Vượng',
     icon: Icons.local_florist_rounded,
     primaryLight: Color(0xFFB91C1C),
     primaryDark: Color(0xFFF87171),
@@ -164,9 +210,6 @@ class SeasonalThemeResolver {
 
   static const HubSeasonalTheme newYear = HubSeasonalTheme(
     id: SeasonalThemeId.newYear,
-    label: 'Năm Mới Dương Lịch',
-    shortBadge: 'Năm Mới',
-    greeting: 'Chào Năm Mới • Vạn Sự Bình An & Khởi Sắc',
     icon: Icons.celebration_rounded,
     primaryLight: Color(0xFF1D4ED8),
     primaryDark: Color(0xFF60A5FA),
@@ -179,9 +222,6 @@ class SeasonalThemeResolver {
 
   static const HubSeasonalTheme christmas = HubSeasonalTheme(
     id: SeasonalThemeId.christmas,
-    label: 'Giáng Sinh (Noel)',
-    shortBadge: 'Giáng Sinh',
-    greeting: 'Giáng Sinh An Lành • Ấm Áp Bên Gia Đình',
     icon: Icons.ac_unit_rounded,
     primaryLight: Color(0xFF0F766E),
     primaryDark: Color(0xFF2DD4BF),
@@ -194,9 +234,6 @@ class SeasonalThemeResolver {
 
   static const HubSeasonalTheme valentine = HubSeasonalTheme(
     id: SeasonalThemeId.valentine,
-    label: 'Lễ Tình Nhân (14/2)',
-    shortBadge: 'Valentine 14/2',
-    greeting: 'Chúc Một Ngày 14/2 Ngọt Ngào & Gắn Kết Yêu Thương',
     icon: Icons.favorite_rounded,
     primaryLight: Color(0xFFE11D48),
     primaryDark: Color(0xFFFB7185),
@@ -209,9 +246,6 @@ class SeasonalThemeResolver {
 
   static const HubSeasonalTheme womensDay = HubSeasonalTheme(
     id: SeasonalThemeId.womensDay,
-    label: 'Ngày Phụ Nữ (8/3 & 20/10)',
-    shortBadge: 'Tôn Vinh Phái Đẹp',
-    greeting: 'Chúc Bà, Mẹ & Những Người Phụ Nữ Thân Yêu Luôn Rạng Rỡ',
     icon: Icons.spa_rounded,
     primaryLight: Color(0xFFDB2777),
     primaryDark: Color(0xFFF472B6),
@@ -224,9 +258,6 @@ class SeasonalThemeResolver {
 
   static const HubSeasonalTheme midAutumn = HubSeasonalTheme(
     id: SeasonalThemeId.midAutumn,
-    label: 'Tết Trung Thu (15/8 ÂL)',
-    shortBadge: 'Trung Thu',
-    greeting: 'Tết Đoàn Viên • Trăng Tròn Sum Vầy Bên Gia Đình',
     icon: Icons.brightness_3_rounded,
     primaryLight: Color(0xFF3730A3),
     primaryDark: Color(0xFF818CF8),
@@ -239,9 +270,6 @@ class SeasonalThemeResolver {
 
   static const HubSeasonalTheme vuLan = HubSeasonalTheme(
     id: SeasonalThemeId.vuLan,
-    label: 'Lễ Vu Lan (15/7 ÂL)',
-    shortBadge: 'Mùa Vu Lan',
-    greeting: 'Mùa Hiếu Hạnh • Tri Ân Công Ơn Sinh Thành Cha Mẹ',
     icon: Icons.volunteer_activism_rounded,
     primaryLight: Color(0xFFBE185D),
     primaryDark: Color(0xFFF472B6),
@@ -254,9 +282,6 @@ class SeasonalThemeResolver {
 
   static const HubSeasonalTheme ancestralHeritage = HubSeasonalTheme(
     id: SeasonalThemeId.ancestralHeritage,
-    label: 'Giỗ Tổ & Thanh Minh',
-    shortBadge: 'Hướng Về Cội Nguồn',
-    greeting: 'Uống Nước Nhớ Nguồn • Thành Kính Tưởng Nhớ Tổ Tiên',
     icon: Icons.temple_buddhist_rounded,
     primaryLight: Color(0xFFB45309),
     primaryDark: Color(0xFFFBBF24),
@@ -269,9 +294,6 @@ class SeasonalThemeResolver {
 
   static const HubSeasonalTheme birthday = HubSeasonalTheme(
     id: SeasonalThemeId.birthday,
-    label: 'Sinh Nhật Cá Nhân',
-    shortBadge: 'Chúc Mừng Sinh Nhật',
-    greeting: 'Chúc Mừng Sinh Nhật! Chúc Một Tuổi Mới Thật Nhiều Niềm Vui',
     icon: Icons.cake_rounded,
     primaryLight: Color(0xFF059669),
     primaryDark: Color(0xFF34D399),

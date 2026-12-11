@@ -548,8 +548,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   for (final s in SeasonalThemeResolver.allThemes)
                     HubSelectOption<String>(
                       value: s.id.name,
-                      label: s.label,
-                      subtitle: s.greeting.isEmpty ? null : s.greeting,
+                      label: s.labelIn(context.l10n),
+                      subtitle: s.greeting.isEmpty ? null : s.greetingIn(context.l10n),
                       icon: s.icon,
                       color: s.primaryLight,
                     ),
