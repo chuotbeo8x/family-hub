@@ -28,6 +28,7 @@ import '../theme/seasonal_theme.dart';
 import '../utils/hub_clock.dart';
 import '../utils/kinship_resolver.dart';
 import '../utils/lunar_calendar.dart';
+import '../utils/money_format.dart';
 import '../utils/vietnamese_utils.dart';
 import '../../features/genealogy/data/branch_merge.dart';
 import 'plan_templates.dart';
@@ -10267,7 +10268,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         sender: sender,
         recipient: recipient,
         message: cleanMsg,
-        timestampLabel: 'Hôm nay, $hh:$mm',
+        timestampLabel: appL10n.notifTimeToday('$hh:$mm'),
       ),
     );
     final actorId = actorPersonIdFor(AppSpace.family);
@@ -10355,6 +10356,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       base = _cachedInboxNotifications!;
     } else {
       final list = <HubNotification>[];
+      // Late items go first within the same priority.
+      final lateIds = <String>{};
       final nowIso = now.toIso8601String();
 
       bool isSnoozed(String id) {
@@ -10384,7 +10387,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
               ? NotificationPriority.p0Emergency
               : NotificationPriority.p2Reminder,
           category: NotificationCategory.security,
-          title: e.isTest ? 'Thử SOS lúc $hhmm' : 'Đã bấm SOS lúc $hhmm',
+          title: e.isTest
+              ? appL10n.notifSosTest(hhmm)
+              : appL10n.notifSosPressed(hhmm),
           body: e.summary,
           createdAtIso: e.atIso,
           timeLabel: '${at.day}/${at.month} $hhmm',
@@ -10401,16 +10406,17 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           space: AppSpace.family,
           priority: NotificationPriority.p0Emergency,
           category: NotificationCategory.security,
-          title: 'Cảnh báo: Uỷ quyền mở Két khẩn cấp đang bật',
-          body:
-              '${_emergencyGrant.grantedToName} đang có quyền truy cập Két giấy tờ đến ${_emergencyGrant.expiresAt.hour}:${_emergencyGrant.expiresAt.minute.toString().padLeft(2, '0')}.',
+          title: appL10n.notifBreakGlassTitle,
+          body: appL10n.notifBreakGlassBody(
+              _emergencyGrant.grantedToName,
+              '${_emergencyGrant.expiresAt.hour}:${_emergencyGrant.expiresAt.minute.toString().padLeft(2, '0')}'),
           createdAtIso: nowIso,
-          timeLabel: 'Đang kích hoạt',
+          timeLabel: appL10n.notifActiveNow,
           actionType: canManageBreakGlass
               ? NotificationActionType.cancelBreakGlass
               : NotificationActionType.none,
           actionTargetId: canManageBreakGlass ? 'break_glass' : null,
-          actionLabel: canManageBreakGlass ? 'Thu hồi ngay' : null,
+          actionLabel: canManageBreakGlass ? appL10n.notifRevokeNow : null,
         ));
       }
 
@@ -10421,13 +10427,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           space: req.spaceType,
           priority: NotificationPriority.p1Action,
           category: NotificationCategory.approval,
-          title: 'Duyệt nhận hồ sơ: ${req.targetPersonName}',
-          body: '${req.requesterName} xin liên kết hồ sơ • ${req.matchReason}',
+          title: appL10n.notifClaimTitle(req.targetPersonName),
+          body: appL10n.notifClaimBody(req.requesterName, req.matchReason),
           createdAtIso: req.createdAtIso,
-          timeLabel: 'Chờ duyệt',
+          timeLabel: appL10n.notifWaitingApproval,
           actionType: NotificationActionType.approveClaim,
           actionTargetId: req.id,
-          actionLabel: 'Duyệt ngay',
+          actionLabel: appL10n.notifApproveNow,
         ));
       }
 
@@ -10437,22 +10443,24 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         for (final dose in dosesToday(now: now)) {
           if (dose.takenOnDay(now)) continue;
           final late = missed.contains(dose.alarmId);
+          if (late) lateIds.add('live_med_${dose.alarmId}');
           addItem(HubNotification(
             id: 'live_med_${dose.alarmId}',
             space: dose.spaceOwner,
             priority: NotificationPriority.p1Action,
             category: NotificationCategory.medicine,
             title: late
-                ? '${dose.memberName} chưa uống ${dose.title} (${dose.timeLabel})'
-                : 'Nhắc uống thuốc: ${dose.title} (${dose.timeLabel})',
+                ? appL10n.notifMedMissed(
+                    dose.memberName, dose.title, dose.timeLabel)
+                : appL10n.notifMedReminder(dose.title, dose.timeLabel),
             body: late
-                ? 'Quá giờ uống. Gọi hỏi hoặc nhắc giúp.'
+                ? appL10n.notifMedMissedBody
                 : '${dose.memberName} • ${dose.dosage}',
             createdAtIso: nowIso,
-            timeLabel: 'Hôm nay, ${dose.timeLabel}',
+            timeLabel: appL10n.notifTimeToday(dose.timeLabel),
             actionType: NotificationActionType.markMedicineTaken,
             actionTargetId: dose.alarmId.toString(),
-            actionLabel: 'Đã uống ngay',
+            actionLabel: appL10n.notifMedTakenNow,
           ));
         }
       }
@@ -10466,8 +10474,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           final annivInvite = invitationForEventKey(
               'u_anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(nextAnniv.member.id, nextAnniv.solarDate)}');
           final daysText = nextAnniv.daysUntil == 0
-              ? 'Hôm nay'
-              : 'Còn ${nextAnniv.daysUntil} ngày tới';
+              ? appL10n.commonToday
+              : appL10n.notifInDays(nextAnniv.daysUntil);
           addItem(HubNotification(
             id: 'live_anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(nextAnniv.member.id, nextAnniv.solarDate)}',
             space: AppSpace.clan,
@@ -10475,10 +10483,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
                 ? NotificationPriority.p1Action
                 : NotificationPriority.p2Reminder,
             category: NotificationCategory.anniversary,
-            title:
-                '$daysText giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
-            body:
-                '${nextAnniv.member.deathAnniversaryLunar} • Dương lịch ${nextAnniv.solarDate.formatted}',
+            title: nextAnniv.daysUntil == 0
+                ? appL10n.notifAnnivToday(
+                    nextAnniv.member.relation, nextAnniv.member.name)
+                : appL10n.notifAnnivInDays(nextAnniv.daysUntil,
+                    nextAnniv.member.relation, nextAnniv.member.name),
+            body: appL10n.notifAnnivBody(nextAnniv.member.deathAnniversaryLunar,
+                nextAnniv.solarDate.formatted),
             createdAtIso: nowIso,
             timeLabel: daysText,
             // Points at the invitation for this giỗ when someone sent one.
@@ -10486,7 +10497,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
                 ? NotificationActionType.none
                 : NotificationActionType.openRsvp,
             actionTargetId: annivInvite?.id,
-            actionLabel: annivInvite == null ? null : 'Trả lời lời mời',
+            actionLabel: annivInvite == null ? null : appL10n.msgAnswerInvitation,
           ));
         }
       }
@@ -10499,41 +10510,42 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           final amt = bill.lastPaidAmount > 0
               ? bill.lastPaidAmount
               : bill.estimatedAmount;
+          if (due.daysLeft < 0) lateIds.add('live_bill_${bill.id}');
           addItem(HubNotification(
             id: 'live_bill_${bill.id}',
             space: bill.spaceOwner,
             priority: NotificationPriority.p2Reminder,
             category: NotificationCategory.finance,
-            title: 'Hóa đơn chưa thanh toán: ${bill.title}',
-            body:
-                'Khoảng ${formatKm(amt)} đ · ngày ${bill.dueDayOfMonth} hằng tháng',
+            title: appL10n.notifBillTitle(bill.title),
+            body: appL10n.notifBillBody(formatVnd(amt), bill.dueDayOfMonth),
             createdAtIso: nowIso,
             timeLabel: due.daysLeft < 0
-                ? 'Quá hạn ${-due.daysLeft} ngày'
+                ? appL10n.notifOverdueDays(-due.daysLeft)
                 : (due.daysLeft == 0
-                    ? 'Hạn hôm nay'
-                    : 'Còn ${due.daysLeft} ngày'),
+                    ? appL10n.notifDueToday
+                    : appL10n.notifDaysLeft(due.daysLeft)),
             actionType: NotificationActionType.markBillPaid,
             actionTargetId: bill.id,
-            actionLabel: 'Đã đóng',
+            actionLabel: appL10n.commonPaid,
           ));
         }
         for (final due in loansDue(now: now)) {
           final l = due.loan;
+          if (!l.isLend && due.daysLeft < 0) lateIds.add('live_loan_${l.id}');
           addItem(HubNotification(
             id: 'live_loan_${l.id}',
             space: l.spaceOwner,
             priority: NotificationPriority.p2Reminder,
             category: NotificationCategory.finance,
             title: l.isLend
-                ? '${l.lender} đến kỳ trả tiền (${l.title})'
+                ? appL10n.notifLoanLendDue(l.lender, l.title)
                 : (due.daysLeft < 0
-                    ? 'Quá hạn đóng kỳ ${l.title}'
-                    : 'Còn ${due.daysLeft} ngày đóng kỳ ${l.title}'),
-            body:
-                '${formatKm(l.monthlyPayment)} đ · ngày ${l.dueDay} · còn ${formatKm(l.remainingAmount)} đ',
+                    ? appL10n.notifLoanOverdue(l.title)
+                    : appL10n.notifLoanDaysLeft(due.daysLeft, l.title)),
+            body: appL10n.notifLoanBody(formatVnd(l.monthlyPayment), l.dueDay,
+                formatVnd(l.remainingAmount)),
             createdAtIso: nowIso,
-            timeLabel: 'Ngày ${l.dueDay}',
+            timeLabel: appL10n.notifDayOfMonth(l.dueDay),
           ));
         }
       }
@@ -10542,34 +10554,36 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       for (final task in todayTasks(now: now)) {
         if (task.isCompletedAt(now)) continue;
         final late = task.isOverdueAt(now, parseDdMmYyyy(task.dueDate));
+        if (late) lateIds.add('live_task_${task.id}');
         addItem(HubNotification(
           id: 'live_task_${task.id}',
           space: task.spaceOwner,
           priority: NotificationPriority.p2Reminder,
           category: NotificationCategory.task,
           title: late
-              ? 'Quá hạn ${task.dueDate}: ${task.title}'
-              : 'Việc cần làm: ${task.title}',
+              ? appL10n.notifOverdueItem(task.dueDate, task.title)
+              : appL10n.notifTaskTodo(task.title),
           body:
               '${resolveMemberNames(task.assigneeIds, task.assignee)} • ${task.scheduleSummary}',
           createdAtIso: nowIso,
           timeLabel: task.scheduleSummary,
           actionType: NotificationActionType.completeTask,
           actionTargetId: task.id,
-          actionLabel: 'Hoàn thành',
+          actionLabel: appL10n.commonCompleted,
         ));
       }
       for (final (plan, step) in planStepsDue(now: now)) {
         final late = parseDdMmYyyy(step.dueDate)!
             .isBefore(DateTime(now.year, now.month, now.day));
+        if (late) lateIds.add('live_pstep_${step.id}');
         addItem(HubNotification(
           id: 'live_pstep_${step.id}',
           space: plan.spaceOwner,
           priority: NotificationPriority.p2Reminder,
           category: NotificationCategory.task,
           title: late
-              ? 'Quá hạn ${step.dueDate}: ${step.title}'
-              : 'Việc của kế hoạch: ${step.title}',
+              ? appL10n.notifOverdueItem(step.dueDate, step.title)
+              : appL10n.notifPlanStep(step.title),
           body:
               '${plan.title}${step.assignee.isNotEmpty ? ' · ${resolveMemberName(step.assigneeId, step.assignee)}' : ''}',
           createdAtIso: nowIso,
@@ -10581,13 +10595,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       for (final r in eventsToRemind(now)) {
         final ev = r.event;
         final when =
-            _isSameDay(r.day, now) ? 'Hôm nay' : '${r.day.day}/${r.day.month}';
+            _isSameDay(r.day, now) ? appL10n.commonToday : '${r.day.day}/${r.day.month}';
         addItem(HubNotification(
           id: 'live_event_${ev.id}',
           space: ev.spaceOwner,
           priority: NotificationPriority.p2Reminder,
           category: NotificationCategory.task,
-          title: 'Sắp tới: ${ev.title}',
+          title: appL10n.notifUpcoming(ev.title),
           body: [
             when,
             if (ev.timeLabel.isNotEmpty) ev.timeLabel,
@@ -10623,11 +10637,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
                 : NotificationPriority.p2Reminder,
             category: NotificationCategory.medicine,
             title: low.daysLeft == 0
-                ? 'Đã hết thuốc: ${low.dose.title}'
-                : 'Sắp hết thuốc: ${low.dose.title} (còn ${low.daysLeft} ngày)',
-            body: '${low.dose.memberName} • nhớ mua thêm',
+                ? appL10n.notifMedOut(low.dose.title)
+                : appL10n.notifMedLow(low.dose.title, low.daysLeft),
+            body: appL10n.notifMedLowBody(low.dose.memberName),
             createdAtIso: nowIso,
-            timeLabel: 'Còn ${low.daysLeft} ngày',
+            timeLabel: appL10n.notifDaysLeft(low.daysLeft),
           ));
         }
       }
@@ -10638,8 +10652,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           priority: NotificationPriority.p1Action,
           category: NotificationCategory.care,
           title: '${a.warning}: ${a.reading.personName}',
-          body:
-              '${vitalKindLabel(a.reading.kind)} ${a.reading.display}. Gọi hỏi thăm.', // l10n-ignore: notification text, moves with app_state (Q3)
+          body: appL10n.notifVitalBody(
+              vitalKindLabel(a.reading.kind), a.reading.display),
           createdAtIso: a.reading.atIso,
           timeLabel: '${a.reading.at.day}/${a.reading.at.month}',
         ));
@@ -10655,11 +10669,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
                   : NotificationPriority.p2Reminder,
               category: NotificationCategory.security,
               title: e.daysLeft < 0
-                  ? 'Đã hết hạn: ${e.doc.title}'
-                  : '${e.doc.type} hết hạn sau ${e.daysLeft} ngày',
-              body: '${e.doc.title} • hạn ${e.doc.expiryDate}',
+                  ? appL10n.notifDocExpired(e.doc.title)
+                  : appL10n.notifDocExpiresIn(e.doc.type, e.daysLeft),
+              body: appL10n.notifDocBody(e.doc.title, e.doc.expiryDate),
               createdAtIso: nowIso,
-              timeLabel: 'Hạn ${e.doc.expiryDate}',
+              timeLabel: appL10n.notifDueDate(e.doc.expiryDate),
             ));
           }
         }
@@ -10691,7 +10705,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             title: '${d.what}: ${d.assetName}',
             body: deadlineText(d),
             createdAtIso: nowIso,
-            timeLabel: 'Hạn ${formatDdMmYyyy(d.date)}',
+            timeLabel: appL10n.notifDueDate(formatDdMmYyyy(d.date)),
           ));
         }
       }
@@ -10702,15 +10716,21 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             space: AppSpace.clan,
             priority: NotificationPriority.p1Action,
             category: NotificationCategory.approval,
-            title: 'Duyệt khuyến học: ${sub.studentName}',
-            body: '${sub.title} • ${sub.submittedBy} gửi',
+            title: appL10n.notifScholarReview(sub.studentName),
+            body: appL10n.notifScholarReviewBody(sub.title, sub.submittedBy),
             createdAtIso: sub.submittedAtIso,
-            timeLabel: 'Chờ duyệt',
+            timeLabel: appL10n.notifWaitingApproval,
           ));
         }
       }
       if (isModuleEnabled(OptionalModule.education, AppSpace.family)) {
         for (final r in studyReminders(now)) {
+          if (r.id.startsWith('fee_') &&
+              (parseDdMmYyyy(r.when)
+                      ?.isBefore(DateTime(now.year, now.month, now.day)) ??
+                  false)) {
+            lateIds.add('live_study_${r.id}');
+          }
           addItem(HubNotification(
             id: 'live_study_${r.id}',
             space: AppSpace.family,
@@ -10743,12 +10763,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             space: AppSpace.clan,
             priority: NotificationPriority.p2Reminder,
             category: NotificationCategory.task,
-            title: 'Sắp hết hạn nộp khuyến học ${round.schoolYear}',
+            title: appL10n.notifScholarRoundClosing(round.schoolYear),
             body: left == 0
-                ? 'Hôm nay là hạn cuối (${round.deadline}). Nộp giấy khen của con kịp nhé.'
-                : 'Còn $left ngày (hạn ${round.deadline}). Nộp giấy khen của con kịp nhé.',
+                ? appL10n.notifScholarRoundToday(round.deadline)
+                : appL10n.notifScholarRoundDays(left, round.deadline),
             createdAtIso: nowIso,
-            timeLabel: 'Hạn ${round.deadline}',
+            timeLabel: appL10n.notifDueDate(round.deadline),
           ));
         }
       }
@@ -10759,10 +10779,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
 
       // Late things first within the same priority.
-      bool late(HubNotification n) =>
-          n.timeLabel.startsWith('Quá hạn') ||
-          n.title.startsWith('Quá hạn') ||
-          n.title.contains('chưa uống');
+      bool late(HubNotification n) => lateIds.contains(n.id);
       list.sort((a, b) {
         final byPrio = a.priority.sortWeight.compareTo(b.priority.sortWeight);
         if (byPrio != 0) return byPrio;
@@ -10853,9 +10870,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         space: _activeSpace,
         priority: NotificationPriority.p1Action,
         category: NotificationCategory.message,
-        title: 'Thử nghiệm thông báo Gia Ký',
-        body:
-            'Kênh thông báo đang hoạt động tốt lúc $hh:$mm! Bản tin sáng: ${_appSettings.dailyDigestEnabled ? _appSettings.dailyDigestTime : "Đang tắt"}.',
+        title: appL10n.notifTestTitle,
+        body: appL10n.notifTestBody(
+            '$hh:$mm',
+            _appSettings.dailyDigestEnabled
+                ? _appSettings.dailyDigestTime
+                : appL10n.notifDigestOff),
         createdAtIso: now.toIso8601String(),
         timeLabel: appL10n.notifTimeToday('$hh:$mm'),
       ),
@@ -10916,10 +10936,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Settings switch that turns a kind of reminder off, or null when that
   /// kind cannot be muted from here.
   String? muteLabelFor(NotificationCategory c) => switch (c) {
-        NotificationCategory.medicine => 'Tắt nhắc thuốc, tiêm, khám',
-        NotificationCategory.anniversary => 'Tắt nhắc ngày giỗ',
-        NotificationCategory.finance => 'Tắt nhắc hoá đơn, xe, giấy tờ',
-        NotificationCategory.care => 'Tắt nhắc hỏi thăm',
+        NotificationCategory.medicine => appL10n.notifMuteMedicine,
+        NotificationCategory.anniversary => appL10n.notifMuteAnniversary,
+        NotificationCategory.finance => appL10n.notifMuteFinance,
+        NotificationCategory.care => appL10n.notifMuteCare,
         _ => null,
       };
 
