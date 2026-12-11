@@ -143,6 +143,25 @@ class LoveMessage {
       );
 }
 
+/// Words to show for a saved care tag. The tag itself stays Vietnamese
+/// because it is saved and picks the tag colour.
+String careTagLabel(String tag, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (tag) {
+    'Hỏi thăm' => t.careTagCheckIn, // l10n-ignore: saved tag
+    'Thời tiết' => t.careTagWeather, // l10n-ignore: saved tag
+    'Sinh nhật' => t.careTagBirthday, // l10n-ignore: saved tag
+    'Giỗ chạp' => t.careTagAnniversary, // l10n-ignore: saved tag
+    'Ngày lễ' => t.careTagHoliday, // l10n-ignore: saved tag
+    'Học tập' => t.careTagStudy, // l10n-ignore: saved tag
+    'Sức khoẻ' => t.careTagHealth, // l10n-ignore: saved tag
+    'Ở xa' => t.careTagFar, // l10n-ignore: saved tag
+    'Gần quê' => t.careTagNearHome, // l10n-ignore: saved tag
+    'Đã hỏi thăm' => t.careTagContacted, // l10n-ignore: saved tag
+    _ => tag,
+  };
+}
+
 class CareSuggestion {
   final String id;
   final String personId;
@@ -10027,7 +10046,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
       final reasons = <String>[];
       var score = 0;
-      var tag = 'Hỏi thăm';
+      var tag = 'Hỏi thăm'; // l10n-ignore: saved tag, shown through careTagLabel
+      // Suggested messages below stay Vietnamese: they are sent to relatives
+      // and are built from Vietnamese kinship pronouns.
       final pron = _kinshipPronouns(
         p.relation,
         p.name,
@@ -10038,18 +10059,19 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       // 1. Severe weather at person's province (real Open-Meteo data)
       if (weather != null && weather.isSevere && (isElder || isFar)) {
         score += 48;
-        tag = 'Thời tiết';
+        tag = 'Thời tiết'; // l10n-ignore: saved tag, shown through careTagLabel
         final place = provObj?.name ?? p.province;
         if (weather.isExtremeCold) {
-          reasons.add('Ở $place hôm nay rét đậm ${weather.tempC.round()}°C');
+          reasons.add(appL10n.careReasonCold(place, weather.tempC.round()));
           customMsg =
               '${pron.targetCall} ơi, ở $place đang rét đậm ${weather.tempC.round()}°C, ${pron.you} nhớ giữ ấm và tắm sớm nhé${pron.a}!';
         } else if (weather.isExtremeHeat) {
-          reasons.add('Ở $place hôm nay nắng nóng ${weather.tempC.round()}°C');
+          reasons.add(appL10n.careReasonHeat(place, weather.tempC.round()));
           customMsg =
               '${pron.targetCall} ơi, ở $place đang nắng nóng ${weather.tempC.round()}°C, nhớ uống đủ nước và hạn chế ra ngoài trưa nay nhé${pron.a}!';
         } else {
-          reasons.add('Ở $place hôm nay đang có ${weather.conditionLabel}');
+          reasons.add(
+              appL10n.careReasonCondition(place, weather.conditionLabel));
           customMsg =
               '${pron.targetCall} ơi, nghe tin ở $place đang ${weather.conditionLabel}, nhà mình có an toàn không${pron.a}?';
         }
@@ -10059,10 +10081,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final bdayIn = _daysUntilBirthday(p.birthDate, now);
       if (bdayIn != null && bdayIn <= 2) {
         score += 55;
-        tag = 'Sinh nhật';
+        tag = 'Sinh nhật'; // l10n-ignore: saved tag, shown through careTagLabel
         reasons.add(bdayIn == 0
-            ? 'Hôm nay là sinh nhật ${p.name}'
-            : 'Còn $bdayIn ngày nữa là sinh nhật ${p.name}');
+            ? appL10n.careReasonBirthdayToday(p.name)
+            : appL10n.careReasonBirthdayInDays(bdayIn, p.name));
         customMsg ??=
             'Chúc mừng sinh nhật ${pron.targetCall}! Chúc ${pron.you} luôn mạnh khoẻ, bình an và nhiều niềm vui${pron.a}!';
       }
@@ -10073,10 +10095,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           p.space == AppSpace.clan &&
           isElder) {
         score += 42;
-        if (tag == 'Hỏi thăm') tag = 'Giỗ chạp';
+        if (tag == 'Hỏi thăm') tag = 'Giỗ chạp'; // l10n-ignore: saved tag, shown through careTagLabel
         reasons.add(nextAnniv.daysUntil == 0
-            ? 'Hôm nay giỗ ${nextAnniv.member.relation}'
-            : 'Còn ${nextAnniv.daysUntil} ngày tới giỗ ${nextAnniv.member.relation}');
+            ? appL10n.careReasonAnnivToday(nextAnniv.member.relation)
+            : appL10n.careReasonAnnivInDays(
+                nextAnniv.daysUntil, nextAnniv.member.relation));
         customMsg ??=
             '${pron.selfPronoun[0].toUpperCase()}${pron.selfPronoun.substring(1)} chào ${pron.targetCall}${pron.a}, sắp tới lễ Giỗ ${nextAnniv.member.relation} (${nextAnniv.solarDate.formatted}), gia đình cần chuẩn bị gì để ${pron.selfPronoun} phụ giúp${pron.a}!';
       }
@@ -10091,8 +10114,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             (aud == 'children' && _isChildRelation(p.relation));
         if (matchesAudience) {
           score += 38;
-          if (tag == 'Hỏi thăm') tag = 'Ngày lễ';
-          reasons.add('Hôm nay là ${mk.title}');
+          if (tag == 'Hỏi thăm') tag = 'Ngày lễ'; // l10n-ignore: saved tag, shown through careTagLabel
+          reasons.add(appL10n.careReasonHoliday(mk.title));
           customMsg ??=
               'Nhân dịp ${mk.title}, ${pron.selfPronoun} chúc ${pron.you} luôn mạnh khoẻ, vui vẻ và bình an!';
           break;
@@ -10107,10 +10130,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             final diff = exDt.difference(today).inDays;
             if (diff >= 0 && diff <= 3) {
               score += 36;
-              if (tag == 'Hỏi thăm') tag = 'Học tập';
+              if (tag == 'Hỏi thăm') tag = 'Học tập'; // l10n-ignore: saved tag, shown through careTagLabel
               reasons.add(diff == 0
-                  ? 'Hôm nay ${p.name} có kỳ thi ${ex.title}'
-                  : 'Còn $diff ngày tới kỳ thi ${ex.title}');
+                  ? appL10n.careReasonExamToday(p.name, ex.title)
+                  : appL10n.careReasonExamInDays(diff, ex.title));
               customMsg ??=
                   'Chúc ${pron.you} bình tĩnh, tự tin làm bài thi ${ex.title} thật tốt nhé!';
               break;
@@ -10126,9 +10149,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           .toList();
       if (pendingMedsForPerson.isNotEmpty) {
         score += 32;
-        if (tag == 'Hỏi thăm') tag = 'Sức khoẻ';
+        if (tag == 'Hỏi thăm') tag = 'Sức khoẻ'; // l10n-ignore: saved tag, shown through careTagLabel
         reasons.add(
-            'Còn ${pendingMedsForPerson.length} cữ thuốc hôm nay chưa đánh dấu uống');
+            appL10n.careReasonPendingMeds(pendingMedsForPerson.length));
         customMsg ??=
             '${pron.targetCall} ơi, ${pron.you} nhớ uống thuốc đúng giờ nhé${pron.a}. ${_capitalizeFirst(pron.selfPronoun)} mong ${pron.you} luôn khoẻ.';
       }
@@ -10138,23 +10161,23 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           (daysSince == null || daysSince >= targetCycle)) {
         final overdue = (daysSince ?? targetCycle) - targetCycle;
         score += 24 + (overdue.clamp(0, 14) * 2) + (isFar ? 8 : 0);
-        if (tag == 'Hỏi thăm' && isFar) tag = 'Ở xa';
+        if (tag == 'Hỏi thăm' && isFar) tag = 'Ở xa'; // l10n-ignore: saved tag, shown through careTagLabel
         if (daysSince != null) {
-          reasons.add('Đã $daysSince ngày chưa hỏi thăm');
+          reasons.add(appL10n.careReasonDaysSince(daysSince));
         } else {
-          reasons.add('Đến lúc hỏi thăm');
+          reasons.add(appL10n.careReasonTimeToAsk);
         }
       } else if (isNearRemoteHome) {
         score += 28;
-        if (tag == 'Hỏi thăm') tag = 'Gần quê';
-        reasons.add('Bạn đang ở gần khu vực của ${p.name}, ghé thăm nhé');
+        if (tag == 'Hỏi thăm') tag = 'Gần quê'; // l10n-ignore: saved tag, shown through careTagLabel
+        reasons.add(appL10n.careReasonNearHome(p.name));
       }
 
       if (score == 0 && !contactedToday) continue;
       if (contactedToday) {
         // Still show briefly at the bottom if contacted today so user sees confirmation
         score = 5;
-        if (reasons.isEmpty) reasons.add('Đã hỏi thăm hôm nay');
+        if (reasons.isEmpty) reasons.add(appL10n.careReasonContactedToday);
       }
 
       final tsLabel = lastDt != null
@@ -10172,7 +10195,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         // Lời gửi vào Hộp thư: hỏi thăm ngắn, không hứa gọi điện.
         suggestedMessage: customMsg ??
             '${pron.targetCall} ơi, dạo này ${pron.you} có khoẻ không${pron.a}? ${_capitalizeFirst(pron.selfPronoun)} nhớ ${pron.you} lắm.',
-        contextTag: contactedToday ? 'Đã hỏi thăm' : tag,
+        contextTag: contactedToday ? 'Đã hỏi thăm' : tag, // l10n-ignore: saved tag, shown through careTagLabel
         priorityScore: score,
         distanceKm: distKm,
         contacted: contactedToday,
