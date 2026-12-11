@@ -55,10 +55,12 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     _state.addListener(_onStateChangedForPush);
     _state.addListener(_onStateChangedForMedia);
     _state.onAppSettingsChanged = _onStateChangedForPush;
+    appLanguage.addListener(_onLanguageChanged);
     unawaited(
-      _state.alarmService.initialize(
-        onNotificationTap: _handleLocalNotificationTap,
-      ),
+      _state.alarmService
+          .initialize(onNotificationTap: _handleLocalNotificationTap)
+          // Máy đổi múi giờ từ lần mở trước: đặt lại các nhắc theo giờ mới.
+          .then((_) => _state.syncAlarmTimeZone()),
     );
     unawaited(_state.refreshLocationAndWeather());
     final cloud = widget.cloud;
@@ -474,6 +476,13 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     }
   }
 
+  /// Đổi ngôn ngữ: báo máy chủ để thông báo đẩy theo ngôn ngữ mới, đặt lại
+  /// các nhắc trên máy để chữ nhắc cũng đổi theo.
+  void _onLanguageChanged() {
+    unawaited(_syncPushIfReady(widget.cloud));
+    unawaited(_state.refreshDeviceAlarms());
+  }
+
   void _onStateChangedForPush() {
     final cloud = widget.cloud;
     if (cloud != null) {
@@ -632,6 +641,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     // Back in the foreground: refresh location & weather if older than 30
     // minutes (no background tracking, to save battery).
     if (state == AppLifecycleState.resumed) {
+      unawaited(_state.syncAlarmTimeZone());
       unawaited(_state.refreshLocationIfStale());
       unawaited(_syncPushIfReady(widget.cloud, force: true));
       _flushMediaIfReady(widget.cloud);
@@ -650,6 +660,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
 
   @override
   void dispose() {
+    appLanguage.removeListener(_onLanguageChanged);
     _authSub?.cancel();
     _authSub = null;
     _foregroundMsgSub?.cancel();
@@ -690,15 +701,21 @@ class _FamilyHubAppState extends State<FamilyHubApp>
       child: FamilyHubScope(
       state: _state,
       child: AnimatedBuilder(
-        animation: _state,
+        animation: Listenable.merge([_state, appLanguage]),
         builder: (context, _) {
+          final language = appLanguage.value;
           final textScale = _state.appSettings.textScale;
           final season = _state.activeSeasonalTheme;
           return MaterialApp(
             navigatorKey: _navKey,
             title: 'Gia Ký', // l10n-ignore: brand name
             debugShowCheckedModeBanner: false,
-            locale: kAppLocale,
+            // Theo máy: để trống để app đổi theo máy ngay khi máy đổi ngôn ngữ.
+            locale: language == AppLanguage.system
+                ? null
+                : resolveAppLocale(language, const []),
+            localeListResolutionCallback: (locales, _) =>
+                resolveAppLocale(AppLanguage.system, locales ?? const []),
             supportedLocales: kAppSupportedLocales,
             localizationsDelegates: kAppLocalizationsDelegates,
             scrollBehavior: const _HubDesktopScrollBehavior(),

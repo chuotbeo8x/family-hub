@@ -60,6 +60,10 @@ abstract class LocalAlarmService {
   Future<void> cancelAll();
   Future<List<ScheduledAlarm>> getActiveAlarms();
   Future<String?> initialNotificationPayload() async => null;
+
+  /// Đặt lại múi giờ dùng cho nhắc theo giờ máy đang ở và trả tên múi giờ.
+  /// Máy không có báo thức thật (web, test): `null`.
+  Future<String?> refreshTimeZone() async => null;
 }
 
 /// In-memory & test-safe implementation.
@@ -71,6 +75,9 @@ class MockLocalAlarmService implements LocalAlarmService {
   bool grantOnPermissionRequest = true;
   String? pendingLaunchPayload;
   void Function(String? payload)? _onNotificationTap;
+
+  /// Múi giờ giả cho test; `null` như máy không có báo thức thật.
+  String? timeZoneName;
 
   MockLocalAlarmService({this.pendingLaunchPayload});
 
@@ -175,4 +182,7 @@ class MockLocalAlarmService implements LocalAlarmService {
   Future<List<ScheduledAlarm>> getActiveAlarms() async {
     return _alarms.values.toList();
   }
+
+  @override
+  Future<String?> refreshTimeZone() async => timeZoneName;
 }

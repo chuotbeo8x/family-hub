@@ -48,8 +48,8 @@ class DeviceNotificationPrefs {
   final String quietEnd;
   final int timezoneOffsetMinutes;
 
-  /// Ngôn ngữ của app trên máy (ví dụ `vi`), để máy chủ gửi thông báo
-  /// đúng ngôn ngữ.
+  /// Ngôn ngữ app đang dùng trên máy (`vi` hoặc `en`, theo lựa chọn trong
+  /// Cài đặt), để máy chủ gửi thông báo đúng ngôn ngữ.
   final String language;
 
   factory DeviceNotificationPrefs.fromAppSettings(
@@ -70,7 +70,7 @@ class DeviceNotificationPrefs {
         quietEnd: s.quietEnd,
         timezoneOffsetMinutes:
             timezoneOffsetMinutes ?? DateTime.now().timeZoneOffset.inMinutes,
-        language: language ?? kAppLocale.languageCode,
+        language: language ?? currentAppLocale().languageCode,
       );
 
   Map<String, dynamic> toMap() => {

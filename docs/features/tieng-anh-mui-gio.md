@@ -1,6 +1,11 @@
 # Đặc tả: Tiếng Anh và giờ theo nơi ở
 
-- Trạng thái: **đã duyệt** (11/12/2026), đang làm
+- Trạng thái: **đã làm** (11/12/2026). Chỉ sửa app; máy chủ đã đọc trường `language` sẵn nên không cần deploy.
+- Khác đặc tả khi làm:
+  - Chọn ngôn ngữ là một thanh ba nút ("Tiếng Việt", "English", "Theo máy") ngay dưới "Cỡ chữ" trong Cài đặt → Hiển thị, giống cách chọn giao diện sáng tối, thay cho một dòng mở ra danh sách.
+  - Rà 59 câu tiếng Anh còn dấu tiếng Việt: đều là tên riêng, tên món, lễ tết, từ tử vi hoặc tên cột người dùng gõ vào (ví dụ "Họ và tên", "Mã cha", thẻ "Dị ứng"), nên giữ nguyên. Thêm kiểm tự động: tệp tiếng Anh không được có câu tiếng Việt nào khác ngoài danh sách đó.
+  - Dòng giờ Việt Nam hiện trong thẻ chi tiết của ngày giỗ và ngày lễ trên Lịch.
+  - Dart không cho biết tên múi giờ của máy, chỉ biết giờ lệch. App chọn múi giờ có cùng giờ lệch vào tháng 1 và tháng 7 (để giờ mùa hè đổi đúng lúc), ưu tiên giờ Việt Nam.
 - Ngày: 11/12/2026
 - Hướng đã chọn: **cách B, làm bản nhỏ để thử** (DEC-041). Tài liệu tìm hiểu: Claude Doc "Gia Ký: tìm hiểu 5 hướng nâng cấp còn lại (Đợt 5)".
 - Công sức: **Vừa**

@@ -21995,5 +21995,65 @@
   "fundSummaryFailed": "Chưa tạo được ảnh. Bạn thử lại nhé.",
   "@fundSummaryFailed": {
     "description": "Clan fund summary image (DEC-040)"
+  },
+  "settingsLanguage": "Ngôn ngữ",
+  "@settingsLanguage": {
+    "description": "Language and Vietnam time (DEC-041)"
+  },
+  "settingsLanguageVi": "Tiếng Việt",
+  "@settingsLanguageVi": {
+    "description": "Language and Vietnam time (DEC-041)"
+  },
+  "settingsLanguageEn": "English",
+  "@settingsLanguageEn": {
+    "description": "Language and Vietnam time (DEC-041)"
+  },
+  "settingsLanguageSystem": "Theo máy",
+  "@settingsLanguageSystem": {
+    "description": "Language and Vietnam time (DEC-041)"
+  },
+  "vnTimeLine": "Ở Việt Nam là {vnPart} {vnDay} {vnDate}; chỗ bạn là {part} {day} {date}",
+  "@vnTimeLine": {
+    "description": "Language and Vietnam time (DEC-041)",
+    "placeholders": {
+      "vnPart": {
+        "type": "String"
+      },
+      "vnDay": {
+        "type": "String"
+      },
+      "vnDate": {
+        "type": "String"
+      },
+      "part": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "vnTimePartMorning": "sáng",
+  "@vnTimePartMorning": {
+    "description": "Language and Vietnam time (DEC-041)"
+  },
+  "vnTimePartNoon": "trưa",
+  "@vnTimePartNoon": {
+    "description": "Language and Vietnam time (DEC-041)"
+  },
+  "vnTimePartAfternoon": "chiều",
+  "@vnTimePartAfternoon": {
+    "description": "Language and Vietnam time (DEC-041)"
+  },
+  "vnTimePartEvening": "tối",
+  "@vnTimePartEvening": {
+    "description": "Language and Vietnam time (DEC-041)"
+  },
+  "vnTimePartNight": "đêm",
+  "@vnTimePartNight": {
+    "description": "Language and Vietnam time (DEC-041)"
   }
 }
