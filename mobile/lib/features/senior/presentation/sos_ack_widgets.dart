@@ -31,7 +31,7 @@ String sosSenderAckStatus(AppLocalizations l10n, List<SosAck> acks) {
       ? acks.first.name
       : l10n.sosIncomingDefaultSender;
   if (acks.length == 1) return l10n.sosAckOne(first);
-  return l10n.sosAckMany(acks.length - 1, first);
+  return l10n.sosAckMany(first, acks.length - 1);
 }
 
 /// Phần "Tôi đang xử lý" trên màn báo SOS của người nhận: nút nhận và danh
