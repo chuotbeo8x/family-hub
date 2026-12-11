@@ -16,5 +16,9 @@ String formatVndDigits(num amount) {
   return rounded < 0 ? '-$buffer' : buffer.toString();
 }
 
+/// The đồng sign, for input suffixes and anything else that shows it alone.
+/// It is a currency sign, not a word, so it stays the same in every language.
+const vndSign = 'đ'; // l10n-ignore
+
 /// Full amount with the currency sign: 21030000 → "21.030.000 đ".
-String formatVnd(num amount) => '${formatVndDigits(amount)} đ';
+String formatVnd(num amount) => '${formatVndDigits(amount)} $vndSign';

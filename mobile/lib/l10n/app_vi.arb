@@ -1059,8 +1059,8 @@
   "@calendarIsAnniversary": {
     "description": "Công tắc đánh dấu là ngày giỗ."
   },
-  "calendarDate": "Ngày",
-  "@calendarDate": {
+  "commonDate": "Ngày",
+  "@commonDate": {
     "description": "Nhãn ô chọn ngày."
   },
   "calendarRepeatLunarYearly": "Lặp lại hằng năm theo âm lịch",
@@ -1718,5 +1718,664 @@
   "seniorRsvpWithOthers": "Đi cùng nhiều người? Bấm để ghi số",
   "@seniorRsvpWithOthers": {
     "description": "Nút ghi số người đi cùng."
+  },
+  "commonPrevMonth": "Tháng trước",
+  "@commonPrevMonth": {
+    "description": "Nút sang tháng trước."
+  },
+  "commonNextMonth": "Tháng sau",
+  "@commonNextMonth": {
+    "description": "Nút sang tháng sau."
+  },
+  "financeQuickMissingAmount": "Thiếu số tiền, ví dụ \"sữa 250k\".",
+  "@financeQuickMissingAmount": {
+    "description": "Ghi nhanh thiếu số tiền."
+  },
+  "financeQuickLogged": "Đã ghi chi {description} ({amount})",
+  "@financeQuickLogged": {
+    "description": "Đã ghi nhanh một khoản chi.",
+    "placeholders": {
+      "description": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeEditDetails": "Sửa chi tiết",
+  "@financeEditDetails": {
+    "description": "Nút sửa chi tiết sau khi ghi nhanh."
+  },
+  "financeIncomeBudget": "Khoản Thu / Ngân sách",
+  "@financeIncomeBudget": {
+    "description": "Loại khoản thu."
+  },
+  "financeExpense": "Khoản chi",
+  "@financeExpense": {
+    "description": "Loại khoản chi."
+  },
+  "financeIncome": "Khoản thu",
+  "@financeIncome": {
+    "description": "Loại khoản thu."
+  },
+  "financeScopeLabel": "Phạm vi hiển thị: ",
+  "@financeScopeLabel": {
+    "description": "Nhãn phạm vi của giao dịch."
+  },
+  "financeScopeClan": "Quỹ họ",
+  "@financeScopeClan": {
+    "description": "Giao dịch thuộc quỹ họ."
+  },
+  "financeScopeFamily": "Quỹ chung Gia đình",
+  "@financeScopeFamily": {
+    "description": "Giao dịch thuộc quỹ chung gia đình."
+  },
+  "financeScopePersonal": "Chỉ riêng Sổ Cá nhân",
+  "@financeScopePersonal": {
+    "description": "Giao dịch chỉ trong sổ cá nhân."
+  },
+  "financeNoteLine": "Ghi chú: {note}",
+  "@financeNoteLine": {
+    "description": "Dòng ghi chú của giao dịch.",
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "financePromoteToFamily": "Đưa vào Quỹ Chung Gia Đình",
+  "@financePromoteToFamily": {
+    "description": "Nút chuyển khoản chi riêng vào quỹ chung."
+  },
+  "financePromoteShort": "Đưa vào Quỹ chung",
+  "@financePromoteShort": {
+    "description": "Nút ngắn chuyển vào quỹ chung."
+  },
+  "financePromoted": "Đã chuyển \"{title}\" vào Quỹ Chung.",
+  "@financePromoted": {
+    "description": "Báo đã chuyển vào quỹ chung.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "financeDeleted": "Đã xoá giao dịch.",
+  "@financeDeleted": {
+    "description": "Báo đã xoá giao dịch."
+  },
+  "financeAddTitle": "Thêm thu / chi",
+  "@financeAddTitle": {
+    "description": "Tiêu đề thêm giao dịch."
+  },
+  "financeEditTitle": "Sửa giao dịch",
+  "@financeEditTitle": {
+    "description": "Tiêu đề sửa giao dịch."
+  },
+  "financeDeleteThis": "Xoá giao dịch này",
+  "@financeDeleteThis": {
+    "description": "Nút xoá giao dịch."
+  },
+  "financeMissingTitleAmount": "Nhập nội dung và số tiền.",
+  "@financeMissingTitleAmount": {
+    "description": "Báo thiếu nội dung hoặc số tiền."
+  },
+  "financeTypeAmountSection": "Loại & Số tiền",
+  "@financeTypeAmountSection": {
+    "description": "Mục loại và số tiền."
+  },
+  "financeAmountVnd": "Số tiền (VNĐ)",
+  "@financeAmountVnd": {
+    "description": "Ô số tiền."
+  },
+  "financeAmount": "Số tiền",
+  "@financeAmount": {
+    "description": "Ô số tiền ngắn."
+  },
+  "financeDescription": "Nội dung",
+  "@financeDescription": {
+    "description": "Ô nội dung giao dịch."
+  },
+  "financeCategory": "Danh mục",
+  "@financeCategory": {
+    "description": "Ô danh mục."
+  },
+  "financeChooseCategory": "Chọn danh mục Thu / Chi",
+  "@financeChooseCategory": {
+    "description": "Tiêu đề bảng chọn danh mục."
+  },
+  "financeWhoContributedReceived": "Ai góp / ai nhận",
+  "@financeWhoContributedReceived": {
+    "description": "Ô người góp hoặc nhận."
+  },
+  "financeWhoContributed": "Ai góp",
+  "@financeWhoContributed": {
+    "description": "Ô người góp."
+  },
+  "financeWhoSpent": "Ai chi",
+  "@financeWhoSpent": {
+    "description": "Ô người chi."
+  },
+  "financeNoteSharingSection": "Ghi chú & Quyền chia sẻ",
+  "@financeNoteSharingSection": {
+    "description": "Mục ghi chú và chia sẻ."
+  },
+  "financeSaveToFamily": "Lưu vào Quỹ Chung Gia Đình",
+  "@financeSaveToFamily": {
+    "description": "Công tắc lưu vào quỹ chung."
+  },
+  "financeSaveToFamilyHint": "Tắt thì lưu vào sổ cá nhân",
+  "@financeSaveToFamilyHint": {
+    "description": "Giải thích công tắc quỹ chung."
+  },
+  "financeBillPayTitle": "Đóng {title}",
+  "@financeBillPayTitle": {
+    "description": "Tiêu đề đóng hoá đơn.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "financeBillPaid": "Đã đóng",
+  "@financeBillPaid": {
+    "description": "Nút xác nhận đã đóng hoá đơn."
+  },
+  "financeBillMissingAmount": "Nhập số tiền đã đóng.",
+  "@financeBillMissingAmount": {
+    "description": "Báo thiếu số tiền đã đóng."
+  },
+  "financeMonthN": "Tháng {month}",
+  "@financeMonthN": {
+    "description": "Tên tháng.",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "financeBillThisMonthAmount": "Số tiền tháng này",
+  "@financeBillThisMonthAmount": {
+    "description": "Ô số tiền hoá đơn tháng này."
+  },
+  "financeBillPayHint": "Ghi vào Thu chi, nhóm \"Hoá đơn\". Tháng sau app nhắc lại trước 3 ngày.",
+  "@financeBillPayHint": {
+    "description": "Giải thích khi đóng hoá đơn."
+  },
+  "financeBillPaidThisMonth": "Đã đóng tháng này",
+  "@financeBillPaidThisMonth": {
+    "description": "Hoá đơn đã đóng tháng này."
+  },
+  "financeBillUnpaidThisMonth": "Chưa đóng tháng này",
+  "@financeBillUnpaidThisMonth": {
+    "description": "Hoá đơn chưa đóng tháng này."
+  },
+  "financeBillDue": "Hạn",
+  "@financeBillDue": {
+    "description": "Nhãn hạn đóng."
+  },
+  "financeBillDueDay": "Ngày {day} hằng tháng",
+  "@financeBillDueDay": {
+    "description": "Ngày đóng hằng tháng.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "financeBillEstimate": "Ước tính",
+  "@financeBillEstimate": {
+    "description": "Nhãn số tiền ước tính."
+  },
+  "financeBillLastPaid": "Lần đóng gần nhất",
+  "@financeBillLastPaid": {
+    "description": "Nhãn lần đóng gần nhất."
+  },
+  "financeBillDeleted": "Đã xoá hoá đơn.",
+  "@financeBillDeleted": {
+    "description": "Báo đã xoá hoá đơn."
+  },
+  "financeYearN": "Năm {year}",
+  "@financeYearN": {
+    "description": "Tiêu đề báo cáo năm.",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "financeYearSummary": "Thu {income} · Chi {spent} · Còn {left}",
+  "@financeYearSummary": {
+    "description": "Tóm tắt thu chi năm.",
+    "placeholders": {
+      "income": {
+        "type": "String"
+      },
+      "spent": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "financeExportSubject": "Thu chi năm {year} (mở bằng Excel)",
+  "@financeExportSubject": {
+    "description": "Tên tệp xuất thu chi.",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "financeBillAddTitle": "Thêm hoá đơn định kỳ",
+  "@financeBillAddTitle": {
+    "description": "Tiêu đề thêm hoá đơn."
+  },
+  "financeBillEditTitle": "Sửa hoá đơn",
+  "@financeBillEditTitle": {
+    "description": "Tiêu đề sửa hoá đơn."
+  },
+  "financeBillMissingFields": "Nhập tên hoá đơn, số tiền ước tính và ngày đóng.",
+  "@financeBillMissingFields": {
+    "description": "Báo thiếu thông tin hoá đơn."
+  },
+  "financeBillInfoSection": "Thông tin hóa đơn hàng tháng",
+  "@financeBillInfoSection": {
+    "description": "Mục thông tin hoá đơn."
+  },
+  "financeBillName": "Tên hóa đơn",
+  "@financeBillName": {
+    "description": "Ô tên hoá đơn."
+  },
+  "financeBillEstimateVnd": "Số tiền ước tính (VNĐ)",
+  "@financeBillEstimateVnd": {
+    "description": "Ô số tiền ước tính."
+  },
+  "financeBillDueDayLabel": "Ngày đóng hằng tháng",
+  "@financeBillDueDayLabel": {
+    "description": "Ô ngày đóng hằng tháng."
+  },
+  "financeChooseDay": "Chọn ngày",
+  "@financeChooseDay": {
+    "description": "Gợi ý chọn ngày."
+  },
+  "financeBillDueHelper": "Hạn đóng hiện trong Lịch, nhắc trước 3 ngày",
+  "@financeBillDueHelper": {
+    "description": "Giải thích ngày đóng."
+  },
+  "financeBillDueDayOption": "Ngày {day} hàng tháng",
+  "@financeBillDueDayOption": {
+    "description": "Lựa chọn ngày đóng.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "financeQuickLogLabel": "Ghi nhanh khoản chi",
+  "@financeQuickLogLabel": {
+    "description": "Ô ghi nhanh khoản chi."
+  },
+  "financeDetailedEntry": "Thu / chi chi tiết",
+  "@financeDetailedEntry": {
+    "description": "Nút mở form thu chi đầy đủ."
+  },
+  "financeEnterAmount": "Nhập số tiền.",
+  "@financeEnterAmount": {
+    "description": "Báo thiếu số tiền."
+  },
+  "financeEnterDescription": "Nhập nội dung.",
+  "@financeEnterDescription": {
+    "description": "Báo thiếu nội dung."
+  },
+  "financeEntryLogged": "Đã ghi {title} ({amount}).",
+  "@financeEntryLogged": {
+    "description": "Báo đã ghi một khoản.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeLogButton": "Ghi",
+  "@financeLogButton": {
+    "description": "Nút ghi khoản."
+  },
+  "financeRoutesToFamily": "Ghi vào Quỹ chung",
+  "@financeRoutesToFamily": {
+    "description": "Gợi ý khoản ghi vào quỹ chung."
+  },
+  "financeContributorLine": "Người góp: {name}",
+  "@financeContributorLine": {
+    "description": "Người góp khoản thu.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "financeSpenderLine": "Người chi: {name}",
+  "@financeSpenderLine": {
+    "description": "Người chi khoản chi.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "financeDeleteConfirmTitle": "Xoá giao dịch?",
+  "@financeDeleteConfirmTitle": {
+    "description": "Hỏi trước khi xoá giao dịch."
+  },
+  "financeDeleteConfirmMessage": "Xoá \"{title}\" khỏi sổ thu chi.",
+  "@financeDeleteConfirmMessage": {
+    "description": "Nội dung hỏi xoá giao dịch.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "financeHeaderClan": "QUỸ HỌ",
+  "@financeHeaderClan": {
+    "description": "Tiêu đề viết hoa sổ quỹ họ."
+  },
+  "financeHeaderFamily": "QUỸ CHUNG GIA ĐÌNH",
+  "@financeHeaderFamily": {
+    "description": "Tiêu đề viết hoa quỹ chung gia đình."
+  },
+  "financeHeaderPersonal": "SỔ THU CHI CÁ NHÂN",
+  "@financeHeaderPersonal": {
+    "description": "Tiêu đề viết hoa sổ cá nhân."
+  },
+  "financeOnlyManagers": "Chỉ quản trị hoặc thủ quỹ được thêm, sửa thu chi.",
+  "@financeOnlyManagers": {
+    "description": "Báo không có quyền sửa thu chi họ."
+  },
+  "financeClanFundRounds": "Quỹ họ theo đợt",
+  "@financeClanFundRounds": {
+    "description": "Ô mở quỹ họ theo đợt."
+  },
+  "financeNoOpenRounds": "Chưa có đợt nào đang thu",
+  "@financeNoOpenRounds": {
+    "description": "Không có đợt thu đang mở."
+  },
+  "financeOpenRounds": "{count, plural, other{{count} đợt đang thu: {titles}}}",
+  "@financeOpenRounds": {
+    "description": "Các đợt đang thu.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "titles": {
+        "type": "String"
+      }
+    }
+  },
+  "financeWaitingConfirm": "{count, plural, other{{count} khoản chờ xác nhận}}",
+  "@financeWaitingConfirm": {
+    "description": "Số khoản chờ xác nhận.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "financeClanFundNote": "Tiền của họ thu, chi qua Quỹ họ theo từng đợt, thủ quỹ xác nhận. Dưới đây là các khoản ghi trước đây.",
+  "@financeClanFundNote": {
+    "description": "Giải thích sổ thu chi họ."
+  },
+  "financeBudgetUsed": "Đã dùng {percent}%",
+  "@financeBudgetUsed": {
+    "description": "Phần trăm ngân sách đã dùng.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "financeBudgetIncome": "Ngân sách / Thu",
+  "@financeBudgetIncome": {
+    "description": "Nhãn ngân sách hoặc thu."
+  },
+  "financeMonthlyLimit": "Hạn mức tháng",
+  "@financeMonthlyLimit": {
+    "description": "Nhãn hạn mức tháng."
+  },
+  "financeSpentThisMonth": "Đã chi tháng này",
+  "@financeSpentThisMonth": {
+    "description": "Đã chi tháng này."
+  },
+  "financeSpentMonthN": "Đã chi tháng {month}",
+  "@financeSpentMonthN": {
+    "description": "Đã chi trong một tháng.",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "financeYearReport": "Báo cáo năm",
+  "@financeYearReport": {
+    "description": "Nút báo cáo năm."
+  },
+  "financeExportExcel": "Xuất Excel",
+  "@financeExportExcel": {
+    "description": "Nút xuất Excel."
+  },
+  "financeWhoSpentMonth": "Ai chi, ai góp tháng {month}",
+  "@financeWhoSpentMonth": {
+    "description": "Tiêu đề chi góp theo người.",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "financeSpentAmount": "Chi {amount}",
+  "@financeSpentAmount": {
+    "description": "Số tiền một người chi.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeContributedAmount": "Góp {amount}",
+  "@financeContributedAmount": {
+    "description": "Số tiền một người góp.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeByCategory": "Chi theo danh mục",
+  "@financeByCategory": {
+    "description": "Tiêu đề chi theo danh mục."
+  },
+  "financeBudget": "Ngân sách",
+  "@financeBudget": {
+    "description": "Nút ngân sách."
+  },
+  "financeNoExpenseMonth": "Tháng {month} chưa có khoản chi.",
+  "@financeNoExpenseMonth": {
+    "description": "Tháng chưa có khoản chi.",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "financeRecurringBills": "Hóa đơn định kỳ hàng tháng",
+  "@financeRecurringBills": {
+    "description": "Tiêu đề hoá đơn định kỳ."
+  },
+  "financeAddBillAction": "+ Hóa đơn",
+  "@financeAddBillAction": {
+    "description": "Nút thêm hoá đơn."
+  },
+  "financeNoBills": "Chưa có hoá đơn định kỳ (điện, nước, mạng, học phí…).",
+  "@financeNoBills": {
+    "description": "Chưa có hoá đơn định kỳ."
+  },
+  "financeBillPaidLine": "Đã đóng tháng này · {amount}",
+  "@financeBillPaidLine": {
+    "description": "Hoá đơn đã đóng kèm số tiền.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeBillOverdueLine": "{count, plural, other{Quá hạn {count} ngày (ngày {day}) · khoảng {amount}}}",
+  "@financeBillOverdueLine": {
+    "description": "Hoá đơn quá hạn.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "day": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeBillDueLine": "Hạn ngày {day} · khoảng {amount}",
+  "@financeBillDueLine": {
+    "description": "Hạn đóng hoá đơn.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeBillUnpay": "Bỏ đóng",
+  "@financeBillUnpay": {
+    "description": "Nút bỏ đánh dấu đã đóng."
+  },
+  "financeBillPay": "Đóng",
+  "@financeBillPay": {
+    "description": "Nút đóng hoá đơn."
+  },
+  "financeMonthListTitle": "Thu chi tháng {month} ({count})",
+  "@financeMonthListTitle": {
+    "description": "Tiêu đề danh sách thu chi tháng.",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "financeSearch": "Tìm giao dịch",
+  "@financeSearch": {
+    "description": "Ô tìm giao dịch."
+  },
+  "financeNoMatch": "Không có giao dịch phù hợp",
+  "@financeNoMatch": {
+    "description": "Không tìm thấy giao dịch."
+  },
+  "financeNoMatchHint": "Thử đổi bộ lọc hoặc xem tháng khác.",
+  "@financeNoMatchHint": {
+    "description": "Gợi ý khi không tìm thấy."
+  },
+  "financeMonthYear": "Tháng {month}/{year}",
+  "@financeMonthYear": {
+    "description": "Tháng và năm đang xem.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "financeRemaining": "Còn lại",
+  "@financeRemaining": {
+    "description": "Nhãn số tiền còn lại."
+  },
+  "financeAddEntry": "Thêm khoản",
+  "@financeAddEntry": {
+    "description": "Nút thêm khoản."
+  },
+  "financeDetailTitle": "Chi tiết giao dịch",
+  "@financeDetailTitle": {
+    "description": "Tiêu đề chi tiết giao dịch."
+  },
+  "financeCompareSame": "Chi bằng tháng {month}",
+  "@financeCompareSame": {
+    "description": "So sánh chi bằng tháng trước.",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "financeCompareMore": "Chi nhiều hơn tháng {month}: {amount}",
+  "@financeCompareMore": {
+    "description": "So sánh chi nhiều hơn.",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeCompareLess": "Chi ít hơn tháng {month}: {amount}",
+  "@financeCompareLess": {
+    "description": "So sánh chi ít hơn.",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeCategoryBudgets": "Ngân sách theo danh mục",
+  "@financeCategoryBudgets": {
+    "description": "Tiêu đề ngân sách danh mục."
+  },
+  "financeMonthlyMax": "Mỗi tháng chi tối đa",
+  "@financeMonthlyMax": {
+    "description": "Mục hạn mức mỗi tháng."
+  },
+  "financeBudgetHint": "Để trống nếu không cần giới hạn. Thanh chuyển vàng khi tiêu tới 80%, đỏ khi vượt.",
+  "@financeBudgetHint": {
+    "description": "Giải thích ngân sách danh mục."
+  },
+  "financeOverBudget": "Vượt {amount}",
+  "@financeOverBudget": {
+    "description": "Số tiền vượt ngân sách.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financePrivateExpense": "Khoản chi riêng tư",
+  "@financePrivateExpense": {
+    "description": "Nhãn khoản chi riêng."
+  },
+  "financePrivate": "Riêng tư",
+  "@financePrivate": {
+    "description": "Nhãn riêng tư."
   }
 }
