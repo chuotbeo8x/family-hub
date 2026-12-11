@@ -20261,5 +20261,242 @@
   "careReasonContactedToday": "Đã hỏi thăm hôm nay",
   "@careReasonContactedToday": {
     "description": "Care suggestion reason."
+  },
+  "msgConversationFamily": "Cả nhà",
+  "@msgConversationFamily": {
+    "description": "Conversation title for the family chat."
+  },
+  "msgConversationClanBoard": "Bảng tin dòng họ",
+  "@msgConversationClanBoard": {
+    "description": "Conversation title for the clan board."
+  },
+  "msgConversationSeniorMailbox": "Thư ông bà",
+  "@msgConversationSeniorMailbox": {
+    "description": "Conversation title for the grandparents mailbox."
+  },
+  "notifQuickReplyFrom": "Phản hồi nhanh từ {name}",
+  "@notifQuickReplyFrom": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifOpenMailbox": "Xem hộp thư",
+  "@notifOpenMailbox": {
+    "description": "Inbox action."
+  },
+  "notifTimeYesterday": "Hôm qua, {time}",
+  "@notifTimeYesterday": {
+    "description": "Message time.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "msgExpenseNoteAuto": "Tạo tự động từ tin nhắn của {name}",
+  "@msgExpenseNoteAuto": {
+    "description": "Expense note.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "msgTaskNoteFrom": "Tạo từ tin nhắn của {name}",
+  "@msgTaskNoteFrom": {
+    "description": "Task note.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationDateFull": "{weekday} {date} · {lunar} âm",
+  "@invitationDateFull": {
+    "description": "Invitation date with lunar date.",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "lunar": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationPostFamily": "Mời cả nhà dự {title}, {date}.",
+  "@invitationPostFamily": {
+    "description": "Invitation message.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationPostClan": "Mời bà con dự {title}, {date}.",
+  "@invitationPostClan": {
+    "description": "Invitation message.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationPostDeadline": "Trả lời giúp trước ngày {date}.",
+  "@invitationPostDeadline": {
+    "description": "Invitation message.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "notifInvitationTitle": "{host} mời dự {title}",
+  "@notifInvitationTitle": {
+    "description": "Inbox title.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notifInvitationBody": "{date} • Trả lời trước {deadline}",
+  "@notifInvitationBody": {
+    "description": "Inbox body.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "deadline": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationCancelPost": "Huỷ lời mời: {title}, {date}.",
+  "@invitationCancelPost": {
+    "description": "Message.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationChangeNoDeadline": "bỏ hạn trả lời",
+  "@invitationChangeNoDeadline": {
+    "description": "Invitation change."
+  },
+  "invitationChangeDeadline": "hạn trả lời mới {date}",
+  "@invitationChangeDeadline": {
+    "description": "Invitation change.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationUpdatePost": "Cập nhật lời mời {title}: {changes}.",
+  "@invitationUpdatePost": {
+    "description": "Message.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "changes": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationRemindPost": "Nhắc lời mời: {title}, {date}. Trả lời giúp nhé.",
+  "@invitationRemindPost": {
+    "description": "Message.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationRemindPostDeadline": "Nhắc lời mời: {title}, {date}. Trả lời giúp trước ngày {deadline} nhé.",
+  "@invitationRemindPostDeadline": {
+    "description": "Message.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "deadline": {
+        "type": "String"
+      }
+    }
+  },
+  "invitationSummaryPeople": "Người lớn: {adults}, trẻ em: {children}",
+  "@invitationSummaryPeople": {
+    "description": "Summary line.",
+    "placeholders": {
+      "adults": {
+        "type": "int"
+      },
+      "children": {
+        "type": "int"
+      }
+    }
+  },
+  "invitationSummaryTables": "Tổng {people} người, {tables} mâm ({perTable} người/mâm)",
+  "@invitationSummaryTables": {
+    "description": "Summary line.",
+    "placeholders": {
+      "people": {
+        "type": "int"
+      },
+      "tables": {
+        "type": "int"
+      },
+      "perTable": {
+        "type": "int"
+      }
+    }
+  },
+  "invitationSummaryTotal": "Tổng {people} người",
+  "@invitationSummaryTotal": {
+    "description": "Summary line.",
+    "placeholders": {
+      "people": {
+        "type": "int"
+      }
+    }
+  },
+  "seniorAgendaRecheck": "Đi tái khám",
+  "@seniorAgendaRecheck": {
+    "description": "Senior agenda item."
+  },
+  "seniorAgendaVaccine": "Tiêm {name}",
+  "@seniorAgendaVaccine": {
+    "description": "Senior agenda item.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

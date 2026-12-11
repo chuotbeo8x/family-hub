@@ -17,6 +17,8 @@
 
 ## Đã xong
 
+- 11/12/2026 — Đợt 4 Q1: app_state phần 3. Tên cuộc trò chuyện, thông báo phản hồi nhanh của ông bà, giờ "Hôm qua, …" của tin nhắn, ghi chú khi đổi tin nhắn thành khoản chi hoặc việc, câu lời mời (gửi, huỷ, cập nhật, nhắc, tóm tắt số người và mâm), mục tái khám và tiêm trong lịch hôm nay của ông bà sang tệp ngôn ngữ, 25 khoá mới, dùng lại roleMember/msgDirect/msgReply. Ngày trên lời mời dùng `weekdayName` chung nên ghi "Thứ 5" thay cho "Thứ Năm". Người nhận đã lưu (Cả nhà, Ông Bà, Con cháu), loại việc và loại chi giữ tiếng Việt vì được lưu và so khớp. Kiểm: test/invitation_text_l10n_test.dart.
+
 - 11/12/2026 — Đợt 4 Q1: gợi ý hỏi thăm ở màn Hôm nay. Lý do gợi ý (rét đậm, sinh nhật, giỗ, kỳ thi, thuốc chưa uống, lâu chưa hỏi thăm…) sang tệp ngôn ngữ, 25 khoá `careTag…`/`careReason…`. Nhãn gợi ý vẫn lưu bằng chữ tiếng Việt vì dùng để chọn màu, nay hiện qua `careTagLabel`. Câu nhắn mẫu gửi người thân giữ tiếng Việt vì ghép từ cách xưng hô họ hàng. Kiểm: test/care_suggestion_l10n_test.dart.
 
 - 11/12/2026 — Đợt 4 Q1: chữ trong thông báo của Hộp thư (app_state phần 2) sang tệp ngôn ngữ, 53 khoá mới, dùng lại commonPaid/msgAnswerInvitation/commonToday/commonCompleted. Việc quá hạn được xếp lên đầu theo danh sách mã thay vì dò chữ "Quá hạn"/"chưa uống", nên đổi ngôn ngữ không làm lệch thứ tự. Kiểm: test/notification_l10n_test.dart.
