@@ -912,7 +912,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ),
                 ),
                 Text(
-                  context.l10n.calendarAnniversaryDates(nextAnniv.solarDate.formatted, nextAnniv.member.deathAnniversaryLunar, daysLeftLabel(nextAnniv.daysUntil)),
+                  context.l10n.calendarAnniversaryDates(nextAnniv.solarDate.formatted, nextAnniv.member.deathAnniversaryLunar ?? '', daysLeftLabel(nextAnniv.daysUntil)),
                   style: TextStyle(
                     fontSize: HubFontSize.caption,
                     color: AppTheme.muted(context),
