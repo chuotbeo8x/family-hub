@@ -386,20 +386,67 @@ class VaultCryptoService {
 
   // ==================== APP PIN & BIOMETRICS ====================
 
-  /// Hashes the app-specific PIN with a salt using SHA-256 so raw PINs are never persisted in plaintext.
-  String hashPin(String rawPin) {
+  /// Số vòng PBKDF2 cho PIN ứng dụng. PIN chỉ có 4–6 số nên sức chống dò đến
+  /// chủ yếu từ khoá nhập sai (xem `pin_guard.dart`); số vòng giữ vừa đủ để
+  /// mở khoá vẫn nhanh trên máy yếu.
+  static const int appPinPbkdf2Iterations = 20000;
+
+  static const String _legacyPinPrefix = 'sha256:';
+  static const String _pbkdf2PinPrefix = 'pbkdf2:';
+
+  /// Băm PIN ứng dụng bằng PBKDF2-HMAC-SHA256 với muối ngẫu nhiên riêng cho
+  /// từng lần đặt trên máy này. Dạng lưu: `pbkdf2:<vòng>:<muối b64>:<băm b64>`.
+  String hashPin(String rawPin, {int iterations = appPinPbkdf2Iterations}) {
     final cleaned = rawPin.trim();
-    return 'sha256:${sha256.convert(utf8.encode('family-hub-app-pin-v9:$cleaned')).toString()}';
+    final salt = cryptoV2.generateSalt();
+    final hash = cryptoV2.deriveKek(cleaned, salt, iterations: iterations);
+    return '$_pbkdf2PinPrefix$iterations:${base64Encode(salt)}:${base64Encode(hash)}';
   }
 
-  /// Verifies [inputPin] against either a hashed PIN (`sha256:...`) or legacy plaintext PIN.
+  /// Kiểm tra [inputPin] với PIN đã lưu: dạng PBKDF2 mới, dạng `sha256:` cũ
+  /// hoặc PIN chữ thô cũ.
   bool verifyPin(String inputPin, String storedPinOrHash) {
     final cleaned = inputPin.trim();
     if (cleaned.isEmpty || storedPinOrHash.isEmpty) return false;
-    if (storedPinOrHash.startsWith('sha256:')) {
-      return hashPin(cleaned) == storedPinOrHash;
+    if (storedPinOrHash.startsWith(_pbkdf2PinPrefix)) {
+      final parts = storedPinOrHash.split(':');
+      if (parts.length != 4) return false;
+      final iterations = int.tryParse(parts[1]);
+      if (iterations == null || iterations <= 0) return false;
+      try {
+        final salt = base64Decode(parts[2]);
+        final expected = base64Decode(parts[3]);
+        final actual = cryptoV2.deriveKek(cleaned, salt, iterations: iterations);
+        return _constantTimeEquals(actual, expected);
+      } on FormatException {
+        return false;
+      }
+    }
+    if (storedPinOrHash.startsWith(_legacyPinPrefix)) {
+      final legacy =
+          '$_legacyPinPrefix${sha256.convert(utf8.encode('family-hub-app-pin-v9:$cleaned'))}';
+      return legacy == storedPinOrHash;
     }
     return cleaned == storedPinOrHash;
+  }
+
+  /// PIN đã lưu theo kiểu cũ (chữ thô, `sha256:` hoặc ít vòng hơn hiện tại)
+  /// cần băm lại sau lần nhập đúng kế tiếp.
+  bool pinNeedsRehash(String storedPinOrHash) {
+    if (storedPinOrHash.isEmpty) return false;
+    if (!storedPinOrHash.startsWith(_pbkdf2PinPrefix)) return true;
+    final parts = storedPinOrHash.split(':');
+    final iterations = parts.length == 4 ? int.tryParse(parts[1]) : null;
+    return iterations == null || iterations < appPinPbkdf2Iterations;
+  }
+
+  static bool _constantTimeEquals(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) {
+      diff |= a[i] ^ b[i];
+    }
+    return diff == 0;
   }
 
   bool get _isMobileBiometricPlatform =>
