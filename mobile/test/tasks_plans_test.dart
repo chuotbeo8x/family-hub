@@ -42,6 +42,48 @@ void main() {
     expect(s.overdueTasks().map((t) => t.id), isNot(contains('late')));
   });
 
+  test('one-time task with a time is overdue as soon as its time passes', () {
+    final s = FamilyHubState.sample();
+    final day = DateTime(2026, 12, 11);
+    s.addTask(task('at5pm', due: '11/12/2026', time: '17:00'));
+    s.addTask(task('noTime', due: '11/12/2026'));
+    final at5pm = s.tasks.firstWhere((t) => t.id == 'at5pm');
+    final noTime = s.tasks.firstWhere((t) => t.id == 'noTime');
+
+    final before = DateTime(2026, 12, 11, 16, 59);
+    expect(s.taskGroup(at5pm, before), TaskGroup.today);
+    expect(s.overdueTasks(now: before).map((t) => t.id), isNot(contains('at5pm')));
+
+    final after = DateTime(2026, 12, 11, 19, 4);
+    expect(s.taskGroup(at5pm, after), TaskGroup.overdue);
+    expect(s.overdueTasks(now: after).map((t) => t.id), contains('at5pm'));
+    expect(s.todayTasks(now: after).map((t) => t.id), contains('at5pm'));
+    // Không ghi giờ: vẫn tính quá hạn từ ngày hôm sau.
+    expect(s.taskGroup(noTime, after), TaskGroup.today);
+    expect(s.taskGroup(noTime, day.add(const Duration(days: 1))), TaskGroup.overdue);
+
+    // Lịch: nhãn Quá hạn trên mục của ngày hôm nay.
+    final item = s
+        .unifiedEventsForDate(day)
+        .firstWhere((i) => i.sourceId == 'at5pm');
+    expect(s.isCalendarItemOverdue(item, before), isFalse);
+    expect(s.isCalendarItemOverdue(item, after), isTrue);
+
+    s.toggleTaskCompleted('at5pm');
+    expect(s.overdueTasks(now: after).map((t) => t.id), isNot(contains('at5pm')));
+  });
+
+  test('parseHhMm reads hours and minutes, rejects bad values', () {
+    expect(parseHhMm('07:30'), (hour: 7, minute: 30));
+    expect(parseHhMm('7:05'), (hour: 7, minute: 5));
+    expect(parseHhMm(' 23:59 '), (hour: 23, minute: 59));
+    expect(parseHhMm(null), isNull);
+    expect(parseHhMm(''), isNull);
+    expect(parseHhMm('24:00'), isNull);
+    expect(parseHhMm('10:60'), isNull);
+    expect(parseHhMm('10h30'), isNull);
+  });
+
   test('monthly on the 31st falls on the last day of short months', () {
     final t = task('m', due: '31/01/2027', rec: 'Hằng tháng');
     final due = parseDdMmYyyy(t.dueDate);

@@ -17,6 +17,8 @@
 
 ## Đã xong
 
+- 11/12/2026 — Việc một lần có ghi giờ được gắn "Quá hạn" ngay khi qua giờ hạn, thay vì đợi tới 0 giờ hôm sau (người dùng báo: việc hạn 17:00 đến tối vẫn chưa có nhãn). Việc không ghi giờ vẫn quá hạn từ ngày hôm sau. Sửa ở một chỗ, `HouseholdTask.isOverdueAt`, nên Sổ tay (nhóm Quá hạn, dòng "Quá hạn … lúc …"), Hôm nay, thông báo, mục cần làm gấp đều theo; nhãn Quá hạn trên Lịch (`isCalendarItemOverdue`) cũng dùng hàm này cho việc. Thêm hàm dùng chung `parseHhMm` trong `core/utils/date_format.dart`. Không cần deploy. Test: `test/tasks_plans_test.dart`.
+
 - 11/12/2026 — Đổi sang nhà khác phản hồi ngay: bấm một nhà trong bộ chọn Không gian là hiện liền hộp "Đang chuyển sang …" (`lib/app/space_switch_progress.dart`), chặn bấm thêm trong lúc app hỏi máy chủ và tải dữ liệu nhà đó, xong thì tự đóng, lỗi vẫn báo như cũ. Bớt thời gian chờ: `switchFamily` hỏi tài liệu thành viên, tài liệu tài khoản và gửi phần còn chờ cùng lúc, bỏ lần ghi tài khoản khi không có gì đổi; `findAllFamilies` hỏi mọi nhà cùng lúc thay vì lần lượt. Đổi Cá nhân/Gia đình/Họ trên máy vốn không hỏi máy chủ nên không đổi. Không cần deploy. Test: `test/space_switch_progress_test.dart`.
 
 - 11/12/2026 — Sửa trang đăng nhập QR trên web: nội dung xếp từ trên xuống thay vì căn giữa màn hình, nên logo trắng luôn nằm trên dải xanh và thẻ đè lên mép dưới dải, kể cả trên màn hình cao. Test: `test/web_qr_login_test.dart` (ba cỡ màn hình).
