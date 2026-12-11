@@ -544,39 +544,29 @@ describe('Cloud Functions daily_reminders.ts', () => {
       new Date('2026-12-06T00:30:00.000Z'),
     );
 
+    // Bốn việc của cùng một người gom thành một thông báo (DEC-038).
     expect(res.sent).toBe(4);
-    expect(messaging.sent).toHaveLength(4);
-
-    const carMsgs = messaging.sent.filter(
-      (m) => m.data?.targetId === 'veh_car',
-    );
-    expect(carMsgs).toHaveLength(3);
-    for (const m of carMsgs) {
-      expect(m.tokens).toEqual(['tok_hung']);
-      expect(m.android?.notification?.channelId).toBe('family_hub_reminders');
-      expectValidStandardData(m.data, {
-        type: 'vehicle',
-        space: 'family',
-        targetId: 'veh_car',
-        familyId: 'F1',
-        clanId: '',
-      });
-      expectNoEmoji(m);
-    }
-
-    const motoMsgs = messaging.sent.filter(
-      (m) => m.data?.targetId === 'veh_moto',
-    );
-    expect(motoMsgs).toHaveLength(1);
-    expect(motoMsgs[0].notification?.title).toContain('Bảo hiểm');
-    expectValidStandardData(motoMsgs[0].data, {
-      type: 'vehicle',
+    expect(messaging.sent).toHaveLength(1);
+    const m = messaging.sent[0];
+    expect(m.tokens).toEqual(['tok_hung']);
+    expect(m.android?.notification?.channelId).toBe('family_hub_reminders');
+    expect(m.notification?.title).toBe('Hôm nay có 4 việc cần nhớ');
+    const body = m.notification?.body ?? '';
+    expect(body.startsWith('Xe 30A-123.45 hết phí đường bộ còn 1 ngày · ')).toBe(true);
+    expect(body).toContain('Xe 29B1-567.89 hết bảo hiểm còn 7 ngày');
+    expect(body).toContain('Xe 30A-123.45 hết bảo hiểm còn 7 ngày');
+    expect(body).not.toContain('đăng kiểm');
+    expect(body.endsWith(' và 1 việc khác')).toBe(true);
+    expect(m.data).toEqual({
+      type: 'today',
       space: 'family',
-      targetId: 'veh_moto',
-      familyId: 'F1',
+      targetId: '',
+      familyId: '',
       clanId: '',
+      alertId: '',
     });
-    expectNoEmoji(motoMsgs[0]);
+    expectNoEmoji(m);
+    expect((await db.collection('families/F1/sentReminders').get()).size).toBe(4);
   });
 
   test('không bao giờ đọc medicineDoses, tasks hoặc vaultDocs trong bộ nhắc hằng ngày', async () => {
@@ -890,8 +880,14 @@ describe('Cloud Functions daily_reminders.ts', () => {
     );
 
     const targets = messaging.sent.map((m) => m.data?.targetId).sort();
-    expect(targets).toEqual(['e1', 'p30', 'p5', 'v1']);
+    expect(targets).toEqual(['', 'p30', 'p5']);
     expect(res.sent).toBe(4);
+    // Nhà F9 có sự kiện hôm nay và hạn xe: gom chung, sự kiện đứng trước.
+    const f9 = messaging.sent.find((m) => m.tokens.includes('tokf9'));
+    expect(f9?.notification).toEqual({
+      title: 'Hôm nay có 2 việc cần nhớ',
+      body: 'Lễ ông bà hôm nay · Xe máy hết bảo hiểm còn 1 ngày',
+    });
     const p5 = messaging.sent.find((m) => m.data?.targetId === 'p5');
     expect(p5?.tokens).toEqual(['tok8']);
     expect(p5?.notification?.title).toContain('Còn 5 ngày');
@@ -928,8 +924,9 @@ describe('Cloud Functions daily_reminders.ts', () => {
       db, messaging, new Date('2026-12-03T00:30:00.000Z'),
     );
     expect(res.sent).toBe(1);
-    expect(messaging.sent).toHaveLength(1);
-    expect([...messaging.sent[0].tokens].sort()).toEqual(['tok_chua_gan', 'tok_con']);
+    // Mỗi người một thông báo riêng (gom nhắc theo từng người, DEC-038).
+    const tokensOf = (m: FakeMessaging) => m.sent.flatMap((x) => [...x.tokens]).sort();
+    expect(tokensOf(messaging)).toEqual(['tok_chua_gan', 'tok_con']);
 
     // Đổi sang cả họ thì người khác chi cũng được nhắc.
     await db.doc('clans/C5/spaceSettings/value').set({
@@ -938,7 +935,7 @@ describe('Cloud Functions daily_reminders.ts', () => {
     await db.recursiveDelete(db.collection('clans/C5/sentReminders'));
     const all = new FakeMessaging();
     await runDailyRemindersForDate(db, all, new Date('2026-12-03T00:30:00.000Z'));
-    expect([...all.sent[0].tokens].sort()).toEqual(['tok_chua_gan', 'tok_con', 'tok_toi']);
+    expect(tokensOf(all)).toEqual(['tok_chua_gan', 'tok_con', 'tok_toi']);
   });
 
   test('máy ở nước khác đang giờ yên lặng thì hẹn nhắc lúc hết giờ yên lặng, không bỏ', async () => {
@@ -985,6 +982,126 @@ describe('Cloud Functions daily_reminders.ts', () => {
     expect(later.sent[0].notification?.title).toContain('Cụ Ba');
     expect(later.sent[0].data?.clanId).toBe('C6');
     expect((await db.collection('users/u_de/pendingPushes').get()).size).toBe(0);
+  });
+
+  test('gom nhắc trong ngày (DEC-038): mỗi máy một thông báo, giỗ hôm nay đứng đầu, theo bật/tắt và giờ yên lặng của máy, chạy lại không gửi thêm', async () => {
+    // 24/10/2026 Âm = 02/12/2026 Dương; 25/10 Âm = 03/12 nên 02/12 là tiên thường.
+    await db.doc('clans/CG/spaceSettings/value').set({
+      value: { anniversaryRemindDaysBefore: 3, anniversaryObserve: 'both' },
+    });
+    await db.doc('clans/CG/members/u_an').set({ personId: 'm_an', level: 'member' });
+    await db.doc('clans/CG/clanPersons/p_cu').set({
+      name: 'Nguyễn Văn Cụ', relation: 'Cụ', isAlive: false,
+      deathLunarDay: 25, deathLunarMonth: 10,
+    });
+    await db.doc('clans/CG/clanPersons/p_ba').set({
+      name: 'Lê Thị Cúc', relation: 'Bà', isAlive: false,
+      deathLunarDay: 24, deathLunarMonth: 10,
+    });
+    await db.doc('families/FG/members/u_an').set({ personId: 'm_an', level: 'admin' });
+    await db.doc('families/FG/members/u_chi').set({ personId: 'm_chi', level: 'member' });
+    await db.doc('families/FG/vehicles/v_vios').set({
+      name: 'Toyota Vios', kind: 'car', roadFeeDue: '03/12/2026',
+    });
+    await db.doc('families/FH/members/u_an').set({ personId: 'm_an', level: 'admin' });
+    await db.doc('families/FH/vehicles/v_lead').set({
+      name: 'Honda Lead', plate: '30A-123.45', kind: 'moto', insuranceDue: '09/12/2026',
+    });
+    // Máy 1 của An bật hết; máy 2 tắt nhắc giỗ; máy 3 đang giờ yên lặng (UTC+1).
+    await db.doc('users/u_an/devices/d1').set({ fcmToken: 'tok_an_1', platform: 'android' });
+    await db.doc('users/u_an/devices/d2').set({
+      fcmToken: 'tok_an_2', platform: 'ios', notifyAnniversary: false,
+    });
+    await db.doc('users/u_an/devices/d3').set({
+      fcmToken: 'tok_an_3', platform: 'android',
+      quietHoursEnabled: true, quietStart: '22:00', quietEnd: '06:30',
+      timezoneOffsetMinutes: 60,
+    });
+    // Chi chỉ ở nhà FG nên chỉ có một việc: giữ câu cũ.
+    await db.doc('users/u_chi/devices/d1').set({
+      fcmToken: 'tok_chi', platform: 'android', language: 'en',
+    });
+
+    const messaging = new FakeMessaging();
+    const res = await runDailyRemindersForDate(
+      db, messaging, new Date('2026-12-02T00:30:00.000Z'),
+    );
+    expect(res.sent).toBe(4);
+    expect(messaging.sent).toHaveLength(3);
+
+    const all = messaging.sent.find((m) => m.tokens.includes('tok_an_1'))!;
+    expect(all.tokens).toEqual(['tok_an_1']);
+    expect(all.notification).toEqual({
+      title: 'Hôm nay có 4 việc cần nhớ',
+      body:
+        'Giỗ Bà Lê Thị Cúc hôm nay · Tiên thường Cụ Nguyễn Văn Cụ hôm nay · ' +
+        'Toyota Vios hết phí đường bộ còn 1 ngày và 1 việc khác',
+    });
+    expect(all.data?.type).toBe('today');
+    expect(all.data?.space).toBe('clan');
+    expectNoEmoji(all);
+
+    const noAnniv = messaging.sent.find((m) => m.tokens.includes('tok_an_2'))!;
+    expect(noAnniv.notification).toEqual({
+      title: 'Hôm nay có 2 việc cần nhớ',
+      body: 'Toyota Vios hết phí đường bộ còn 1 ngày · Xe 30A-123.45 hết bảo hiểm còn 7 ngày',
+    });
+    expect(noAnniv.data?.type).toBe('today');
+
+    const chi = messaging.sent.find((m) => m.tokens.includes('tok_chi'))!;
+    expect(chi.notification?.title).toBe('Vehicle Road fee expiring soon: Toyota Vios');
+    expectValidStandardData(chi.data, {
+      type: 'vehicle', space: 'family', targetId: 'v_vios', familyId: 'FG', clanId: '',
+    });
+
+    const pending = await db.collection('users/u_an/pendingPushes').get();
+    expect(pending.size).toBe(1);
+    expect(pending.docs[0].get('deviceId')).toBe('d3');
+    expect(pending.docs[0].get('title')).toBe('Hôm nay có 4 việc cần nhớ');
+    expect(pending.docs[0].get('categoryKey')).toBe('');
+    expect(pending.docs[0].get('data').type).toBe('today');
+
+    const again = new FakeMessaging();
+    const res2 = await runDailyRemindersForDate(
+      db, again, new Date('2026-12-02T03:00:00.000Z'),
+    );
+    expect(res2.sent).toBe(0);
+    expect(res2.skippedDuplicates).toBe(4);
+    expect(again.sent).toHaveLength(0);
+    expect((await db.collection('users/u_an/pendingPushes').get()).size).toBe(1);
+  });
+
+  test('gom nhắc trong ngày: tiếng Anh, và việc không tới được máy nào thì bỏ dấu để lần sau còn gửi', async () => {
+    await db.doc('families/FE/members/u_en').set({ level: 'admin' });
+    await db.doc('users/u_en/devices/d1').set({
+      fcmToken: 'tok_en', platform: 'android', language: 'en',
+      notifyAnniversary: false,
+    });
+    await db.doc('families/FE/vehicles/v1').set({
+      name: 'Honda Lead', kind: 'moto', insuranceDue: '13/12/2026',
+    });
+    await db.doc('families/FE/vehicles/v2').set({
+      plate: '29B1-567.89', kind: 'car', roadFeeDue: '05/01/2027',
+    });
+    await db.doc('families/FE/customEvents/e1').set({
+      title: 'Lễ ông bà', repeatYearlyLunar: true, remindBefore: null,
+      lunarDay: 28, lunarMonth: 10, spaceOwner: 'family',
+    });
+
+    const messaging = new FakeMessaging();
+    const res = await runDailyRemindersForDate(
+      db, messaging, new Date('2026-12-06T00:30:00.000Z'),
+    );
+    expect(res.sent).toBe(2);
+    expect(messaging.sent).toHaveLength(1);
+    expect(messaging.sent[0].notification).toEqual({
+      title: 'You have 2 things to remember today',
+      body: 'Honda Lead insurance due in 7 days · Vehicle 29B1-567.89 road fee due in 30 days',
+    });
+    // Sự kiện giỗ không tới máy nào (máy tắt nhắc giỗ) nên không giữ dấu.
+    const markers = await db.collection('families/FE/sentReminders').get();
+    expect(markers.size).toBe(2);
+    expect(markers.docs.some((d) => d.id.includes('anniv_event_e1'))).toBe(false);
   });
 
   test('nhắc hạn xe theo ngôn ngữ từng máy, kể cả tin hẹn gửi sau giờ yên lặng', async () => {

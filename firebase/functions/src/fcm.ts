@@ -61,6 +61,20 @@ export interface SendPushParams {
    * yên lặng (theo giờ của máy), qua `users/{uid}/pendingPushes`.
    */
   deferIfQuiet?: boolean;
+  /**
+   * Câu chữ và dữ liệu riêng cho từng máy (ví dụ thông báo gộp nhiều việc,
+   * mỗi máy chỉ có phần mình bật). Trả `null` thì bỏ máy đó. Có hàm này thì
+   * không xét `categoryKey` chung nữa: hàm tự lọc theo bật/tắt của máy.
+   */
+  perDevice?: (lang: Lang, device: DeviceDoc) => DevicePush | null;
+}
+
+/** Thông báo cho một máy khi dùng `perDevice`. */
+export interface DevicePush {
+  text: PushText;
+  data: Record<string, string>;
+  /** Loại thông báo để kiểm lại bật/tắt khi gửi sau giờ yên lặng. */
+  categoryKey?: string;
 }
 
 export interface SendPushResult {
@@ -241,7 +255,11 @@ export async function sendPushToUids(
   // Gom các máy nhận cùng câu chữ để gửi chung một lần.
   const groups = new Map<
     string,
-    { text: PushText; targets: Array<{ ref: DocumentReference; token: string }> }
+    {
+      text: PushText;
+      data: Record<string, string>;
+      targets: Array<{ ref: DocumentReference; token: string }>;
+    }
   >();
   let attemptedTokens = 0;
 
@@ -252,10 +270,27 @@ export async function sendPushToUids(
         typeof device.fcmToken === 'string' ? device.fcmToken.trim() : '';
       if (token.length === 0) continue;
 
-      if (!isEmergency) {
-        if (params.categoryKey && device[params.categoryKey] === false) {
+      let push: DevicePush;
+      if (params.perDevice) {
+        const own = params.perDevice(deviceLang(device), device);
+        if (own === null) continue;
+        push = own;
+      } else {
+        if (
+          !isEmergency &&
+          params.categoryKey &&
+          device[params.categoryKey] === false
+        ) {
           continue;
         }
+        push = {
+          text: pushTextFor(params, device),
+          data: params.data,
+          categoryKey: params.categoryKey,
+        };
+      }
+
+      if (!isEmergency) {
         if (
           shouldSuppressByQuietHours(
             device,
@@ -265,15 +300,14 @@ export async function sendPushToUids(
           if (params.deferIfQuiet === true) {
             const uid = doc.ref.parent.parent?.id ?? '';
             if (uid.length > 0) {
-              const later = pushTextFor(params, device);
               await db.collection(`users/${uid}/pendingPushes`).add({
                 deviceId: doc.id,
                 dueAt: Timestamp.fromDate(quietHoursEndAt(device, nowDate)),
-                title: later.title,
-                body: later.body,
+                title: push.text.title,
+                body: push.text.body,
                 channelId: params.channelId,
-                categoryKey: params.categoryKey ?? '',
-                data: stringifyData(params.data),
+                categoryKey: push.categoryKey ?? '',
+                data: stringifyData(push.data),
                 createdAt: FieldValue.serverTimestamp(),
               });
               deferredTokens += 1;
@@ -283,13 +317,21 @@ export async function sendPushToUids(
         }
       }
 
-      const text = pushTextFor(params, device);
-      const groupKey = `${text.title}\u0000${text.body}`;
+      const payloadData = stringifyData(push.data);
+      const groupKey = [
+        push.text.title,
+        push.text.body,
+        JSON.stringify(payloadData),
+      ].join('\u0000');
       const existingGroup = groups.get(groupKey);
       if (existingGroup) {
         existingGroup.targets.push({ ref: doc.ref, token });
       } else {
-        groups.set(groupKey, { text, targets: [{ ref: doc.ref, token }] });
+        groups.set(groupKey, {
+          text: push.text,
+          data: payloadData,
+          targets: [{ ref: doc.ref, token }],
+        });
       }
       attemptedTokens += 1;
     }
@@ -305,12 +347,11 @@ export async function sendPushToUids(
     };
   }
 
-  const payloadData = stringifyData(params.data);
   let successCount = 0;
   let failureCount = 0;
   const staleRefs: DocumentReference[] = [];
 
-  for (const { text, targets: groupTargets } of groups.values()) {
+  for (const { text, data: payloadData, targets: groupTargets } of groups.values()) {
     for (let i = 0; i < groupTargets.length; i += MAX_MULTICAST_TOKENS) {
       const chunk = groupTargets.slice(i, i + MAX_MULTICAST_TOKENS);
       const batchResp = await messaging.sendEachForMulticast(

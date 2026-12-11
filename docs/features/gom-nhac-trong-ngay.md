@@ -1,6 +1,6 @@
 # Đặc tả: Gom nhắc trong ngày
 
-- Trạng thái: **đã duyệt** (11/12/2026), đang làm
+- Trạng thái: **đã làm** (11/12/2026, PR gom nhắc trong ngày). Chờ deploy `functions`.
 - Ngày: 11/12/2026
 - Hướng đã chọn: **cách B** (DEC-038). Tài liệu tìm hiểu: Claude Doc "Gia Ký: tìm hiểu 5 hướng nâng cấp còn lại (Đợt 5)".
 - Công sức: **Nhỏ**
