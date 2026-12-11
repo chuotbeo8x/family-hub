@@ -48,7 +48,7 @@ extension FamilyHubCalendar on FamilyHubState {
 
   /// Next day (from [from]) the event happens, within about a year.
   DateTime? nextEventDay(CustomCalendarEvent ev, DateTime from) {
-    final start = DateTime(from.year, from.month, from.day);
+    final start = dateOnly(from);
     for (var i = 0; i <= 400; i++) {
       final d = start.add(Duration(days: i));
       if (ev.occursOn(SolarDate.fromDateTime(d))) {
@@ -139,7 +139,7 @@ extension FamilyHubCalendar on FamilyHubState {
   /// installments, vaccines, vehicle inspections.
   bool isCalendarItemOverdue(UnifiedCalendarItem it, [DateTime? now]) {
     final t = now ?? hubNow();
-    final today = DateTime(t.year, t.month, t.day);
+    final today = dateOnly(t);
     if (it.isCompleted || !it.date.isBefore(today)) return false;
     if (it.id.startsWith('u_bill_')) {
       return it.date.year == today.year && it.date.month == today.month;
@@ -162,7 +162,7 @@ extension FamilyHubCalendar on FamilyHubState {
   List<UnifiedCalendarItem> overdueCalendarItems(
       {AppSpace? spaceFilter, int days = 30, DateTime? now}) {
     final t = now ?? hubNow();
-    final today = DateTime(t.year, t.month, t.day);
+    final today = dateOnly(t);
     final out = <UnifiedCalendarItem>[];
     for (var i = days; i >= 1; i--) {
       final d = today.subtract(Duration(days: i));
@@ -178,7 +178,7 @@ extension FamilyHubCalendar on FamilyHubState {
     AppSpace? spaceFilter,
     CalendarSourceType? typeFilter,
   }) {
-    final date = DateTime(rawDate.year, rawDate.month, rawDate.day);
+    final date = dateOnly(rawDate);
     final cacheKey =
         '${date.year}-${date.month}-${date.day}-${spaceFilter?.name ?? 'all'}-${typeFilter?.name ?? 'all'}-${PlatformCapabilities.canAccessVault}';
     if (_calendarCacheRevision != _stateRevision) {
@@ -581,8 +581,8 @@ extension FamilyHubCalendar on FamilyHubState {
     CalendarSourceType? typeFilter,
   }) {
     final result = <UnifiedCalendarItem>[];
-    var cursor = DateTime(start.year, start.month, start.day);
-    final endDay = DateTime(end.year, end.month, end.day);
+    var cursor = dateOnly(start);
+    final endDay = dateOnly(end);
     while (!cursor.isAfter(endDay)) {
       result.addAll(unifiedEventsForDate(
         cursor,
@@ -603,7 +603,7 @@ extension FamilyHubCalendar on FamilyHubState {
   }) {
     final now = hubNow();
     final tomorrow =
-        DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
+        dateOnly(now).add(const Duration(days: 1));
     return unifiedEventsInRange(
       tomorrow,
       tomorrow.add(Duration(days: days - 1)),
@@ -788,7 +788,7 @@ extension FamilyHubCalendar on FamilyHubState {
     DateTime referenceDate,
   ) {
     final today =
-        DateTime(referenceDate.year, referenceDate.month, referenceDate.day);
+        dateOnly(referenceDate);
     ({ClanMember member, SolarDate solarDate, int daysUntil})? best;
 
     for (final m in genealogy.members) {

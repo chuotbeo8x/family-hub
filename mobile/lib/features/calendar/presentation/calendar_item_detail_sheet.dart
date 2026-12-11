@@ -10,6 +10,7 @@ import '../../events/presentation/invitation_screens.dart';
 import '../../notebook/presentation/heritage_module_view.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../../core/utils/date_format.dart';
 
 
 /// Shared Material 3 Adaptive Sheet / Supporting-Pane Body displaying full
@@ -92,7 +93,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
     final invitation = state.invitationForEventKey(inviteKey);
     final now = hubNow();
     final isUpcoming = !item.date
-        .isBefore(DateTime(now.year, now.month, now.day));
+        .isBefore(dateOnly(now));
     final canStartInvite = invitation == null &&
         isUpcoming &&
         (isCustom || item.id.startsWith('u_anniv_')) &&

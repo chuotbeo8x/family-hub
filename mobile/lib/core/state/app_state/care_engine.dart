@@ -101,7 +101,7 @@ extension FamilyHubCareEngine on FamilyHubState {
   /// GPS distance, Open-Meteo weather, anniversaries, holidays, birthdays, exams & medicines.
   List<CareSuggestion> computeCareSuggestions([DateTime? referenceNow]) {
     final now = referenceNow ?? hubNow();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = dateOnly(now);
     final dayKey = '${today.year}-${today.month}-${today.day}';
     if (referenceNow == null &&
         _careCache != null &&
@@ -236,7 +236,7 @@ extension FamilyHubCareEngine on FamilyHubState {
           isSameDay(lastDt, today);
       final daysSince = lastDt != null
           ? today
-              .difference(DateTime(lastDt.year, lastDt.month, lastDt.day))
+              .difference(dateOnly(lastDt))
               .inDays
           : null;
 

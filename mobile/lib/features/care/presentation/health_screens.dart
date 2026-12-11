@@ -196,7 +196,7 @@ class _HealthViewState extends State<HealthView> {
         people.firstOrNull;
     final groups = state.medicineGroups(space).where((g) {
       final end = parseDdMmYyyy(g.first.endDate);
-      return end == null || !end.isBefore(DateTime(now.year, now.month, now.day));
+      return end == null || !end.isBefore(dateOnly(now));
     }).toList();
     final canEdit = state.canEditHealth(space);
 

@@ -38,11 +38,6 @@ String _classWhen(AppLocalizations t, ClassSchedule c) {
 }
 
 String _avgText(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
-DateTime _today() {
-  final n = hubNow();
-  return DateTime(n.year, n.month, n.day);
-}
-
 bool _isFor(List<String> ids, String name, String child, FamilyHubState s) =>
     ids.contains(child) || (ids.isEmpty && name == s.spaceMemberNameById(child));
 
@@ -410,7 +405,7 @@ class _EducationViewState extends State<EducationView> {
     final state = FamilyHubScope.of(context);
     final kids = state.studentMembers;
     if (_child.isNotEmpty && !kids.any((k) => k.id == _child)) _child = '';
-    final today = _today();
+    final today = hubToday();
     bool mine(List<String> ids, String name) => _child.isEmpty || _isFor(ids, name, _child, state);
 
     final exams = state.examsForSpace(AppSpace.family).where((e) => mine(e.memberIds, e.studentName)).toList();
@@ -863,7 +858,7 @@ void _examDetail(BuildContext context, ExamSchedule e) {
       if (e.result.isNotEmpty) HubDetailLine(Icons.grade_outlined, context.l10n.eduResult, e.result),
     ],
     note: e.notes.isEmpty ? null : e.notes,
-    primaryLabel: (parseDdMmYyyy(e.examDate) ?? DateTime(2100)).isAfter(_today())
+    primaryLabel: (parseDdMmYyyy(e.examDate) ?? DateTime(2100)).isAfter(hubToday())
         ? null
         : (e.result.isEmpty ? context.l10n.eduAddResult : context.l10n.eduEditResult),
     primaryIcon: Icons.grade_outlined,

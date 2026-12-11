@@ -621,8 +621,8 @@ class EventInvitation {
   bool isPastDeadline(DateTime now) {
     final d = deadline;
     if (d == null) return false;
-    final today = DateTime(now.year, now.month, now.day);
-    return today.isAfter(DateTime(d.year, d.month, d.day));
+    final today = dateOnly(now);
+    return today.isAfter(dateOnly(d));
   }
 
   EventInvitation copyWith({

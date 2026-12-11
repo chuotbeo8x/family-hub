@@ -100,7 +100,7 @@ extension FamilyHubInvitations on FamilyHubState {
     final dateLabel = FamilyHubState.invitationDateLabel(eventDate);
     final deadlineIso = deadline == null
         ? null
-        : DateTime(deadline.year, deadline.month, deadline.day)
+        : dateOnly(deadline)
             .toIso8601String();
     var inv = EventInvitation(
       id: id,

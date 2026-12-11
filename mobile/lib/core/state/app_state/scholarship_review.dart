@@ -131,7 +131,7 @@ extension FamilyHubScholarshipReview on FamilyHubState {
   List<HubNotification> scholarshipCeremonyNotes(DateTime now) {
     final out = <HubNotification>[];
     final me = actorPersonIdFor(AppSpace.clan);
-    final today = DateTime(now.year, now.month, now.day);
+    final today = dateOnly(now);
     for (final r in _scholarshipRounds) {
       final day = parseDdMmYyyy(r.awardDate);
       if (day == null) continue;

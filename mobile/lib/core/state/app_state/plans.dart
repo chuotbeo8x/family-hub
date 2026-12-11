@@ -22,7 +22,7 @@ extension FamilyHubPlans on FamilyHubState {
 
   FamilyPlan createPlanFromTemplate(PlanTemplate t, {DateTime? from}) {
     final now = from ?? hubNow();
-    var start = DateTime(now.year, now.month, now.day);
+    var start = dateOnly(now);
     var end = start.add(Duration(days: t.days));
     var title = t.title;
     if (t.id == 'gio') {
@@ -75,7 +75,7 @@ extension FamilyHubPlans on FamilyHubState {
   List<(FamilyPlan, PlanStep)> planStepsDue(
       {AppSpace? spaceFilter, DateTime? now}) {
     final t0 = now ?? hubNow();
-    final today = DateTime(t0.year, t0.month, t0.day);
+    final today = dateOnly(t0);
     final out = <(FamilyPlan, PlanStep)>[];
     for (final p in _plans) {
       if (p.closed || (spaceFilter != null && p.spaceOwner != spaceFilter))
@@ -97,7 +97,7 @@ extension FamilyHubPlans on FamilyHubState {
     final t0 = now ?? hubNow();
     final end = parseDdMmYyyy(p.endDate);
     return end != null &&
-        end.isBefore(DateTime(t0.year, t0.month, t0.day)) &&
+        end.isBefore(dateOnly(t0)) &&
         p.steps.isNotEmpty &&
         p.completedSteps == p.steps.length;
   }

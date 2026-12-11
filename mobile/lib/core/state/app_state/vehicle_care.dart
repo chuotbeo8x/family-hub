@@ -27,7 +27,7 @@ extension FamilyHubVehicleCare on FamilyHubState {
       {DateTime? now}) {
     final v = vehicleById(vehicleId);
     if (v == null) return const [];
-    final today = FamilyHubState._dateOnly(now ?? hubNow());
+    final today = dateOnly(now ?? hubNow());
     final seen = <String>{};
     final out = <({MaintenanceLog log, int kmLeft, int? daysLeft})>[];
     for (final m in maintenanceFor(vehicleId)) {
@@ -74,7 +74,7 @@ extension FamilyHubVehicleCare on FamilyHubState {
   /// Date the battery rent is due this month (or next, once paid).
   DateTime? batteryRentDue(VehicleRecord v, {DateTime? now}) {
     if (!v.rentsBattery) return null;
-    final today = FamilyHubState._dateOnly(now ?? hubNow());
+    final today = dateOnly(now ?? hubNow());
     final key = '${today.year}-${today.month.toString().padLeft(2, '0')}';
     final day = v.batteryRentDay.clamp(1, 28);
     final thisMonth = DateTime(today.year, today.month, day);
@@ -85,7 +85,7 @@ extension FamilyHubVehicleCare on FamilyHubState {
   /// warranty (owned) and battery rent. [withinDays] ahead, plus overdue.
   List<AssetDeadline> vehicleDeadlines(
       {DateTime? now, int withinDays = 30, AppSpace? space}) {
-    final today = FamilyHubState._dateOnly(now ?? hubNow());
+    final today = dateOnly(now ?? hubNow());
     final out = <AssetDeadline>[];
     for (final v in _vehicles) {
       if (space != null && v.spaceOwner != space) continue;

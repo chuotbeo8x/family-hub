@@ -73,7 +73,7 @@ class ShoppingItem {
         name: j['name'] as String,
         boughtBy: j['boughtBy'] as String?,
         bought: j['bought'] as bool? ?? false,
-        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
+        spaceOwner: parseAppSpace(j['spaceOwner'], AppSpace.family),
         quantity: j['quantity'] as String? ?? '',
         category: j['category'] as String? ?? '',
         addedBy: j['addedBy'] as String? ?? '',
@@ -184,7 +184,7 @@ class ExpenseRecord {
       note: j['note'] as String? ?? '',
       familyId: j['familyId'] as String?,
       paidBy: j['paidBy'] as String? ?? '',
-      spaceOwner: _parseSpace(
+      spaceOwner: parseAppSpace(
         j['spaceOwner'],
         shared ? AppSpace.family : AppSpace.personal,
       ),
@@ -265,7 +265,7 @@ class RecurringBill {
         dueDayOfMonth: (j['dueDayOfMonth'] as num).toInt(),
         paidMonth: j['paidMonth'] as String? ?? '',
         lastPaidAmount: (j['lastPaidAmount'] as num?)?.toInt() ?? 0,
-        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
+        spaceOwner: parseAppSpace(j['spaceOwner'], AppSpace.family),
       );
 }
 
@@ -422,6 +422,6 @@ class LoanRecord {
         interestRate: (j['interestRate'] as num?)?.toDouble() ?? 0,
         dueDay: (j['dueDay'] as num?)?.toInt() ?? 0,
         paidPrincipal: (j['paidPrincipal'] as num?)?.toInt() ?? 0,
-        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
+        spaceOwner: parseAppSpace(j['spaceOwner'], AppSpace.family),
       );
 }

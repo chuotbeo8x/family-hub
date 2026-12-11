@@ -17,6 +17,8 @@
 
 ## Đã xong
 
+- 11/12/2026 — Đợt 4, gom cách làm trùng (phần còn lại): thêm `dateOnly` vào `date_format.dart` và `hubToday` vào `hub_clock.dart`, thay khoảng 70 chỗ tự viết `DateTime(d.year, d.month, d.day)`, bỏ hàm tĩnh `_dateOnly` trong `FamilyHubState`, hai hàm `_today` và hai hàm `_dmy` chỉ gọi lại `formatDdMmYyyy`. Hai hàm đọc không gian giống hệt nhau (`_parseSpace`, `_parseSpaceSafe`) gộp thành `parseAppSpace`. Tên thành tích khuyến học viết hai lần gộp thành `scholarshipTitle`. Thêm test trong `date_format_test.dart`, ghi cách dùng vào `docs/PATTERNS.md`. Chưa kiểm biên dịch (GitHub Actions đang dừng).
+
 - 11/12/2026 — Đợt 4, gom cách làm trùng (phần hàm nhỏ): thêm `formatHhMm`, `twoDigits` vào `date_format.dart`, `parseDigits` vào `money_format.dart`, `maskedVnd` vào phần ẩn tiền của `FamilyHubState`. Bỏ 8 hàm `_digits`, 2 hàm `money(ctrl)`, 3 hàm `_vnd`, 6 hàm `money(int)`, 7 hàm `two`/`_two`, `_hhmm`; 42 chỗ `maskMoney(formatVnd(…))` và khoảng 10 chỗ tự ghép giờ phút đổi sang hàm chung. Chữ hiện ra không đổi. Có test trong `date_format_test.dart`. Chưa kiểm được bằng CI.
 
 - 11/12/2026 — Đợt 4, gom cách làm trùng (phần ngày tháng): thêm `core/utils/date_format.dart` (`formatDdMmYyyy`, `formatDdMm`, `parseDdMmYyyy`, `isSameDay`, `birthYearOf`). Bỏ 4 hàm tĩnh ngày tháng trong `FamilyHubState`, 8 hàm `_day`/`_dmy`/`_fmt`/`_ddmmyyyy` tự viết trong màn hình, khoảng 20 chỗ ghép `padLeft` bằng tay, 8 chỗ so cùng ngày bằng tay, 7 chỗ tách năm sinh. Gợi ý chăm sóc dùng chung `daysToBirthday`, nên người sinh 29/02 được nhắc vào 28/02 ở năm không nhuận (trước đây lệch sang 01/03). Năm sinh chỉ nhận bốn chữ số ở mọi nơi. Có test `date_format_test.dart`. Chưa kiểm được bằng CI.

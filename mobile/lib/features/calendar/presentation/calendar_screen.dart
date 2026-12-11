@@ -77,7 +77,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   void initState() {
     super.initState();
     final now = hubNow();
-    _selectedDate = DateTime(now.year, now.month, now.day);
+    _selectedDate = dateOnly(now);
     _focusedMonth = DateTime(now.year, now.month, 1);
   }
 
@@ -96,7 +96,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         }
         if (intent.focusDate != null) {
           final dt = intent.focusDate!;
-          _selectedDate = DateTime(dt.year, dt.month, dt.day);
+          _selectedDate = dateOnly(dt);
           _focusedMonth = DateTime(dt.year, dt.month, 1);
         }
         if (intent.scrollToWeekSummary) {
@@ -129,7 +129,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   DateTime _startOfWeek(DateTime d) {
     final diff = d.weekday - DateTime.monday;
-    return DateTime(d.year, d.month, d.day).subtract(Duration(days: diff));
+    return dateOnly(d).subtract(Duration(days: diff));
   }
 
   void _shiftWeek(int deltaWeeks) {
@@ -159,7 +159,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     HubHaptics.selection();
     final now = hubNow();
     setState(() {
-      _selectedDate = DateTime(now.year, now.month, now.day);
+      _selectedDate = dateOnly(now);
       _focusedMonth = DateTime(now.year, now.month, 1);
     });
   }
@@ -940,7 +940,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     DateTime weekStart,
   ) {
     final now = hubNow();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = dateOnly(now);
 
     return Row(
       children: List.generate(7, (idx) {
@@ -1028,7 +1028,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final totalCells = leadingBlanks + daysInMonth;
     final rows = (totalCells / 7).ceil();
     final now = hubNow();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = dateOnly(now);
 
     return Column(
       children: List.generate(rows, (r) {

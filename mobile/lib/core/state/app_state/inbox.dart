@@ -260,7 +260,7 @@ extension FamilyHubInbox on FamilyHubState {
       }
       for (final (plan, step) in planStepsDue(now: now)) {
         final late = parseDdMmYyyy(step.dueDate)!
-            .isBefore(DateTime(now.year, now.month, now.day));
+            .isBefore(dateOnly(now));
         if (late) lateIds.add('live_pstep_${step.id}');
         addItem(HubNotification(
           id: 'live_pstep_${step.id}',
@@ -413,7 +413,7 @@ extension FamilyHubInbox on FamilyHubState {
         for (final r in studyReminders(now)) {
           if (r.id.startsWith('fee_') &&
               (parseDdMmYyyy(r.when)
-                      ?.isBefore(DateTime(now.year, now.month, now.day)) ??
+                      ?.isBefore(dateOnly(now)) ??
                   false)) {
             lateIds.add('live_study_${r.id}');
           }
@@ -442,7 +442,7 @@ extension FamilyHubInbox on FamilyHubState {
           due != null &&
           isModuleEnabled(OptionalModule.scholarship, AppSpace.clan)) {
         final left =
-            due.difference(DateTime(now.year, now.month, now.day)).inDays;
+            due.difference(dateOnly(now)).inDays;
         if (left >= 0 && left <= 7) {
           addItem(HubNotification(
             id: 'live_scholar_round_${round.id}',

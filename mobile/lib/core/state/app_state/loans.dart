@@ -85,7 +85,7 @@ extension FamilyHubLoans on FamilyHubState {
   List<({LoanRecord loan, int daysLeft})> loansDue(
       {DateTime? now, int days = 3}) {
     final t = now ?? hubNow();
-    final today = DateTime(t.year, t.month, t.day);
+    final today = dateOnly(t);
     final out = <({LoanRecord loan, int daysLeft})>[];
     for (final l in _loans) {
       if (l.isSettled || l.paidIn(t) || l.dueDay <= 0) continue;

@@ -1,5 +1,6 @@
 import '../l10n/app_locale.dart';
 import '../utils/vietnamese_utils.dart';
+import '../utils/date_format.dart';
 
 // Bếp nhà: dishes the family cooks (with their ingredients), a menu by real
 // date and meal, and a shopping list with quantity and group.
@@ -57,7 +58,7 @@ String menuDayKey(DateTime d) =>
 
 /// Monday of the week [d] is in.
 DateTime weekStartOf(DateTime d) {
-  final day = DateTime(d.year, d.month, d.day);
+  final day = dateOnly(d);
   return day.subtract(Duration(days: day.weekday - 1));
 }
 

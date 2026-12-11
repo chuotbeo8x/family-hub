@@ -1248,7 +1248,7 @@ String _planDates(FamilyPlan p) =>
     p.endDate.isEmpty ? appL10n.notebookFromDate(p.startDate) : '${p.startDate} – ${p.endDate}';
 
 int _lateSteps(FamilyPlan p, DateTime now) {
-  final today = DateTime(now.year, now.month, now.day);
+  final today = dateOnly(now);
   return p.steps.where((s) {
     final d = parseDdMmYyyy(s.dueDate);
     return !s.done && d != null && d.isBefore(today);
@@ -1653,7 +1653,7 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
         }
         final plan = match.first;
         final now = hubNow();
-        final today = DateTime(now.year, now.month, now.day);
+        final today = dateOnly(now);
         final pct = (plan.progress * 100).round();
         final leader = state.resolveMemberName(plan.leaderId, plan.leader);
         final canEdit = state.canEditPlan(plan);

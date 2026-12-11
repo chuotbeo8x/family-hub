@@ -34,7 +34,7 @@ extension FamilyHubUrgent on FamilyHubState {
             resolveMemberNames(task.assigneeIds, task.assignee))
       ));
     }
-    final today = DateTime(t.year, t.month, t.day);
+    final today = dateOnly(t);
     for (final (plan, step) in planStepsDue(now: t)) {
       if (!inSpace(plan.spaceOwner)) continue;
       final d = parseDdMmYyyy(step.dueDate)!;
@@ -105,7 +105,7 @@ extension FamilyHubUrgent on FamilyHubState {
 
   List<({VaultDocument doc, int daysLeft})> expiringDocs([DateTime? now]) {
     final at = now ?? hubNow();
-    final today = DateTime(at.year, at.month, at.day);
+    final today = dateOnly(at);
     final out = <({VaultDocument doc, int daysLeft})>[];
     for (final d in _vaultDocs) {
       final exp = parseDdMmYyyy(d.expiryDate);
