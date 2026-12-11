@@ -21440,5 +21440,212 @@
   "sosSmsCallBack": "Gọi lại ngay.",
   "@sosSmsCallBack": {
     "description": "SOS text."
+  },
+  "calItemBillDue": "Hạn thanh toán: {title}",
+  "@calItemBillDue": {
+    "description": "Calendar item for a bill.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "calItemBillPaidThisMonth": "Đã thanh toán trong tháng này",
+  "@calItemBillPaidThisMonth": {
+    "description": "Calendar item subtitle."
+  },
+  "calItemBillMonthlyOn": "Định kỳ ngày {day} hàng tháng",
+  "@calItemBillMonthlyOn": {
+    "description": "Calendar item subtitle.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "calItemInstallment": "Kỳ trả góp: {title}",
+  "@calItemInstallment": {
+    "description": "Calendar item for a loan.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "calItemVaccine": "Tiêm chủng: {name}",
+  "@calItemVaccine": {
+    "description": "Calendar item.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "calItemRevisit": "Tái khám: {name}",
+  "@calItemRevisit": {
+    "description": "Calendar item.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "calItemRoadFee": "Hạn phí đường bộ: {name} ({plate})",
+  "@calItemRoadFee": {
+    "description": "Calendar item for a vehicle.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "plate": {
+        "type": "String"
+      }
+    }
+  },
+  "calItemRoadFeeSub": "Thường đóng cùng lúc đăng kiểm",
+  "@calItemRoadFeeSub": {
+    "description": "Calendar item subtitle."
+  },
+  "calItemBatteryRent": "Tiền thuê pin: {name}",
+  "@calItemBatteryRent": {
+    "description": "Calendar item for a vehicle.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "calItemInspection": "Hạn đăng kiểm: {name} ({plate})",
+  "@calItemInspection": {
+    "description": "Calendar item for a vehicle.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "plate": {
+        "type": "String"
+      }
+    }
+  },
+  "calItemInspectionSub": "Nhớ mang đăng ký xe và bảo hiểm",
+  "@calItemInspectionSub": {
+    "description": "Calendar item subtitle."
+  },
+  "calItemInsurance": "Hạn bảo hiểm xe: {name} ({plate})",
+  "@calItemInsurance": {
+    "description": "Calendar item for a vehicle.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "plate": {
+        "type": "String"
+      }
+    }
+  },
+  "calItemInsuranceSub": "Gia hạn bảo hiểm bắt buộc / thân vỏ",
+  "@calItemInsuranceSub": {
+    "description": "Calendar item subtitle."
+  },
+  "calItemPlanStart": "Bắt đầu kế hoạch: {title}",
+  "@calItemPlanStart": {
+    "description": "Calendar item for a plan.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "calItemPlanEnd": "Mốc hoàn thành: {title}",
+  "@calItemPlanEnd": {
+    "description": "Calendar item for a plan.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "calItemPlanLeader": "Phụ trách: {leader} • {done}/{total} bước xong",
+  "@calItemPlanLeader": {
+    "description": "Calendar item subtitle.",
+    "placeholders": {
+      "leader": {
+        "type": "String"
+      },
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "calItemDocExpired": "Hết hạn: {title}",
+  "@calItemDocExpired": {
+    "description": "Calendar item for a document.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "calItemDocExpiresIn": "{count, plural, other{Còn {count} ngày: {title} hết hạn}}",
+  "@calItemDocExpiresIn": {
+    "description": "Calendar item for a document.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "calItemDocSub": "{type} • hạn {date}",
+  "@calItemDocSub": {
+    "description": "Calendar item subtitle.",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "calAnnivClanSub": "{branch} • Lễ giỗ tại nhà thờ họ",
+  "@calAnnivClanSub": {
+    "description": "Calendar item subtitle.",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "calLunarDateLabel": "{date} Âm lịch",
+  "@calLunarDateLabel": {
+    "description": "Lunar date label.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "calAnnivLunarAtHall": "{date} Âm lịch • nhà thờ họ",
+  "@calAnnivLunarAtHall": {
+    "description": "Lunar date label for a clan anniversary.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "calAnnivAutoNote": "Tự động tính từ hồ sơ Gia phả.",
+  "@calAnnivAutoNote": {
+    "description": "Note on an anniversary made from the family tree."
+  },
+  "calMoonNote": "Ngày lễ truyền thống thắp hương gia tiên.",
+  "@calMoonNote": {
+    "description": "Note on full moon and first day events."
   }
 }

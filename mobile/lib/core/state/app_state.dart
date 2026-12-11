@@ -16904,13 +16904,20 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
   }
 
+  /// Lunar day/month of a death anniversary, with the leap mark when needed.
+  static String _lunarDayMonth(ClanMember m) {
+    final dm = '${m.deathLunarDay}/${m.deathLunarMonth}';
+    return m.deathLunarLeap ? appL10n.lunarShortLeap(dm) : dm;
+  }
+
   String _eventSubtitle(CustomCalendarEvent ev) {
     final t = [
       if (ev.timeLabel.isNotEmpty) ev.timeLabel,
       if (ev.place.isNotEmpty) ev.place,
       if (ev.attendeeNames.isNotEmpty) ev.attendeeNames.join(', '),
       if (ev.endDate != null)
-        'đến ${ev.endDate!.day.toString().padLeft(2, '0')}/${ev.endDate!.month.toString().padLeft(2, '0')}',
+        appL10n.healthUntil(
+            '${ev.endDate!.day.toString().padLeft(2, '0')}/${ev.endDate!.month.toString().padLeft(2, '0')}'),
       if (ev.note.isNotEmpty) ev.note,
     ].join(' • ');
     return t.isEmpty ? ev.branch : t;
@@ -16965,8 +16972,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       await alarmService.scheduleOneShotReminder(
         id: id,
         title: ev.remindBefore == 0
-            ? 'Đến giờ: ${ev.title}'
-            : 'Sắp tới: ${ev.title}',
+            ? appL10n.taskReminderNow(ev.title)
+            : appL10n.notifUpcoming(ev.title),
         body: [
           if (ev.timeLabel.isNotEmpty) ev.timeLabel,
           if (ev.place.isNotEmpty) ev.place,
@@ -17107,13 +17114,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
               sourceType: CalendarSourceType.anniversary,
               space: AppSpace.clan,
               date: date,
-              title: 'Giỗ ${m.relation} (${m.name})',
+              title: appL10n.commonAnniversaryOf(m.relation, m.name),
               subtitle: m.biography.isNotEmpty
                   ? m.biography
-                  : '${m.branch} • Lễ giỗ tại nhà thờ họ',
+                  : appL10n.calAnnivClanSub(m.branch),
               lunarLabel:
-                  '${m.deathLunarDay}/${m.deathLunarMonth}${m.deathLunarLeap ? " nhuận" : ""} Âm lịch',
-              heritageKeyword: 'Giỗ',
+                  appL10n.calLunarDateLabel(_lunarDayMonth(m)),
+              heritageKeyword: 'Giỗ', // l10n-ignore: matched keyword
               burialMemberId: m.id,
               familySide: familySideOf(m),
             ));
@@ -17189,10 +17196,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           sourceType: CalendarSourceType.finance,
           space: bill.spaceOwner,
           date: date,
-          title: 'Hạn thanh toán: ${bill.title}',
+          title: appL10n.calItemBillDue(bill.title),
           subtitle: bill.paidThisMonth
-              ? 'Đã thanh toán trong tháng này'
-              : 'Định kỳ ngày ${bill.dueDayOfMonth} hàng tháng',
+              ? appL10n.calItemBillPaidThisMonth
+              : appL10n.calItemBillMonthlyOn(bill.dueDayOfMonth),
           isCompleted: bill.paidThisMonth,
           amountVnd: bill.estimatedAmount.toDouble(),
         ));
@@ -17211,7 +17218,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           sourceType: CalendarSourceType.finance,
           space: loan.spaceOwner,
           date: date,
-          title: 'Kỳ trả góp: ${loan.title}',
+          title: appL10n.calItemInstallment(loan.title),
           subtitle: loan.lender,
           isCompleted: loan.paidThisMonth,
           amountVnd: loan.monthlyPayment.toDouble(),
@@ -17231,7 +17238,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           sourceType: CalendarSourceType.health,
           space: shot.spaceOwner,
           date: date,
-          title: 'Tiêm chủng: ${shot.name}',
+          title: appL10n.calItemVaccine(shot.name),
           subtitle: '${shot.memberName} • ${shot.clinicNote}',
           isCompleted: shot.completed,
         ));
@@ -17249,7 +17256,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           sourceType: CalendarSourceType.health,
           space: AppSpace.family,
           date: date,
-          title: 'Tái khám: ${v.personName}',
+          title: appL10n.calItemRevisit(v.personName),
           subtitle: [
             if (v.place.isNotEmpty) v.place,
             if (v.diagnosis.isNotEmpty) v.diagnosis
@@ -17289,8 +17296,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           sourceType: CalendarSourceType.vehicle,
           space: v.spaceOwner,
           date: date,
-          title: 'Hạn phí đường bộ: ${v.name} (${v.plate})',
-          subtitle: 'Thường đóng cùng lúc đăng kiểm',
+          title: appL10n.calItemRoadFee(v.name, v.plate),
+          subtitle: appL10n.calItemRoadFeeSub,
         ));
       }
       final rent = batteryRentDue(v, now: date);
@@ -17303,8 +17310,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           sourceType: CalendarSourceType.vehicle,
           space: v.spaceOwner,
           date: date,
-          title: 'Tiền thuê pin: ${v.name}',
-          subtitle: '${formatKm(v.batteryRent)} đ',
+          title: appL10n.calItemBatteryRent(v.name),
+          subtitle: formatVnd(v.batteryRent),
         ));
       }
       if (insp != null &&
@@ -17316,8 +17323,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           sourceType: CalendarSourceType.vehicle,
           space: v.spaceOwner,
           date: date,
-          title: 'Hạn đăng kiểm: ${v.name} (${v.plate})',
-          subtitle: 'Nhớ mang đăng ký xe và bảo hiểm',
+          title: appL10n.calItemInspection(v.name, v.plate),
+          subtitle: appL10n.calItemInspectionSub,
         ));
       }
       final ins = parseDdMmYyyy(v.insuranceDue);
@@ -17330,8 +17337,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           sourceType: CalendarSourceType.vehicle,
           space: v.spaceOwner,
           date: date,
-          title: 'Hạn bảo hiểm xe: ${v.name} (${v.plate})',
-          subtitle: 'Gia hạn bảo hiểm bắt buộc / thân vỏ',
+          title: appL10n.calItemInsurance(v.name, v.plate),
+          subtitle: appL10n.calItemInsuranceSub,
         ));
       }
     }
@@ -17390,9 +17397,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             sourceType: CalendarSourceType.plan,
             space: plan.spaceOwner,
             date: date,
-            title: 'Bắt đầu kế hoạch: ${plan.title}',
+            title: appL10n.calItemPlanStart(plan.title),
             subtitle:
-                'Phụ trách: ${plan.leader} • ${plan.completedSteps}/${plan.steps.length} bước xong',
+                appL10n.calItemPlanLeader(
+              plan.leader, plan.completedSteps, plan.steps.length),
             isCompleted: plan.steps.isNotEmpty &&
                 plan.completedSteps == plan.steps.length,
           ));
@@ -17403,9 +17411,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             sourceType: CalendarSourceType.plan,
             space: plan.spaceOwner,
             date: date,
-            title: 'Mốc hoàn thành: ${plan.title}',
+            title: appL10n.calItemPlanEnd(plan.title),
             subtitle:
-                'Phụ trách: ${plan.leader} • ${plan.completedSteps}/${plan.steps.length} bước xong',
+                appL10n.calItemPlanLeader(
+              plan.leader, plan.completedSteps, plan.steps.length),
             isCompleted: plan.steps.isNotEmpty &&
                 plan.completedSteps == plan.steps.length,
           ));
@@ -17429,9 +17438,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             space: space,
             date: date,
             title: left == 0
-                ? 'Hết hạn: ${d.title}'
-                : 'Còn $left ngày: ${d.title} hết hạn',
-            subtitle: '${d.type} • hạn ${d.expiryDate}',
+                ? appL10n.calItemDocExpired(d.title)
+                : appL10n.calItemDocExpiresIn(left, d.title),
+            subtitle: appL10n.calItemDocSub(d.type, d.expiryDate),
           ));
         }
       }
@@ -17450,7 +17459,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
               '${c.time.isEmpty ? '' : '${c.time} '}${c.subject}: ${c.personName}',
           subtitle: [
             if (c.place.isNotEmpty) c.place,
-            if (c.driver.isNotEmpty) 'Đưa đón: ${c.driver}',
+            if (c.driver.isNotEmpty) appL10n.eduDriverLine(c.driver),
           ].join(' • '),
         ));
       }
@@ -17518,15 +17527,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         if (solarForLunarYear == date) {
           results.add(CustomCalendarEvent(
             id: 'anniv_${VietnameseLunarCalendar.anniversaryOccurrenceKey(m.id, date)}',
-            title: 'Giỗ ${m.relation} (${m.name})',
+            title: appL10n.commonAnniversaryOf(m.relation, m.name),
             solarDate: date,
             lunarLabel:
-                '${m.deathLunarDay}/${m.deathLunarMonth}${m.deathLunarLeap ? " nhuận" : ""} Âm lịch • nhà thờ họ',
+                appL10n.calAnnivLunarAtHall(_lunarDayMonth(m)),
             isClanAnniversary: true,
             branch: m.branch,
             note: m.biography.isNotEmpty
                 ? m.biography
-                : 'Tự động tính từ hồ sơ Gia phả.',
+                : appL10n.calAnnivAutoNote,
             isEditable: false,
             spaceOwner: AppSpace.clan,
           ));
@@ -17538,13 +17547,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       results.add(CustomCalendarEvent(
         id: 'moon_${date.year}_${date.month}_${date.day}',
         title: lunar.day == 15
-            ? 'Ngày Rằm Tháng ${lunar.month} Âm Lịch'
-            : 'Mùng 1 Tháng ${lunar.month} Âm Lịch',
+            ? appL10n.markerLunarFullTitle(lunar.month)
+            : appL10n.markerLunarFirstTitle(lunar.month),
         solarDate: date,
         lunarLabel: lunar.fullLabel,
         isClanAnniversary: false,
-        branch: 'Âm Lịch',
-        note: 'Ngày lễ truyền thống thắp hương gia tiên.',
+        branch: appL10n.commonLunarCalendar,
+        note: appL10n.calMoonNote,
         isEditable: false,
         spaceOwner: AppSpace.clan,
       ));
