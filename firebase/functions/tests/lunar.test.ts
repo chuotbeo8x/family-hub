@@ -221,3 +221,34 @@ describe('bộ ví dụ chung với app (test-fixtures/lunar_anniversary_cases.j
     }
   });
 });
+
+describe('giỗ không bao giờ rơi sau ngày mất', () => {
+  // Phong tục: giỗ làm đúng ngày hoặc sớm hơn, không ai làm sau ngày giỗ.
+  // Quét mọi tháng của các năm 1950–2100: ngày tính ra phải cùng tháng âm,
+  // không sang tháng nhuận khi người mất tháng thường, và không muộn hơn
+  // ngày mất (chỉ được lùi 30 về 29 khi tháng thiếu).
+  test('quét 1950–2100, ngày 1, 15, 29, 30, tháng thường và tháng nhuận', () => {
+    const problems: string[] = [];
+    for (let year = 1950; year <= 2100; year++) {
+      for (let month = 1; month <= 12; month++) {
+        for (const day of [1, 15, 29, 30]) {
+          for (const isLeap of [false, true]) {
+            const s = lunarToSolarSafe({ day, month, year, isLeap });
+            const back = solarToLunar(s.day, s.month, s.year);
+            const ok =
+              back.year === year &&
+              back.month === month &&
+              (back.day === day || (day === 30 && back.day === 29)) &&
+              (!back.isLeap || isLeap);
+            if (!ok) {
+              problems.push(
+                `${day}/${month}${isLeap ? ' nhuận' : ''}/${year} → ${back.day}/${back.month}${back.isLeap ? ' nhuận' : ''}/${back.year}`,
+              );
+            }
+          }
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+});
