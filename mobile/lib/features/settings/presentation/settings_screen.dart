@@ -3765,7 +3765,7 @@ void showSpaceMemberEditor(
                 Padding(
                   padding: const EdgeInsets.only(bottom: HubSpacing.xxs),
                   child: Text(
-                    '${d.label}: ${d.rights}',
+                    '${d.labelIn(context.l10n)}: ${d.rightsIn(context.l10n)}',
                     style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
                   ),
                 ),

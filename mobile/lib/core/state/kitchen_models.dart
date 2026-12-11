@@ -64,24 +64,24 @@ DateTime weekStartOf(DateTime d) {
 /// Groups on the shopping list, in shop order, with words that place an
 /// item in them.
 const shoppingCategories = <String, List<String>>{
-  'Rau củ quả': [
-    'rau', 'cải', 'cà chua', 'cà rốt', 'cà tím', 'bí', 'bầu', 'mướp', 'su',
-    'hành', 'tỏi', 'gừng', 'sả', 'ớt', 'chanh', 'khoai', 'dứa', 'chuối',
-    'táo', 'cam', 'nấm', 'giá', 'mồng tơi', 'muống', 'ngót', 'dưa', 'đậu que',
-    'lá', 'me', 'dọc mùng', 'ngô', 'quả', 'trái cây',
+  'Rau củ quả': [ // l10n-ignore: saved tags matched against dish names
+    'rau', 'cải', 'cà chua', 'cà rốt', 'cà tím', 'bí', 'bầu', 'mướp', 'su', // l10n-ignore: saved tags matched against dish names
+    'hành', 'tỏi', 'gừng', 'sả', 'ớt', 'chanh', 'khoai', 'dứa', 'chuối', // l10n-ignore: saved tags matched against dish names
+    'táo', 'cam', 'nấm', 'giá', 'mồng tơi', 'muống', 'ngót', 'dưa', 'đậu que', // l10n-ignore: saved tags matched against dish names
+    'lá', 'me', 'dọc mùng', 'ngô', 'quả', 'trái cây', // l10n-ignore: saved tags matched against dish names
   ],
-  'Thịt cá trứng': [
-    'thịt', 'bò', 'lợn', 'heo', 'gà', 'vịt', 'cá', 'tôm', 'cua', 'mực',
-    'sườn', 'trứng', 'giò', 'chả', 'nghêu', 'ngao', 'ốc', 'xương',
+  'Thịt cá trứng': [ // l10n-ignore: saved tags matched against dish names
+    'thịt', 'bò', 'lợn', 'heo', 'gà', 'vịt', 'cá', 'tôm', 'cua', 'mực', // l10n-ignore: saved tags matched against dish names
+    'sườn', 'trứng', 'giò', 'chả', 'nghêu', 'ngao', 'ốc', 'xương', // l10n-ignore: saved tags matched against dish names
   ],
-  'Sữa & đồ uống': ['sữa', 'bia', 'nước ngọt', 'nước suối', 'nước khoáng', 'trà', 'cà phê', 'sữa chua'],
-  'Đồ khô & gia vị': [
-    'gạo', 'mì', 'bún', 'miến', 'phở', 'dầu', 'mắm', 'muối', 'đường', 'hạt nêm',
-    'bột', 'tiêu', 'xì dầu', 'tương', 'đậu phụ', 'đậu', 'nước màu', 'nước mắm', 'bánh',
+  'Sữa & đồ uống': ['sữa', 'bia', 'nước ngọt', 'nước suối', 'nước khoáng', 'trà', 'cà phê', 'sữa chua'], // l10n-ignore: saved tags matched against dish names
+  'Đồ khô & gia vị': [ // l10n-ignore: saved tags matched against dish names
+    'gạo', 'mì', 'bún', 'miến', 'phở', 'dầu', 'mắm', 'muối', 'đường', 'hạt nêm', // l10n-ignore: saved tags matched against dish names
+    'bột', 'tiêu', 'xì dầu', 'tương', 'đậu phụ', 'đậu', 'nước màu', 'nước mắm', 'bánh', // l10n-ignore: saved tags matched against dish names
   ],
-  'Đồ dùng nhà': [
-    'giấy', 'bỉm', 'xà phòng', 'nước rửa', 'bột giặt', 'kem đánh răng',
-    'dầu gội', 'túi', 'pin',
+  'Đồ dùng nhà': [ // l10n-ignore: saved tags matched against dish names
+    'giấy', 'bỉm', 'xà phòng', 'nước rửa', 'bột giặt', 'kem đánh răng', // l10n-ignore: saved tags matched against dish names
+    'dầu gội', 'túi', 'pin', // l10n-ignore: saved tags matched against dish names
   ],
 };
 
@@ -115,7 +115,7 @@ String shoppingCategoryFor(String name) {
 }
 
 const _units =
-    r'kg|g|gr|gam|lạng|l|lít|ml|bó|quả|trái|hộp|gói|vỉ|chai|lon|túi|cái|con|miếng|cân|củ|nải|bịch|thùng|cây|chục';
+    r'kg|g|gr|gam|lạng|l|lít|ml|bó|quả|trái|hộp|gói|vỉ|chai|lon|túi|cái|con|miếng|cân|củ|nải|bịch|thùng|cây|chục'; // l10n-ignore: typed input
 
 /// Reads "cà chua 1kg, 300g thịt bò, hành" into names and quantities.
 List<({String name, String quantity})> parseShoppingInput(String raw) {

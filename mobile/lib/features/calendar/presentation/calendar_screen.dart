@@ -621,7 +621,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             runSpacing: HubSpacing.xs,
             children: [
               _typeChip(null, context.l10n.calendarAllCalendars),
-              for (final t in CalendarSourceType.values) _typeChip(t, t.label),
+              for (final t in CalendarSourceType.values) _typeChip(t, t.labelIn(context.l10n)),
             ],
           )
         else
@@ -635,7 +635,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ...CalendarSourceType.values.map(
                   (t) => Padding(
                     padding: const EdgeInsets.only(right: HubSpacing.xs),
-                    child: _typeChip(t, t.label),
+                    child: _typeChip(t, t.labelIn(context.l10n)),
                   ),
                 ),
               ],
@@ -1283,7 +1283,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         const SizedBox(width: HubSpacing.xs),
                       ],
                       StatusPill(
-                        label: item.sourceType.label,
+                        label: item.sourceType.labelIn(context.l10n),
                         backgroundColor: typeColor.withValues(alpha: 0.12),
                         textColor: typeColor,
                         fontSize: HubFontSize.caption,

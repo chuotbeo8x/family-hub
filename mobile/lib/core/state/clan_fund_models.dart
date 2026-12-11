@@ -1,12 +1,15 @@
+import '../l10n/app_locale.dart';
+
 // DEC-008: clan fund by campaign with a ledger that is never wiped.
 // A wrong entry is cancelled by a void entry that stays in the history.
 
-/// How a campaign is shared out.
-const fundModeLabels = {
-  'household': 'Theo hộ',
-  'dinh': 'Theo đinh',
-  'free': 'Tuỳ tâm',
-};
+/// How a campaign is shared out. Keys are saved; labels follow the app
+/// language.
+Map<String, String> get fundModeLabels => {
+      'household': appL10n.clanFundModeHousehold,
+      'dinh': appL10n.clanFundModeDinh,
+      'free': appL10n.clanFundModeFree,
+    };
 
 class FundCampaign {
   final String id;
@@ -41,7 +44,7 @@ class FundCampaign {
     this.createdAt = '',
   });
 
-  String get modeLabel => fundModeLabels[mode] ?? 'Tuỳ tâm';
+  String get modeLabel => fundModeLabels[mode] ?? appL10n.clanFundModeFree;
 
   FundCampaign copyWith({
     String? title,

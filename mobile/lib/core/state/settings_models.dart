@@ -94,7 +94,7 @@ class ModuleMeta {
     required this.title,
     required this.subtitle,
     required this.icon,
-    this.groupTitle = 'Khác',
+    this.groupTitle = 'Khác', // l10n-ignore: changes with app_state
   });
 }
 
@@ -487,22 +487,22 @@ class UserProfileSettings {
   });
 
   const UserProfileSettings.sample({
-    this.fullName = 'Nguyễn Hùng',
-    this.nickname = 'Anh Hùng',
+    this.fullName = 'Nguyễn Hùng', // l10n-ignore: sample data
+    this.nickname = 'Anh Hùng', // l10n-ignore: sample data
     this.gender = PersonGender.male,
     this.phone = '0987.654.321',
     this.email = 'hung.nguyen@familyhub.vn',
     this.birthDate = '15/08/1988',
-    this.province = 'Hà Nội',
+    this.province = 'Hà Nội', // l10n-ignore: sample data
     this.bloodType = 'O+',
-    this.medicalNotes = 'Không có tiền sử dị ứng thuốc',
+    this.medicalNotes = 'Không có tiền sử dị ứng thuốc', // l10n-ignore: sample data
     this.linkedGenealogyMemberId = 'm5',
     this.defaultExpenseShared = false,
     this.sharePhoneWithClan = true,
     this.shareBirthYearWithClan = true,
-    this.emergencyContactName = 'Trần Thị Mai (Vợ)',
+    this.emergencyContactName = 'Trần Thị Mai (Vợ)', // l10n-ignore: sample data
     this.emergencyContactPhone = '0988.222.333',
-    this.breakGlassDelegateName = 'Trần Thị Mai (Vợ)',
+    this.breakGlassDelegateName = 'Trần Thị Mai (Vợ)', // l10n-ignore: sample data
     this.breakGlassWaitHours = 48,
     this.sosContacts = const [],
     this.sosCallFirst = 'family',
@@ -714,74 +714,75 @@ extension SpaceAccessLevelX on SpaceAccessLevel {
 /// Bộ mối quan hệ chuẩn hóa (chọn 1 chạm + mục "Khác" khi cần gọi riêng).
 class RelationPresets {
   static const List<String> family = [
-    'Chồng',
-    'Vợ',
+    'Chồng', // l10n-ignore: saved value
+    'Vợ', // l10n-ignore: saved value
     'Con trai',
-    'Con gái',
-    'Con dâu',
-    'Con rể',
-    'Bố',
-    'Mẹ',
-    'Ông nội',
-    'Bà nội',
-    'Ông ngoại',
-    'Bà ngoại',
+    'Con gái', // l10n-ignore: saved value
+    'Con dâu', // l10n-ignore: saved value
+    'Con rể', // l10n-ignore: saved value
+    'Bố', // l10n-ignore: saved value
+    'Mẹ', // l10n-ignore: saved value
+    'Ông nội', // l10n-ignore: saved value
+    'Bà nội', // l10n-ignore: saved value
+    'Ông ngoại', // l10n-ignore: saved value
+    'Bà ngoại', // l10n-ignore: saved value
     'Anh trai',
-    'Chị gái',
+    'Chị gái', // l10n-ignore: saved value
     'Em trai',
-    'Em gái',
-    'Cháu',
-    'Khác',
+    'Em gái', // l10n-ignore: saved value
+    'Cháu', // l10n-ignore: saved value
+    'Khác', // l10n-ignore: saved value
   ];
 
   static const List<String> clan = [
-    'Cụ Khởi Tổ',
-    'Cụ Ông',
-    'Cụ Bà',
-    'Ông Nội',
-    'Bà Nội',
-    'Ông Ngoại',
-    'Bà Ngoại',
-    'Bác Cả',
-    'Bác',
-    'Chú',
-    'Cô',
-    'Bố',
-    'Mẹ',
-    'Anh họ',
-    'Chị họ',
-    'Em họ',
-    'Con trưởng',
-    'Con thứ',
+    'Cụ Khởi Tổ', // l10n-ignore: saved value
+    'Cụ Ông', // l10n-ignore: saved value
+    'Cụ Bà', // l10n-ignore: saved value
+    'Ông Nội', // l10n-ignore: saved value
+    'Bà Nội', // l10n-ignore: saved value
+    'Ông Ngoại', // l10n-ignore: saved value
+    'Bà Ngoại', // l10n-ignore: saved value
+    'Bác Cả', // l10n-ignore: saved value
+    'Bác', // l10n-ignore: saved value
+    'Chú', // l10n-ignore: saved value
+    'Cô', // l10n-ignore: saved value
+    'Bố', // l10n-ignore: saved value
+    'Mẹ', // l10n-ignore: saved value
+    'Anh họ', // l10n-ignore: saved value
+    'Chị họ', // l10n-ignore: saved value
+    'Em họ', // l10n-ignore: saved value
+    'Con trưởng', // l10n-ignore: saved value
+    'Con thứ', // l10n-ignore: saved value
     'Con trai',
-    'Con gái',
-    'Con dâu',
-    'Con rể',
-    'Cháu nội',
-    'Cháu ngoại',
-    'Khác',
+    'Con gái', // l10n-ignore: saved value
+    'Con dâu', // l10n-ignore: saved value
+    'Con rể', // l10n-ignore: saved value
+    'Cháu nội', // l10n-ignore: saved value
+    'Cháu ngoại', // l10n-ignore: saved value
+    'Khác', // l10n-ignore: saved value
   ];
 
   static List<String> forSpace(AppSpace space) =>
       space == AppSpace.clan ? clan : family;
 
-  static String groupFor(String relation) {
+  static String groupFor(String relation, [AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
     final lower = relation.toLowerCase();
-    if (lower == 'khác') return 'Tuỳ chỉnh';
-    if (lower.contains('cụ') ||
-        lower.contains('ông') ||
-        lower.contains('bà') ||
-        lower == 'bố' ||
-        lower == 'mẹ') {
-      return 'Bố mẹ, Ông bà & Tiền nhân';
+    if (lower == 'khác') return t.relationGroupCustom; // l10n-ignore: saved value
+    if (lower.contains('cụ') || // l10n-ignore: matched against saved text
+        lower.contains('ông') || // l10n-ignore: matched against saved text
+        lower.contains('bà') || // l10n-ignore: matched against saved text
+        lower == 'bố' || // l10n-ignore: matched against saved text
+        lower == 'mẹ') { // l10n-ignore: matched against saved text
+      return t.relationGroupElders;
     }
-    if (lower == 'chồng' ||
-        lower == 'vợ' ||
+    if (lower == 'chồng' || // l10n-ignore: matched against saved text
+        lower == 'vợ' || // l10n-ignore: matched against saved text
         lower.contains('con') ||
-        lower.contains('cháu')) {
-      return 'Vợ chồng, Con & Cháu';
+        lower.contains('cháu')) { // l10n-ignore: matched against saved text
+      return t.relationGroupSpouseKids;
     }
-    return 'Anh chị em & Họ hàng';
+    return t.relationGroupSiblings;
   }
 }
 
@@ -790,22 +791,29 @@ class RelationPresets {
 enum ClanDuty { treasurer, scholarship, secretary, rites }
 
 extension ClanDutyX on ClanDuty {
-  String get label => switch (this) {
-        ClanDuty.treasurer => 'Thủ quỹ',
-        ClanDuty.scholarship => 'Ban khuyến học',
-        ClanDuty.secretary => 'Thư ký gia phả',
-        ClanDuty.rites => 'Ban lễ nghi',
-      };
+  String get label => labelIn();
 
-  String get rights => switch (this) {
-        ClanDuty.treasurer =>
-          'Xác nhận tiền chuyển vào Quỹ họ, ghi chi, huỷ bút toán, mở và đóng đợt quỹ; Thu chi của họ',
-        ClanDuty.scholarship =>
-          'Mở đợt khuyến học, duyệt hoặc trả lại hồ sơ, ghi vào Bảng vàng, trao thưởng',
-        ClanDuty.secretary =>
-          'Sửa cây gia phả mọi chi, duyệt đề nghị sửa, ghép nhánh, in sách gia phả',
-        ClanDuty.rites => 'Văn khấn, bài Nếp nhà, lịch giỗ chung của họ',
-      };
+  String labelIn([AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    return switch (this) {
+      ClanDuty.treasurer => t.clanDutyTreasurer,
+      ClanDuty.scholarship => t.clanDutyScholarship,
+      ClanDuty.secretary => t.clanDutySecretary,
+      ClanDuty.rites => t.clanDutyRites,
+    };
+  }
+
+  String get rights => rightsIn();
+
+  String rightsIn([AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    return switch (this) {
+      ClanDuty.treasurer => t.clanDutyTreasurerRights,
+      ClanDuty.scholarship => t.clanDutyScholarshipRights,
+      ClanDuty.secretary => t.clanDutySecretaryRights,
+      ClanDuty.rites => t.clanDutyRitesRights,
+    };
+  }
 
   IconData get icon => switch (this) {
         ClanDuty.treasurer => Icons.account_balance_wallet_outlined,
@@ -818,11 +826,11 @@ extension ClanDutyX on ClanDuty {
   static List<String> fromRoleText(String role) {
     final t = role.toLowerCase();
     return [
-      if (t.contains('quỹ')) ClanDuty.treasurer.name,
-      if (t.contains('khuyến học')) ClanDuty.scholarship.name,
-      if (t.contains('gia phả') || t.contains('thư ký'))
+      if (t.contains('quỹ')) ClanDuty.treasurer.name, // l10n-ignore: matched against saved text
+      if (t.contains('khuyến học')) ClanDuty.scholarship.name, // l10n-ignore: matched against saved text
+      if (t.contains('gia phả') || t.contains('thư ký')) // l10n-ignore: matched against saved text
         ClanDuty.secretary.name,
-      if (t.contains('lễ nghi') || t.contains('văn khấn')) ClanDuty.rites.name,
+      if (t.contains('lễ nghi') || t.contains('văn khấn')) ClanDuty.rites.name, // l10n-ignore: matched against saved text
     ];
   }
 }
@@ -929,22 +937,22 @@ class SpaceMember {
       }
     }
     final lower = roleText.toLowerCase();
-    if (lower.contains('quản trị') || lower.contains('trưởng họ')) {
+    if (lower.contains('quản trị') || lower.contains('trưởng họ')) { // l10n-ignore: matched against saved text
       return SpaceAccessLevel.admin;
     }
-    if (lower.contains('thủ quỹ') ||
-        lower.contains('thư ký') ||
-        lower.contains('quỹ chung')) {
+    if (lower.contains('thủ quỹ') || // l10n-ignore: matched against saved text
+        lower.contains('thư ký') || // l10n-ignore: matched against saved text
+        lower.contains('quỹ chung')) { // l10n-ignore: matched against saved text
       return SpaceAccessLevel.manager;
     }
-    if (lower.contains('tiêm chủng') || lower.contains('chỉ xem')) {
+    if (lower.contains('tiêm chủng') || lower.contains('chỉ xem')) { // l10n-ignore: matched against saved text
       return SpaceAccessLevel.viewer;
     }
     return SpaceAccessLevel.member;
   }
 
   factory SpaceMember.fromJson(Map<String, dynamic> json) {
-    final roleText = json['role'] as String? ?? 'Thành viên';
+    final roleText = json['role'] as String? ?? 'Thành viên'; // l10n-ignore: saved default name
     return SpaceMember(
       id: json['id'] as String,
       personId: json['personId'] as String?,
@@ -1144,8 +1152,8 @@ class SpaceSettings {
   static Map<AppSpace, SpaceSettings> createDefaults() => {
         AppSpace.personal: const SpaceSettings(
           space: AppSpace.personal,
-          name: 'Sổ Cá Nhân',
-          subtitle: 'Thu chi riêng, sức khoẻ, giấy tờ cá nhân',
+          name: 'Sổ Cá Nhân', // l10n-ignore: saved default name
+          subtitle: 'Thu chi riêng, sức khoẻ, giấy tờ cá nhân', // l10n-ignore: saved default name
           accentColorValue: 0xFF059669,
           monthlyBudget: 0,
           billingCutoffDay: 1,
@@ -1167,8 +1175,8 @@ class SpaceSettings {
         ),
         AppSpace.family: const SpaceSettings(
           space: AppSpace.family,
-          name: 'Gia đình',
-          subtitle: 'Hỏi thăm người thân, quỹ chung, việc nhà & giấy tờ',
+          name: 'Gia đình', // l10n-ignore: saved default name
+          subtitle: 'Hỏi thăm người thân, quỹ chung, việc nhà & giấy tờ', // l10n-ignore: saved default name
           accentColorValue: 0xFF0284C7,
           monthlyBudget: 0,
           billingCutoffDay: 1,
@@ -1193,7 +1201,7 @@ class SpaceSettings {
         AppSpace.clan: const SpaceSettings(
           space: AppSpace.clan,
           name: '',
-          subtitle: 'Gia phả, Nếp nhà, lịch giỗ họ & Quỹ Khuyến Học',
+          subtitle: 'Gia phả, Nếp nhà, lịch giỗ họ & Quỹ Khuyến Học', // l10n-ignore: saved default name
           accentColorValue: 0xFFD97706,
           monthlyBudget: 0,
           billingCutoffDay: 1,
@@ -1225,8 +1233,8 @@ class SpaceSettings {
   static Map<AppSpace, SpaceSettings> createSampleDefaults() => {
         AppSpace.personal: const SpaceSettings(
           space: AppSpace.personal,
-          name: 'Sổ Cá Nhân',
-          subtitle: 'Thu chi riêng, sức khoẻ, giấy tờ cá nhân',
+          name: 'Sổ Cá Nhân', // l10n-ignore: sample data
+          subtitle: 'Thu chi riêng, sức khoẻ, giấy tờ cá nhân', // l10n-ignore: sample data
           accentColorValue: 0xFF059669,
           monthlyBudget: 8000000,
           billingCutoffDay: 1,
@@ -1248,8 +1256,8 @@ class SpaceSettings {
         ),
         AppSpace.family: const SpaceSettings(
           space: AppSpace.family,
-          name: 'Tổ Ấm Nhỏ (Hùng & Mai)',
-          subtitle: 'Hỏi thăm người thân, quỹ chung, việc nhà & giấy tờ',
+          name: 'Tổ Ấm Nhỏ (Hùng & Mai)', // l10n-ignore: sample data
+          subtitle: 'Hỏi thăm người thân, quỹ chung, việc nhà & giấy tờ', // l10n-ignore: sample data
           accentColorValue: 0xFF0284C7,
           monthlyBudget: 25000000,
           billingCutoffDay: 1,
@@ -1273,77 +1281,77 @@ class SpaceSettings {
             SpaceMember(
               id: 'fm1',
               personId: 'm5',
-              name: 'Nguyễn Hùng',
-              relation: 'Chồng',
-              note: 'Chủ hộ',
-              role: 'Quản trị',
+              name: 'Nguyễn Hùng', // l10n-ignore: sample data
+              relation: 'Chồng', // l10n-ignore: sample data
+              note: 'Chủ hộ', // l10n-ignore: sample data
+              role: 'Quản trị', // l10n-ignore: sample data
               accessLevel: SpaceAccessLevel.admin,
               phone: '0987.654.321',
-              province: 'Hà Nội',
+              province: 'Hà Nội', // l10n-ignore: sample data
               birthDate: '15/08',
             ),
             SpaceMember(
               id: 'fm2',
               personId: 'm6',
-              name: 'Trần Thị Mai',
-              relation: 'Vợ',
-              note: 'Quản trị Quỹ chung',
-              role: 'Quản trị',
+              name: 'Trần Thị Mai', // l10n-ignore: sample data
+              relation: 'Vợ', // l10n-ignore: sample data
+              note: 'Quản trị Quỹ chung', // l10n-ignore: sample data
+              role: 'Quản trị', // l10n-ignore: sample data
               accessLevel: SpaceAccessLevel.admin,
               phone: '0988.222.333',
-              province: 'Hà Nội',
+              province: 'Hà Nội', // l10n-ignore: sample data
               birthDate: '20/05',
             ),
             SpaceMember(
               id: 'fm3',
               personId: 'm8',
-              name: 'Nguyễn Minh An',
+              name: 'Nguyễn Minh An', // l10n-ignore: sample data
               relation: 'Con trai',
-              note: 'Lớp 7',
-              role: 'Thành viên',
+              note: 'Lớp 7', // l10n-ignore: sample data
+              role: 'Thành viên', // l10n-ignore: sample data
               accessLevel: SpaceAccessLevel.member,
               phone: '',
-              province: 'Hà Nội',
+              province: 'Hà Nội', // l10n-ignore: sample data
             ),
             SpaceMember(
               id: 'fm4',
               personId: 'p_bap',
-              name: 'Bé Bắp',
+              name: 'Bé Bắp', // l10n-ignore: sample data
               relation: 'Con trai',
-              note: '18 tháng tuổi',
-              role: 'Cần chăm sóc',
+              note: '18 tháng tuổi', // l10n-ignore: sample data
+              role: 'Cần chăm sóc', // l10n-ignore: sample data
               accessLevel: SpaceAccessLevel.viewer,
               phone: '',
-              province: 'Hà Nội',
+              province: 'Hà Nội', // l10n-ignore: sample data
             ),
             SpaceMember(
               id: 'fm5',
               personId: 'p_hoa',
-              name: 'Bà Nguyễn Thị Hoa',
-              relation: 'Mẹ',
-              note: 'Quê Nam Sách',
-              role: 'Cần chăm sóc',
+              name: 'Bà Nguyễn Thị Hoa', // l10n-ignore: sample data
+              relation: 'Mẹ', // l10n-ignore: sample data
+              note: 'Quê Nam Sách', // l10n-ignore: sample data
+              role: 'Cần chăm sóc', // l10n-ignore: sample data
               accessLevel: SpaceAccessLevel.viewer,
               phone: '0913.222.444',
-              province: 'Hải Phòng',
+              province: 'Hải Phòng', // l10n-ignore: sample data
               birthDate: '12/03',
             ),
           ],
         ),
         AppSpace.clan: const SpaceSettings(
           space: AppSpace.clan,
-          name: 'Đại Tộc Nguyễn Văn',
-          subtitle: 'Gia phả, Nếp nhà, lịch giỗ họ & Quỹ Khuyến Học',
+          name: 'Đại Tộc Nguyễn Văn', // l10n-ignore: sample data
+          subtitle: 'Gia phả, Nếp nhà, lịch giỗ họ & Quỹ Khuyến Học', // l10n-ignore: sample data
           accentColorValue: 0xFFD97706,
           monthlyBudget: 30000000,
           billingCutoffDay: 1,
           careCycleDays: 14,
           clanBranch: 'Chi 2',
           clanSide: 'noi',
-          clanHeadName: 'Bác Cả Nguyễn Khắc Cường',
-          clanHometown: 'Xã Đông Sơn, Hà Nội',
+          clanHeadName: 'Bác Cả Nguyễn Khắc Cường', // l10n-ignore: sample data
+          clanHometown: 'Xã Đông Sơn, Hà Nội', // l10n-ignore: sample data
           genealogyBookPreface:
-              'Cây có cội, nước có nguồn. Cuốn gia phả ghi lại công đức tổ tiên để con cháu đời sau biết cội rễ và gắn kết yêu thương.',
+              'Cây có cội, nước có nguồn. Cuốn gia phả ghi lại công đức tổ tiên để con cháu đời sau biết cội rễ và gắn kết yêu thương.', // l10n-ignore: sample data
           anniversaryRemindDaysBefore: 3,
           requireApprovalForGenealogy: false,
           enabledModules: {
@@ -1363,37 +1371,37 @@ class SpaceSettings {
             SpaceMember(
               id: 'cm1',
               personId: 'm4',
-              name: 'Nguyễn Khắc Cường',
-              relation: 'Bác Cả',
+              name: 'Nguyễn Khắc Cường', // l10n-ignore: sample data
+              relation: 'Bác Cả', // l10n-ignore: sample data
               note: 'Chi 1',
-              role: 'Quản trị',
+              role: 'Quản trị', // l10n-ignore: sample data
               accessLevel: SpaceAccessLevel.admin,
               phone: '0912.345.678',
-              province: 'Hải Phòng',
+              province: 'Hải Phòng', // l10n-ignore: sample data
             ),
             SpaceMember(
               id: 'cm2',
               personId: 'p_tuan',
-              name: 'Nguyễn Minh Tuấn',
-              relation: 'Bố',
+              name: 'Nguyễn Minh Tuấn', // l10n-ignore: sample data
+              relation: 'Bố', // l10n-ignore: sample data
               note: 'Chi 2',
-              role: 'Biên tập chi 2',
+              role: 'Biên tập chi 2', // l10n-ignore: sample data
               accessLevel: SpaceAccessLevel.manager,
               duties: ['treasurer', 'scholarship'],
               phone: '0989.111.222',
-              province: 'Hải Phòng',
+              province: 'Hải Phòng', // l10n-ignore: sample data
             ),
             SpaceMember(
               id: 'cm3',
               personId: 'm5',
-              name: 'Nguyễn Hùng',
-              relation: 'Con trưởng',
+              name: 'Nguyễn Hùng', // l10n-ignore: sample data
+              relation: 'Con trưởng', // l10n-ignore: sample data
               note: 'Chi 2',
-              role: 'Quản trị',
+              role: 'Quản trị', // l10n-ignore: sample data
               accessLevel: SpaceAccessLevel.admin,
               duties: ['secretary'],
               phone: '0987.654.321',
-              province: 'Hà Nội',
+              province: 'Hà Nội', // l10n-ignore: sample data
             ),
           ],
         ),
@@ -1434,27 +1442,21 @@ enum CalendarSourceType {
 }
 
 extension CalendarSourceTypeX on CalendarSourceType {
-  String get label {
-    switch (this) {
-      case CalendarSourceType.anniversary:
-        return 'Giỗ chạp';
-      case CalendarSourceType.holiday:
-        return 'Lễ & Tiết khí';
-      case CalendarSourceType.event:
-        return 'Sự kiện';
-      case CalendarSourceType.task:
-        return 'Công việc';
-      case CalendarSourceType.plan:
-        return 'Kế hoạch';
-      case CalendarSourceType.finance:
-        return 'Tài chính';
-      case CalendarSourceType.health:
-        return 'Sức khoẻ';
-      case CalendarSourceType.education:
-        return 'Học tập';
-      case CalendarSourceType.vehicle:
-        return 'Xe cộ';
-    }
+  String get label => labelIn();
+
+  String labelIn([AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    return switch (this) {
+      CalendarSourceType.anniversary => t.calendarSourceAnniversary,
+      CalendarSourceType.holiday => t.calendarSourceHoliday,
+      CalendarSourceType.event => t.calendarSourceEvent,
+      CalendarSourceType.task => t.calendarSourceTask,
+      CalendarSourceType.plan => t.calendarSourcePlan,
+      CalendarSourceType.finance => t.calendarSourceFinance,
+      CalendarSourceType.health => t.calendarSourceHealth,
+      CalendarSourceType.education => t.calendarSourceEducation,
+      CalendarSourceType.vehicle => t.calendarSourceVehicle,
+    };
   }
 
   IconData get icon {

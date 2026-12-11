@@ -38,20 +38,25 @@ DateTime clampedMonthDay(int year, int month, int day) {
 enum TaskGroup { overdue, today, upcoming, noDue, done }
 
 extension TaskGroupX on TaskGroup {
-  String get label => switch (this) {
-        TaskGroup.overdue => 'Quá hạn',
-        TaskGroup.today => 'Hôm nay',
-        TaskGroup.upcoming => 'Sắp tới',
-        TaskGroup.noDue => 'Không có hạn',
-        TaskGroup.done => 'Đã xong',
-      };
+  String get label => labelIn();
+
+  String labelIn([AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    return switch (this) {
+      TaskGroup.overdue => t.commonOverdue,
+      TaskGroup.today => t.commonToday,
+      TaskGroup.upcoming => t.taskGroupUpcoming,
+      TaskGroup.noDue => t.commonNoDue,
+      TaskGroup.done => t.taskGroupDone,
+    };
+  }
 }
 
 /// Task categories offered in a space.
 List<String> taskCategoriesFor(AppSpace space) => switch (space) {
-      AppSpace.personal => const ['Cá nhân', 'Công việc', 'Sửa chữa'],
-      AppSpace.family => const ['Việc nhà', 'Con cái', 'Sửa chữa', 'Mua sắm'],
-      AppSpace.clan => const ['Việc họ', 'Lễ nghi', 'Từ đường'],
+      AppSpace.personal => const ['Cá nhân', 'Công việc', 'Sửa chữa'], // l10n-ignore: saved value
+      AppSpace.family => const ['Việc nhà', 'Con cái', 'Sửa chữa', 'Mua sắm'], // l10n-ignore: saved value
+      AppSpace.clan => const ['Việc họ', 'Lễ nghi', 'Từ đường'], // l10n-ignore: saved value
     };
 
 /// Việc nhà / Việc cần làm (hỗ trợ giao đúng nhiều thành viên theo ID, lặp theo thứ/theo giờ, tự reset chu kỳ & cô lập theo không gian).
@@ -97,13 +102,13 @@ class HouseholdTask {
     this.assigneeIds = const [],
     required this.dueDate,
     this.dueTime,
-    this.recurrence = 'Một lần',
+    this.recurrence = 'Một lần', // l10n-ignore: saved value
     this.repeatWeekdays = const [],
     this.lunarDays = const [],
     this.repeatIntervalHours,
     this.activeStartHour = 7,
     this.activeEndHour = 21,
-    this.category = 'Việc nhà',
+    this.category = 'Việc nhà', // l10n-ignore: saved value
     this.note = '',
     this.completed = false,
     this.lastCompletedAt,
@@ -119,7 +124,7 @@ class HouseholdTask {
 
   /// One-time task whose day has passed and is still not done.
   bool isOverdueAt(DateTime now, DateTime? parsedDue) {
-    if (recurrence != 'Một lần' || parsedDue == null || completed) return false;
+    if (recurrence != 'Một lần' || parsedDue == null || completed) return false; // l10n-ignore: saved value
     final today = DateTime(now.year, now.month, now.day);
     return DateTime(parsedDue.year, parsedDue.month, parsedDue.day).isBefore(today);
   }
@@ -127,7 +132,7 @@ class HouseholdTask {
   /// Next day (from [from], inclusive) the task comes up, within ~2 months.
   DateTime? nextOccurrence(DateTime from, DateTime? parsedDue) {
     final start = DateTime(from.year, from.month, from.day);
-    if (recurrence == 'Một lần') return parsedDue;
+    if (recurrence == 'Một lần') return parsedDue; // l10n-ignore: saved value
     for (var i = 0; i <= 62; i++) {
       final d = start.add(Duration(days: i));
       if (occursOnDate(d, parsedDue)) return d;
@@ -139,7 +144,7 @@ class HouseholdTask {
   TaskGroup groupAt(DateTime now, DateTime? parsedDue) {
     if (isCompletedAt(now)) return TaskGroup.done;
     if (isOverdueAt(now, parsedDue)) return TaskGroup.overdue;
-    if (recurrence == 'Một lần' && parsedDue == null) return TaskGroup.noDue;
+    if (recurrence == 'Một lần' && parsedDue == null) return TaskGroup.noDue; // l10n-ignore: saved value
     if (occursOnDate(now, parsedDue)) return TaskGroup.today;
     return TaskGroup.upcoming;
   }
@@ -150,21 +155,23 @@ class HouseholdTask {
   String get scheduleSummary {
     final timeSuffix =
         (dueTime != null && dueTime!.trim().isNotEmpty) ? ' • $dueTime' : '';
-    if (recurrence == 'Theo giờ') {
+    if (recurrence == 'Theo giờ') { // l10n-ignore: saved value
       final h = repeatIntervalHours ?? 2;
       final start = activeStartHour.toString().padLeft(2, '0');
       final end = activeEndHour.toString().padLeft(2, '0');
-      return 'Mỗi ${h}h (${start}h–${end}h)';
+      return appL10n.taskEveryHours(h, start, end);
     }
-    if (recurrence == 'Theo ngày âm') {
+    if (recurrence == 'Theo ngày âm') { // l10n-ignore: saved value
       final days = (lunarDays.isEmpty ? const [1, 15] : lunarDays).toList()
         ..sort();
       final label = days
-          .map((d) => d == 1 ? 'Mùng 1' : (d == 15 ? 'Rằm' : '$d'))
+          .map((d) => d == 1
+              ? appL10n.notebookLunarFirst
+              : (d == 15 ? appL10n.notebookLunarFull : '$d'))
           .join(', ');
-      return '$label âm lịch$timeSuffix';
+      return '${appL10n.taskLunarDays(label)}$timeSuffix';
     }
-    if (recurrence == 'Theo thứ' && repeatWeekdays.isNotEmpty) {
+    if (recurrence == 'Theo thứ' && repeatWeekdays.isNotEmpty) { // l10n-ignore: saved value
       final sorted = List<int>.from(repeatWeekdays)..sort();
       final daysLabel = sorted.map(weekdayShortLabel).join(', ');
       return '$daysLabel$timeSuffix';
@@ -174,8 +181,8 @@ class HouseholdTask {
 
   /// Checks whether this task occurs on [date] given its recurrence rule.
   bool occursOnDate(DateTime date, DateTime? parsedDueDate) {
-    if (recurrence == 'Hằng ngày' || recurrence == 'Theo giờ') return true;
-    if (recurrence == 'Theo ngày âm') {
+    if (recurrence == 'Hằng ngày' || recurrence == 'Theo giờ') return true; // l10n-ignore: saved value
+    if (recurrence == 'Theo ngày âm') { // l10n-ignore: saved value
       final l = VietnameseLunarCalendar.solarToLunar(SolarDate.fromDateTime(date));
       final days = lunarDays.isEmpty ? const [1, 15] : lunarDays;
       // Day 30 in a 29-day month falls on the 29th.
@@ -187,15 +194,15 @@ class HouseholdTask {
       }
       return false;
     }
-    if (recurrence == 'Theo thứ') {
+    if (recurrence == 'Theo thứ') { // l10n-ignore: saved value
       if (repeatWeekdays.isNotEmpty) {
         return repeatWeekdays.contains(date.weekday);
       }
       return parsedDueDate != null && parsedDueDate.weekday == date.weekday;
     }
     if (parsedDueDate == null) return false;
-    if (recurrence == 'Hằng tuần') return parsedDueDate.weekday == date.weekday;
-    if (recurrence == 'Hằng tháng') {
+    if (recurrence == 'Hằng tuần') return parsedDueDate.weekday == date.weekday; // l10n-ignore: saved value
+    if (recurrence == 'Hằng tháng') { // l10n-ignore: saved value
       return clampedMonthDay(date.year, date.month, parsedDueDate.day).day == date.day;
     }
     return parsedDueDate.year == date.year &&
@@ -206,12 +213,12 @@ class HouseholdTask {
   /// Returns true if the task is completed for the CURRENT period (auto-resets on new day / next hourly slot).
   bool isCompletedAt([DateTime? reference]) {
     if (!completed) return false;
-    if (recurrence == 'Một lần') return true;
+    if (recurrence == 'Một lần') return true; // l10n-ignore: saved value
     final last =
         lastCompletedAt != null ? DateTime.tryParse(lastCompletedAt!) : null;
     if (last == null) return completed;
     final now = reference ?? hubNow();
-    if (recurrence == 'Theo giờ') {
+    if (recurrence == 'Theo giờ') { // l10n-ignore: saved value
       final hrs = repeatIntervalHours ?? 2;
       return now.difference(last).inMinutes < hrs * 60;
     }
@@ -300,13 +307,13 @@ class HouseholdTask {
   factory HouseholdTask.fromJson(Map<String, dynamic> j) => HouseholdTask(
         id: j['id'] as String,
         title: j['title'] as String,
-        assignee: j['assignee'] as String? ?? 'Chưa giao',
+        assignee: j['assignee'] as String? ?? 'Chưa giao', // l10n-ignore: saved value
         assigneeIds: (j['assigneeIds'] as List<dynamic>? ?? const [])
             .map((e) => e.toString())
             .toList(),
         dueDate: j['dueDate'] as String? ?? '',
         dueTime: j['dueTime'] as String?,
-        recurrence: j['recurrence'] as String? ?? 'Một lần',
+        recurrence: j['recurrence'] as String? ?? 'Một lần', // l10n-ignore: saved value
         repeatWeekdays: (j['repeatWeekdays'] as List<dynamic>? ?? const [])
             .map((e) => (e as num).toInt())
             .toList(),
@@ -316,7 +323,7 @@ class HouseholdTask {
         repeatIntervalHours: (j['repeatIntervalHours'] as num?)?.toInt(),
         activeStartHour: (j['activeStartHour'] as num?)?.toInt() ?? 7,
         activeEndHour: (j['activeEndHour'] as num?)?.toInt() ?? 21,
-        category: j['category'] as String? ?? 'Việc nhà',
+        category: j['category'] as String? ?? 'Việc nhà', // l10n-ignore: saved value
         note: j['note'] as String? ?? '',
         completed: j['completed'] as bool? ?? false,
         lastCompletedAt: j['lastCompletedAt'] as String?,
@@ -610,13 +617,14 @@ class HeritageArticle {
 
 /// Kinds of occasion a văn khấn can be assigned to. The calendar's
 /// markers carry the same keys.
-const prayerOccasionLabels = <String, String>{
-  'Giỗ': 'Ngày giỗ, tảo mộ',
-  'Rằm': 'Rằm, Mùng 1 và lễ trong năm',
-  'Tết': 'Tết Nguyên Đán',
-  'Giao Thừa': 'Giao thừa',
-  'Ông Táo': 'Ông Công Ông Táo',
-};
+/// Keys are saved; labels follow the app language.
+Map<String, String> get prayerOccasionLabels => {
+      'Giỗ': appL10n.prayerOccasionAnniversary, // l10n-ignore: saved value
+      'Rằm': appL10n.prayerOccasionFullMoon, // l10n-ignore: saved value
+      'Tết': appL10n.prayerOccasionTet, // l10n-ignore: saved value
+      'Giao Thừa': appL10n.prayerOccasionNewYearEve, // l10n-ignore: saved value
+      'Ông Táo': appL10n.prayerOccasionKitchenGods, // l10n-ignore: saved value
+    };
 
 /// Các kiểu lặp của việc nhà, lưu bằng chữ tiếng Việt nên giữ nguyên.
 const kTaskRecurrences = [

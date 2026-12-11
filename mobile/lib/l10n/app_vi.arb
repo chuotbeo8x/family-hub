@@ -17868,5 +17868,201 @@
   "shareBackupText": "Bản sao lưu Gia Ký.",
   "@shareBackupText": {
     "description": "Share sheet text"
+  },
+  "clanDutyTreasurer": "Thủ quỹ",
+  "@clanDutyTreasurer": {
+    "description": "Clan duty name"
+  },
+  "clanDutyScholarship": "Ban khuyến học",
+  "@clanDutyScholarship": {
+    "description": "Clan duty name"
+  },
+  "clanDutySecretary": "Thư ký gia phả",
+  "@clanDutySecretary": {
+    "description": "Clan duty name"
+  },
+  "clanDutyRites": "Ban lễ nghi",
+  "@clanDutyRites": {
+    "description": "Clan duty name"
+  },
+  "clanDutyTreasurerRights": "Xác nhận tiền chuyển vào Quỹ họ, ghi chi, huỷ bút toán, mở và đóng đợt quỹ; Thu chi của họ",
+  "@clanDutyTreasurerRights": {
+    "description": "What a clan duty may do"
+  },
+  "clanDutyScholarshipRights": "Mở đợt khuyến học, duyệt hoặc trả lại hồ sơ, ghi vào Bảng vàng, trao thưởng",
+  "@clanDutyScholarshipRights": {
+    "description": "What a clan duty may do"
+  },
+  "clanDutySecretaryRights": "Sửa cây gia phả mọi chi, duyệt đề nghị sửa, ghép nhánh, in sách gia phả",
+  "@clanDutySecretaryRights": {
+    "description": "What a clan duty may do"
+  },
+  "clanDutyRitesRights": "Văn khấn, bài Nếp nhà, lịch giỗ chung của họ",
+  "@clanDutyRitesRights": {
+    "description": "What a clan duty may do"
+  },
+  "calendarSourceAnniversary": "Giỗ chạp",
+  "@calendarSourceAnniversary": {
+    "description": "Calendar item type"
+  },
+  "calendarSourceHoliday": "Lễ & Tiết khí",
+  "@calendarSourceHoliday": {
+    "description": "Calendar item type"
+  },
+  "calendarSourceEvent": "Sự kiện",
+  "@calendarSourceEvent": {
+    "description": "Calendar item type"
+  },
+  "calendarSourceTask": "Công việc",
+  "@calendarSourceTask": {
+    "description": "Calendar item type"
+  },
+  "calendarSourcePlan": "Kế hoạch",
+  "@calendarSourcePlan": {
+    "description": "Calendar item type"
+  },
+  "calendarSourceFinance": "Tài chính",
+  "@calendarSourceFinance": {
+    "description": "Calendar item type"
+  },
+  "calendarSourceHealth": "Sức khoẻ",
+  "@calendarSourceHealth": {
+    "description": "Calendar item type"
+  },
+  "calendarSourceEducation": "Học tập",
+  "@calendarSourceEducation": {
+    "description": "Calendar item type"
+  },
+  "calendarSourceVehicle": "Xe cộ",
+  "@calendarSourceVehicle": {
+    "description": "Calendar item type"
+  },
+  "relationGroupCustom": "Tuỳ chỉnh",
+  "@relationGroupCustom": {
+    "description": "Group in the relationship picker"
+  },
+  "relationGroupElders": "Bố mẹ, Ông bà & Tiền nhân",
+  "@relationGroupElders": {
+    "description": "Group in the relationship picker"
+  },
+  "relationGroupSpouseKids": "Vợ chồng, Con & Cháu",
+  "@relationGroupSpouseKids": {
+    "description": "Group in the relationship picker"
+  },
+  "relationGroupSiblings": "Anh chị em & Họ hàng",
+  "@relationGroupSiblings": {
+    "description": "Group in the relationship picker"
+  },
+  "vitalWarnHighBp": "Huyết áp cao",
+  "@vitalWarnHighBp": {
+    "description": "Health reading warning"
+  },
+  "vitalWarnLowBp": "Huyết áp thấp",
+  "@vitalWarnLowBp": {
+    "description": "Health reading warning"
+  },
+  "vitalWarnHighSugar": "Đường huyết cao",
+  "@vitalWarnHighSugar": {
+    "description": "Health reading warning"
+  },
+  "vitalWarnLowSugar": "Đường huyết thấp",
+  "@vitalWarnLowSugar": {
+    "description": "Health reading warning"
+  },
+  "vitalWarnWeightUp": "Tăng cân nhanh",
+  "@vitalWarnWeightUp": {
+    "description": "Health reading warning"
+  },
+  "vitalWarnWeightDown": "Sụt cân nhanh",
+  "@vitalWarnWeightDown": {
+    "description": "Health reading warning"
+  },
+  "taskGroupUpcoming": "Sắp tới",
+  "@taskGroupUpcoming": {
+    "description": "Task list group"
+  },
+  "taskGroupDone": "Đã xong",
+  "@taskGroupDone": {
+    "description": "Task list group"
+  },
+  "taskEveryHours": "Mỗi {hours}h ({start}h–{end}h)",
+  "@taskEveryHours": {
+    "description": "Hourly task schedule",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "taskLunarDays": "{days} âm lịch",
+  "@taskLunarDays": {
+    "description": "Lunar-day task schedule",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "prayerOccasionAnniversary": "Ngày giỗ, tảo mộ",
+  "@prayerOccasionAnniversary": {
+    "description": "Prayer occasion"
+  },
+  "prayerOccasionFullMoon": "Rằm, Mùng 1 và lễ trong năm",
+  "@prayerOccasionFullMoon": {
+    "description": "Prayer occasion"
+  },
+  "prayerOccasionTet": "Tết Nguyên Đán",
+  "@prayerOccasionTet": {
+    "description": "Prayer occasion"
+  },
+  "prayerOccasionNewYearEve": "Giao thừa",
+  "@prayerOccasionNewYearEve": {
+    "description": "Prayer occasion"
+  },
+  "prayerOccasionKitchenGods": "Ông Công Ông Táo",
+  "@prayerOccasionKitchenGods": {
+    "description": "Prayer occasion"
+  },
+  "authProviderGoogle": "Tài khoản Google",
+  "@authProviderGoogle": {
+    "description": "Sign-in method"
+  },
+  "authProviderApple": "Tài khoản Apple",
+  "@authProviderApple": {
+    "description": "Sign-in method"
+  },
+  "authProviderSeniorQr": "Máy ông bà (ghép mã)",
+  "@authProviderSeniorQr": {
+    "description": "Sign-in method"
+  },
+  "personStatusClaimed": "Đã liên kết",
+  "@personStatusClaimed": {
+    "description": "Person status"
+  },
+  "personStatusInvited": "Đang mời",
+  "@personStatusInvited": {
+    "description": "Person status"
+  },
+  "personStatusClaimedDesc": "Đang dùng ứng dụng",
+  "@personStatusClaimedDesc": {
+    "description": "Person status description"
+  },
+  "personStatusInvitedDesc": "Đã gửi mã, chờ người thân nhận",
+  "@personStatusInvitedDesc": {
+    "description": "Person status description"
+  },
+  "personStatusManagedDesc": "Gia đình ghi hộ (trẻ nhỏ, ông bà chưa dùng)",
+  "@personStatusManagedDesc": {
+    "description": "Person status description"
+  },
+  "personStatusDeceasedDesc": "Người đã khuất",
+  "@personStatusDeceasedDesc": {
+    "description": "Person status description"
   }
 }

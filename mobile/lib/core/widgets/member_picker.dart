@@ -76,7 +76,7 @@ class _HubRelationPickerState extends State<HubRelationPicker> {
         .map((p) => HubSelectOption<String>(
               value: p,
               label: p,
-              group: RelationPresets.groupFor(p),
+              group: RelationPresets.groupFor(p, context.l10n),
               icon: p == 'Khác' // l10n-ignore: saved value
                   ? Icons.edit_note_rounded
                   : Icons.diversity_3_rounded,
