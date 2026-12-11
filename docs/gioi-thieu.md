@@ -6,14 +6,14 @@ Hệ điều hành gia đình và phả hệ dòng họ đa tầng theo mô hìn
 
 ## Tài Liệu Dự Án
 
-- **Tài liệu Thiết kế Kỹ thuật (Design Document):** [docs/superpowers/specs/2026-11-26-family-hub-design.md](docs/superpowers/specs/2026-11-26-family-hub-design.md)
-- **Hệ Thống Thiết Kế (Design System & Bố Cục Thích Ứng):** [docs/design-system.md](docs/design-system.md)
-- **Kế hoạch Triển khai TDD (Implementation Plan):** [docs/superpowers/plans/2026-11-26-family-hub.md](docs/superpowers/plans/2026-11-26-family-hub.md)
-- **Kế hoạch Đồng bộ Phần 4 (Ảnh Storage, Web, Két E2EE):** [docs/superpowers/plans/2026-12-06-anh-web-ket.md](docs/superpowers/plans/2026-12-06-anh-web-ket.md)
-- **Đánh Giá Hiện Trạng Bố Cục Màn Rộng (25 màn × 4 cỡ):** [docs/ui-audit/2026-12-06-man-rong/DANH-GIA.md](docs/ui-audit/2026-12-06-man-rong/DANH-GIA.md)
-- **Kế hoạch Bố Cục Màn Rộng (Máy Tính Bảng & Máy Tính):** [docs/superpowers/plans/2026-12-06-bo-cuc-man-rong.md](docs/superpowers/plans/2026-12-06-bo-cuc-man-rong.md)
-- **Tiến Độ Dự Án:** [docs/PROGRESS.md](docs/PROGRESS.md)
-- **Bản Mẫu Giao Diện Tương Tác (Interactive UI Prototype):** [prototype/index.html](prototype/index.html)
+- **Tài liệu Thiết kế Kỹ thuật (Design Document):** [docs/superpowers/specs/2026-11-26-family-hub-design.md](superpowers/specs/2026-11-26-family-hub-design.md)
+- **Hệ Thống Thiết Kế (Design System & Bố Cục Thích Ứng):** [docs/design-system.md](design-system.md)
+- **Kế hoạch Triển khai TDD (Implementation Plan):** [docs/superpowers/plans/2026-11-26-family-hub.md](superpowers/plans/2026-11-26-family-hub.md)
+- **Kế hoạch Đồng bộ Phần 4 (Ảnh Storage, Web, Két E2EE):** [docs/superpowers/plans/2026-12-06-anh-web-ket.md](superpowers/plans/2026-12-06-anh-web-ket.md)
+- **Đánh Giá Hiện Trạng Bố Cục Màn Rộng (25 màn × 4 cỡ):** [docs/ui-audit/2026-12-06-man-rong/DANH-GIA.md](ui-audit/2026-12-06-man-rong/DANH-GIA.md)
+- **Kế hoạch Bố Cục Màn Rộng (Máy Tính Bảng & Máy Tính):** [docs/superpowers/plans/2026-12-06-bo-cuc-man-rong.md](superpowers/plans/2026-12-06-bo-cuc-man-rong.md)
+- **Tiến Độ Dự Án:** [docs/PROGRESS.md](PROGRESS.md)
+- **Bản Mẫu Giao Diện Tương Tác (Interactive UI Prototype):** [prototype/index.html](../prototype/index.html)
 
 ---
 
