@@ -121,6 +121,36 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  for (final size in const [Size(1920, 1400), Size(1280, 800), Size(390, 844)]) {
+    testWidgets(
+        'trang QR ${size.width.toInt()}x${size.height.toInt()}: logo nằm trên dải xanh, thẻ đè lên mép dải',
+        (t) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+
+      await t.pumpWidget(MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: WebQrLoginScreen(
+          client: MemoryWebLoginClient(qrOnly: true),
+          auth: FakeAuthService(),
+        ),
+      ));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+
+      final band = t.getRect(find.byKey(const ValueKey('web_qr_band')));
+      final brand = t.getRect(find.byKey(const ValueKey('web_qr_brand')));
+      final card = t.getRect(find.byKey(const ValueKey('web_qr_card')));
+      expect(band.height, webQrBandHeight);
+      expect(brand.top, greaterThanOrEqualTo(band.top));
+      expect(brand.bottom, lessThanOrEqualTo(band.bottom));
+      expect(card.top, lessThan(band.bottom));
+      expect(card.bottom, greaterThan(band.bottom));
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+
   testWidgets('web tắt QR: có Bắt đầu, thêm lựa chọn đăng nhập bằng điện thoại',
       (t) async {
     debugIsWebBuild = true;
