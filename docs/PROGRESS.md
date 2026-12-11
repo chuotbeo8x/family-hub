@@ -17,6 +17,8 @@
 
 ## Đã xong
 
+- 11/12/2026 — Đợt 4 Q3 bước 5: SOS (`FamilyHubSos`), lịch chung (`FamilyHubCalendar`, gồm cả họ gần dùng cho giỗ và quyền xem số điện thoại), quỹ họ (`FamilyHubClanFund`) và tiện ích chia tiền, vòng quay (`FamilyHubTools`) chuyển sang extension; 69 hàm. Hàm tạo mã `_newUniqueId`/`newUniqueId` dùng chung nhiều nơi nên ở lại trong lớp. `app_state.dart` còn khoảng 14.700 dòng. Chưa kiểm được bằng CI.
+
 - 11/12/2026 — Đợt 4 Q3 bước 4: năm phần nhỏ của `FamilyHubState` chuyển sang extension theo cách của Két: tiêm chủng (`FamilyHubVaccines`), xe (`FamilyHubVehicles`), ghi chú chung (`FamilyHubSharedNotes`), lịch thi và giấy khen (`FamilyHubExams`), danh bạ gọi nhanh (`FamilyHubSeniorContacts`); 32 hàm. Biến dữ liệu ở lại trong lớp. Chưa kiểm được bằng CI.
 
 - 11/12/2026 — Đợt 4 Q3 bước 3 (thử cách tách thân lớp): phần Két giấy tờ của `FamilyHubState` (15 hàm: đọc, thêm, sửa, xoá giấy tờ, nhật ký, nhắc hạn) chuyển sang `extension FamilyHubVault` trong `core/state/app_state/vault.dart`. Biến dữ liệu, hàm `static`, `configureEmergencyBreakGlass` (test ghi đè) và `migrateVaultV1ToV2` (gọi `notifyListeners`) ở lại trong lớp. Màn hình và test gọi hàm như cũ. Chưa kiểm được bằng CI vì GitHub chưa chạy.
