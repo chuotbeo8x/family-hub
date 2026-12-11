@@ -1179,3 +1179,18 @@ const expiringDocTypes = [
 
 /// Reminder points before a paper expires, in days.
 const docExpiryRemindDays = [90, 30];
+
+/// Giá trị "uống lúc" của thuốc, lưu bằng chữ tiếng Việt nên giữ nguyên.
+const kMealTimings = ['Trước ăn', 'Sau ăn', 'Trước ngủ', 'Bất kỳ']; // l10n-ignore: saved value
+
+/// Chữ hiển thị cho giá trị "uống lúc" đã lưu; giá trị lạ trả về nguyên văn.
+String mealTimingLabel(String value, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (value) {
+    'Trước ăn' => t.careMealBefore, // l10n-ignore: saved value
+    'Sau ăn' => t.careMealAfter, // l10n-ignore: saved value
+    'Trước ngủ' || 'Trước khi ngủ' => t.careMealBedtime, // l10n-ignore: saved value
+    'Bất kỳ' => t.careMealAnytime, // l10n-ignore: saved value
+    _ => value,
+  };
+}

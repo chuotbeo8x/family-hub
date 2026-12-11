@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../care/presentation/health_screens.dart' show showMedicineGroupDetail;
 import '../../education/presentation/education_screens.dart';
 
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -27,7 +28,7 @@ HubDetailLine _personLine(
   return HubDetailLine(
     icon,
     label,
-    name.isEmpty ? 'Chưa chọn' : name,
+    name.isEmpty ? context.l10n.commonNotChosen : name,
     onTap: pid == null ? null : () => openMemberProfile(context, pid),
   );
 }
@@ -49,14 +50,14 @@ void showVaccineDetail(
     icon: Icons.vaccines_rounded,
     accent: AppTheme.primaryEmerald,
     title: shot.name,
-    subtitle: shot.completed ? 'Đã tiêm' : 'Chưa tiêm',
+    subtitle: shot.completed ? context.l10n.notebookVaccinated : context.l10n.notebookNotVaccinated,
     lines: [
-      _personLine(context, state, Icons.person_outline_rounded, 'Người tiêm',
+      _personLine(context, state, Icons.person_outline_rounded, context.l10n.notebookVaccinee,
           shot.memberName),
-      HubDetailLine(Icons.event_outlined, 'Ngày tiêm', shot.scheduledDate),
+      HubDetailLine(Icons.event_outlined, context.l10n.notebookVaccineDate, shot.scheduledDate),
     ],
     note: shot.clinicNote,
-    primaryLabel: shot.completed ? 'Đánh dấu chưa tiêm' : 'Đã tiêm',
+    primaryLabel: shot.completed ? context.l10n.calendarMarkNotVaccinated : context.l10n.notebookVaccinated,
     primaryIcon:
         shot.completed ? Icons.undo_rounded : Icons.check_circle_outline_rounded,
     onPrimary: state.canEditHealth(shot.spaceOwner) ? () => state.toggleVaccine(shot.id) : null,
@@ -66,7 +67,7 @@ void showVaccineDetail(
         : () => deleteWithUndo(
               context,
               state: state,
-              message: 'Đã xoá mũi tiêm.',
+              message: context.l10n.notebookVaccineDeleted,
               delete: () => state.removeVaccine(shot.id),
             ),
   );
@@ -83,16 +84,16 @@ void showExamDetail(
     accent: AppTheme.accentIndigo,
     title: exam.title,
     lines: [
-      _personLine(context, state, Icons.person_outline_rounded, 'Học sinh',
+      _personLine(context, state, Icons.person_outline_rounded, context.l10n.notebookStudent,
           exam.studentName),
-      HubDetailLine(Icons.event_outlined, 'Ngày thi', exam.examDate),
+      HubDetailLine(Icons.event_outlined, context.l10n.eduExamDate, exam.examDate),
     ],
     note: exam.notes,
     onEdit: () => showExamForm(context, existing: exam),
     onDelete: () => deleteWithUndo(
       context,
       state: state,
-      message: 'Đã xoá lịch thi.',
+      message: context.l10n.notebookExamDeleted,
       delete: () => state.removeExamSchedule(exam.id),
     ),
   );
@@ -125,35 +126,37 @@ void showTaskDetail(
     icon: Icons.task_alt_rounded,
     accent: group == TaskGroup.overdue ? AppTheme.loveRose : AppTheme.accentTeal,
     title: task.title,
-    subtitle: doneNow ? 'Đã xong' : (group == TaskGroup.overdue ? 'Quá hạn' : null),
+    subtitle: doneNow ? context.l10n.adminDone : (group == TaskGroup.overdue ? context.l10n.commonOverdue : null),
     tags: [task.spaceOwner.shortLabel, task.category],
     lines: [
       HubDetailLine(
         Icons.person_outline_rounded,
-        'Người làm',
-        assignees.isEmpty ? 'Chưa giao' : assignees,
+        context.l10n.notebookAssignee,
+        assignees.isEmpty ? context.l10n.commonUnassigned : assignees,
         onTap: firstPid == null
             ? null
             : () => openMemberProfile(context, firstPid),
       ),
       if (task.recurrence == 'Một lần')
-        HubDetailLine(Icons.event_rounded, 'Hạn',
-            task.hasDue ? '${task.dueDate}${task.dueTime != null ? ' lúc ${task.dueTime}' : ''}' : 'Không có hạn')
+        HubDetailLine(Icons.event_rounded, context.l10n.financeBillDue,
+            task.hasDue
+                ? (task.dueTime != null ? context.l10n.notebookDueAt(task.dueDate, task.dueTime!) : task.dueDate)
+                : context.l10n.commonNoDue)
       else
-        HubDetailLine(Icons.event_repeat_rounded, 'Lặp lại', task.scheduleSummary),
+        HubDetailLine(Icons.event_repeat_rounded, context.l10n.eduRepeat, task.scheduleSummary),
       if (task.remindBefore != null && task.dueTime != null)
-        HubDetailLine(Icons.notifications_active_outlined, 'Nhắc',
-            task.remindBefore == 0 ? 'Đúng giờ' : 'Trước ${remindLabel(task.remindBefore!)}'),
+        HubDetailLine(Icons.notifications_active_outlined, context.l10n.commonRemind,
+            task.remindBefore == 0 ? context.l10n.commonOnTime : context.l10n.commonRemindBeforeDuration(remindLabel(task.remindBefore!, context.l10n))),
       if (task.createdByName.isNotEmpty)
-        HubDetailLine(Icons.assignment_ind_outlined, 'Người giao', task.createdByName),
+        HubDetailLine(Icons.assignment_ind_outlined, context.l10n.notebookAssigner, task.createdByName),
       for (final h in task.history.take(5))
-        HubDetailLine(Icons.check_rounded, 'Đã làm', '${h.byName} · ${when(h.atIso)}'),
+        HubDetailLine(Icons.check_rounded, context.l10n.applianceDidIt, '${h.byName} · ${when(h.atIso)}'),
     ],
     note: task.note,
-    primaryLabel: !state.canCompleteTask(task) ? null : (doneNow ? 'Đánh dấu chưa xong' : 'Đánh dấu xong'),
+    primaryLabel: !state.canCompleteTask(task) ? null : (doneNow ? context.l10n.calendarMarkNotDone : context.l10n.commonMarkDone),
     primaryIcon: doneNow ? Icons.undo_rounded : Icons.check_circle_rounded,
     onPrimary: state.canCompleteTask(task) ? () => state.toggleTaskCompleted(task.id) : null,
-    secondaryLabel: 'Mời tham gia',
+    secondaryLabel: context.l10n.commonInviteJoin,
     secondaryIcon: Icons.group_add_rounded,
     onSecondary: () => startInvitation(
       context,
@@ -167,15 +170,16 @@ void showTaskDetail(
         : () => deleteWithUndo(
               context,
               state: state,
-              message: 'Đã xoá việc.',
+              message: context.l10n.notebookTaskDeleted,
               delete: () => state.removeTask(task.id),
             ),
   );
 }
 
 /// "15 phút", "1 giờ", "1 ngày".
-String remindLabel(int minutes) {
-  if (minutes >= 1440 && minutes % 1440 == 0) return '${minutes ~/ 1440} ngày';
-  if (minutes >= 60 && minutes % 60 == 0) return '${minutes ~/ 60} giờ';
-  return '$minutes phút';
+String remindLabel(int minutes, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  if (minutes >= 1440 && minutes % 1440 == 0) return t.commonDaysCount(minutes ~/ 1440);
+  if (minutes >= 60 && minutes % 60 == 0) return t.commonHoursCount(minutes ~/ 60);
+  return t.commonMinutesCount(minutes);
 }

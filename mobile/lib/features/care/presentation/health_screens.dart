@@ -107,7 +107,7 @@ class _DoseRow extends StatelessWidget {
                     [
                       if (showPerson) dose.memberName,
                       pillCountText(dose.pillsPerDose, context.l10n),
-                      dose.mealTiming,
+                      mealTimingLabel(dose.mealTiming, context.l10n),
                     ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -413,7 +413,7 @@ void showMedicineGroupDetail(BuildContext context, FamilyHubState state, Medicin
                 : (dose.takenAtLabel != null ? l10n.healthStatusTakenAt(dose.takenAtLabel!) : l10n.healthStatusTaken),
           )
         : dose.memberName,
-    tags: [dose.repeatLabel, dose.mealTiming, if (!dose.alarmEnabled) l10n.healthAlarmOff],
+    tags: [dose.repeatLabel, mealTimingLabel(dose.mealTiming, l10n), if (!dose.alarmEnabled) l10n.healthAlarmOff],
     lines: [
       HubDetailLine(Icons.schedule_rounded, l10n.healthTimes, group.map((d) => d.timeLabel).join(', ')),
       HubDetailLine(Icons.medication_liquid_rounded, l10n.healthPerDose,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -30,22 +31,22 @@ void showVaccineEditor(
 
   openFullScreenForm(
     context: context,
-    title: existing == null ? 'Thêm mũi tiêm' : 'Sửa mũi tiêm',
-    saveLabel: 'Lưu',
+    title: existing == null ? context.l10n.notebookAddVaccine : context.l10n.notebookEditVaccine,
+    saveLabel: context.l10n.commonSave,
     accentColor: AppTheme.primaryEmerald,
-    deleteLabel: 'Xoá mũi tiêm này',
+    deleteLabel: context.l10n.notebookDeleteVaccine,
     onDelete: existing == null || !state.canEditHealth(targetSpace) ? null : () => state.removeVaccine(existing.id),
     onSave: (pageCtx, setFormState) {
       if (ids.isEmpty) {
-        showHubSnackBar(pageCtx, 'Chọn người tiêm.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.notebookPickVaccinee);
         return false;
       }
       if (nameCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Nhập tên vắc-xin.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.notebookEnterVaccineName);
         return false;
       }
       if (date.isEmpty) {
-        showHubSnackBar(pageCtx, 'Chọn ngày tiêm.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.notebookPickVaccineDate);
         return false;
       }
       final who = state.resolveMemberName(ids.first, name);
@@ -72,12 +73,12 @@ void showVaccineEditor(
     },
     builder: (pageCtx, setFormState) => [
       HubFormSection(
-        title: 'Mũi tiêm',
+        title: pageCtx.l10n.notebookVaccineDose,
         children: [
           HubMemberPicker(
             state: state,
             space: targetSpace,
-            label: 'Người tiêm',
+            label: pageCtx.l10n.notebookVaccinee,
             includeClanRelatives: false,
             selectedIds: ids,
             fallbackSelectedText: name,
@@ -89,11 +90,11 @@ void showVaccineEditor(
           const SizedBox(height: HubSpacing.sm),
           TextField(
             controller: nameCtrl,
-            decoration: const InputDecoration(labelText: 'Tên vắc-xin, mũi mấy'),
+            decoration: InputDecoration(labelText: pageCtx.l10n.notebookVaccineNameField),
           ),
           const SizedBox(height: HubSpacing.sm),
           HubDatePickerField(
-            label: 'Ngày tiêm (đã tiêm hoặc hẹn)',
+            label: pageCtx.l10n.notebookVaccineDateField,
             value: date,
             onChanged: (v) => setFormState(() => date = v),
           ),
@@ -102,23 +103,13 @@ void showVaccineEditor(
             controller: noteCtrl,
             minLines: 1,
             maxLines: 4,
-            decoration: const InputDecoration(labelText: 'Nơi tiêm, ghi chú (nếu cần)'),
+            decoration: InputDecoration(labelText: pageCtx.l10n.notebookVaccinePlaceField),
           ),
         ],
       ),
     ],
   );
 }
-
-const _medWeekdays = <HubSelectOption<int>>[
-  HubSelectOption(value: 1, label: 'T2'),
-  HubSelectOption(value: 2, label: 'T3'),
-  HubSelectOption(value: 3, label: 'T4'),
-  HubSelectOption(value: 4, label: 'T5'),
-  HubSelectOption(value: 5, label: 'T6'),
-  HubSelectOption(value: 6, label: 'T7'),
-  HubSelectOption(value: 7, label: 'CN'),
-];
 
 /// Add or edit a medicine: one or more times a day, a course with an end
 /// day, pills each time (taken off the count when ticked).
@@ -159,35 +150,35 @@ void showMedicineEditor(
 
   openFullScreenForm(
     context: context,
-    title: existing == null ? 'Thêm thuốc' : 'Sửa thuốc',
-    saveLabel: 'Lưu',
+    title: existing == null ? context.l10n.healthAddMed : context.l10n.notebookEditMed,
+    saveLabel: context.l10n.commonSave,
     accentColor: AppTheme.loveRose,
-    deleteLabel: 'Xoá thuốc này',
+    deleteLabel: context.l10n.notebookDeleteMed,
     onDelete: existing == null || !state.canEditHealth(targetSpace)
         ? null
         : () => state.removeMedicine(existing.groupKey),
     onSave: (pageCtx, setFormState) async {
       if (titleCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Nhập tên thuốc.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.notebookEnterMedName);
         return false;
       }
       if (ids.isEmpty) {
-        showHubSnackBar(pageCtx, 'Chọn người uống.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.notebookPickMedTaker);
         return false;
       }
       final clean = times.where((t) => t.trim().isNotEmpty).toList();
       if (clean.isEmpty) {
-        showHubSnackBar(pageCtx, 'Chọn giờ uống.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.notebookPickMedTime);
         return false;
       }
       if (!everyDay && days.isEmpty) {
-        showHubSnackBar(pageCtx, 'Chọn ngày uống trong tuần.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.notebookPickMedDays);
         return false;
       }
       final s0 = FamilyHubState.parseDdMmYyyy(startDate);
       final e0 = FamilyHubState.parseDdMmYyyy(endDate);
       if (s0 != null && e0 != null && e0.isBefore(s0)) {
-        showHubSnackBar(pageCtx, 'Ngày uống xong phải sau ngày bắt đầu.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.notebookMedEndAfterStart);
         return false;
       }
       await state.saveMedicine(
@@ -209,17 +200,17 @@ void showMedicineEditor(
     },
     builder: (pageCtx, setFormState) => [
       HubFormSection(
-        title: 'Thuốc',
+        title: pageCtx.l10n.healthMeds,
         children: [
           TextField(
             controller: titleCtrl,
-            decoration: const InputDecoration(labelText: 'Tên thuốc'),
+            decoration: InputDecoration(labelText: pageCtx.l10n.notebookMedName),
           ),
           const SizedBox(height: HubSpacing.sm),
           HubMemberPicker(
             state: state,
             space: targetSpace,
-            label: 'Người uống',
+            label: pageCtx.l10n.notebookMedTaker,
             includeClanRelatives: false,
             selectedIds: ids,
             fallbackSelectedText: name,
@@ -235,7 +226,7 @@ void showMedicineEditor(
                 child: TextField(
                   controller: pillsCtrl,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Mỗi lần', suffixText: 'viên'),
+                  decoration: InputDecoration(labelText: pageCtx.l10n.healthPerDose, suffixText: pageCtx.l10n.carePillUnit),
                 ),
               ),
               const SizedBox(width: HubSpacing.sm),
@@ -243,7 +234,7 @@ void showMedicineEditor(
                 flex: 2,
                 child: TextField(
                   controller: dosageCtrl,
-                  decoration: const InputDecoration(labelText: 'Ghi chú liều (nếu cần)'),
+                  decoration: InputDecoration(labelText: pageCtx.l10n.notebookDoseNote),
                 ),
               ),
             ],
@@ -252,14 +243,14 @@ void showMedicineEditor(
       ),
       const SizedBox(height: HubSpacing.md),
       HubFormSection(
-        title: 'Giờ uống',
+        title: pageCtx.l10n.healthTimes,
         children: [
           for (var i = 0; i < times.length; i++) ...[
             Row(
               children: [
                 Expanded(
                   child: HubTimePickerField(
-                    label: 'Lần ${i + 1}',
+                    label: pageCtx.l10n.notebookDoseTimeN(i + 1),
                     value: times[i],
                     showQuickPresets: false,
                     onChanged: (v) => setFormState(() => times[i] = v),
@@ -267,7 +258,7 @@ void showMedicineEditor(
                 ),
                 if (times.length > 1)
                   IconButton(
-                    tooltip: 'Bỏ giờ này',
+                    tooltip: pageCtx.l10n.notebookRemoveTime,
                     icon: const Icon(Icons.close_rounded),
                     onPressed: () => setFormState(() => times.removeAt(i)),
                   ),
@@ -280,29 +271,27 @@ void showMedicineEditor(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Thêm giờ uống'),
+                label: Text(pageCtx.l10n.notebookAddMedTime),
                 onPressed: () => setFormState(() => times.add('')),
               ),
             ),
           const SizedBox(height: HubSpacing.xs),
           HubChoiceChips<String>(
-            label: 'Uống lúc',
+            label: pageCtx.l10n.notebookTakeWhen,
             value: mealTiming,
-            options: const [
-              HubSelectOption(value: 'Trước ăn', label: 'Trước ăn'),
-              HubSelectOption(value: 'Sau ăn', label: 'Sau ăn'),
-              HubSelectOption(value: 'Trước ngủ', label: 'Trước ngủ'),
-              HubSelectOption(value: 'Bất kỳ', label: 'Lúc nào cũng được'),
+            options: [
+              for (final m in kMealTimings)
+                HubSelectOption(value: m, label: mealTimingLabel(m, pageCtx.l10n)),
             ],
             onChanged: (v) => setFormState(() => mealTiming = v),
           ),
           const SizedBox(height: HubSpacing.sm),
           HubChoiceChips<bool>(
-            label: 'Ngày uống',
+            label: pageCtx.l10n.notebookMedDays,
             value: everyDay,
-            options: const [
-              HubSelectOption(value: true, label: 'Hằng ngày'),
-              HubSelectOption(value: false, label: 'Một số ngày'),
+            options: [
+              HubSelectOption(value: true, label: pageCtx.l10n.commonRepeatDaily),
+              HubSelectOption(value: false, label: pageCtx.l10n.notebookSomeDays),
             ],
             onChanged: (v) => setFormState(() => everyDay = v),
           ),
@@ -311,23 +300,23 @@ void showMedicineEditor(
             HubMultiChips<int>(
               label: '',
               values: days,
-              options: _medWeekdays,
+              options: weekdayShortOptions(pageCtx.l10n),
               oneRow: true,
               onChanged: (v) => setFormState(() => days = v),
             ),
           ],
           const SizedBox(height: HubSpacing.sm),
           HubDatePickerField(
-            label: 'Bắt đầu',
-            placeholder: 'Từ hôm nay',
+            label: pageCtx.l10n.commonStart,
+            placeholder: pageCtx.l10n.notebookFromToday,
             value: startDate,
             allowClear: true,
             onChanged: (v) => setFormState(() => startDate = v),
           ),
           const SizedBox(height: HubSpacing.sm),
           HubDatePickerField(
-            label: 'Uống đến ngày',
-            placeholder: 'Dùng lâu dài',
+            label: pageCtx.l10n.notebookTakeUntil,
+            placeholder: pageCtx.l10n.healthLongTerm,
             value: endDate,
             allowClear: true,
             onChanged: (v) => setFormState(() => endDate = v),
@@ -336,11 +325,11 @@ void showMedicineEditor(
           if (PlatformCapabilities.canScheduleLocalAlarms)
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Chuông nhắc trên máy'),
+              title: Text(pageCtx.l10n.notebookDeviceAlarm),
               subtitle: Text(
                 alarmEnabled
-                    ? 'Kêu đúng giờ mỗi ngày uống.'
-                    : 'Chỉ nhắc trong app.',
+                    ? pageCtx.l10n.notebookAlarmOnHint
+                    : pageCtx.l10n.notebookAlarmOffHint,
                 style: TextStyle(
                   fontSize: HubFontSize.caption,
                   color: AppTheme.muted(pageCtx),
