@@ -14,6 +14,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/hub_clock.dart';
 import '../../../core/widgets/hub_components.dart';
 import 'emergency_card.dart';
+import 'sos_ack_widgets.dart';
 
 /// Màn Khẩn cấp / SOS: kết hợp báo động thật cho cả nhà + gọi nhanh (mở bàn
 /// phím điền sẵn số, không tự động gọi) + Thẻ khẩn cấp y tế.
@@ -52,6 +53,9 @@ class _SosScreenState extends State<SosScreen> {
   bool _alertSent = false;
   bool _alertQueued = false;
   String? _alertNote;
+
+  /// Báo khẩn đã tới máy chủ: từ đây theo dõi ai đã nhận và đếm 3 phút.
+  IncomingSosAlert? _deliveredAlert;
 
   @override
   void didChangeDependencies() {
@@ -127,6 +131,7 @@ class _SosScreenState extends State<SosScreen> {
       switch (outcome?.status) {
         case SosSendStatus.sent:
           _alertSent = true;
+          _deliveredAlert = outcome?.alert;
           _alertNote = l10n.sosAlertSentNote;
           _done.add(l10n.sosLogAlertSent);
         case SosSendStatus.queued:
@@ -140,13 +145,16 @@ class _SosScreenState extends State<SosScreen> {
       }
     });
     final delivered = outcome?.delivered;
-    if (delivered != null) unawaited(_watchQueuedAlert(delivered, l10n));
+    if (delivered != null) {
+      unawaited(_watchQueuedAlert(delivered, outcome!.alert, l10n));
+    }
   }
 
   /// Báo khẩn đang chờ mạng: đổi sang "Đã báo" khi server nhận, hoặc cho bấm
   /// lại khi server từ chối.
   Future<void> _watchQueuedAlert(
     Future<bool> delivered,
+    IncomingSosAlert alert,
     AppLocalizations l10n,
   ) async {
     final ok = await delivered;
@@ -155,6 +163,7 @@ class _SosScreenState extends State<SosScreen> {
       _alertQueued = false;
       if (ok) {
         _alertSent = true;
+        _deliveredAlert = alert;
         _alertNote = l10n.sosAlertDeliveredLateNote;
         _done.add(l10n.sosLogAlertSent);
       } else {
@@ -237,10 +246,10 @@ class _SosScreenState extends State<SosScreen> {
     final contacts = state.sosContacts;
     final home = state.userProfile.homeAddress.trim();
     final canCall = PlatformCapabilities.canCallPhoneDirect;
+    final ackService = CloudScope.maybeOf(context)?.sosAlerts;
+    final nextCall = state.sosNextCall;
     final canSendAlert =
-        widget.isTest ||
-        (CloudScope.maybeOf(context)?.sosAlerts != null &&
-            state.isCloudBound);
+        widget.isTest || (ackService != null && state.isCloudBound);
 
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -279,7 +288,28 @@ class _SosScreenState extends State<SosScreen> {
             ),
           ),
         ],
-        if (canCall) ...[
+        if (widget.isTest && _alertSent)
+          Padding(
+            padding: const EdgeInsets.only(bottom: HubSpacing.sm),
+            child: Text(
+              context.l10n.sosAckTestNote,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: _darkRed,
+              ),
+            ),
+          ),
+        if (!widget.isTest && _deliveredAlert != null && ackService != null)
+          SosSenderAckCard(
+            service: ackService,
+            alert: _deliveredAlert!,
+            nextCallName: nextCall.name,
+            isNext115: nextCall.phone == '115',
+            onCallNext:
+                canCall ? () => _call(nextCall.name, nextCall.phone) : null,
+          ),
+                if (canCall) ...[
           for (final c in contacts)
             _bigButton(
               icon: Icons.call_rounded,
@@ -345,7 +375,7 @@ class _SosScreenState extends State<SosScreen> {
               ),
             ),
             onPressed: () => Navigator.of(context).maybePop(),
-            child: const Text('Xong'),
+            child: Text(context.l10n.commonDone),
           ),
         ),
       ],

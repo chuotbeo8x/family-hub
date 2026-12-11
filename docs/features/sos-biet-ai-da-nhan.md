@@ -1,6 +1,6 @@
 # Đặc tả: SOS biết ai đã nhận
 
-- Trạng thái: **đã duyệt** (11/12/2026), đang làm
+- Trạng thái: **đã làm** (11/12/2026): máy chủ PR #106, app PR #107. Chờ deploy functions + firestore:rules và thử theo mục 8.
 - Ngày: 11/12/2026
 - Hướng đã chọn: **cách B** (DEC-037). Tài liệu tìm hiểu: Claude Doc "Gia Ký: tìm hiểu 5 hướng nâng cấp còn lại (Đợt 5)".
 - Công sức: **Vừa**

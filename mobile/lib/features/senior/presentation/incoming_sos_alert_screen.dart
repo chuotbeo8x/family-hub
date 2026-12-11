@@ -3,12 +3,14 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/cloud/sos_alert_service.dart';
 import '../../../core/l10n/app_locale.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import 'sos_ack_widgets.dart';
 
 /// Màn nhận cảnh báo SOS khẩn cấp từ người thân trong gia đình.
 class IncomingSosAlertScreen extends StatelessWidget {
@@ -18,9 +20,14 @@ class IncomingSosAlertScreen extends StatelessWidget {
     this.onCallPressed,
     this.onOpenMapPressed,
     this.onClosePressed,
+    this.ackService,
   });
 
   final IncomingSosAlert alert;
+
+  /// Dịch vụ ghi "Tôi đang xử lý". Bỏ trống thì lấy từ [CloudScope]; không
+  /// có máy chủ thì không hiện phần nhận.
+  final SosAlertService? ackService;
   final FutureOr<void> Function(String phone)? onCallPressed;
   final FutureOr<void> Function(IncomingSosAlert alert)? onOpenMapPressed;
   final VoidCallback? onClosePressed;
@@ -105,6 +112,7 @@ class IncomingSosAlertScreen extends StatelessWidget {
     final calledName = alert.calledName.trim();
     final hasMapTarget = hasGps || home.isNotEmpty;
     final timeText = _formatTime(alert.atIso, l10n);
+    final acks = ackService ?? CloudScope.maybeOf(context)?.sosAlerts;
 
     final String gpsLine;
     if (hasGps) {
@@ -244,6 +252,12 @@ class IncomingSosAlertScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: HubSpacing.lg),
+              if (acks != null)
+                SosAckPanel(
+                  key: ValueKey('sos-ack-${alert.familyId}-${alert.id}'),
+                  alert: alert,
+                  service: acks,
+                ),
               if (calledPhone.isNotEmpty) ...[
                 SizedBox(
                   height: 60,

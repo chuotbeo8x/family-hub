@@ -4064,5 +4064,16 @@
   "settingsAnnivObserveHint": "The day before is the eve offering. Both days means the eve offering, then the main offering the next day.",
   "settingsAnnivCustomNoPermission": "Only admins and the rites committee can change this.",
   "seniorAnniversaryEveToday": "Today: eve offering, death anniversary of {relation} tomorrow",
-  "careReasonAnnivEveToday": "Eve offering today, death anniversary of {relation} tomorrow"
+  "careReasonAnnivEveToday": "Eve offering today, death anniversary of {relation} tomorrow",
+  "sosAckButton": "I'm handling it",
+  "sosAckDoneButton": "You're handling it",
+  "sosAckSendingButton": "Sending…",
+  "sosAckFailed": "Could not send. Please try again.",
+  "sosAckListItem": "Got it: {name} {time}",
+  "sosAckWaiting": "Waiting for family to respond…",
+  "sosAckOne": "{name} is handling it",
+  "sosAckMany": "{count, plural, =1{{name} and 1 other are handling it} other{{name} and {count} others are handling it}}",
+  "sosNoAckPrompt": "No one has responded. Call {name}?",
+  "sosAckTooOld": "This SOS is old. You can only view it.",
+  "sosAckTestNote": "This is a test. No one receives it."
 }
