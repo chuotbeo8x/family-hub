@@ -54,7 +54,7 @@ void main() {
       final after = s.loans.firstWhere((l) => l.id == loan.id);
       expect(after.paidIn(now), isTrue);
       expect(after.remainingAmount,
-          loan.remainingAmount - (loan.monthlyPayment < loan.remainingAmount ? loan.monthlyPayment : loan.remainingAmount));
+          loan.remainingAmount - loan.splitPayment(loan.monthlyPayment).principal);
       expect(s.expenses.length, before + 1);
       expect(s.expenses.first.category, 'Trả nợ');
       expect(s.expenses.first.spaceOwner, loan.spaceOwner);

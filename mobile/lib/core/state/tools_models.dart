@@ -132,22 +132,32 @@ class SplitRecord {
   }
 }
 
-/// Splits [total] by [weights] (1 = one full share). Amounts are in
-/// steps of 1.000 đ when the bill is big enough (else to the đồng); the
-/// steps left over go to the largest leftovers, the last few đồng to the
-/// first person, so the sum always matches and nobody gets a negative part.
+/// Splits [total] by [weights] (1 = one full share). Parts are whole steps
+/// of 1.000 đ when the total divides into such steps and every share is at
+/// least 10 steps; otherwise 500 đ, 100 đ, then đồng. Leftover steps go one
+/// each to the largest leftovers, so parts differ by at most one step, the
+/// sum always matches and nobody gets a negative part
+/// (10.500 đ for 3 → 3.500 each, not 4.500 / 3.000 / 3.000).
 List<int> splitAmounts(int total, List<double> weights) {
   if (weights.isEmpty) return const [];
-  final sum = weights.fold<double>(0, (a, w) => a + w);
+  final sum = weights.fold<double>(0, (a, w) => a + (w > 0 ? w : 0));
   if (sum <= 0 || total <= 0) return List.filled(weights.length, 0);
-  final unit = total >= 1000 * weights.length ? 1000 : 1;
-  final exact = [for (final w in weights) total * w / sum];
+  final exact = [for (final w in weights) w > 0 ? total * w / sum : 0.0];
+  final smallest = exact.where((e) => e > 0).reduce(math.min);
+  var unit = 1;
+  for (final step in const [1000, 500, 100]) {
+    if (total % step == 0 && smallest >= step * 10) {
+      unit = step;
+      break;
+    }
+  }
   final out = [for (final e in exact) (e / unit).floor() * unit];
   var left = total - out.fold<int>(0, (a, v) => a + v);
   final order = List<int>.generate(weights.length, (i) => i)
     ..sort((a, b) => (exact[b] - out[b]).compareTo(exact[a] - out[a]));
   for (final i in order) {
     if (left < unit) break;
+    if (exact[i] <= 0) continue;
     out[i] += unit;
     left -= unit;
   }
