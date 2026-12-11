@@ -179,7 +179,7 @@ Future<void> showCreateClanForm(
   await openFullScreenForm(
     context: context,
     title: context.l10n.clanCreateTitle,
-    saveLabel: context.l10n.clanCreateSave,
+    saveLabel: context.l10n.commonCreate,
     accentColor: AppSpace.clan.defaultColor,
     onSave: (pageCtx, setFormState) async {
       if (nameCtrl.text.trim().isEmpty) {
