@@ -8,33 +8,33 @@ import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/cloud/invite_redeem_client.dart';
 import '../../../core/cloud/space_membership_client.dart';
 import '../../../core/sync/remote_store.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import 'web_qr_login.dart' show pushSignInScreen;
 
 /// Câu báo cho từng kết quả vào nhà bằng mã.
-String joinResultMessage(JoinResult result) => switch (result) {
-      JoinResult.joined => 'Đã vào nhà.',
-      JoinResult.notFound => 'Không có mã này. Kiểm tra lại.',
-      JoinResult.expired => 'Mã đã hết hạn. Xin người mời mã mới.',
-      JoinResult.used => 'Mã đã dùng hết lượt.',
-      JoinResult.alreadyMember => 'Bạn đã ở trong nhà này.',
-    };
-
-/// Nói trước rằng vào nhà trên server sẽ thay dữ liệu gia đình trên máy.
-const replaceLocalDataMessage =
-    'Dữ liệu gia đình đang có trên máy này sẽ được thay bằng dữ liệu của nhà bạn vào.';
+String joinResultMessage(JoinResult result, [AppLocalizations? l10n]) {
+  final t = l10n ?? appL10n;
+  return switch (result) {
+    JoinResult.joined => t.joinResultJoined,
+    JoinResult.notFound => t.joinResultNotFound,
+    JoinResult.expired => t.joinResultExpired,
+    JoinResult.used => t.joinResultUsed,
+    JoinResult.alreadyMember => t.joinResultAlreadyMember,
+  };
+}
 
 /// Câu báo khi làm việc với máy chủ bị lỗi.
-String cloudErrorMessage(Object error) {
+String cloudErrorMessage(Object error, [AppLocalizations? l10n]) {
   if (error is InviteCallFailureException) return error.messageVi;
   if (error is MembershipCallFailureException) return error.messageVi;
   if (error is RemoteOfflineException) return authNetworkMessage;
   if (error is RemotePermissionException) {
-    return 'Bạn chưa có quyền thực hiện thao tác này.';
+    return (l10n ?? appL10n).commonNoPermission;
   }
   if (error is AuthFailure) return error.messageVi;
-  return 'Chưa làm được. Thử lại sau.';
+  return (l10n ?? appL10n).commonNotDoneTryLater;
 }
 
 /// Tên để ghi vào sổ: tên tài khoản, không có thì phần đầu của email.
@@ -88,12 +88,12 @@ Future<void> openJoinWithCode(
   String? error;
   return openFullScreenForm(
     context: context,
-    title: 'Vào nhà bằng mã mời',
-    saveLabel: 'Vào nhà',
+    title: context.l10n.signInJoinTitle,
+    saveLabel: context.l10n.accountEnterFamily,
     onSave: (pageCtx, setFormState) async {
       final code = codeCtrl.text.trim();
       if (code.isEmpty) {
-        setFormState(() => error = 'Nhập mã mời.');
+        setFormState(() => error = pageCtx.l10n.clanEnterCode);
         return false;
       }
       try {
@@ -109,10 +109,10 @@ Future<void> openJoinWithCode(
           onJoined?.call();
           return true;
         }
-        setFormState(() => error = joinResultMessage(outcome.result));
+        setFormState(() => error = joinResultMessage(outcome.result, pageCtx.l10n));
       } catch (e) {
         if (pageCtx.mounted) {
-          setFormState(() => error = cloudErrorMessage(e));
+          setFormState(() => error = cloudErrorMessage(e, pageCtx.l10n));
         }
       }
       return false;
@@ -121,10 +121,10 @@ Future<void> openJoinWithCode(
       HubContentFrame(
         maxWidth: HubBreakpoints.maxFormWidth,
         child: HubFormSection(
-          title: 'Mã mời',
+          title: pageCtx.l10n.commonInviteCode,
           children: [
             Text(
-              'Nhập mã 6 ký tự người thân gửi cho bạn.',
+              pageCtx.l10n.signInJoinHint,
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 color: AppTheme.muted(pageCtx),
@@ -133,7 +133,7 @@ Future<void> openJoinWithCode(
             if (replacesLocalData) ...[
               const SizedBox(height: HubSpacing.xs),
               Text(
-                replaceLocalDataMessage,
+                pageCtx.l10n.accountReplaceLocalData,
                 style: TextStyle(
                   fontSize: HubFontSize.small,
                   color: AppTheme.muted(pageCtx),
@@ -146,8 +146,8 @@ Future<void> openJoinWithCode(
               textCapitalization: TextCapitalization.characters,
               autocorrect: false,
               maxLength: inviteCodeLength,
-              decoration: const InputDecoration(
-                labelText: 'Mã mời',
+              decoration: InputDecoration(
+                labelText: pageCtx.l10n.commonInviteCode,
                 prefixIcon: Icon(Icons.vpn_key_outlined),
                 counterText: '',
               ),
@@ -214,7 +214,7 @@ class _SignInScreenState extends State<SignInScreen> {
       if (mounted) setState(() => _error = e.messageVi);
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Có lỗi khi đăng nhập. Thử lại sau.');
+        setState(() => _error = context.l10n.signInError);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -236,7 +236,7 @@ class _SignInScreenState extends State<SignInScreen> {
         final password = _passwordCtrl.text;
         if (_register) {
           final name = _nameCtrl.text.trim();
-          if (name.isEmpty) throw const AuthFailure('Nhập tên của bạn.');
+          if (name.isEmpty) throw AuthFailure(context.l10n.signInNeedName);
           _done(
             await widget.auth
                 .registerWithEmail(email, password, displayName: name),
@@ -250,17 +250,17 @@ class _SignInScreenState extends State<SignInScreen> {
   Future<void> _resetPassword() => _run(() async {
         final email = _emailCtrl.text.trim();
         if (email.isEmpty) {
-          throw const AuthFailure('Nhập email rồi bấm lại.');
+          throw AuthFailure(context.l10n.signInNeedEmail);
         }
         await widget.auth.sendPasswordReset(email);
-        if (mounted) showHubSnackBar(context, 'Đã gửi thư đặt lại mật khẩu.');
+        if (mounted) showHubSnackBar(context, context.l10n.signInResetSent);
       });
 
   @override
   Widget build(BuildContext context) {
     final formChildren = <Widget>[
       Text(
-        'Đăng nhập để cả nhà dùng chung một sổ, đổi máy không mất dữ liệu.',
+        context.l10n.signInIntro,
         style: TextStyle(
           fontSize: HubFontSize.small,
           height: 1.4,
@@ -269,14 +269,14 @@ class _SignInScreenState extends State<SignInScreen> {
       ),
       const SizedBox(height: HubSpacing.md),
       HubButton(
-        label: 'Tiếp tục với Google',
+        label: context.l10n.signInGoogle,
         icon: Icons.account_circle_rounded,
         size: HubButtonSize.lg,
         expand: true,
         onPressed: _busy ? null : _google,
       ),
       const SizedBox(height: HubSpacing.lg),
-      const SectionHeader(title: 'Dùng email'),
+      SectionHeader(title: context.l10n.signInUseEmail),
       const SizedBox(height: HubSpacing.xs),
       SoftSurfaceCard(
         padding: const EdgeInsets.all(HubSpacing.md),
@@ -289,8 +289,8 @@ class _SignInScreenState extends State<SignInScreen> {
                 enabled: !_busy,
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Tên của bạn',
+                decoration: InputDecoration(
+                  labelText: context.l10n.signInYourName,
                   prefixIcon: Icon(Icons.person_rounded),
                 ),
               ),
@@ -316,8 +316,8 @@ class _SignInScreenState extends State<SignInScreen> {
               enableSuggestions: false,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _email(),
-              decoration: const InputDecoration(
-                labelText: 'Mật khẩu',
+              decoration: InputDecoration(
+                labelText: context.l10n.accountPassword,
                 prefixIcon: Icon(Icons.lock_outline_rounded),
               ),
             ),
@@ -327,7 +327,7 @@ class _SignInScreenState extends State<SignInScreen> {
             ],
             const SizedBox(height: HubSpacing.md),
             HubButton(
-              label: _register ? 'Tạo tài khoản' : 'Đăng nhập',
+              label: _register ? context.l10n.signInCreateAccount : context.l10n.accountSignIn,
               kind: HubButtonKind.secondary,
               expand: true,
               onPressed: _busy ? null : _email,
@@ -344,14 +344,14 @@ class _SignInScreenState extends State<SignInScreen> {
                               _error = null;
                             }),
                     child: hubButtonLabel(
-                        _register ? 'Đã có tài khoản' : 'Tạo tài khoản'),
+                        _register ? context.l10n.signInHaveAccount : context.l10n.signInCreateAccount),
                   ),
                 ),
                 if (!_register)
                   Expanded(
                     child: TextButton(
                       onPressed: _busy ? null : _resetPassword,
-                      child: hubButtonLabel('Quên mật khẩu'),
+                      child: hubButtonLabel(context.l10n.signInForgotPassword),
                     ),
                   ),
               ],
@@ -363,7 +363,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
-      appBar: AppBar(title: const Text('Tài khoản')),
+      appBar: AppBar(title: Text(context.l10n.accountTitle)),
       body: context.hubUsesSplitView
           ? SafeArea(
               top: false,

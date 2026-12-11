@@ -211,7 +211,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
         final ok = await showHubDialog(
           context: context,
           title: context.l10n.accountReplaceLocalTitle,
-          message: replaceLocalDataMessage,
+          message: context.l10n.accountReplaceLocalData,
           confirmLabel: context.l10n.accountEnterFamily,
           danger: true,
         );

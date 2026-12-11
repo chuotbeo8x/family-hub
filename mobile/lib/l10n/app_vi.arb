@@ -15558,5 +15558,472 @@
         "type": "int"
       }
     }
+  },
+  "onboardingClanResumeFailed": "Đã vào gia đình, nhưng chưa tải được dòng họ lúc này.",
+  "@onboardingClanResumeFailed": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingClanBack": "Đã vào lại dòng họ",
+  "@onboardingClanBack": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingSignOutForDemo": "Đăng xuất trước khi dùng dữ liệu mẫu.",
+  "@onboardingSignOutForDemo": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingExitTitle": "Thoát và đăng xuất?",
+  "@onboardingExitTitle": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingExitMessage": "Bạn sẽ về màn chào. Đăng nhập lại lúc nào cũng được.",
+  "@onboardingExitMessage": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingExitConfirm": "Thoát và đăng xuất",
+  "@onboardingExitConfirm": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingMyHome": "Nhà của tôi",
+  "@onboardingMyHome": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingAddPersonTitle": "Thêm người chưa dùng app",
+  "@onboardingAddPersonTitle": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingAddPersonHint": "Con nhỏ, ông bà hay người chưa có điện thoại",
+  "@onboardingAddPersonHint": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingSeniorCode": "Mã này dùng để ghép máy Ông/Bà, hãy chọn mục Máy của ông bà.",
+  "@onboardingSeniorCode": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingAppLabel": "Gia Ký, giữ nếp nhà, nối dòng họ",
+  "@onboardingAppLabel": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingHeadline": "Gìn giữ nếp nhà,\nkết nối nhiều thế hệ",
+  "@onboardingHeadline": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingIntro": "Ghi lại việc nhà, ngày giỗ, gia phả. Cả nhà cùng xem, ông bà cũng dùng được.",
+  "@onboardingIntro": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingSeniorHint": "Nhập mã con cháu gửi. Chữ to, dễ bấm. Không cần mật khẩu.",
+  "@onboardingSeniorHint": {
+    "description": "Onboarding and sign-in"
+  },
+  "commonSignInWithPhone": "Đăng nhập bằng điện thoại",
+  "@commonSignInWithPhone": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingPhoneLoginHint": "Quét mã QR bằng app Gia Ký, không cần mật khẩu.",
+  "@onboardingPhoneLoginHint": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingTryDemo": "Dùng thử với dữ liệu mẫu",
+  "@onboardingTryDemo": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingHello": "Xin chào",
+  "@onboardingHello": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingNoFamilyYet": "Tài khoản này chưa ở nhà nào.",
+  "@onboardingNoFamilyYet": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingCreateHome": "Tạo nhà mới",
+  "@onboardingCreateHome": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingCreateHomeHint": "Bạn làm quản trị, mời cả nhà.",
+  "@onboardingCreateHomeHint": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingHaveCode": "Tôi có mã mời",
+  "@onboardingHaveCode": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingHaveCodeHint": "Người thân gửi mã 6 ký tự.",
+  "@onboardingHaveCodeHint": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingSolo": "Dùng một mình trước",
+  "@onboardingSolo": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingSoloHint": "Mời người thân sau cũng được.",
+  "@onboardingSoloHint": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingWhoAreYou": "Bạn là ai",
+  "@onboardingWhoAreYou": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingProfileLater": "Ngày sinh, quê quán: thêm sau trong Hồ sơ.",
+  "@onboardingProfileLater": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingYourHome": "Nhà của bạn",
+  "@onboardingYourHome": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingHomeName": "Tên nhà",
+  "@onboardingHomeName": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingCreateHomeButton": "Tạo nhà",
+  "@onboardingCreateHomeButton": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingInviteTitle": "Mời người thân",
+  "@onboardingInviteTitle": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingInviteHint": "Gửi mã cho người thân để họ vào cùng nhà.",
+  "@onboardingInviteHint": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingInviteTargetHint": "Thêm con nhỏ, ông bà trước rồi chọn ở ô \"Gắn với hồ sơ\" để mã đó dành riêng cho họ.",
+  "@onboardingInviteTargetHint": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingDoneEnter": "Xong, vào nhà",
+  "@onboardingDoneEnter": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingEnterCodeTitle": "Nhập mã mời",
+  "@onboardingEnterCodeTitle": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingEnterCodeHint": "Người thân gửi cho bạn mã 6 ký tự.",
+  "@onboardingEnterCodeHint": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingAboutToJoin": "Bạn sắp vào",
+  "@onboardingAboutToJoin": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingWrongHome": "Không phải nhà này? Nhập mã khác",
+  "@onboardingWrongHome": {
+    "description": "Onboarding and sign-in"
+  },
+  "commonBack": "Quay lại",
+  "@commonBack": {
+    "description": "Onboarding and sign-in"
+  },
+  "joinResultJoined": "Đã vào nhà.",
+  "@joinResultJoined": {
+    "description": "Onboarding and sign-in"
+  },
+  "joinResultNotFound": "Không có mã này. Kiểm tra lại.",
+  "@joinResultNotFound": {
+    "description": "Onboarding and sign-in"
+  },
+  "joinResultExpired": "Mã đã hết hạn. Xin người mời mã mới.",
+  "@joinResultExpired": {
+    "description": "Onboarding and sign-in"
+  },
+  "joinResultUsed": "Mã đã dùng hết lượt.",
+  "@joinResultUsed": {
+    "description": "Onboarding and sign-in"
+  },
+  "joinResultAlreadyMember": "Bạn đã ở trong nhà này.",
+  "@joinResultAlreadyMember": {
+    "description": "Onboarding and sign-in"
+  },
+  "accountReplaceLocalData": "Dữ liệu gia đình đang có trên máy này sẽ được thay bằng dữ liệu của nhà bạn vào.",
+  "@accountReplaceLocalData": {
+    "description": "Onboarding and sign-in"
+  },
+  "commonNoPermission": "Bạn chưa có quyền thực hiện thao tác này.",
+  "@commonNoPermission": {
+    "description": "Onboarding and sign-in"
+  },
+  "commonNotDoneTryLater": "Chưa làm được. Thử lại sau.",
+  "@commonNotDoneTryLater": {
+    "description": "Onboarding and sign-in"
+  },
+  "signInJoinTitle": "Vào nhà bằng mã mời",
+  "@signInJoinTitle": {
+    "description": "Onboarding and sign-in"
+  },
+  "signInJoinHint": "Nhập mã 6 ký tự người thân gửi cho bạn.",
+  "@signInJoinHint": {
+    "description": "Onboarding and sign-in"
+  },
+  "signInError": "Có lỗi khi đăng nhập. Thử lại sau.",
+  "@signInError": {
+    "description": "Onboarding and sign-in"
+  },
+  "signInNeedName": "Nhập tên của bạn.",
+  "@signInNeedName": {
+    "description": "Onboarding and sign-in"
+  },
+  "signInNeedEmail": "Nhập email rồi bấm lại.",
+  "@signInNeedEmail": {
+    "description": "Onboarding and sign-in"
+  },
+  "signInResetSent": "Đã gửi thư đặt lại mật khẩu.",
+  "@signInResetSent": {
+    "description": "Onboarding and sign-in"
+  },
+  "signInIntro": "Đăng nhập để cả nhà dùng chung một sổ, đổi máy không mất dữ liệu.",
+  "@signInIntro": {
+    "description": "Onboarding and sign-in"
+  },
+  "signInGoogle": "Tiếp tục với Google",
+  "@signInGoogle": {
+    "description": "Onboarding and sign-in"
+  },
+  "signInUseEmail": "Dùng email",
+  "@signInUseEmail": {
+    "description": "Onboarding and sign-in"
+  },
+  "signInYourName": "Tên của bạn",
+  "@signInYourName": {
+    "description": "Onboarding and sign-in"
+  },
+  "signInCreateAccount": "Tạo tài khoản",
+  "@signInCreateAccount": {
+    "description": "Onboarding and sign-in"
+  },
+  "signInHaveAccount": "Đã có tài khoản",
+  "@signInHaveAccount": {
+    "description": "Onboarding and sign-in"
+  },
+  "signInForgotPassword": "Quên mật khẩu",
+  "@signInForgotPassword": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrAppLabel": "Gia Ký, phiên bản máy tính",
+  "@webQrAppLabel": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrDesktop": "Bản máy tính",
+  "@webQrDesktop": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrScanHint": "Quét mã QR bằng app Gia Ký để vào sổ gia đình & gia phả.",
+  "@webQrScanHint": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrSecure": "Kết nối an toàn · Dữ liệu đồng bộ trực tiếp từ tài khoản trên điện thoại của bạn",
+  "@webQrSecure": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrTagline": "Gìn giữ nếp nhà, kết nối nhiều thế hệ — xem lịch giỗ, việc nhà và gia phả rộng rãi ngay trên máy tính.",
+  "@webQrTagline": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrStep1": "Mở app Gia Ký trên điện thoại.",
+  "@webQrStep1": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrStep2": "Vào Cài đặt, bấm nút ⋮ ở mục Tài khoản.",
+  "@webQrStep2": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrStep3": "Chọn Đăng nhập máy tính, rồi quét mã QR.",
+  "@webQrStep3": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrStep3Short": "Chọn Đăng nhập máy tính, rồi quét mã này.",
+  "@webQrStep3Short": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrRefreshNote": "Mã tự đổi sau 2 phút. Chưa có tài khoản thì cài app Gia Ký trên điện thoại trước.",
+  "@webQrRefreshNote": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrRefreshNoteShort": "Mã tự đổi sau 2 phút. Chưa có tài khoản thì cài app trên điện thoại trước.",
+  "@webQrRefreshNoteShort": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrCreateFailed": "Chưa tạo được mã. Thử lại.",
+  "@webQrCreateFailed": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrSigningIn": "Đang đăng nhập...",
+  "@webQrSigningIn": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrExpired": "Mã đã hết hạn.",
+  "@webQrExpired": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrNewCode": "Tạo mã mới",
+  "@webQrNewCode": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrCreating": "Đang tạo mã QR...",
+  "@webQrCreating": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrCodeLabel": "Mã QR đăng nhập",
+  "@webQrCodeLabel": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrWaiting": "Đang chờ quét từ điện thoại...",
+  "@webQrWaiting": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrScanPrompt": "Đưa mã QR trên màn hình máy tính vào khung.",
+  "@webQrScanPrompt": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrInvalid": "Mã này không phải mã đăng nhập Gia Ký trên máy tính.",
+  "@webQrInvalid": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrPhoneExpired": "Mã đã hết hạn. Tải lại trang trên máy tính rồi quét lại.",
+  "@webQrPhoneExpired": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrPhoneUnusable": "Mã không còn dùng được. Tải lại trang trên máy tính rồi quét lại.",
+  "@webQrPhoneUnusable": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrComputer": "máy tính",
+  "@webQrComputer": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrApproveMessage": "Máy đó sẽ vào được tài khoản của bạn. Chỉ đồng ý khi bạn đang ngồi trước máy đó.",
+  "@webQrApproveMessage": {
+    "description": "Onboarding and sign-in"
+  },
+  "commonAgree": "Đồng ý",
+  "@commonAgree": {
+    "description": "Onboarding and sign-in"
+  },
+  "webQrApproved": "Đã cho máy tính đăng nhập.",
+  "@webQrApproved": {
+    "description": "Onboarding and sign-in"
+  },
+  "onboardingFamilyBack": "Đã vào lại nhà {name}",
+  "@onboardingFamilyBack": {
+    "description": "Onboarding and sign-in",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingClanBackNamed": "Đã vào lại dòng họ {name}",
+  "@onboardingClanBackNamed": {
+    "description": "Onboarding and sign-in",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingHomeNamed": "Nhà {name}",
+  "@onboardingHomeNamed": {
+    "description": "Onboarding and sign-in",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingCreateHomeFailed": "Chưa tạo được nhà trên mạng. {reason}",
+  "@onboardingCreateHomeFailed": {
+    "description": "Onboarding and sign-in",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingHomeCreated": "Đã tạo nhà {name}",
+  "@onboardingHomeCreated": {
+    "description": "Onboarding and sign-in",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingPersonAdded": "Đã thêm {name} vào nhà.",
+  "@onboardingPersonAdded": {
+    "description": "Onboarding and sign-in",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingJoinedFamily": "{count, plural, other{Đã vào nhà {name} ({count} thành viên)}}",
+  "@onboardingJoinedFamily": {
+    "description": "Onboarding and sign-in",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingHelloName": "Xin chào, {name}",
+  "@onboardingHelloName": {
+    "description": "Onboarding and sign-in",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingStep": "Bước {step}/{total}",
+  "@onboardingStep": {
+    "description": "Onboarding and sign-in",
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingDefaultNameHint": "Để trống thì dùng \"{name}\". Đổi tên sau cũng được.",
+  "@onboardingDefaultNameHint": {
+    "description": "Onboarding and sign-in",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingAdminLine": "Quản trị: {name}",
+  "@onboardingAdminLine": {
+    "description": "Onboarding and sign-in",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingCodeFor": "Mã này dành cho: {name}",
+  "@onboardingCodeFor": {
+    "description": "Onboarding and sign-in",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "webQrApproveTitle": "Đăng nhập trên {device}?",
+  "@webQrApproveTitle": {
+    "description": "Onboarding and sign-in",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
   }
 }
