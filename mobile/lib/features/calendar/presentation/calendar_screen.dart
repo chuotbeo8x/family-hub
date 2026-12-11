@@ -766,7 +766,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
               label: Text(
                 dayOpen
-                    ? context.l10n.calendarCollapse
+                    ? context.l10n.commonCollapse
                     : context.l10n.calendarShowMoreItems(dayItems.length - _kDayFold),
               ),
               onPressed: () {

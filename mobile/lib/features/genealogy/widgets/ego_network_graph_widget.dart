@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../data/genealogy_state.dart';
@@ -74,18 +75,19 @@ class EgoNetworkGraphWidget extends StatelessWidget {
       }
     }
 
-    addSat(spouse, 'Vợ / Chồng', AppTheme.loveRose);
-    addSat(directParent, 'Cha / Mẹ', AppTheme.accentSky);
-    addSat(inLawParent, 'Bên Ngoại / Thông gia', const Color(0xFF9333EA));
+    final l10n = context.l10n;
+    addSat(spouse, l10n.genealogyGroupSpouse, AppTheme.loveRose);
+    addSat(directParent, l10n.genealogyGroupParents, AppTheme.accentSky);
+    addSat(inLawParent, l10n.genealogyGroupInLaws, const Color(0xFF9333EA));
     for (final s in siblings) {
-      addSat(s, 'Anh / Chị / Em', AppTheme.primaryAmber);
+      addSat(s, l10n.genealogyGroupSiblings, AppTheme.primaryAmber);
     }
     for (final c in children) {
-      addSat(c, 'Con cái', AppTheme.primaryEmerald);
+      addSat(c, l10n.genealogyGroupChildren, AppTheme.primaryEmerald);
     }
     // Include grandparent or maternal relatives if network is small
     if (directParent != null) {
-      addSat(_findById(directParent.parentId), 'Ông / Cụ', AppTheme.royalIndigo);
+      addSat(_findById(directParent.parentId), l10n.genealogyGroupGrandparents, AppTheme.royalIndigo);
     }
 
     final satellites =
@@ -158,7 +160,7 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                   top: center.dy - 64,
                   child: Semantics(
                     button: ego != null && onSelectMember != null,
-                    label: ego == null ? 'Giữa sơ đồ' : '${ego.name}, ở giữa sơ đồ',
+                    label: ego == null ? l10n.genealogyGraphCenter : l10n.genealogyGraphCenterOf(ego.name),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
@@ -200,9 +202,9 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Text(
-                                'TRUNG TÂM',
-                                style: TextStyle(
+                              Text(
+                                l10n.genealogyGraphCenterBadge,
+                                style: const TextStyle(
                                   fontSize: HubFontSize.caption,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 0.8,
@@ -211,7 +213,7 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                               ),
                               const SizedBox(height: HubSpacing.xxs),
                               Text(
-                                ego?.name ?? 'Bạn',
+                                ego?.name ?? l10n.commonYou,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: largeText ? 14 : 13,
@@ -317,8 +319,12 @@ class _SatelliteChip extends StatelessWidget {
     );
     return Semantics(
       button: onTap != null,
-      label: '${member.name}, $badge${member.isAlive ? '' : ', đã mất'}',
-      hint: onTap == null ? null : 'Mở hồ sơ',
+      label: [
+        member.name,
+        badge,
+        if (!member.isAlive) context.l10n.commonDeceased,
+      ].join(', '),
+      hint: onTap == null ? null : context.l10n.commonOpenProfile,
       excludeSemantics: true,
       child: DecoratedBox(
         decoration: BoxDecoration(

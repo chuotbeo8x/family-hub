@@ -522,11 +522,11 @@
   "@todayTakeMedicine": {
     "description": "Nhãn ô uống thuốc."
   },
-  "todayAnniversaryShort": "Giỗ {relation}",
-  "@todayAnniversaryShort": {
+  "commonAnniversaryShort": "Giỗ {what}",
+  "@commonAnniversaryShort": {
     "description": "Tiêu đề ngắn ngày giỗ.",
     "placeholders": {
-      "relation": {
+      "what": {
         "type": "String"
       }
     }
@@ -749,8 +749,8 @@
       }
     }
   },
-  "calendarDirections": "Chỉ đường",
-  "@calendarDirections": {
+  "commonDirections": "Chỉ đường",
+  "@commonDirections": {
     "description": "Nút mở bản đồ chỉ đường."
   },
   "calendarAttendees": "Người dự: {names}",
@@ -985,8 +985,8 @@
   "@calendarNothingThisDay": {
     "description": "Khi ngày đang chọn trống."
   },
-  "calendarCollapse": "Thu gọn",
-  "@calendarCollapse": {
+  "commonCollapse": "Thu gọn",
+  "@commonCollapse": {
     "description": "Nút thu gọn danh sách."
   },
   "calendarShowMoreItems": "{count, plural, other{Xem thêm {count} mục}}",
@@ -2377,5 +2377,1459 @@
   "financePrivate": "Riêng tư",
   "@financePrivate": {
     "description": "Nhãn riêng tư."
+  },
+  "genealogyExportSubject": "Gia phả (mở bằng Excel)",
+  "@genealogyExportSubject": {
+    "description": "Tên tệp xuất gia phả."
+  },
+  "genealogyImportTitle": "Nhập từ Excel",
+  "@genealogyImportTitle": {
+    "description": "Tiêu đề nhập gia phả từ bảng."
+  },
+  "genealogyImportSave": "Thêm vào cây",
+  "@genealogyImportSave": {
+    "description": "Nút thêm người từ bảng."
+  },
+  "genealogyImportPasteFirst": "Dán bảng vào ô trước.",
+  "@genealogyImportPasteFirst": {
+    "description": "Báo chưa dán bảng."
+  },
+  "genealogyImportAdded": "{count, plural, other{Đã thêm {count} người.}}",
+  "@genealogyImportAdded": {
+    "description": "Số người đã thêm từ bảng.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyImportWillAdd": "{count, plural, other{Sẽ thêm {count} người.}}",
+  "@genealogyImportWillAdd": {
+    "description": "Số người sẽ thêm khi xem trước.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyImportSkipped": "{count, plural, other{Bỏ qua {count} người đã có.}}",
+  "@genealogyImportSkipped": {
+    "description": "Số người bỏ qua vì đã có.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyImportProblems": "{count, plural, other{{count} dòng chưa thêm được.}}",
+  "@genealogyImportProblems": {
+    "description": "Số dòng lỗi khi nhập.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyImportHowTo": "Cách làm",
+  "@genealogyImportHowTo": {
+    "description": "Mục hướng dẫn nhập bảng."
+  },
+  "genealogyImportSteps": "1. Bấm \"Chép mẫu\" rồi dán vào Excel hoặc Google Sheets để có đủ cột.\n2. Điền mỗi người một dòng. \"Mã\" là số tự đặt (1, 2, 3…); \"Mã cha\" ghi mã hoặc họ tên người cha.\n3. Chọn cả bảng (cả dòng tiêu đề), chép, rồi dán vào ô dưới.",
+  "@genealogyImportSteps": {
+    "description": "Các bước nhập bảng. Tên cột giữ tiếng Việt vì mẫu bảng dùng tiếng Việt."
+  },
+  "genealogyImportCopyTemplate": "Chép mẫu",
+  "@genealogyImportCopyTemplate": {
+    "description": "Nút chép bảng mẫu."
+  },
+  "genealogyImportTemplateCopied": "Đã chép mẫu, dán vào Excel.",
+  "@genealogyImportTemplateCopied": {
+    "description": "Báo đã chép bảng mẫu."
+  },
+  "genealogyImportPasteSection": "Dán bảng",
+  "@genealogyImportPasteSection": {
+    "description": "Mục dán bảng."
+  },
+  "genealogyImportPasteHere": "Dán ở đây",
+  "@genealogyImportPasteHere": {
+    "description": "Ô dán bảng."
+  },
+  "genealogyTreeHistoryTitle": "Lịch sử sửa gia phả",
+  "@genealogyTreeHistoryTitle": {
+    "description": "Tiêu đề lịch sử sửa cây."
+  },
+  "genealogyNoChanges": "Chưa có thay đổi nào.",
+  "@genealogyNoChanges": {
+    "description": "Chưa có lịch sử sửa."
+  },
+  "genealogyChangeCount": "{count, plural, other{{count} thay đổi}}",
+  "@genealogyChangeCount": {
+    "description": "Số lần thay đổi.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyPersonHistoryTitle": "Lịch sử sửa",
+  "@genealogyPersonHistoryTitle": {
+    "description": "Tiêu đề lịch sử sửa một người."
+  },
+  "genealogyTimes": "{count, plural, other{{count} lần}}",
+  "@genealogyTimes": {
+    "description": "Số lần lặp một thay đổi.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyLastEdited": "Sửa lần cuối {when}",
+  "@genealogyLastEdited": {
+    "description": "Thời điểm sửa gần nhất.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyHistoryCount": "Lịch sử ({count})",
+  "@genealogyHistoryCount": {
+    "description": "Nút xem lịch sử kèm số lần.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyInviteNeedCloud": "Cần đăng nhập và vào họ trên mạng trước.",
+  "@genealogyInviteNeedCloud": {
+    "description": "Báo cần vào họ trên mạng trước khi mời."
+  },
+  "genealogyInviteShareText": "Mã vào dòng họ trên Gia Ký cho {name}: {code}. Mở Gia Ký, bấm \"Bắt đầu\", chọn \"Tôi có mã mời\". Mã dùng một lần, hạn 14 ngày.",
+  "@genealogyInviteShareText": {
+    "description": "Tin gửi kèm mã mời vào họ.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyInviteTitle": "Mời {name} vào app",
+  "@genealogyInviteTitle": {
+    "description": "Tiêu đề mời một người trên cây vào app.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyInviteExplain": "Người này nhập mã khi vào họ là được nối thẳng vào hồ sơ trên cây. Mã dùng một lần, hạn 14 ngày.",
+  "@genealogyInviteExplain": {
+    "description": "Giải thích mã mời gắn người."
+  },
+  "commonCopy": "Sao chép",
+  "@commonCopy": {
+    "description": "Nút sao chép."
+  },
+  "genealogyInviteCodeCopied": "Đã sao chép mã {code}",
+  "@genealogyInviteCodeCopied": {
+    "description": "Báo đã chép mã mời.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyInviteSendCode": "Gửi mã",
+  "@genealogyInviteSendCode": {
+    "description": "Nút gửi mã mời."
+  },
+  "genealogyInviteShareSubject": "Mã mời vào dòng họ",
+  "@genealogyInviteShareSubject": {
+    "description": "Tiêu đề khi gửi mã mời."
+  },
+  "genealogyPersonTaken": "{name} đã có tài khoản khác gắn vào.",
+  "@genealogyPersonTaken": {
+    "description": "Người trên cây đã gắn tài khoản khác.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyClaimSent": "Đã gửi cho quản trị duyệt. Duyệt xong bạn sẽ là {name} trên cây.",
+  "@genealogyClaimSent": {
+    "description": "Báo đã gửi yêu cầu chọn mình trên cây.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyThisPersonTaken": "Người này đã có tài khoản khác gắn vào.",
+  "@genealogyThisPersonTaken": {
+    "description": "Người trên cây đã gắn tài khoản khác."
+  },
+  "commonGeneration": "Đời {generation}",
+  "@commonGeneration": {
+    "description": "Đời thứ mấy trên cây gia phả.",
+    "placeholders": {
+      "generation": {
+        "type": "int"
+      }
+    }
+  },
+  "commonSearchName": "Tìm tên",
+  "@commonSearchName": {
+    "description": "Gợi ý ô tìm tên."
+  },
+  "genealogyKinshipTitle": "Tra cứu xưng hô",
+  "@genealogyKinshipTitle": {
+    "description": "Tiêu đề màn tra cứu xưng hô."
+  },
+  "genealogyKinshipFirst": "Người thứ nhất",
+  "@genealogyKinshipFirst": {
+    "description": "Ô chọn người thứ nhất."
+  },
+  "genealogyKinshipChooseFirst": "Chọn người thứ nhất",
+  "@genealogyKinshipChooseFirst": {
+    "description": "Tiêu đề bảng chọn người thứ nhất."
+  },
+  "genealogyKinshipSecond": "Người thứ hai",
+  "@genealogyKinshipSecond": {
+    "description": "Ô chọn người thứ hai."
+  },
+  "genealogyKinshipChooseSecond": "Chọn người thứ hai",
+  "@genealogyKinshipChooseSecond": {
+    "description": "Tiêu đề bảng chọn người thứ hai."
+  },
+  "genealogyKinshipPickTwo": "Chọn hai người khác nhau trên gia phả.",
+  "@genealogyKinshipPickTwo": {
+    "description": "Nhắc chọn hai người khác nhau."
+  },
+  "genealogyKinshipCalls": "{from} gọi {to} là ",
+  "@genealogyKinshipCalls": {
+    "description": "Đầu câu xưng hô, sau đó là từ xưng hô tiếng Việt. Giữ dấu cách cuối.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyKinshipPath": "Đường nối",
+  "@genealogyKinshipPath": {
+    "description": "Tiêu đề đường nối hai người."
+  },
+  "genealogyKinshipNoBlood": "Hai người không cùng dòng máu trên cây; có thể là họ hàng bên vợ hoặc bên chồng.",
+  "@genealogyKinshipNoBlood": {
+    "description": "Hai người không cùng dòng máu."
+  },
+  "genealogyKinshipNearestAncestor": "Tổ chung gần nhất · Đời {generation}",
+  "@genealogyKinshipNearestAncestor": {
+    "description": "Người là tổ chung gần nhất.",
+    "placeholders": {
+      "generation": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyNoBurialPlace": "Chưa ghi nơi an nghỉ",
+  "@genealogyNoBurialPlace": {
+    "description": "Nhóm mộ chưa ghi nơi an nghỉ."
+  },
+  "genealogyTombTitle": "Hành trình tảo mộ",
+  "@genealogyTombTitle": {
+    "description": "Tiêu đề màn hành trình tảo mộ."
+  },
+  "genealogyTombEmpty": "Chưa có mộ phần nào",
+  "@genealogyTombEmpty": {
+    "description": "Chưa có mộ phần."
+  },
+  "genealogyTombEmptyHint": "Ghi nơi an nghỉ trong hồ sơ người đã khuất trên gia phả.",
+  "@genealogyTombEmptyHint": {
+    "description": "Gợi ý khi chưa có mộ phần."
+  },
+  "genealogyTombVisited": "Đã viếng {visited}/{total}",
+  "@genealogyTombVisited": {
+    "description": "Số mộ đã viếng trong chuyến.",
+    "placeholders": {
+      "visited": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyTombSummary": "{areas} khu · {located} mộ có vị trí",
+  "@genealogyTombSummary": {
+    "description": "Tóm tắt số khu và số mộ có vị trí.",
+    "placeholders": {
+      "areas": {
+        "type": "int"
+      },
+      "located": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyTombRoute": "Đi lần lượt",
+  "@genealogyTombRoute": {
+    "description": "Nút mở đường đi qua các mộ."
+  },
+  "genealogyTombVisitedNow": "Đã viếng lần này",
+  "@genealogyTombVisitedNow": {
+    "description": "Ô đánh dấu đã viếng."
+  },
+  "genealogyGraveStatus": "Tình trạng mộ",
+  "@genealogyGraveStatus": {
+    "description": "Nhãn tình trạng mộ."
+  },
+  "genealogyGraveRepairNote": "Ghi chú tu sửa",
+  "@genealogyGraveRepairNote": {
+    "description": "Ô ghi chú tu sửa mộ."
+  },
+  "commonPaste": "Dán",
+  "@commonPaste": {
+    "description": "Nút dán."
+  },
+  "commonPreview": "Xem trước",
+  "@commonPreview": {
+    "description": "Nút xem trước."
+  },
+  "commonKeep": "Giữ lại",
+  "@commonKeep": {
+    "description": "Nút giữ lại, không làm."
+  },
+  "genealogyMergeSendFrom": "Gửi nhánh từ người nào",
+  "@genealogyMergeSendFrom": {
+    "description": "Tiêu đề chọn gốc nhánh để gửi."
+  },
+  "genealogyMergeShareSubject": "Mã ghép nhánh gia phả",
+  "@genealogyMergeShareSubject": {
+    "description": "Tiêu đề khi gửi mã ghép nhánh."
+  },
+  "genealogyMergeBadCode": "Mã không đúng. Dán nguyên đoạn mã nhận được.",
+  "@genealogyMergeBadCode": {
+    "description": "Báo mã ghép nhánh sai."
+  },
+  "genealogyMergeTitle": "Ghép nhánh",
+  "@genealogyMergeTitle": {
+    "description": "Tiêu đề màn ghép nhánh."
+  },
+  "genealogyMergeStep1": "1. Dán mã nhánh",
+  "@genealogyMergeStep1": {
+    "description": "Bước 1 ghép nhánh."
+  },
+  "genealogyMergeCode": "Mã ghép nhánh",
+  "@genealogyMergeCode": {
+    "description": "Ô mã ghép nhánh."
+  },
+  "genealogyMergeReadCode": "Đọc mã",
+  "@genealogyMergeReadCode": {
+    "description": "Nút đọc mã ghép nhánh."
+  },
+  "genealogyMergeStep2": "2. Người neo chung",
+  "@genealogyMergeStep2": {
+    "description": "Bước 2 chọn người neo chung."
+  },
+  "genealogyMergeBranchOf": "{count, plural, other{Nhánh của {name}: {count} người.}}",
+  "@genealogyMergeBranchOf": {
+    "description": "Số người trong nhánh gửi tới.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyMergeInIncoming": "Trong nhánh gửi tới",
+  "@genealogyMergeInIncoming": {
+    "description": "Ô chọn người trong nhánh gửi tới."
+  },
+  "genealogyMergeIsMine": "Là người này trên cây của mình",
+  "@genealogyMergeIsMine": {
+    "description": "Ô chọn người tương ứng trên cây mình."
+  },
+  "genealogyMergeStep3": "3. Xem trước",
+  "@genealogyMergeStep3": {
+    "description": "Bước 3 xem trước."
+  },
+  "genealogyMergeAddCount": "Thêm mới {count}",
+  "@genealogyMergeAddCount": {
+    "description": "Số người thêm mới.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyMergeMergeCount": "Gộp {count}",
+  "@genealogyMergeMergeCount": {
+    "description": "Số người gộp.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyMergeConflictCount": "Cần chọn {count}",
+  "@genealogyMergeConflictCount": {
+    "description": "Số người cần chọn.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyMergeSkipped": "{count, plural, other{Bỏ qua {count} người ngoài nhánh}}",
+  "@genealogyMergeSkipped": {
+    "description": "Số người bỏ qua ngoài nhánh.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyMergeUnanswered": "{count, plural, other{Còn {count} mục cần chọn}}",
+  "@genealogyMergeUnanswered": {
+    "description": "Số mục còn phải chọn.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyMergeStep4": "4. Ghép vào cây",
+  "@genealogyMergeStep4": {
+    "description": "Bước 4 ghép vào cây."
+  },
+  "genealogyMergeDone": "{summary}. Hoàn tác trong 30 ngày ở Cài đặt dòng họ.",
+  "@genealogyMergeDone": {
+    "description": "Báo đã ghép nhánh.",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyMergeAdd": "Thêm mới",
+  "@genealogyMergeAdd": {
+    "description": "Nhãn người được thêm mới."
+  },
+  "genealogyMergeWith": "Gộp với {name}",
+  "@genealogyMergeWith": {
+    "description": "Nhãn người được gộp.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyMergeSamePerson": "Cùng người, gộp",
+  "@genealogyMergeSamePerson": {
+    "description": "Nút chọn là cùng người."
+  },
+  "genealogyMergeDifferentPerson": "Khác người, thêm mới",
+  "@genealogyMergeDifferentPerson": {
+    "description": "Nút chọn là khác người."
+  },
+  "genealogyMergeRecent": "Lần ghép gần đây",
+  "@genealogyMergeRecent": {
+    "description": "Tiêu đề các lần ghép gần đây."
+  },
+  "genealogyMergeUndoUntil": "hoàn tác được tới {date}",
+  "@genealogyMergeUndoUntil": {
+    "description": "Hạn hoàn tác lần ghép.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyMergeUndoTitle": "Hoàn tác lần ghép này?",
+  "@genealogyMergeUndoTitle": {
+    "description": "Hỏi trước khi hoàn tác ghép."
+  },
+  "genealogyMergeUndoMessage": "Cây trở về như trước khi ghép. Mọi sửa đổi trên cây sau lần ghép này cũng mất.",
+  "@genealogyMergeUndoMessage": {
+    "description": "Giải thích hoàn tác ghép nhánh."
+  },
+  "commonYou": "Bạn",
+  "@commonYou": {
+    "description": "Gọi người dùng khi chưa có tên."
+  },
+  "commonDeceased": "đã khuất",
+  "@commonDeceased": {
+    "description": "Người đã mất, viết thường để nối vào câu."
+  },
+  "commonOpenProfile": "Mở hồ sơ",
+  "@commonOpenProfile": {
+    "description": "Gợi ý đọc màn hình: mở hồ sơ người."
+  },
+  "commonPeopleCount": "{count, plural, other{{count} người}}",
+  "@commonPeopleCount": {
+    "description": "Số người.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyGroupSpouse": "Vợ / Chồng",
+  "@genealogyGroupSpouse": {
+    "description": "Nhóm vợ chồng trên sơ đồ."
+  },
+  "genealogyGroupParents": "Cha / Mẹ",
+  "@genealogyGroupParents": {
+    "description": "Nhóm cha mẹ trên sơ đồ."
+  },
+  "genealogyGroupInLaws": "Bên Ngoại / Thông gia",
+  "@genealogyGroupInLaws": {
+    "description": "Nhóm bên ngoại, thông gia trên sơ đồ."
+  },
+  "genealogyGroupSiblings": "Anh / Chị / Em",
+  "@genealogyGroupSiblings": {
+    "description": "Nhóm anh chị em trên sơ đồ."
+  },
+  "genealogyGroupChildren": "Con cái",
+  "@genealogyGroupChildren": {
+    "description": "Nhóm con cái trên sơ đồ."
+  },
+  "genealogyGroupGrandparents": "Ông / Cụ",
+  "@genealogyGroupGrandparents": {
+    "description": "Nhóm ông cụ trên sơ đồ."
+  },
+  "genealogyGraphCenter": "Giữa sơ đồ",
+  "@genealogyGraphCenter": {
+    "description": "Đọc màn hình: ô giữa sơ đồ."
+  },
+  "genealogyGraphCenterOf": "{name}, ở giữa sơ đồ",
+  "@genealogyGraphCenterOf": {
+    "description": "Đọc màn hình: người ở giữa sơ đồ.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyGraphCenterBadge": "TRUNG TÂM",
+  "@genealogyGraphCenterBadge": {
+    "description": "Nhãn viết hoa ô giữa sơ đồ."
+  },
+  "genealogyTreeEmpty": "Chưa có ai trong cây gia phả",
+  "@genealogyTreeEmpty": {
+    "description": "Cây gia phả trống."
+  },
+  "genealogyExpandBranchOf": "Mở nhánh của {name}",
+  "@genealogyExpandBranchOf": {
+    "description": "Đọc màn hình: mở nhánh.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyCollapseBranchOf": "Thu gọn nhánh của {name}",
+  "@genealogyCollapseBranchOf": {
+    "description": "Đọc màn hình: thu gọn nhánh.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogySpousesOf": "{count, plural, =1{vợ hoặc chồng: {names}} other{các đời vợ chồng: {names}}}",
+  "@genealogySpousesOf": {
+    "description": "Đọc màn hình: vợ chồng của người trên cây.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "commonGenealogy": "Gia phả",
+  "@commonGenealogy": {
+    "description": "Name of the family tree record section"
+  },
+  "commonOther": "Khác",
+  "@commonOther": {
+    "description": "Choice for anything not listed"
+  },
+  "commonAlive": "Còn sống",
+  "@commonAlive": {
+    "description": "A person on the family tree who is alive"
+  },
+  "commonPassedAway": "Đã khuất",
+  "@commonPassedAway": {
+    "description": "Status of a person on the family tree who has died (capitalised)"
+  },
+  "genealogyMarriagesOf": "Hôn nhân của {name}",
+  "@genealogyMarriagesOf": {
+    "description": "Sheet title listing one person's marriages",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyAddSpouse": "Thêm vợ/chồng",
+  "@genealogyAddSpouse": {
+    "description": "Action to add a spouse"
+  },
+  "genealogyChooseSpouse": "Chọn vợ/chồng",
+  "@genealogyChooseSpouse": {
+    "description": "Sheet title to pick a spouse"
+  },
+  "genealogyMarriageStatus": "Tình trạng",
+  "@genealogyMarriageStatus": {
+    "description": "Sheet title to choose a marriage status"
+  },
+  "genealogyUnlink": "Bỏ liên kết",
+  "@genealogyUnlink": {
+    "description": "Action that removes the marriage link"
+  },
+  "genealogyStatsTitle": "Thống kê dòng họ",
+  "@genealogyStatsTitle": {
+    "description": "Title of the clan statistics view"
+  },
+  "genealogyExpandAll": "Mở hết các nhánh",
+  "@genealogyExpandAll": {
+    "description": "Action that expands every part of the tree"
+  },
+  "genealogyExportExcel": "Xuất ra Excel",
+  "@genealogyExportExcel": {
+    "description": "Action that exports the tree as an Excel file"
+  },
+  "genealogyEditHistory": "Lịch sử sửa",
+  "@genealogyEditHistory": {
+    "description": "Action that opens the tree edit history"
+  },
+  "genealogySendBranch": "Gửi nhánh để ghép",
+  "@genealogySendBranch": {
+    "description": "Action that shares part of the tree for another tree to merge"
+  },
+  "genealogyMergeIntoTree": "Ghép nhánh vào cây",
+  "@genealogyMergeIntoTree": {
+    "description": "Action that opens the branch merge screen"
+  },
+  "genealogyGenerationCount": "{count, plural, other{{count} đời}}",
+  "@genealogyGenerationCount": {
+    "description": "Number of generations on the tree",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyDinh": "Số đinh",
+  "@genealogyDinh": {
+    "description": "Count of living men on the paternal side"
+  },
+  "genealogyDinhValue": "{count} (nam giới còn sống bên nội)",
+  "@genealogyDinhValue": {
+    "description": "Male heir count with an explanation",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyDinhCount": "{count, plural, other{{count} đinh}}",
+  "@genealogyDinhCount": {
+    "description": "Number of male heirs in one branch",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyEditInfo": "Sửa thông tin",
+  "@genealogyEditInfo": {
+    "description": "Title of the form where a person edits their own details"
+  },
+  "genealogySharePhone": "Cho cả họ thấy số điện thoại",
+  "@genealogySharePhone": {
+    "description": "Switch that shares the phone number with the clan"
+  },
+  "genealogySharePhoneOff": "Tắt thì chỉ người thân gần thấy",
+  "@genealogySharePhoneOff": {
+    "description": "Explains the phone sharing switch"
+  },
+  "genealogyBiography": "Tiểu sử",
+  "@genealogyBiography": {
+    "description": "Field for a person's life story"
+  },
+  "genealogyChangeRequestTitle": "Đề nghị sửa gia phả",
+  "@genealogyChangeRequestTitle": {
+    "description": "Title of the form that asks admins to fix the tree"
+  },
+  "genealogyChangeRequestSend": "Gửi đề nghị",
+  "@genealogyChangeRequestSend": {
+    "description": "Button that sends the fix suggestion"
+  },
+  "genealogyChangeRequestNeedNote": "Ghi rõ cần sửa gì.",
+  "@genealogyChangeRequestNeedNote": {
+    "description": "Error when the suggestion has no note"
+  },
+  "genealogyChangeRequestSent": "Đã gửi đề nghị cho quản trị.",
+  "@genealogyChangeRequestSent": {
+    "description": "Shown after the suggestion is sent"
+  },
+  "genealogyChangeRequestWhat": "Cần sửa",
+  "@genealogyChangeRequestWhat": {
+    "description": "Label for the kind of fix"
+  },
+  "genealogyChangeStructure": "Cha/mẹ, vai vế",
+  "@genealogyChangeStructure": {
+    "description": "Fix kind: parents or role in the clan"
+  },
+  "genealogyChangeRemove": "Xoá người này",
+  "@genealogyChangeRemove": {
+    "description": "Fix kind: remove the person"
+  },
+  "genealogyChangeContent": "Nội dung",
+  "@genealogyChangeContent": {
+    "description": "Field for the suggestion text"
+  },
+  "genealogyAdoptedShort": "con nuôi",
+  "@genealogyAdoptedShort": {
+    "description": "Short tag on an adopted child"
+  },
+  "genealogyFamily": "Gia đình",
+  "@genealogyFamily": {
+    "description": "Heading of a person's close family on their profile"
+  },
+  "genealogyFather": "Cha",
+  "@genealogyFather": {
+    "description": "Label for the father"
+  },
+  "genealogyAdoptiveFather": "Cha nuôi",
+  "@genealogyAdoptiveFather": {
+    "description": "Label for the adoptive father"
+  },
+  "genealogyMother": "Mẹ",
+  "@genealogyMother": {
+    "description": "Label for the mother"
+  },
+  "genealogyChildCount": "{count, plural, other{{count} con}}",
+  "@genealogyChildCount": {
+    "description": "Number of children with one spouse",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyChildrenHeading": "Con ({count})",
+  "@genealogyChildrenHeading": {
+    "description": "Heading over a person's children with the count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyNoFatherCount": "Chưa ghi cha ({count})",
+  "@genealogyNoFatherCount": {
+    "description": "Group of children whose father is not recorded",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyNoMotherCount": "Chưa ghi mẹ ({count})",
+  "@genealogyNoMotherCount": {
+    "description": "Group of children whose mother is not recorded",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyWithWife": "Với bà {name} ({count})",
+  "@genealogyWithWife": {
+    "description": "Group of children with this wife",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyWithHusband": "Với ông {name} ({count})",
+  "@genealogyWithHusband": {
+    "description": "Group of children with this husband",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyMemberDetails": "Chi tiết thành viên",
+  "@genealogyMemberDetails": {
+    "description": "Title of a person's detail panel"
+  },
+  "genealogyBornYear": "Sinh {year}",
+  "@genealogyBornYear": {
+    "description": "Birth year of a living person",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyTabooName": "Tên huý: {name}",
+  "@genealogyTabooName": {
+    "description": "A person's taboo name on the family tree",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyCourtesyName": "Tên tự, hiệu: {name}",
+  "@genealogyCourtesyName": {
+    "description": "A person's courtesy name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyBornIn": "Sinh tại {place}",
+  "@genealogyBornIn": {
+    "description": "Birthplace",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyLunarAnniversaryLine": "Ngày giỗ Âm lịch: {date}",
+  "@genealogyLunarAnniversaryLine": {
+    "description": "Lunar date of the death anniversary",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogySolarYearLine": "Dương lịch {year}: {date}",
+  "@genealogySolarYearLine": {
+    "description": "Solar date of this year's anniversary",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "commonCalculating": "Đang tính",
+  "@commonCalculating": {
+    "description": "Shown while a value is being worked out"
+  },
+  "genealogyGraveHeading": "MỘ PHẦN & NƠI AN NGHỈ",
+  "@genealogyGraveHeading": {
+    "description": "Heading of the grave section (upper case)"
+  },
+  "genealogyGraveLocationSaved": "Đã lưu vị trí mộ",
+  "@genealogyGraveLocationSaved": {
+    "description": "Shown when the grave has a map location but no place name"
+  },
+  "genealogyShareLocation": "Chia sẻ vị trí",
+  "@genealogyShareLocation": {
+    "description": "Button that shares the grave location"
+  },
+  "genealogyGraveShareTitle": "Vị trí mộ phần: {name} ({relation})",
+  "@genealogyGraveShareTitle": {
+    "description": "First line of a shared grave location",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "relation": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyGraveSharePlace": "Địa điểm: {place}",
+  "@genealogyGraveSharePlace": {
+    "description": "Place line of a shared grave location",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyGraveShareNote": "Chỉ dẫn: {note}",
+  "@genealogyGraveShareNote": {
+    "description": "Directions line of a shared grave location",
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyGraveShareMap": "Bản đồ Google Maps: {url}",
+  "@genealogyGraveShareMap": {
+    "description": "Map link line of a shared grave location",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyGraveShareSubject": "Vị trí mộ phần {name}",
+  "@genealogyGraveShareSubject": {
+    "description": "Subject of a shared grave location",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyPhoneCloseOnly": "Số điện thoại chỉ người thân gần thấy.",
+  "@genealogyPhoneCloseOnly": {
+    "description": "Shown when the viewer cannot see the phone number"
+  },
+  "genealogyMarriage": "Hôn nhân",
+  "@genealogyMarriage": {
+    "description": "Action that opens a person's marriages"
+  },
+  "genealogyInviteToApp": "Mời vào app",
+  "@genealogyInviteToApp": {
+    "description": "Action that invites this person to use the app"
+  },
+  "genealogySuggestFix": "Đề nghị sửa",
+  "@genealogySuggestFix": {
+    "description": "Action that asks admins to fix this person"
+  },
+  "genealogyRemoveFromTree": "Xoá khỏi gia phả",
+  "@genealogyRemoveFromTree": {
+    "description": "Action that removes a person from the tree"
+  },
+  "genealogyRemoveTitle": "Xoá hồ sơ thành viên?",
+  "@genealogyRemoveTitle": {
+    "description": "Title of the confirm dialog before removing a person"
+  },
+  "genealogyRemoveMessage": "Xoá \"{name}\" khỏi gia phả? Không hoàn tác được.",
+  "@genealogyRemoveMessage": {
+    "description": "Confirm message before removing a person",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyAddNextTo": "Thêm người cạnh {name}",
+  "@genealogyAddNextTo": {
+    "description": "Sheet title for adding a relative",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyAddChild": "Thêm con",
+  "@genealogyAddChild": {
+    "description": "Action that adds a child"
+  },
+  "genealogyAddHusband": "Thêm chồng",
+  "@genealogyAddHusband": {
+    "description": "Action that adds a husband"
+  },
+  "genealogyAddWife": "Thêm vợ",
+  "@genealogyAddWife": {
+    "description": "Action that adds a wife"
+  },
+  "genealogyAddFather": "Thêm cha",
+  "@genealogyAddFather": {
+    "description": "Action that adds a father"
+  },
+  "genealogyKinshipShort": "Xưng hô",
+  "@genealogyKinshipShort": {
+    "description": "Short button that opens the kinship lookup for this person"
+  },
+  "genealogyProfile": "Hồ sơ",
+  "@genealogyProfile": {
+    "description": "Short button that opens the person's profile"
+  },
+  "genealogyCenter360": "Tâm 360°",
+  "@genealogyCenter360": {
+    "description": "Short button that puts this person at the centre of the 360° network"
+  },
+  "genealogyCenter360Tip": "Đặt làm tâm Mạng lưới 360°",
+  "@genealogyCenter360Tip": {
+    "description": "Tooltip of the 360° centre button"
+  },
+  "commonMore": "Thêm",
+  "@commonMore": {
+    "description": "Short button that opens more actions"
+  },
+  "commonMoreActions": "Thao tác khác",
+  "@commonMoreActions": {
+    "description": "Tooltip of the more actions button"
+  },
+  "genealogyAddPerson": "Thêm người",
+  "@genealogyAddPerson": {
+    "description": "Button that adds a relative"
+  },
+  "genealogyEditProfile": "Sửa hồ sơ",
+  "@genealogyEditProfile": {
+    "description": "Button that edits a person's profile"
+  },
+  "genealogyAddChildOf": "Thêm con của {name}",
+  "@genealogyAddChildOf": {
+    "description": "Form title for adding a child",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyAddHusbandOf": "Thêm chồng của {name}",
+  "@genealogyAddHusbandOf": {
+    "description": "Form title for adding a husband",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyAddWifeOf": "Thêm vợ của {name}",
+  "@genealogyAddWifeOf": {
+    "description": "Form title for adding a wife",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyAddFatherOf": "Thêm cha của {name}",
+  "@genealogyAddFatherOf": {
+    "description": "Form title for adding a father",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "commonAdd": "Thêm",
+  "@commonAdd": {
+    "description": "Button that adds the item"
+  },
+  "genealogyEnterFullName": "Nhập họ và tên.",
+  "@genealogyEnterFullName": {
+    "description": "Error when the name is empty"
+  },
+  "genealogyAddedChildren": "{count, plural, other{Đã thêm {count} người con.}}",
+  "@genealogyAddedChildren": {
+    "description": "Shown after adding several children at once",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyPickSonOrDaughter": "Chọn con trai hay con gái.",
+  "@genealogyPickSonOrDaughter": {
+    "description": "Error when the child has no gender"
+  },
+  "genealogyAdded": "Đã thêm {name}.",
+  "@genealogyAdded": {
+    "description": "Shown after adding a person",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyAddFailed": "Chưa thêm được: {error}",
+  "@genealogyAddFailed": {
+    "description": "Shown when adding a person failed, with the reason",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyFullName": "Họ và tên",
+  "@genealogyFullName": {
+    "description": "Field for a person's full name"
+  },
+  "genealogyManyChildrenHint": "Nhiều con: mỗi dòng một người, ví dụ \"Nguyễn Văn Bình, 1975\" hoặc \"Nguyễn Thị Hoa, nữ, 1978\".",
+  "@genealogyManyChildrenHint": {
+    "description": "Hint for adding several children at once; the examples stay in Vietnamese because the app reads them that way"
+  },
+  "genealogySon": "Con trai",
+  "@genealogySon": {
+    "description": "Choice: son"
+  },
+  "genealogyDaughter": "Con gái",
+  "@genealogyDaughter": {
+    "description": "Choice: daughter"
+  },
+  "genealogyChildOfWife": "Con của bà / vợ",
+  "@genealogyChildOfWife": {
+    "description": "Field to choose the child's mother"
+  },
+  "genealogyChooseMother": "Chọn mẹ",
+  "@genealogyChooseMother": {
+    "description": "Sheet title to choose the mother"
+  },
+  "commonUnknown": "Chưa rõ",
+  "@commonUnknown": {
+    "description": "Shown when a value is not known"
+  },
+  "genealogyBirthOrderNote": "Xếp là con thứ {order}. Đổi thứ tự trong \"Sửa hồ sơ\".",
+  "@genealogyBirthOrderNote": {
+    "description": "Explains where a new child is placed",
+    "placeholders": {
+      "order": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogyBirthYearIfKnown": "Năm sinh (nếu biết)",
+  "@genealogyBirthYearIfKnown": {
+    "description": "Field for the birth year"
+  },
+  "genealogyAddMoreLater": "Thêm ngày giỗ, mộ phần, tiểu sử sau trong \"Sửa hồ sơ\".",
+  "@genealogyAddMoreLater": {
+    "description": "Hint at the end of the quick add form"
+  },
+  "genealogyAddMemberTitle": "Thêm thành viên gia phả",
+  "@genealogyAddMemberTitle": {
+    "description": "Form title for adding a person to the tree"
+  },
+  "genealogyEditMemberTitle": "Sửa hồ sơ trên gia phả",
+  "@genealogyEditMemberTitle": {
+    "description": "Form title for editing a person on the tree"
+  },
+  "genealogySaveProfile": "Lưu hồ sơ",
+  "@genealogySaveProfile": {
+    "description": "Save button of the profile form"
+  },
+  "genealogyEnterMemberName": "Nhập họ và tên thành viên.",
+  "@genealogyEnterMemberName": {
+    "description": "Error when the member name is empty"
+  },
+  "genealogyPickGender": "Chọn Nam hay Nữ.",
+  "@genealogyPickGender": {
+    "description": "Error when the gender is not chosen"
+  },
+  "genealogyProfileSaved": "Đã lưu hồ sơ {name}.",
+  "@genealogyProfileSaved": {
+    "description": "Shown after saving a profile",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "genealogyPersonalInfo": "Thông tin cá nhân",
+  "@genealogyPersonalInfo": {
+    "description": "Section title in the profile form"
+  },
+  "genealogyDuplicateWarning": "Đã có {name} ({branch}). Kiểm tra trước khi thêm.",
+  "@genealogyDuplicateWarning": {
+    "description": "Warning when a similar person already exists",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "commonGender": "Giới tính",
+  "@commonGender": {
+    "description": "Field label for gender"
+  },
+  "commonMale": "Nam",
+  "@commonMale": {
+    "description": "Gender choice: male"
+  },
+  "commonFemale": "Nữ",
+  "@commonFemale": {
+    "description": "Gender choice: female"
+  },
+  "genealogyTabooNameIfAny": "Tên huý (nếu có)",
+  "@genealogyTabooNameIfAny": {
+    "description": "Field for the taboo name"
+  },
+  "genealogyCourtesyNameField": "Tên tự, hiệu",
+  "@genealogyCourtesyNameField": {
+    "description": "Field for the courtesy name"
+  },
+  "genealogyAddPortrait": "Thêm ảnh chân dung",
+  "@genealogyAddPortrait": {
+    "description": "Button that adds a portrait photo"
+  },
+  "genealogyChangePortrait": "Đổi ảnh chân dung",
+  "@genealogyChangePortrait": {
+    "description": "Button that changes the portrait photo"
+  },
+  "commonRemovePhoto": "Bỏ ảnh",
+  "@commonRemovePhoto": {
+    "description": "Button that removes a photo"
+  },
+  "genealogyClanRole": "Vai vế trong họ",
+  "@genealogyClanRole": {
+    "description": "Field for the person's role in the clan"
+  },
+  "genealogyBirthYear": "Năm sinh",
+  "@genealogyBirthYear": {
+    "description": "Field for the birth year"
+  },
+  "genealogyBirthday": "Sinh nhật",
+  "@genealogyBirthday": {
+    "description": "Field for the birthday (day and month)"
+  },
+  "genealogyBirthPlaceIfKnown": "Nơi sinh (nếu biết)",
+  "@genealogyBirthPlaceIfKnown": {
+    "description": "Field for the birthplace"
+  },
+  "genealogyHometown": "Quê quán, nơi ở",
+  "@genealogyHometown": {
+    "description": "Field for hometown and home"
+  },
+  "genealogyTreeRelation": "Quan hệ gia phả",
+  "@genealogyTreeRelation": {
+    "description": "Section title in the profile form"
+  },
+  "genealogySide": "Bên nội / bên ngoại",
+  "@genealogySide": {
+    "description": "Field for which side of the family"
+  },
+  "genealogyChooseSide": "Chọn bên nội hay bên ngoại",
+  "@genealogyChooseSide": {
+    "description": "Sheet title to choose the side"
+  },
+  "genealogySidePaternal": "Bên nội (cây phụ hệ)",
+  "@genealogySidePaternal": {
+    "description": "Side choice: paternal"
+  },
+  "genealogySideSelf": "Bản thân",
+  "@genealogySideSelf": {
+    "description": "Side choice: the user themself"
+  },
+  "genealogySideMaternal": "Bên ngoại (họ hàng mở rộng)",
+  "@genealogySideMaternal": {
+    "description": "Side choice: maternal"
+  },
+  "genealogySideMaternalHint": "Kết nối qua Mạng lưới 360°",
+  "@genealogySideMaternalHint": {
+    "description": "Explains the maternal side choice"
+  },
+  "genealogySideSpouse": "Dâu / rể (vợ / chồng)",
+  "@genealogySideSpouse": {
+    "description": "Side choice: married into the family"
+  },
+  "genealogyChildOf": "Con của",
+  "@genealogyChildOf": {
+    "description": "Field to choose the parent"
+  },
+  "genealogyChooseParent": "Chọn Cha / Mẹ trên Gia phả",
+  "@genealogyChooseParent": {
+    "description": "Sheet title to choose the parent"
+  },
+  "genealogyChooseFather": "Chọn cha",
+  "@genealogyChooseFather": {
+    "description": "Placeholder of the parent field"
+  },
+  "genealogyNoParentRoot": "Không có (người đứng đầu)",
+  "@genealogyNoParentRoot": {
+    "description": "Choice for a person with no parent on the tree"
+  },
+  "genealogySearchNameOrGeneration": "Tìm tên hoặc đời...",
+  "@genealogySearchNameOrGeneration": {
+    "description": "Search hint in the parent picker"
+  },
+  "genealogyBirthOrder": "Con thứ mấy (1 là con trưởng)",
+  "@genealogyBirthOrder": {
+    "description": "Field for the birth order"
+  },
+  "genealogyBirthOrderEmptyNew": "Để trống thì xếp sau các con đã có.",
+  "@genealogyBirthOrderEmptyNew": {
+    "description": "Hint for the birth order when adding"
+  },
+  "genealogyBirthOrderEmptyEdit": "Để trống thì xếp theo năm sinh.",
+  "@genealogyBirthOrderEmptyEdit": {
+    "description": "Hint for the birth order when editing"
+  },
+  "genealogyAdopted": "Con nuôi",
+  "@genealogyAdopted": {
+    "description": "Switch that marks an adopted child"
+  },
+  "genealogySpouseOptional": "Vợ / Chồng (tuỳ chọn)",
+  "@genealogySpouseOptional": {
+    "description": "Field to link a spouse"
+  },
+  "genealogyChooseSpouseOnTree": "Chọn Vợ / Chồng trên Gia phả",
+  "@genealogyChooseSpouseOnTree": {
+    "description": "Sheet title to choose a spouse"
+  },
+  "genealogyNotLinkedParen": "(Chưa liên kết)",
+  "@genealogyNotLinkedParen": {
+    "description": "Placeholder when no spouse is linked"
+  },
+  "genealogyNotLinked": "Chưa liên kết",
+  "@genealogyNotLinked": {
+    "description": "Choice that clears the spouse link"
+  },
+  "genealogySearchRelative": "Tìm tên người thân...",
+  "@genealogySearchRelative": {
+    "description": "Search hint in the spouse picker"
+  },
+  "genealogyBranch": "Chi",
+  "@genealogyBranch": {
+    "description": "Field for the clan branch"
+  },
+  "genealogyChooseBranch": "Chọn chi",
+  "@genealogyChooseBranch": {
+    "description": "Sheet title to choose the branch"
+  },
+  "genealogyFatherBranch": "Theo chi của cha",
+  "@genealogyFatherBranch": {
+    "description": "Default branch choice"
+  },
+  "genealogyOtherBranch": "Chi khác (nhập tên)",
+  "@genealogyOtherBranch": {
+    "description": "Choice to type a new branch name"
+  },
+  "genealogyNewBranchName": "Tên chi mới, ví dụ \"Chi 4\"",
+  "@genealogyNewBranchName": {
+    "description": "Field for a new branch name"
+  },
+  "genealogyTraditionalTitle": "Chức danh trong họ",
+  "@genealogyTraditionalTitle": {
+    "description": "Field for a traditional clan title"
+  },
+  "commonNone": "Không có",
+  "@commonNone": {
+    "description": "Choice for no value"
+  },
+  "genealogyBioSection": "Tiểu sử, Ngày giỗ & Mộ phần",
+  "@genealogyBioSection": {
+    "description": "Section title in the profile form"
+  },
+  "genealogyAnniversaryLunarField": "Ngày giỗ (âm lịch)",
+  "@genealogyAnniversaryLunarField": {
+    "description": "Field for the lunar death anniversary"
+  },
+  "genealogyDeathYearIfKnown": "Năm mất (nếu biết)",
+  "@genealogyDeathYearIfKnown": {
+    "description": "Field for the year of death"
+  },
+  "genealogyGraveSectionHeading": "MỘ PHẦN",
+  "@genealogyGraveSectionHeading": {
+    "description": "Heading of the grave fields (upper case)"
+  },
+  "genealogyCemetery": "Nghĩa trang / Khu vực an táng",
+  "@genealogyCemetery": {
+    "description": "Field for the cemetery"
+  },
+  "genealogyGraveDirections": "Chỉ dẫn tìm mộ",
+  "@genealogyGraveDirections": {
+    "description": "Field for directions to the grave"
+  },
+  "genealogyMapLocation": "Vị trí trên bản đồ",
+  "@genealogyMapLocation": {
+    "description": "Field for the map location"
+  },
+  "genealogyUseCurrentLocation": "Lấy vị trí hiện tại",
+  "@genealogyUseCurrentLocation": {
+    "description": "Button that fills in the current location"
+  },
+  "genealogyLocationFailed": "Chưa lấy được vị trí. Dán đường dẫn Google Maps vào ô trên.",
+  "@genealogyLocationFailed": {
+    "description": "Error when the location could not be read"
+  },
+  "genealogyChangeGravePhoto": "Đổi ảnh mộ",
+  "@genealogyChangeGravePhoto": {
+    "description": "Button that changes the grave photo"
+  },
+  "genealogyGravePhoto": "Ảnh bia mộ",
+  "@genealogyGravePhoto": {
+    "description": "Button that adds a headstone photo"
+  },
+  "genealogyGravePhotoAdded": "Đã thêm ảnh mộ",
+  "@genealogyGravePhotoAdded": {
+    "description": "Shown after a grave photo is added"
+  },
+  "genealogyPatrilinealTree": "Cây phụ hệ",
+  "@genealogyPatrilinealTree": {
+    "description": "View switch: the patrilineal family tree"
+  },
+  "genealogyNetwork360": "Mạng lưới 360°",
+  "@genealogyNetwork360": {
+    "description": "View switch: the network around one person"
+  },
+  "genealogyFilterBranch": "Lọc theo Chi / Cành họ",
+  "@genealogyFilterBranch": {
+    "description": "Sheet title to filter the tree by branch"
+  },
+  "genealogyFilterPeople": "Lọc người",
+  "@genealogyFilterPeople": {
+    "description": "Button and sheet title to filter people by status"
+  },
+  "genealogyFilterAnniversaryThisMonth": "Có giỗ trong tháng âm này",
+  "@genealogyFilterAnniversaryThisMonth": {
+    "description": "Filter: people whose death anniversary is this lunar month"
+  },
+  "commonZoomOut": "Thu nhỏ",
+  "@commonZoomOut": {
+    "description": "Tooltip of the zoom out button"
+  },
+  "commonZoomIn": "Phóng to",
+  "@commonZoomIn": {
+    "description": "Tooltip of the zoom in button"
+  },
+  "commonRecenter": "Đặt giữa",
+  "@commonRecenter": {
+    "description": "Tooltip of the button that centres the view"
+  },
+  "genealogyTapPersonHint": "Chạm vào người để xem",
+  "@genealogyTapPersonHint": {
+    "description": "Hint on the 360° network"
+  },
+  "genealogyNoMatch": "Không có ai khớp.",
+  "@genealogyNoMatch": {
+    "description": "Shown when the search or filter finds no one"
+  },
+  "genealogyNameGeneration": "{name} · đời {generation}",
+  "@genealogyNameGeneration": {
+    "description": "A search result with the person's generation",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "generation": {
+        "type": "int"
+      }
+    }
   }
 }

@@ -1722,7 +1722,7 @@ class _TodayScreenState extends State<TodayScreen> {
                         const SizedBox(height: HubSpacing.sm),
                         Text(
                           nextAnniversary != null
-                              ? context.l10n.todayAnniversaryShort(nextAnniversary.member.relation)
+                              ? context.l10n.commonAnniversaryShort(nextAnniversary.member.relation)
                               : context.l10n.todayClanAnniversaries,
                           style: TextStyle(
                             fontSize: HubFontSize.small,

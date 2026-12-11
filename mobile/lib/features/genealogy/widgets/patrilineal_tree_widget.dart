@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../data/genealogy_state.dart';
@@ -81,16 +82,16 @@ class PatrilinealTreeWidget extends StatelessWidget {
         padding: const EdgeInsets.all(HubSpacing.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          children: const [
-            SoftIconBadge(
+          children: [
+            const SoftIconBadge(
               icon: Icons.account_tree_rounded,
               color: AppTheme.primaryEmerald,
               size: 48,
             ),
-            SizedBox(height: HubSpacing.sm),
+            const SizedBox(height: HubSpacing.sm),
             Text(
-              'Chưa có ai trong cây gia phả',
-              style: TextStyle(fontWeight: FontWeight.w700),
+              context.l10n.genealogyTreeEmpty,
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ],
         ),
@@ -156,7 +157,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
             padding: const EdgeInsets.only(top: 6),
             child: Semantics(
               button: true,
-              label: folded ? 'Mở nhánh của ${node.name}' : 'Thu gọn nhánh của ${node.name}',
+              label: folded ? context.l10n.genealogyExpandBranchOf(node.name) : context.l10n.genealogyCollapseBranchOf(node.name),
               child: InkWell(
                 borderRadius: HubRadius.pillAll,
                 onTap: () => onToggleCollapse!(node.id),
@@ -174,7 +175,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                           size: 16, color: AppTheme.muted(context)),
                       const SizedBox(width: 2),
                       Text(
-                        folded ? '${descendantCount(node.id, all)} người' : 'Thu gọn',
+                        folded ? context.l10n.commonPeopleCount(descendantCount(node.id, all)) : context.l10n.commonCollapse,
                         style: TextStyle(
                           fontSize: HubFontSize.caption,
                           fontWeight: FontWeight.w700,
@@ -271,13 +272,13 @@ class PatrilinealTreeWidget extends StatelessWidget {
         button: onSelectMember != null,
         label: [
           member.name,
-          'đời thứ ${member.generation}',
-          if (!member.isAlive) 'đã mất',
+          context.l10n.commonGeneration(member.generation),
+          if (!member.isAlive) context.l10n.commonDeceased,
           if (marriages.isNotEmpty)
-            '${marriages.length == 1 ? 'vợ hoặc chồng' : 'các đời vợ chồng'}: '
-                '${marriages.take(3).map((m) => m.person.name).join(', ')}',
+            context.l10n.genealogySpousesOf(marriages.length,
+                marriages.take(3).map((m) => m.person.name).join(', ')),
         ].join(', '),
-        hint: onSelectMember == null ? null : 'Mở hồ sơ',
+        hint: onSelectMember == null ? null : context.l10n.commonOpenProfile,
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: HubRadius.mdAll,
@@ -350,7 +351,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'ĐỜI ${member.generation} • ${member.branch.toUpperCase()}',
+                          '${context.l10n.commonGeneration(member.generation).toUpperCase()} • ${member.branch.toUpperCase()}',
                           style: TextStyle(
                             fontSize: largeText ? 10.5 : 9.5,
                             fontWeight: FontWeight.w700,
@@ -393,7 +394,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                 ),
                 child: Text(
                   !member.isAlive && member.deathAnniversaryLunar != null
-                      ? '${member.relation} • Giỗ ${member.deathAnniversaryLunar}'
+                      ? '${member.relation} • ${context.l10n.commonAnniversaryShort(member.deathAnniversaryLunar!)}'
                       : member.relation,
                   style: TextStyle(
                     fontSize: largeText ? 12.5 : 11,

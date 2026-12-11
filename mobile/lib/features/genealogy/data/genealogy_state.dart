@@ -729,8 +729,13 @@ class GenealogyState extends ChangeNotifier {
   List<ClanMember> get patrilinealMembers =>
       _members.where((m) => m.side == 'PATERNAL' || m.side == 'SELF').toList();
 
+  /// The "all branches" entry of [availableBranches] and the default of
+  /// [searchMembers]. Empty, so it can never clash with a real branch name;
+  /// the screen shows it as "All" in the device language.
+  static const allBranches = '';
+
   List<String> get availableBranches {
-    final set = <String>{'Tất cả'};
+    final set = <String>{allBranches};
     for (final m in _members) {
       if (m.branch.trim().isNotEmpty) set.add(m.branch.trim());
     }
@@ -1331,9 +1336,9 @@ class GenealogyState extends ChangeNotifier {
     );
   }
 
-  List<ClanMember> searchMembers({String query = '', String branch = 'Tất cả'}) {
+  List<ClanMember> searchMembers({String query = '', String branch = allBranches}) {
     return _members.where((m) {
-      final branchOk = branch == 'Tất cả' || m.branch == branch;
+      final branchOk = branch == allBranches || m.branch == branch;
       final queryOk = query.trim().isEmpty ||
           matchesVietnameseQuery(
             '${m.name} ${m.relation} ${m.branch} ${m.burialPlace}',

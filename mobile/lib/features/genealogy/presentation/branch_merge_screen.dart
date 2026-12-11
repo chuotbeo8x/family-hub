@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -20,14 +21,14 @@ Future<void> shareBranchForMerge(BuildContext context) async {
       g.members.map((m) => m.generation).reduce((a, b) => a < b ? a : b);
   final root = await showHubSelectSheet<String>(
     context: context,
-    title: 'Gửi nhánh từ người nào',
+    title: context.l10n.genealogyMergeSendFrom,
     selectedValue: g.members.firstWhere((m) => m.generation == minGen).id,
     options: [
       for (final m in g.members.where((m) => m.side != 'SPOUSE'))
         HubSelectOption<String>(
           value: m.id,
           label: m.name,
-          subtitle: 'Đời ${m.generation}',
+          subtitle: context.l10n.commonGeneration(m.generation),
           icon: Icons.account_tree_outlined,
         ),
     ],
@@ -41,7 +42,7 @@ Future<void> shareBranchForMerge(BuildContext context) async {
     clanName: state.spaceTitleFor(AppSpace.clan),
   );
   await NativeActionsService.shareTextContent(
-    subject: 'Mã ghép nhánh gia phả',
+    subject: context.l10n.genealogyMergeShareSubject,
     text: code,
   );
 }
@@ -77,7 +78,7 @@ class _BranchMergeScreenState extends State<BranchMergeScreen> {
   void _readCode(FamilyHubState state) {
     final pkg = parseBranch(_codeCtrl.text);
     if (pkg == null) {
-      setState(() => _error = 'Mã không đúng. Dán nguyên đoạn mã nhận được.');
+      setState(() => _error = context.l10n.genealogyMergeBadCode);
       return;
     }
     final suggestions = suggestAnchors(pkg, state.genealogy);
@@ -114,7 +115,7 @@ class _BranchMergeScreenState extends State<BranchMergeScreen> {
 
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
-      appBar: AppBar(title: const Text('Ghép nhánh')),
+      appBar: AppBar(title: Text(context.l10n.genealogyMergeTitle)),
       body: ListView(
         physics: AppTheme.scrollPhysics,
         padding: const EdgeInsets.fromLTRB(
@@ -122,17 +123,17 @@ class _BranchMergeScreenState extends State<BranchMergeScreen> {
         children: [
           // 1. Code
           HubFormSection(
-            title: '1. Dán mã nhánh',
+            title: context.l10n.genealogyMergeStep1,
             children: [
               TextField(
                 controller: _codeCtrl,
                 minLines: 2,
                 maxLines: 4,
                 decoration: InputDecoration(
-                  labelText: 'Mã ghép nhánh',
+                  labelText: context.l10n.genealogyMergeCode,
                   errorText: _error,
                   suffixIcon: IconButton(
-                    tooltip: 'Dán',
+                    tooltip: context.l10n.commonPaste,
                     icon: const Icon(Icons.content_paste_rounded),
                     onPressed: () async {
                       final data = await Clipboard.getData('text/plain');
@@ -144,7 +145,7 @@ class _BranchMergeScreenState extends State<BranchMergeScreen> {
               HubGap.xs,
               OutlinedButton(
                 onPressed: () => _readCode(state),
-                child: const Text('Đọc mã'),
+                child: Text(context.l10n.genealogyMergeReadCode),
               ),
             ],
           ),
@@ -152,15 +153,15 @@ class _BranchMergeScreenState extends State<BranchMergeScreen> {
             HubGap.md,
             // 2. Anchor
             HubFormSection(
-              title: '2. Người neo chung',
+              title: context.l10n.genealogyMergeStep2,
               children: [
                 Text(
-                  'Nhánh của ${_pkg!.senderName}: ${_pkg!.members.length} người.',
+                  context.l10n.genealogyMergeBranchOf(_pkg!.senderName, _pkg!.members.length),
                   style: HubText.bodySmall(context),
                 ),
                 HubGap.sm,
                 HubSelectField<String>(
-                  label: 'Trong nhánh gửi tới',
+                  label: context.l10n.genealogyMergeInIncoming,
                   value: _anchorIn,
                   enableSearch: true,
                   options: [
@@ -168,7 +169,7 @@ class _BranchMergeScreenState extends State<BranchMergeScreen> {
                       HubSelectOption(
                           value: m.id,
                           label: m.name,
-                          subtitle: 'Đời ${m.generation}'),
+                          subtitle: context.l10n.commonGeneration(m.generation)),
                   ],
                   onChanged: (v) => setState(() {
                     _anchorIn = v;
@@ -177,7 +178,7 @@ class _BranchMergeScreenState extends State<BranchMergeScreen> {
                 ),
                 HubGap.sm,
                 HubSelectField<String>(
-                  label: 'Là người này trên cây của mình',
+                  label: context.l10n.genealogyMergeIsMine,
                   value: _anchorMine,
                   enableSearch: true,
                   options: [
@@ -185,7 +186,7 @@ class _BranchMergeScreenState extends State<BranchMergeScreen> {
                       HubSelectOption(
                           value: m.id,
                           label: m.name,
-                          subtitle: 'Đời ${m.generation} · ${m.branch}'),
+                          subtitle: '${context.l10n.commonGeneration(m.generation)} · ${m.branch}'),
                   ],
                   onChanged: (v) => setState(() {
                     _anchorMine = v;
@@ -197,30 +198,30 @@ class _BranchMergeScreenState extends State<BranchMergeScreen> {
                   onPressed: _anchorIn != null && _anchorMine != null
                       ? () => _preview(state)
                       : null,
-                  child: const Text('Xem trước'),
+                  child: Text(context.l10n.commonPreview),
                 ),
               ],
             ),
           ],
           if (plan != null) ...[
             HubGap.md,
-            Text('3. Xem trước', style: HubText.heading(context)),
+            Text(context.l10n.genealogyMergeStep3, style: HubText.heading(context)),
             HubGap.xs,
             Wrap(
               spacing: HubSpacing.xs,
               runSpacing: HubSpacing.xs,
               children: [
                 _CountPill(
-                    label: 'Thêm mới ${plan.count(MergeKind.add)}',
+                    label: context.l10n.genealogyMergeAddCount(plan.count(MergeKind.add)),
                     role: HubColors.success(context)),
                 _CountPill(
-                    label: 'Gộp ${plan.count(MergeKind.merge)}',
+                    label: context.l10n.genealogyMergeMergeCount(plan.count(MergeKind.merge)),
                     role: HubColors.warning(context)),
                 _CountPill(
-                    label: 'Cần chọn ${plan.count(MergeKind.conflict)}',
+                    label: context.l10n.genealogyMergeConflictCount(plan.count(MergeKind.conflict)),
                     role: HubColors.danger(context)),
                 if (plan.skipped > 0)
-                  Text('Bỏ qua ${plan.skipped} người ngoài nhánh',
+                  Text(context.l10n.genealogyMergeSkipped(plan.skipped),
                       style: HubText.caption(context)),
               ],
             ),
@@ -240,15 +241,15 @@ class _BranchMergeScreenState extends State<BranchMergeScreen> {
                   minimumSize: const Size(double.infinity, 50)),
               icon: const Icon(Icons.call_merge_rounded),
               label: Text(unanswered > 0
-                  ? 'Còn $unanswered mục cần chọn'
-                  : '4. Ghép vào cây'),
+                  ? context.l10n.genealogyMergeUnanswered(unanswered)
+                  : context.l10n.genealogyMergeStep4),
               onPressed: unanswered > 0
                   ? null
                   : () {
                       final summary = state.applyBranchMerge(plan, _choices);
                       if (summary == null) return;
                       showHubSnackBar(context,
-                          '$summary. Hoàn tác trong 30 ngày ở Cài đặt dòng họ.',
+                          context.l10n.genealogyMergeDone(summary),
                           icon: Icons.check_rounded);
                       Navigator.pop(context);
                     },
@@ -293,8 +294,8 @@ class _MergeItemCard extends StatelessWidget {
     };
     final inc = item.incoming;
     final label = switch (item.kind) {
-      MergeKind.add => 'Thêm mới',
-      MergeKind.merge => 'Gộp với ${item.match?.name ?? ''}',
+      MergeKind.add => context.l10n.genealogyMergeAdd,
+      MergeKind.merge => context.l10n.genealogyMergeWith(item.match?.name ?? ''),
       MergeKind.conflict => item.reason,
     };
     return SoftSurfaceCard(
@@ -305,7 +306,7 @@ class _MergeItemCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '${inc.name} · Đời ${inc.generation}'
+            '${inc.name} · ${context.l10n.commonGeneration(inc.generation)}'
             '${inc.birthYear == null ? '' : ' · ${inc.birthYear}'}',
             style: HubText.title(context)
                 .copyWith(fontWeight: FontWeight.w700, color: role.onTint),
@@ -316,9 +317,9 @@ class _MergeItemCard extends StatelessWidget {
             HubGap.xs,
             Row(
               children: [
-                for (final (same, text) in const [
-                  (true, 'Cùng người, gộp'),
-                  (false, 'Khác người, thêm mới'),
+                for (final (same, text) in [
+                  (true, context.l10n.genealogyMergeSamePerson),
+                  (false, context.l10n.genealogyMergeDifferentPerson),
                 ]) ...[
                   if (!same) HubGap.xs,
                   Expanded(
@@ -352,7 +353,7 @@ class RecentMergesSection extends StatelessWidget {
     final merges = state.recentMerges;
     if (merges.isEmpty) return const SizedBox.shrink();
     return HubSection(
-      title: 'Lần ghép gần đây',
+      title: context.l10n.genealogyMergeRecent,
       child: HubListGroup(
         children: [
           for (final m in merges)
@@ -360,21 +361,21 @@ class RecentMergesSection extends StatelessWidget {
               icon: Icons.call_merge_rounded,
               title: m.summary,
               subtitle:
-                  '${m.at.day}/${m.at.month}/${m.at.year} · hoàn tác được tới ${m.at.add(const Duration(days: 30)).day}/${m.at.add(const Duration(days: 30)).month}',
+                  '${m.at.day}/${m.at.month}/${m.at.year} · ${context.l10n.genealogyMergeUndoUntil('${m.at.add(const Duration(days: 30)).day}/${m.at.add(const Duration(days: 30)).month}')}',
               trailing: TextButton(
                 onPressed: () async {
                   final ok = await showHubDialog(
                     context: context,
-                    title: 'Hoàn tác lần ghép này?',
+                    title: context.l10n.genealogyMergeUndoTitle,
                     message:
-                        'Cây trở về như trước khi ghép. Mọi sửa đổi trên cây sau lần ghép này cũng mất.',
-                    confirmLabel: 'Hoàn tác',
-                    cancelLabel: 'Giữ lại',
+                        context.l10n.genealogyMergeUndoMessage,
+                    confirmLabel: context.l10n.commonUndo,
+                    cancelLabel: context.l10n.commonKeep,
                     danger: true,
                   );
                   if (ok) state.undoBranchMerge(m.id);
                 },
-                child: const Text('Hoàn tác'),
+                child: Text(context.l10n.commonUndo),
               ),
             ),
         ],

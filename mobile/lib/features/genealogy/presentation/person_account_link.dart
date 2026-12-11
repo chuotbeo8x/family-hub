@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/widgets/usage_limit_sheet.dart';
 import '../../../core/cloud/usage_limits.dart';
 import '../../../core/cloud/cloud_scope.dart';
@@ -39,7 +40,7 @@ bool canInvitePersonToClan(FamilyHubState state, ClanMember member) {
 Future<void> invitePersonToClan(BuildContext context, ClanMember member) async {
   final clan = CloudScope.maybeOf(context)?.clan;
   if (clan == null) {
-    showHubSnackBar(context, 'Cần đăng nhập và vào họ trên mạng trước.');
+    showHubSnackBar(context, context.l10n.genealogyInviteNeedCloud);
     return;
   }
   final cid = FamilyHubScope.of(context).cloudClanId;
@@ -60,9 +61,7 @@ Future<void> invitePersonToClan(BuildContext context, ClanMember member) async {
     return;
   }
   if (!context.mounted) return;
-  final shareText = 'Mã vào dòng họ trên Gia Ký cho ${member.name}: $code. '
-      'Mở Gia Ký, bấm "Bắt đầu", chọn "Tôi có mã mời". '
-      'Mã dùng một lần, hạn 14 ngày.';
+  final shareText = context.l10n.genealogyInviteShareText(member.name, code);
   await showHubAdaptiveSheet<void>(
     context: context,
     dialogMaxWidth: 420,
@@ -79,7 +78,7 @@ Future<void> invitePersonToClan(BuildContext context, ClanMember member) async {
               const SizedBox(height: HubSpacing.md),
             ],
             Text(
-              'Mời ${member.name} vào app',
+              context.l10n.genealogyInviteTitle(member.name),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -90,8 +89,7 @@ Future<void> invitePersonToClan(BuildContext context, ClanMember member) async {
             ),
             const SizedBox(height: HubSpacing.xs),
             Text(
-              'Người này nhập mã khi vào họ là được nối thẳng vào hồ sơ '
-              'trên cây. Mã dùng một lần, hạn 14 ngày.',
+              context.l10n.genealogyInviteExplain,
               style: TextStyle(
                   fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
             ),
@@ -119,15 +117,15 @@ Future<void> invitePersonToClan(BuildContext context, ClanMember member) async {
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.copy_rounded, size: 18),
-                    label: const FittedBox(
+                    label: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text('Sao chép', maxLines: 1, softWrap: false),
+                      child: Text(context.l10n.commonCopy, maxLines: 1, softWrap: false),
                     ),
                     onPressed: () async {
                       await Clipboard.setData(ClipboardData(text: code));
                       HubHaptics.selection();
                       if (ctx.mounted) {
-                        showHubSnackBar(ctx, 'Đã sao chép mã $code');
+                        showHubSnackBar(ctx, context.l10n.genealogyInviteCodeCopied(code));
                       }
                     },
                   ),
@@ -136,13 +134,13 @@ Future<void> invitePersonToClan(BuildContext context, ClanMember member) async {
                 Expanded(
                   child: FilledButton.icon(
                     icon: const Icon(Icons.share_rounded, size: 18),
-                    label: const FittedBox(
+                    label: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text('Gửi mã', maxLines: 1, softWrap: false),
+                      child: Text(context.l10n.genealogyInviteSendCode, maxLines: 1, softWrap: false),
                     ),
                     onPressed: () => SharePlus.instance.share(ShareParams(
                       text: shareText,
-                      subject: 'Mã mời vào dòng họ',
+                      subject: context.l10n.genealogyInviteShareSubject,
                     )),
                   ),
                 ),
@@ -197,12 +195,12 @@ Future<bool> requestClaimTreePerson(
     case SelfClaimOutcome.same:
       return true;
     case SelfClaimOutcome.taken:
-      showHubSnackBar(context, '$name đã có tài khoản khác gắn vào.');
+      showHubSnackBar(context, context.l10n.genealogyPersonTaken(name));
       return true;
     case SelfClaimOutcome.sent:
       showHubSnackBar(
         context,
-        'Đã gửi cho quản trị duyệt. Duyệt xong bạn sẽ là $name trên cây.',
+        context.l10n.genealogyClaimSent(name),
         icon: Icons.outgoing_mail,
       );
       return true;
@@ -265,7 +263,7 @@ Future<bool> linkClanAccountToPerson(
   if (clan == null) return false;
   final owner = clanAccountForPerson(state, personId);
   if (owner != null && owner.id != 'cm_$uid') {
-    showHubSnackBar(context, 'Người này đã có tài khoản khác gắn vào.');
+    showHubSnackBar(context, context.l10n.genealogyThisPersonTaken);
     return false;
   }
   try {
