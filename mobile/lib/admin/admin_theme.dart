@@ -7,6 +7,8 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../core/l10n/app_locale.dart';
+
 abstract final class AdminColors {
   static const canvas = Color(0xFFF2F4F7);
   static const surface = Color(0xFFFFFFFF);
@@ -286,7 +288,7 @@ class AdminTable extends StatelessWidget {
     required this.rows,
     this.onTap,
     this.trailing,
-    this.empty = 'Không có gì.',
+    this.empty,
     this.footer,
   });
   final List<AdminColumn> columns;
@@ -295,7 +297,9 @@ class AdminTable extends StatelessWidget {
 
   /// Ô cuối mỗi dòng (ví dụ nút ⋮).
   final Widget? Function(int index)? trailing;
-  final String empty;
+
+  /// Câu khi bảng trống; null thì "Không có gì.".
+  final String? empty;
 
   /// Dòng ghi chú nhỏ dưới bảng.
   final String? footer;
@@ -326,7 +330,8 @@ class AdminTable extends StatelessWidget {
         if (rows.isEmpty) {
           return Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(empty, style: Theme.of(context).textTheme.bodySmall),
+            child: Text(empty ?? context.l10n.adminTableEmpty,
+                style: Theme.of(context).textTheme.bodySmall),
           );
         }
         return Column(

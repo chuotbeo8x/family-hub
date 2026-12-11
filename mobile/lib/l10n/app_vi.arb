@@ -1997,8 +1997,8 @@
   "@financeBillDueDayLabel": {
     "description": "Ô ngày đóng hằng tháng."
   },
-  "financeChooseDay": "Chọn ngày",
-  "@financeChooseDay": {
+  "commonChooseDay": "Chọn ngày",
+  "@commonChooseDay": {
     "description": "Gợi ý chọn ngày."
   },
   "financeBillDueHelper": "Hạn đóng hiện trong Lịch, nhắc trước 3 ngày",
@@ -6433,5 +6433,815 @@
   "settingsScopeWholeClan": "Cả dòng họ",
   "@settingsScopeWholeClan": {
     "description": "Which death anniversaries to remind"
+  },
+  "appName": "Gia Ký",
+  "@appName": {
+    "description": "Name of the app; a brand, keep as is"
+  },
+  "adminPlanFree": "Miễn phí",
+  "@adminPlanFree": {
+    "description": "Name of the free plan"
+  },
+  "adminPlanPlus": "Mở rộng",
+  "@adminPlanPlus": {
+    "description": "Name of the paid plan"
+  },
+  "adminNoTime": "Chưa có",
+  "@adminNoTime": {
+    "description": "Admin page: shown instead of a missing date and time"
+  },
+  "adminEmail": "Email",
+  "@adminEmail": {
+    "description": "Admin page: email column; sign-in with email and password"
+  },
+  "adminPairingCode": "Mã ghép máy",
+  "@adminPairingCode": {
+    "description": "Admin page: account signs in only with a device pairing code"
+  },
+  "adminLevelManager": "Quản lý",
+  "@adminLevelManager": {
+    "description": "Admin page: access level manager"
+  },
+  "adminLevelSenior": "Ông/Bà",
+  "@adminLevelSenior": {
+    "description": "Admin page: access level of a grandparent device"
+  },
+  "adminKindFamily": "Nhà",
+  "@adminKindFamily": {
+    "description": "Admin page: a family space (short)"
+  },
+  "adminOverview": "Tổng quan",
+  "@adminOverview": {
+    "description": "Admin page: overview section"
+  },
+  "adminPeople": "Người",
+  "@adminPeople": {
+    "description": "Admin page: search filter and section for user accounts"
+  },
+  "adminLocked": "Đang khoá",
+  "@adminLocked": {
+    "description": "Admin page: account is locked"
+  },
+  "adminNoAdmin": "Chưa có quản trị",
+  "@adminNoAdmin": {
+    "description": "Admin page: family or clan has no admin"
+  },
+  "adminSearch": "Tìm",
+  "@adminSearch": {
+    "description": "Admin page: search section"
+  },
+  "adminSearchFor": "Tìm \"{query}\"",
+  "@adminSearchFor": {
+    "description": "Admin page: breadcrumb for a search",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "adminFreeLimits": "Giới hạn miễn phí",
+  "@adminFreeLimits": {
+    "description": "Admin page: section for free plan limits"
+  },
+  "adminAppVersion": "Phiên bản app",
+  "@adminAppVersion": {
+    "description": "Admin page: section for minimum app version"
+  },
+  "adminSearchIndex": "Dữ liệu tìm kiếm",
+  "@adminSearchIndex": {
+    "description": "Admin page: section for the search index"
+  },
+  "adminAuditLog": "Nhật ký",
+  "@adminAuditLog": {
+    "description": "Admin page: log of admin actions"
+  },
+  "adminGroupConfig": "Cấu hình",
+  "@adminGroupConfig": {
+    "description": "Admin page: sidebar group"
+  },
+  "adminGroupSystem": "Hệ thống",
+  "@adminGroupSystem": {
+    "description": "Admin page: sidebar group"
+  },
+  "adminPlanUntil": "{plan} đến {date}",
+  "@adminPlanUntil": {
+    "description": "Admin page: plan badge with end date",
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "adminNoResults": "Không có kết quả.",
+  "@adminNoResults": {
+    "description": "Admin page: empty table"
+  },
+  "adminName": "Tên",
+  "@adminName": {
+    "description": "Admin page: table column"
+  },
+  "adminActivity": "Hoạt động",
+  "@adminActivity": {
+    "description": "Admin page: table column with last active time"
+  },
+  "adminNotJoined": "Chưa vào",
+  "@adminNotJoined": {
+    "description": "Admin page: user has not joined a family or clan"
+  },
+  "adminKind": "Loại",
+  "@adminKind": {
+    "description": "Admin page: table column, family or clan"
+  },
+  "adminMemberCount": "Số người",
+  "@adminMemberCount": {
+    "description": "Admin page: table column with number of members"
+  },
+  "adminPlan": "Gói",
+  "@adminPlan": {
+    "description": "Admin page: table column with the plan"
+  },
+  "adminSystemAdmin": "Quản trị hệ thống",
+  "@adminSystemAdmin": {
+    "description": "Admin page: name of the admin site; badge for a system admin"
+  },
+  "adminActionSetConfig": "Đổi cấu hình",
+  "@adminActionSetConfig": {
+    "description": "Admin log action"
+  },
+  "adminLockAccount": "Khoá tài khoản",
+  "@adminLockAccount": {
+    "description": "Admin action and button"
+  },
+  "adminActionEnableUser": "Mở khoá tài khoản",
+  "@adminActionEnableUser": {
+    "description": "Admin log action"
+  },
+  "adminSignOutAllDevices": "Đăng xuất mọi máy",
+  "@adminSignOutAllDevices": {
+    "description": "Admin action and button"
+  },
+  "adminGrantAdmin": "Trao quyền quản trị",
+  "@adminGrantAdmin": {
+    "description": "Admin action and menu item"
+  },
+  "adminChangeAccountPlan": "Đổi gói tài khoản",
+  "@adminChangeAccountPlan": {
+    "description": "Admin action, button and dialog title"
+  },
+  "adminActionSetSpacePlan": "Đổi gói nhà/họ",
+  "@adminActionSetSpacePlan": {
+    "description": "Admin log action"
+  },
+  "adminActionRebuildIndex": "Dựng lại dữ liệu tìm kiếm",
+  "@adminActionRebuildIndex": {
+    "description": "Admin log action"
+  },
+  "adminActionSetLimits": "Đổi giới hạn miễn phí",
+  "@adminActionSetLimits": {
+    "description": "Admin log action"
+  },
+  "adminActionSetVersionPolicy": "Đổi bản tối thiểu",
+  "@adminActionSetVersionPolicy": {
+    "description": "Admin log action"
+  },
+  "adminActionRecountUsage": "Đếm lại số đã dùng",
+  "@adminActionRecountUsage": {
+    "description": "Admin log action"
+  },
+  "adminActionRecountAllUsage": "Đếm lại số đã dùng (tất cả)",
+  "@adminActionRecountAllUsage": {
+    "description": "Admin log action"
+  },
+  "adminLimitFamilyMembers": "Người dùng mỗi nhà",
+  "@adminLimitFamilyMembers": {
+    "description": "Admin limit name"
+  },
+  "adminLimitFamilyStorageMb": "Ảnh mỗi nhà (MB)",
+  "@adminLimitFamilyStorageMb": {
+    "description": "Admin limit name"
+  },
+  "adminLimitClanMembers": "Người dùng mỗi họ",
+  "@adminLimitClanMembers": {
+    "description": "Admin limit name"
+  },
+  "adminLimitClanPersons": "Người trên gia phả mỗi họ",
+  "@adminLimitClanPersons": {
+    "description": "Admin limit name"
+  },
+  "adminLimitClanStorageMb": "Ảnh mỗi họ (MB)",
+  "@adminLimitClanStorageMb": {
+    "description": "Admin limit name"
+  },
+  "adminLimitFamilyGenerations": "Số đời sơ đồ của nhà",
+  "@adminLimitFamilyGenerations": {
+    "description": "Admin limit name"
+  },
+  "adminLimitFamiliesCreated": "Số nhà được tạo",
+  "@adminLimitFamiliesCreated": {
+    "description": "Admin limit name"
+  },
+  "adminLimitClansCreated": "Số họ được tạo",
+  "@adminLimitClansCreated": {
+    "description": "Admin limit name"
+  },
+  "adminLimitVaultDocs": "Giấy tờ Két",
+  "@adminLimitVaultDocs": {
+    "description": "Admin limit name"
+  },
+  "adminLimitVaultStorageMb": "Dung lượng Két (MB)",
+  "@adminLimitVaultStorageMb": {
+    "description": "Admin limit name"
+  },
+  "adminLimitGroupFree": "Nhà, họ miễn phí",
+  "@adminLimitGroupFree": {
+    "description": "Admin limit group"
+  },
+  "adminLimitGroupPlus": "Nhà, họ đã bật gói",
+  "@adminLimitGroupPlus": {
+    "description": "Admin limit group"
+  },
+  "adminLimitGroupAccount": "Mỗi tài khoản",
+  "@adminLimitGroupAccount": {
+    "description": "Admin limit group"
+  },
+  "adminEnterWholeNumber": "Nhập số nguyên",
+  "@adminEnterWholeNumber": {
+    "description": "Admin input error"
+  },
+  "adminLimitMinError": "Nhỏ nhất là -1 (không giới hạn)",
+  "@adminLimitMinError": {
+    "description": "Admin input error"
+  },
+  "adminNumberTooBig": "Số quá lớn",
+  "@adminNumberTooBig": {
+    "description": "Admin input error"
+  },
+  "adminLimitDefault": "Mặc định {value}",
+  "@adminLimitDefault": {
+    "description": "Admin limits: default value",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "adminLimitDefaultUnused": "Mặc định {value} · app chưa dùng số này",
+  "@adminLimitDefaultUnused": {
+    "description": "Admin limits: default value of a limit the app ignores",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "adminMinBuildMinError": "Nhỏ nhất là 0 (không buộc)",
+  "@adminMinBuildMinError": {
+    "description": "Admin input error"
+  },
+  "adminPlatformAndroid": "App Android",
+  "@adminPlatformAndroid": {
+    "description": "Admin version page: platform"
+  },
+  "adminPlatformWeb": "Trang web",
+  "@adminPlatformWeb": {
+    "description": "Admin page: the website"
+  },
+  "adminSpacePlanTitle": "Đổi gói riêng cho {kind}",
+  "@adminSpacePlanTitle": {
+    "description": "Admin dialog title; kind is family or clan in lower case",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "adminSpacePlanNote": "Mặc định gói ăn theo tài khoản quản trị. Chỉ dùng ở đây khi cần ghi đè riêng cho {kind} này.",
+  "@adminSpacePlanNote": {
+    "description": "Admin dialog note; kind is family or clan in lower case",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "adminKindAndIdPrefix": "{kind}, mã ",
+  "@adminKindAndIdPrefix": {
+    "description": "Admin page: text before the ID of a family or clan",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "adminForceUpdateTitle": "Buộc cập nhật?",
+  "@adminForceUpdateTitle": {
+    "description": "Admin dialog title"
+  },
+  "adminForceUpdateOldBuilds": "Ai đang dùng bản cũ hơn số mới ({platforms}) sẽ không vào được app tới khi cập nhật.",
+  "@adminForceUpdateOldBuilds": {
+    "description": "Admin dialog; platforms lists the raised platforms",
+    "placeholders": {
+      "platforms": {
+        "type": "String"
+      }
+    }
+  },
+  "adminForceUpdateWebTooHigh": "Trang web mới nhất mới là bản {build}: đặt cao hơn thì mọi người dùng web bị chặn.",
+  "@adminForceUpdateWebTooHigh": {
+    "description": "Admin dialog warning",
+    "placeholders": {
+      "build": {
+        "type": "String"
+      }
+    }
+  },
+  "adminForceUpdateAndroidNote": "Chỉ đặt số Android khi bản đó đã lên Google Play.",
+  "@adminForceUpdateAndroidNote": {
+    "description": "Admin dialog note"
+  },
+  "adminVersionSaved": "Đã lưu. App đang mở cũng nhận số mới ngay.",
+  "@adminVersionSaved": {
+    "description": "Admin toast"
+  },
+  "adminLatestWebBuild": "Bản web mới nhất: {build}",
+  "@adminLatestWebBuild": {
+    "description": "Admin version page",
+    "placeholders": {
+      "build": {
+        "type": "String"
+      }
+    }
+  },
+  "adminPlayBuildHint": "Bản trên Google Play: xem Play Console",
+  "@adminPlayBuildHint": {
+    "description": "Admin version page"
+  },
+  "adminSiteTitle": "Gia Ký · Quản trị hệ thống",
+  "@adminSiteTitle": {
+    "description": "Browser tab title of the admin site"
+  },
+  "adminNoPermission": "Tài khoản {account} không có quyền quản trị hệ thống.",
+  "@adminNoPermission": {
+    "description": "Admin sign-in error",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "adminSpacesWithoutAdmin": "{count, plural, other{{count} nhà hoặc họ chưa có quản trị.}}",
+  "@adminSpacesWithoutAdmin": {
+    "description": "Admin overview to-do",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminLockedAccountsCount": "{count, plural, other{{count} tài khoản đang khoá.}}",
+  "@adminLockedAccountsCount": {
+    "description": "Admin overview to-do",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminShowingOf": "Đang xem {shown} trên {total}",
+  "@adminShowingOf": {
+    "description": "Admin table footer; numbers already formatted",
+    "placeholders": {
+      "shown": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "adminResultsFor": "Kết quả cho \"{query}\"",
+  "@adminResultsFor": {
+    "description": "Admin search title",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "adminUntilDate": "Đến {date}",
+  "@adminUntilDate": {
+    "description": "Admin plan dialog",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "adminGrantAdminTitle": "Cho {name} làm quản trị?",
+  "@adminGrantAdminTitle": {
+    "description": "Admin dialog title",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminGrantAdminFamilyNote": "Dùng khi quản trị cũ không còn dùng app. Người này sẽ có toàn quyền trong nhà.",
+  "@adminGrantAdminFamilyNote": {
+    "description": "Admin dialog"
+  },
+  "adminGrantAdminClanNote": "Dùng khi quản trị cũ không còn dùng app. Người này sẽ có toàn quyền trong họ.",
+  "@adminGrantAdminClanNote": {
+    "description": "Admin dialog"
+  },
+  "adminMembersTitle": "Thành viên ({count})",
+  "@adminMembersTitle": {
+    "description": "Admin panel title; count already formatted",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "adminRelatedClans": "Dòng họ liên quan ({count})",
+  "@adminRelatedClans": {
+    "description": "Admin panel title",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "adminFamiliesInClan": "Các nhà trong họ ({count})",
+  "@adminFamiliesInClan": {
+    "description": "Admin panel title",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "adminCountingFamilies": "Đang đếm nhà…",
+  "@adminCountingFamilies": {
+    "description": "Admin recount progress"
+  },
+  "adminCountingClans": "Đang đếm dòng họ…",
+  "@adminCountingClans": {
+    "description": "Admin recount progress"
+  },
+  "adminCountingAccounts": "Đang đếm tài khoản…",
+  "@adminCountingAccounts": {
+    "description": "Admin recount progress"
+  },
+  "adminVersionHelp": "Máy đang chạy bản thấp hơn số này sẽ phải cập nhật mới dùng tiếp. 0 là không buộc. Số bản là số sau dấu + trong mobile/pubspec.yaml (1.0.0+5 là bản 5).",
+  "@adminVersionHelp": {
+    "description": "Admin page subtitle"
+  },
+  "adminOwnerOnly": "Chỉ dành cho chủ hệ thống Gia Ký.",
+  "@adminOwnerOnly": {
+    "description": "Admin sign-in screen"
+  },
+  "adminSignInWithGoogle": "Đăng nhập bằng Google",
+  "@adminSignInWithGoogle": {
+    "description": "Admin sign-in button"
+  },
+  "adminMenu": "Mục",
+  "@adminMenu": {
+    "description": "Admin page: tooltip of the menu button"
+  },
+  "adminSearchHint": "Tìm người, nhà, dòng họ: tên, email hoặc mã",
+  "@adminSearchHint": {
+    "description": "Admin search box hint"
+  },
+  "adminLoadFailed": "Không tải được. Kiểm tra mạng rồi thử lại.",
+  "@adminLoadFailed": {
+    "description": "Admin page: loading failed"
+  },
+  "adminActive7d": "Hoạt động 7 ngày",
+  "@adminActive7d": {
+    "description": "Admin overview stat"
+  },
+  "adminIndexStale": "Dữ liệu tìm kiếm chưa dựng hoặc bị lệch. Ô tìm và các con số có thể thiếu.",
+  "@adminIndexStale": {
+    "description": "Admin overview to-do"
+  },
+  "adminRebuild": "Dựng lại",
+  "@adminRebuild": {
+    "description": "Admin overview button"
+  },
+  "adminView": "Xem",
+  "@adminView": {
+    "description": "Admin overview button"
+  },
+  "adminToDo": "Cần xử lý",
+  "@adminToDo": {
+    "description": "Admin overview panel title"
+  },
+  "adminNothingToDo": "Không có việc gì cần xử lý.",
+  "@adminNothingToDo": {
+    "description": "Admin overview empty state"
+  },
+  "adminLoading": "Đang tải",
+  "@adminLoading": {
+    "description": "Admin table button while loading"
+  },
+  "adminLoadMore": "Tải thêm",
+  "@adminLoadMore": {
+    "description": "Admin table button"
+  },
+  "adminSearchHelpEmpty": "Gõ vào ô tìm ở trên: tên, email hoặc mã. Không dấu cũng được.",
+  "@adminSearchHelpEmpty": {
+    "description": "Admin search help when empty"
+  },
+  "adminSearchHelp": "Tìm theo tên, email hoặc mã, không cần dấu.",
+  "@adminSearchHelp": {
+    "description": "Admin search help; Vietnamese notes accents are optional"
+  },
+  "adminLockConfirmTitle": "Khoá tài khoản này?",
+  "@adminLockConfirmTitle": {
+    "description": "Admin dialog title"
+  },
+  "adminLockConfirmBody": "Người này bị đăng xuất khỏi mọi máy và không đăng nhập lại được cho tới khi mở khoá.",
+  "@adminLockConfirmBody": {
+    "description": "Admin dialog"
+  },
+  "adminLock": "Khoá",
+  "@adminLock": {
+    "description": "Admin confirm button"
+  },
+  "adminUnlocked": "Đã mở khoá.",
+  "@adminUnlocked": {
+    "description": "Admin toast"
+  },
+  "adminLockedDone": "Đã khoá.",
+  "@adminLockedDone": {
+    "description": "Admin toast"
+  },
+  "adminDeleteConfirmTitle": "Xoá hẳn tài khoản này?",
+  "@adminDeleteConfirmTitle": {
+    "description": "Admin dialog title"
+  },
+  "adminDeleteConfirmBody": "Người này rời nhà và họ, mất dữ liệu riêng (Két, thiết bị) và tài khoản đăng nhập. Không hoàn tác được.",
+  "@adminDeleteConfirmBody": {
+    "description": "Admin dialog"
+  },
+  "adminAccountDeleted": "Đã xoá tài khoản.",
+  "@adminAccountDeleted": {
+    "description": "Admin toast"
+  },
+  "adminAccountPlanNote": "Gói áp dụng cho tài khoản này; mọi Nhà và Dòng họ mà tài khoản làm quản trị sẽ tự động hưởng gói theo.",
+  "@adminAccountPlanNote": {
+    "description": "Admin dialog note"
+  },
+  "adminAccountPlanChanged": "Đã đổi gói tài khoản và đồng bộ Nhà/Họ quản trị.",
+  "@adminAccountPlanChanged": {
+    "description": "Admin toast"
+  },
+  "adminNoName": "Chưa đặt tên",
+  "@adminNoName": {
+    "description": "Admin page: account has no name"
+  },
+  "adminNoEmail": "Không có email",
+  "@adminNoEmail": {
+    "description": "Admin page: account has no email"
+  },
+  "adminActive": "Hoạt động",
+  "@adminActive": {
+    "description": "Admin badge: account is not locked"
+  },
+  "adminUnlock": "Mở khoá",
+  "@adminUnlock": {
+    "description": "Admin button"
+  },
+  "adminSignedOutAllDevices": "Đã đăng xuất mọi máy.",
+  "@adminSignedOutAllDevices": {
+    "description": "Admin toast"
+  },
+  "adminOwnAccountNote": "Đây là tài khoản của bạn: không khoá, không xoá ở đây.",
+  "@adminOwnAccountNote": {
+    "description": "Admin note"
+  },
+  "adminBelongsTo": "Thuộc về",
+  "@adminBelongsTo": {
+    "description": "Admin panel title"
+  },
+  "adminSignsInWith": "Đăng nhập bằng",
+  "@adminSignsInWith": {
+    "description": "Admin field label"
+  },
+  "adminCreatedAt": "Tạo lúc",
+  "@adminCreatedAt": {
+    "description": "Admin field label"
+  },
+  "adminLastActive": "Hoạt động gần nhất",
+  "@adminLastActive": {
+    "description": "Admin field label"
+  },
+  "adminAccountId": "Mã tài khoản",
+  "@adminAccountId": {
+    "description": "Admin field label"
+  },
+  "adminNoEndDate": "Không hạn",
+  "@adminNoEndDate": {
+    "description": "Admin plan dialog"
+  },
+  "adminPlanChanged": "Đã đổi gói.",
+  "@adminPlanChanged": {
+    "description": "Admin toast"
+  },
+  "adminGrant": "Trao quyền",
+  "@adminGrant": {
+    "description": "Admin confirm button"
+  },
+  "adminAdminGranted": "Đã trao quyền quản trị.",
+  "@adminAdminGranted": {
+    "description": "Admin toast"
+  },
+  "adminPlanFromAccount": "Theo tài khoản quản trị",
+  "@adminPlanFromAccount": {
+    "description": "Admin badge: plan comes from the admin account"
+  },
+  "adminPlanOverride": "Ghi đè riêng",
+  "@adminPlanOverride": {
+    "description": "Admin badge: plan set only for this family or clan"
+  },
+  "adminChangePlan": "Đổi gói",
+  "@adminChangePlan": {
+    "description": "Admin button"
+  },
+  "adminRole": "Vai trò",
+  "@adminRole": {
+    "description": "Admin table column"
+  },
+  "adminNoMembers": "Chưa có thành viên.",
+  "@adminNoMembers": {
+    "description": "Admin empty table"
+  },
+  "adminFamilyPeopleInClan": "Người của nhà này trong họ",
+  "@adminFamilyPeopleInClan": {
+    "description": "Admin table column"
+  },
+  "adminClanPeopleInFamily": "Người của họ trong nhà này",
+  "@adminClanPeopleInFamily": {
+    "description": "Admin table column"
+  },
+  "adminNoRelatedClans": "Chưa ai trong nhà này vào dòng họ nào.",
+  "@adminNoRelatedClans": {
+    "description": "Admin empty table"
+  },
+  "adminNoRelatedFamilies": "Chưa ai trong họ này vào nhà nào.",
+  "@adminNoRelatedFamilies": {
+    "description": "Admin empty table"
+  },
+  "adminRelatedCapped": "Tính trên 5.000 người đầu.",
+  "@adminRelatedCapped": {
+    "description": "Admin table footer"
+  },
+  "adminAuditHelp": "Mọi thao tác ở trang này, mới nhất ở trên.",
+  "@adminAuditHelp": {
+    "description": "Admin page subtitle"
+  },
+  "adminWhen": "Lúc",
+  "@adminWhen": {
+    "description": "Admin table column"
+  },
+  "adminAction": "Thao tác",
+  "@adminAction": {
+    "description": "Admin table column"
+  },
+  "adminTarget": "Đối tượng",
+  "@adminTarget": {
+    "description": "Admin table column"
+  },
+  "adminDetail": "Chi tiết",
+  "@adminDetail": {
+    "description": "Admin table column"
+  },
+  "adminNoActions": "Chưa có thao tác nào.",
+  "@adminNoActions": {
+    "description": "Admin empty table"
+  },
+  "adminQrOnly": "Web chỉ đăng nhập bằng QR",
+  "@adminQrOnly": {
+    "description": "Admin switch"
+  },
+  "adminQrOnlyHelp": "Bật: trang web chỉ hiện mã QR, quét bằng app để vào. Tắt: web có đăng nhập Google, email như thường.",
+  "@adminQrOnlyHelp": {
+    "description": "Admin switch help"
+  },
+  "adminQrOnlyOn": "Đã bật chỉ đăng nhập bằng QR.",
+  "@adminQrOnlyOn": {
+    "description": "Admin toast"
+  },
+  "adminQrOnlyOff": "Đã tắt chỉ đăng nhập bằng QR.",
+  "@adminQrOnlyOff": {
+    "description": "Admin toast"
+  },
+  "adminLimitsSaved": "Đã lưu. Số mới có hiệu lực ngay.",
+  "@adminLimitsSaved": {
+    "description": "Admin toast"
+  },
+  "adminRecountDone": "Đã đếm lại xong.",
+  "@adminRecountDone": {
+    "description": "Admin note"
+  },
+  "adminRecountLost": "Mất kết nối giữa chừng. Bấm đếm lại.",
+  "@adminRecountLost": {
+    "description": "Admin error"
+  },
+  "adminLimitsHelp": "Đổi số rồi bấm Lưu, có hiệu lực ngay, không cần cập nhật app. -1 là không giới hạn.",
+  "@adminLimitsHelp": {
+    "description": "Admin page subtitle"
+  },
+  "adminSaving": "Đang lưu…",
+  "@adminSaving": {
+    "description": "Admin button while saving"
+  },
+  "adminUsage": "Số đã dùng",
+  "@adminUsage": {
+    "description": "Admin panel title"
+  },
+  "adminUsageHelp": "Máy chủ tự đếm khi có thay đổi. Đếm lại khi mới bật giới hạn hoặc thấy số lệch.",
+  "@adminUsageHelp": {
+    "description": "Admin panel help"
+  },
+  "adminCounting": "Đang đếm…",
+  "@adminCounting": {
+    "description": "Admin button while counting"
+  },
+  "adminRecountAll": "Đếm lại tất cả",
+  "@adminRecountAll": {
+    "description": "Admin button"
+  },
+  "adminMinBuild": "Bản tối thiểu",
+  "@adminMinBuild": {
+    "description": "Admin panel title"
+  },
+  "adminIndexLost": "Mất kết nối giữa chừng. Bấm Chạy tiếp.",
+  "@adminIndexLost": {
+    "description": "Admin error"
+  },
+  "adminIndexHelp": "Bảng riêng để tìm và đếm nhanh. Tự cập nhật khi có thay đổi. Dựng lại khi mới cài, hoặc khi Tổng quan báo lệch.",
+  "@adminIndexHelp": {
+    "description": "Admin page subtitle"
+  },
+  "adminContinueRun": "Chạy tiếp",
+  "@adminContinueRun": {
+    "description": "Admin button"
+  },
+  "adminRebuildFromStart": "Dựng lại từ đầu",
+  "@adminRebuildFromStart": {
+    "description": "Admin button"
+  },
+  "adminBuilding": "Đang dựng",
+  "@adminBuilding": {
+    "description": "Admin panel title"
+  },
+  "adminDone": "Đã xong",
+  "@adminDone": {
+    "description": "Admin panel title"
+  },
+  "adminPaused": "Đang dừng",
+  "@adminPaused": {
+    "description": "Admin panel title"
+  },
+  "adminNotRunYet": "Chưa chạy lần nào trong phiên này",
+  "@adminNotRunYet": {
+    "description": "Admin panel title"
+  },
+  "adminErrorNotAdmin": "Tài khoản này không phải quản trị hệ thống.",
+  "@adminErrorNotAdmin": {
+    "description": "Admin site error"
+  },
+  "adminErrorSessionExpired": "Phiên đăng nhập đã hết. Đăng nhập lại.",
+  "@adminErrorSessionExpired": {
+    "description": "Admin site error"
+  },
+  "adminErrorNoFunction": "Máy chủ chưa có hàm quản trị. Deploy functions rồi thử lại.",
+  "@adminErrorNoFunction": {
+    "description": "Admin site error for the developer"
+  },
+  "adminErrorServer": "Máy chủ báo lỗi. Thử lại sau.",
+  "@adminErrorServer": {
+    "description": "Admin site error"
+  },
+  "adminErrorSlow": "Máy chủ phản hồi chậm. Thử lại.",
+  "@adminErrorSlow": {
+    "description": "Admin site error"
+  },
+  "adminErrorOffline": "Chưa kết nối được máy chủ. Kiểm tra mạng.",
+  "@adminErrorOffline": {
+    "description": "Admin site error"
+  },
+  "adminTableEmpty": "Không có gì.",
+  "@adminTableEmpty": {
+    "description": "Admin table: default empty text"
+  },
+  "adminFirebaseNotConnected": "Chưa kết nối được Firebase. Tải lại trang.",
+  "@adminFirebaseNotConnected": {
+    "description": "Admin site error when Firebase does not start"
   }
 }
