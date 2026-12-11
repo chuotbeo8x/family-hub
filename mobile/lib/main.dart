@@ -14,6 +14,8 @@ import 'core/cloud/cloud_vault_sync_service.dart';
 import 'core/cloud/firebase_bootstrap.dart';
 import 'core/cloud/firebase_guard.dart';
 import 'core/cloud/web_login_client.dart';
+import 'core/cloud/web_session_service.dart';
+import 'features/onboarding/presentation/web_qr_login.dart' show isWebBuild;
 import 'core/cloud/invite_redeem_client.dart';
 import 'core/cloud/sos_alert_service.dart';
 import 'core/cloud/space_membership_client.dart';

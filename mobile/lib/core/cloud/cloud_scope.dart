@@ -23,6 +23,7 @@ import 'sos_alert_service.dart';
 import 'space_membership_client.dart';
 import 'usage_limits.dart';
 import 'web_login_client.dart';
+import 'web_session_service.dart';
 
 class CloudServices {
   const CloudServices({
@@ -39,6 +40,7 @@ class CloudServices {
     this.media,
     this.vaultSync,
     this.webLogin,
+    this.webSessions,
     this.usageLimits,
   });
 
@@ -58,6 +60,9 @@ class CloudServices {
   /// Đăng nhập bản web bằng QR quét từ app.
   final WebLoginClient? webLogin;
 
+  /// Máy đăng nhập web của tài khoản (DEC-039).
+  final WebSessionService? webSessions;
+
   /// Đọc giới hạn miễn phí để báo trước khi chạm (DEC-034).
   final UsageLimitsService? usageLimits;
 
@@ -66,6 +71,8 @@ class CloudServices {
   /// gian: lỗi hay treo đều không được chặn việc xoá dữ liệu nhà trên máy.
   Future<void> signOutAndClear() async {
     final uid = family.currentUidOrNull ?? auth.currentUser?.uid;
+    // Bản web: xoá dòng "máy đăng nhập web" của máy này trước khi mất quyền.
+    await _bestEffort(webSessions?.endCurrent());
     await _bestEffort(push?.unregisterCurrentDevice(uid));
     await _bestEffort(vaultSync?.clearLocalOnSignOut());
     await _bestEffort(_stopPersonalOnSignOut());

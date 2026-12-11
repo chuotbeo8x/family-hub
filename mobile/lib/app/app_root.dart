@@ -127,6 +127,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
           }
         }
       }
+      if (current != null) _attachWebSession(cloud, current);
       _authSub = cloud.auth.userChanges.listen((user) {
         if (!mounted) return;
         if (user != null) {
@@ -148,6 +149,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
           if (!_state.needsOnboarding || _state.isAnyCloudBound) {
             _state.syncFromFirebaseUser(user);
           }
+          _attachWebSession(cloud, user);
           if (_state.isAnyCloudBound && _state.cloudSessionExpired) {
             _state.setCloudSessionExpired(false);
             unawaited(_resumeSync());
@@ -156,6 +158,8 @@ class _FamilyHubAppState extends State<FamilyHubApp>
             unawaited(_resumePersonalSync(cloud));
           }
         } else {
+          final webSessions = cloud.webSessions;
+          if (webSessions != null) unawaited(webSessions.detach());
           if (_state.isAnyCloudBound) {
             _state.setCloudSessionExpired(true);
             unawaited(cloud.sync.stop());
@@ -178,6 +182,39 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     if (cloud != null && !_state.isAnyCloudBound) {
       unawaited(_resumeVaultSync(cloud));
       unawaited(_resumePersonalSync(cloud));
+    }
+  }
+
+  /// Bản web: gắn vào dòng "máy đăng nhập web" của mình (DEC-039).
+  void _attachWebSession(CloudServices cloud, AuthUser user) {
+    final webSessions = cloud.webSessions;
+    if (webSessions == null || !isWebBuild) return;
+    unawaited(webSessions.attach(
+      user,
+      onKicked: (reason) => unawaited(_onWebSessionKicked(cloud, reason)),
+    ));
+  }
+
+  /// Máy web này bị đăng xuất từ điện thoại hoặc lâu không dùng: dọn máy,
+  /// về trang đăng nhập và báo lý do.
+  Future<void> _onWebSessionKicked(
+    CloudServices cloud,
+    WebSessionKick reason,
+  ) async {
+    final l10n = appL10n;
+    final text = reason == WebSessionKick.idle
+        ? l10n.webSessionsKickedIdle
+        : l10n.webSessionsKickedRemote;
+    try {
+      await cloud.signOutAndClear();
+    } catch (_) {}
+    _navKey.currentState?.popUntil((r) => r.isFirst);
+    try {
+      await cloud.auth.signOut();
+    } catch (_) {}
+    final ctx = _navKey.currentContext;
+    if (ctx != null && ctx.mounted) {
+      showHubSnackBar(ctx, text, duration: const Duration(seconds: 8));
     }
   }
 

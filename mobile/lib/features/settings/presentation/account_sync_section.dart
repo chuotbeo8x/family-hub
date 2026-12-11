@@ -19,6 +19,7 @@ import '../../onboarding/presentation/sign_in_screen.dart';
 import '../../onboarding/presentation/web_qr_login.dart';
 import 'space_leave_dialogs.dart';
 import 'space_leave_page.dart';
+import 'web_devices_screen.dart';
 import '../../../core/utils/date_format.dart';
 
 /// The sign-out message in the app language (tests look for it).
@@ -413,6 +414,12 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
       confirmLabel: context.l10n.accountSignOut,
     );
     if (!ok || !mounted || _signingOut) return;
+    await _signOutNow(cloud);
+  }
+
+  /// Đăng xuất không hỏi lại (đã hỏi ở nơi gọi).
+  Future<void> _signOutNow(CloudServices cloud) async {
+    if (!mounted || _signingOut) return;
     final navigator = Navigator.of(context);
     setState(() => _signingOut = true);
     try {
@@ -518,6 +525,9 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
         if (!isWebBuild && cloud.webLogin != null)
           HubSheetAction('webLogin', context.l10n.accountWebLogin,
               Icons.qr_code_scanner_rounded),
+        if (user != null && cloud.webSessions != null)
+          HubSheetAction('webDevices', context.l10n.webSessionsTitle,
+              Icons.computer_rounded),
         HubSheetAction(
             'privacy', context.l10n.accountPrivacy, Icons.privacy_tip_outlined),
         HubSheetAction(
@@ -531,6 +541,17 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
         await _setPassword(cloud, user!);
       case 'webLogin':
         await approveWebLoginFromPhone(context, cloud.webLogin!);
+      case 'webDevices':
+        await Navigator.of(context).push<void>(
+          HubPageRoute<void>(
+            builder: (_) => WebDevicesScreen(
+              cloud: cloud,
+              uid: user!.uid,
+              isWeb: isWebBuild,
+              onSignedOutHere: () => _signOutNow(cloud),
+            ),
+          ),
+        );
       case 'privacy':
         await launchUrl(
           Uri.parse('https://gia-ky.web.app/chinh-sach'),

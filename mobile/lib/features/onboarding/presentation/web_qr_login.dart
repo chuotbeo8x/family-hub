@@ -18,6 +18,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../core/auth/auth_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/cloud/web_login_client.dart';
+import '../../../core/cloud/web_session_service.dart';
 import '../../../core/l10n/app_locale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -506,6 +507,9 @@ class _WebQrLoginPanelState extends State<WebQrLoginPanel> {
           }
           _timer?.cancel();
           setState(() => _signingIn = true);
+          CloudScope.maybeOf(context)
+              ?.webSessions
+              ?.markNextSignInMethod(WebSessionMethod.qr);
           try {
             final user = await widget.auth.signInWithCustomToken(token);
             if (mounted) widget.onSignedIn(user);

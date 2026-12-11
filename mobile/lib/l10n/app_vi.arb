@@ -21758,5 +21758,134 @@
   "sosAckTestNote": "Đây là thử, không ai nhận được.",
   "@sosAckTestNote": {
     "description": "Chế độ thử SOS: không ai nhận thật."
+  },
+  "webSessionsTitle": "Máy đăng nhập web",
+  "@webSessionsTitle": {
+    "description": "Web sign-ins screen (DEC-039)"
+  },
+  "webSessionsDevice": "{browser} trên {os}",
+  "@webSessionsDevice": {
+    "description": "Web sign-ins screen (DEC-039)",
+    "placeholders": {
+      "browser": {
+        "type": "String"
+      },
+      "os": {
+        "type": "String"
+      }
+    }
+  },
+  "webSessionsUnknownBrowser": "Trình duyệt",
+  "@webSessionsUnknownBrowser": {
+    "description": "Web sign-ins screen (DEC-039)"
+  },
+  "webSessionsMethodQr": "Quét mã QR",
+  "@webSessionsMethodQr": {
+    "description": "Web sign-ins screen (DEC-039)"
+  },
+  "webSessionsMethodGoogle": "Google",
+  "@webSessionsMethodGoogle": {
+    "description": "Web sign-ins screen (DEC-039)"
+  },
+  "webSessionsMethodEmail": "Email",
+  "@webSessionsMethodEmail": {
+    "description": "Web sign-ins screen (DEC-039)"
+  },
+  "webSessionsSignedInOn": "Đăng nhập {date}",
+  "@webSessionsSignedInOn": {
+    "description": "Web sign-ins screen (DEC-039)",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "webSessionsLastUsed": "Dùng gần nhất {when}",
+  "@webSessionsLastUsed": {
+    "description": "Web sign-ins screen (DEC-039)",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "webSessionsToday": "hôm nay {time}",
+  "@webSessionsToday": {
+    "description": "Web sign-ins screen (DEC-039)",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "webSessionsYesterday": "hôm qua {time}",
+  "@webSessionsYesterday": {
+    "description": "Web sign-ins screen (DEC-039)",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "webSessionsThisDevice": "Máy này",
+  "@webSessionsThisDevice": {
+    "description": "Web sign-ins screen (DEC-039)"
+  },
+  "webSessionsSignOutAll": "Đăng xuất tất cả máy web",
+  "@webSessionsSignOutAll": {
+    "description": "Web sign-ins screen (DEC-039)"
+  },
+  "webSessionsConfirmOne": "Đăng xuất {device}?",
+  "@webSessionsConfirmOne": {
+    "description": "Web sign-ins screen (DEC-039)",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "webSessionsConfirmAll": "Đăng xuất tất cả máy web?",
+  "@webSessionsConfirmAll": {
+    "description": "Web sign-ins screen (DEC-039)"
+  },
+  "webSessionsConfirmAllNote": "Những máy này phải đăng nhập lại.",
+  "@webSessionsConfirmAllNote": {
+    "description": "Web sign-ins screen (DEC-039)"
+  },
+  "webSessionsConfirmAllButton": "Đăng xuất tất cả",
+  "@webSessionsConfirmAllButton": {
+    "description": "Web sign-ins screen (DEC-039)"
+  },
+  "webSessionsSignedOutAll": "Đã đăng xuất tất cả máy web.",
+  "@webSessionsSignedOutAll": {
+    "description": "Web sign-ins screen (DEC-039)"
+  },
+  "webSessionsEmpty": "Chưa có máy web nào đăng nhập tài khoản này.",
+  "@webSessionsEmpty": {
+    "description": "Web sign-ins screen (DEC-039)"
+  },
+  "webSessionsLoadFailed": "Chưa tải được danh sách máy. Kiểm tra mạng rồi mở lại.",
+  "@webSessionsLoadFailed": {
+    "description": "Web sign-ins screen (DEC-039)"
+  },
+  "webSessionsOffline": "Đang ngoại tuyến. Cần có mạng để đăng xuất máy khác.",
+  "@webSessionsOffline": {
+    "description": "Web sign-ins screen (DEC-039)"
+  },
+  "webSessionsClosedNote": "Máy đang tắt sẽ thoát khi mở lại.",
+  "@webSessionsClosedNote": {
+    "description": "Web sign-ins screen (DEC-039)"
+  },
+  "webSessionsOldNote": "Máy đăng nhập web trước khi có danh sách này có thể không hiện ở đây. Đăng xuất tất cả vẫn đẩy được những máy đó ra.",
+  "@webSessionsOldNote": {
+    "description": "Web sign-ins screen (DEC-039)"
+  },
+  "webSessionsKickedRemote": "Tài khoản đã đăng xuất máy này từ điện thoại.",
+  "@webSessionsKickedRemote": {
+    "description": "Web sign-ins screen (DEC-039)"
+  },
+  "webSessionsKickedIdle": "Lâu không dùng nên máy này đã tự đăng xuất.",
+  "@webSessionsKickedIdle": {
+    "description": "Web sign-ins screen (DEC-039)"
   }
 }

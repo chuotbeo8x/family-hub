@@ -63,8 +63,11 @@ function cleanId(raw: unknown): string {
   return /^[A-Za-z0-9_-]{16,64}$/.test(id) ? id : '';
 }
 
-/** Đổi user-agent thành câu dễ đọc: "Chrome trên Windows". */
-export function describeDevice(userAgent: string): string {
+/** Trình duyệt và hệ điều hành đọc từ user-agent; chuỗi rỗng khi không rõ. */
+export function describeDeviceParts(userAgent: string): {
+  browser: string;
+  os: string;
+} {
   const ua = userAgent || '';
   const browser = /Edg\//.test(ua)
     ? 'Edge'
@@ -78,7 +81,7 @@ export function describeDevice(userAgent: string): string {
             ? 'Chrome'
             : /Safari\//.test(ua)
               ? 'Safari'
-              : 'Trình duyệt';
+              : '';
   const os = /Windows/.test(ua)
     ? 'Windows'
     : /iPhone|iPad/.test(ua)
@@ -90,7 +93,14 @@ export function describeDevice(userAgent: string): string {
           : /Linux|X11/.test(ua)
             ? 'Linux'
             : '';
-  return os ? `${browser} trên ${os}` : browser;
+  return { browser, os };
+}
+
+/** Đổi user-agent thành câu dễ đọc: "Chrome trên Windows". */
+export function describeDevice(userAgent: string): string {
+  const { browser, os } = describeDeviceParts(userAgent);
+  const name = browser || 'Trình duyệt';
+  return os ? `${name} trên ${os}` : name;
 }
 
 export async function handleStartWebLogin(args: {
