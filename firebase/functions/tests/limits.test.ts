@@ -14,7 +14,10 @@ import {
   handleStorageChange,
   handleVaultDocWritten,
   mergeLimits,
+  rankOf,
   tierOf,
+  trimClanPersonOverflow,
+  trimVaultOverflow,
   usageTargetOf,
 } from '../src/limits';
 
@@ -243,6 +246,85 @@ describe('Đếm Két và gia phả họ', () => {
     await handleClanPersonWritten(db, 'C1', true, false);
     await handleClanPersonWritten(db, 'C1', true, false);
     expect((await db.doc('spaceUsage/clans_C1').get()).data()?.persons).toBe(1);
+  });
+});
+
+describe('Dọn phần lọt quá số khi ghi dồn (B-003)', () => {
+  test('xếp hạng theo thời điểm rồi theo mã', () => {
+    const items = [
+      { id: 'b', at: 5 },
+      { id: 'a', at: 5 },
+      { id: 'c', at: 1 },
+    ];
+    expect(rankOf(items, 'c')).toBe(0);
+    expect(rankOf(items, 'a')).toBe(1);
+    expect(rankOf(items, 'b')).toBe(2);
+    expect(rankOf(items, 'x')).toBe(-1);
+  });
+
+  test('gia phả họ: thêm dồn quá số thì chỉ xoá người thêm sau cùng, có ghi sổ xoá', async () => {
+    await db.doc('appConfig/limits').set({ free: { clanPersons: 3 } });
+    for (const pid of ['p1', 'p2', 'p3', 'p4', 'p5']) {
+      await db.doc(`clans/C1/clanPersons/${pid}`).set({ fullName: pid });
+    }
+    const results = await Promise.all(
+      ['p5', 'p1', 'p4', 'p2', 'p3'].map((pid) => trimClanPersonOverflow(db, 'C1', pid)),
+    );
+    expect(results.map((r) => r.removed)).toEqual([true, false, true, false, false]);
+    const left = (await db.collection('clans/C1/clanPersons').get()).docs.map((d) => d.id).sort();
+    expect(left).toEqual(['p1', 'p2', 'p3']);
+    const log = await db.doc('clans/C1/syncDeletes/clanPersons~p5').get();
+    expect(log.data()).toMatchObject({ coll: 'clanPersons', docId: 'p5', _by: 'cloud_function' });
+    expect((await db.doc('clans/C1/syncDeletes/clanPersons~p4').get()).exists).toBe(true);
+  });
+
+  test('gia phả họ: đủ số thì không xoá; họ có gói Dòng họ thì không giới hạn', async () => {
+    await db.doc('appConfig/limits').set({ free: { clanPersons: 2 } });
+    await db.doc('clans/C1/clanPersons/p1').set({});
+    await db.doc('clans/C1/clanPersons/p2').set({});
+    expect((await trimClanPersonOverflow(db, 'C1', 'p2')).removed).toBe(false);
+    await db.doc('spacePlans/clans_C1').set({ plan: 'plus', untilMs: 0 });
+    await db.doc('clans/C1/clanPersons/p3').set({});
+    expect((await trimClanPersonOverflow(db, 'C1', 'p3')).removed).toBe(false);
+    expect((await db.doc('clans/C1/clanPersons/p3').get()).exists).toBe(true);
+  });
+
+  test('Két: ghi dồn quá số thì giấy ghi sau cùng bị đánh dấu xoá và xoá tệp', async () => {
+    await db.doc('appConfig/limits').set({ account: { vaultDocs: 2 } });
+    await db.doc('users/u1/vaultDocs/old').set({ deleted: true });
+    for (const id of ['a', 'b', 'c']) {
+      await db.doc(`users/u1/vaultDocs/${id}`).set({ version: 2, deleted: false, envelopeCipherBase64: 'x' });
+    }
+    const removedPrefixes: string[] = [];
+    const removePrefix = async (prefix: string) => {
+      removedPrefixes.push(prefix);
+    };
+    const results = await Promise.all(
+      ['c', 'a', 'b'].map((docId) => trimVaultOverflow({ db, uid: 'u1', docId, removePrefix })),
+    );
+    expect(results.map((r) => r.removed)).toEqual([true, false, false]);
+    const c = (await db.doc('users/u1/vaultDocs/c').get()).data();
+    expect(c).toMatchObject({ id: 'c', version: 2, deleted: true, _by: 'cloud_function' });
+    expect(c?.envelopeCipherBase64).toBeUndefined();
+    expect((await db.doc('users/u1/vaultDocs/a').get()).data()?.deleted).toBe(false);
+    expect(removedPrefixes).toEqual(['users/u1/vault/c/']);
+  });
+
+  test('Két: quản trị hệ thống và nhà có gói Gia đình thì không giới hạn', async () => {
+    await db.doc('appConfig/limits').set({ account: { vaultDocs: 1 } });
+    const removePrefix = async () => {
+      throw new Error('không được xoá');
+    };
+    await db.doc('sysAdmins/boss').set({});
+    await db.doc('users/boss/vaultDocs/a').set({ deleted: false });
+    await db.doc('users/boss/vaultDocs/b').set({ deleted: false });
+    expect((await trimVaultOverflow({ db, uid: 'boss', docId: 'b', removePrefix })).removed).toBe(false);
+
+    await db.doc('users/u2').set({ familyId: 'F1' });
+    await db.doc('spacePlans/families_F1').set({ plan: 'plus', untilMs: 0 });
+    await db.doc('users/u2/vaultDocs/a').set({ deleted: false });
+    await db.doc('users/u2/vaultDocs/b').set({ deleted: false });
+    expect((await trimVaultOverflow({ db, uid: 'u2', docId: 'b', removePrefix })).removed).toBe(false);
   });
 });
 

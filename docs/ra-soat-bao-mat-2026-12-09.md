@@ -46,6 +46,8 @@ Vài chỗ nên làm thêm, cần người dùng quyết.
   chưa có.
 - Chỉ người trong họ có quyền thư ký (gia phả) hoặc chính chủ (Két) làm được, tốn thêm rất ít.
 - **Đề xuất:** thêm trigger dọn phần vượt giống nhà/họ khi có người dùng thật; giờ có thể để sau.
+- **Đã sửa (11/12/2026, Đợt 3):** trigger `limitsClanPersonWritten` và `limitsVaultDocWritten` dọn
+  bản ghi lọt quá số, giống nhà/họ.
 
 ## 🔵 Nhẹ / ghi nhận
 
