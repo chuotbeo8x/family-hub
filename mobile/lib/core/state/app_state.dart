@@ -65,6 +65,11 @@ part 'app_state/models_study.dart';
 part 'app_state/models_calendar.dart';
 part 'app_state/models_notes.dart';
 part 'app_state/vault.dart';
+part 'app_state/vaccines.dart';
+part 'app_state/vehicles.dart';
+part 'app_state/shared_notes.dart';
+part 'app_state/exams.dart';
+part 'app_state/senior_contacts.dart';
 
 AppSpace _parseSpace(dynamic raw, AppSpace fallback) {
   if (raw is String) {
@@ -14465,257 +14470,19 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   // ==================== HEALTH / VACCINATION ====================
   final List<VaccineShot> _vaccines = [];
 
-  List<VaccineShot> get vaccines => List.unmodifiable(_vaccines);
-  List<VaccineShot> vaccinesForSpace([AppSpace? space]) {
-    final target = space ?? _activeSpace;
-    return _vaccines.where((v) => v.spaceOwner == target).toList();
-  }
-
-  void addVaccine(VaccineShot shot) {
-    _vaccines.insert(0, shot);
-    _commit();
-  }
-
-  void updateVaccine(VaccineShot updated) {
-    final idx = _vaccines.indexWhere((v) => v.id == updated.id);
-    if (idx != -1) {
-      _vaccines[idx] = updated;
-      _commit();
-    }
-  }
-
-  void removeVaccine(String id) {
-    _vaccines.removeWhere((v) => v.id == id);
-    _commit();
-  }
-
-  void toggleVaccine(String id) {
-    final idx = _vaccines.indexWhere((v) => v.id == id);
-    if (idx != -1) {
-      _vaccines[idx] =
-          _vaccines[idx].copyWith(completed: !_vaccines[idx].completed);
-      _commit();
-    }
-  }
-
   // ==================== VEHICLES ====================
   final List<VehicleRecord> _vehicles = [];
 
-  List<VehicleRecord> get vehicles => List.unmodifiable(_vehicles);
-  List<VehicleRecord> vehiclesForSpace([AppSpace? space]) {
-    final target = space ?? _activeSpace;
-    return _vehicles.where((v) => v.spaceOwner == target).toList();
-  }
-
-  /// Another vehicle already has this plate (spaces and dots ignored).
-  VehicleRecord? vehicleWithPlate(String plate, {String? exceptId}) {
-    String norm(String x) =>
-        x.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
-    final p = norm(plate);
-    if (p.isEmpty) return null;
-    return _vehicles
-        .where((v) => v.id != exceptId && norm(v.plate) == p)
-        .firstOrNull;
-  }
-
-  void addVehicle(VehicleRecord v) {
-    _vehicles.insert(0, v);
-    _commit();
-  }
-
-  void updateVehicle(VehicleRecord updated) {
-    final idx = _vehicles.indexWhere((v) => v.id == updated.id);
-    if (idx != -1) {
-      _vehicles[idx] = updated;
-      _commit();
-    }
-  }
-
-  /// Removes the vehicle and its log. What was already written in Thu chi
-  /// stays: that money was spent.
-  void removeVehicle(String id) {
-    _vehicles.removeWhere((v) => v.id == id);
-    _maintenanceLogs.removeWhere((m) => m.vehicleId == id);
-    _commit();
-  }
-
-  void toggleInspectionBooked(String id) {
-    final idx = _vehicles.indexWhere((v) => v.id == id);
-    if (idx != -1) {
-      _vehicles[idx] = _vehicles[idx].copyWith(
-        inspectionBooked: !_vehicles[idx].inspectionBooked,
-      );
-      _commit();
-    }
-  }
-
   // ==================== SHARED NOTES ====================
   final List<SharedNote> _sharedNotes = [];
-
-  List<SharedNote> get sharedNotes => List.unmodifiable(_sharedNotes);
-
-  List<SharedNote> notesForSpace([AppSpace? space]) {
-    final code = spaceToOwnerCode(space ?? _activeSpace);
-    final filtered = _sharedNotes.where((n) => n.spaceOwner == code).toList();
-    // Pinned first, then the latest saved; old notes keep their order.
-    final order = {for (var i = 0; i < filtered.length; i++) filtered[i].id: i};
-    filtered.sort((a, b) {
-      final p = (b.pinned ? 1 : 0).compareTo(a.pinned ? 1 : 0);
-      if (p != 0) return p;
-      final t = b.updatedAtIso.compareTo(a.updatedAtIso);
-      return t != 0 ? t : order[a.id]!.compareTo(order[b.id]!);
-    });
-    return filtered;
-  }
-
-  List<SharedNote> get visibleNotes => notesForSpace(_activeSpace);
-
-  void addSharedNote(
-    String title,
-    String content, {
-    String? spaceOwner,
-    bool isSensitive = false,
-    String wifiSsid = '',
-    String wifiPassword = '',
-    String wifiSecurity = 'WPA',
-  }) {
-    if (title.trim().isEmpty ||
-        (content.trim().isEmpty && wifiSsid.trim().isEmpty)) return;
-    _sharedNotes.insert(
-      0,
-      SharedNote(
-        id: _newUniqueId('note', _sharedNotes.map((n) => n.id)),
-        title: title.trim(),
-        content: content.trim(),
-        updatedBy: actingDisplayName,
-        spaceOwner: spaceOwner ?? spaceToOwnerCode(_activeSpace),
-        isSensitive: isSensitive,
-        wifiSsid: wifiSsid.trim(),
-        wifiPassword: wifiPassword,
-        wifiSecurity: wifiSecurity,
-        updatedAtIso: hubNow().toIso8601String(),
-      ),
-    );
-    _commit();
-  }
-
-  /// Saves an edit; the note shows who changed it last, and when.
-  void updateSharedNote(SharedNote updated) {
-    final idx = _sharedNotes.indexWhere((n) => n.id == updated.id);
-    if (idx != -1) {
-      _sharedNotes[idx] = updated.copyWith(
-          updatedBy: actingDisplayName,
-          updatedAtIso: hubNow().toIso8601String());
-      _commit();
-    }
-  }
-
-  void togglePinNote(String id) {
-    final idx = _sharedNotes.indexWhere((n) => n.id == id);
-    if (idx != -1) {
-      _sharedNotes[idx] =
-          _sharedNotes[idx].copyWith(pinned: !_sharedNotes[idx].pinned);
-      _commit();
-    }
-  }
-
-  void removeSharedNote(String id) {
-    _sharedNotes.removeWhere((n) => n.id == id);
-    _commit();
-  }
 
   // ==================== EDUCATION & SCHOLARSHIP FUND ====================
   final List<ExamSchedule> _examSchedules = [];
 
   final List<ScholarshipAward> _scholarshipAwards = [];
 
-  List<ExamSchedule> get examSchedules => List.unmodifiable(_examSchedules);
-  List<ExamSchedule> examsForSpace([AppSpace? space]) {
-    final target = space ?? _activeSpace;
-    return _examSchedules.where((e) => e.spaceOwner == target).toList();
-  }
-
-  List<ScholarshipAward> get scholarshipAwards =>
-      List.unmodifiable(_scholarshipAwards);
-  List<ScholarshipAward> scholarshipsForSpace([AppSpace? space]) {
-    final target = space ?? _activeSpace;
-    return _scholarshipAwards.where((a) => a.spaceOwner == target).toList();
-  }
-
-  void addExamSchedule(ExamSchedule exam) {
-    _examSchedules.insert(0, exam);
-    _commit();
-  }
-
-  void updateExamSchedule(ExamSchedule updated) {
-    final idx = _examSchedules.indexWhere((e) => e.id == updated.id);
-    if (idx != -1) {
-      _examSchedules[idx] = updated;
-      _commit();
-    }
-  }
-
-  void removeExamSchedule(String id) {
-    _examSchedules.removeWhere((e) => e.id == id);
-    _commit();
-  }
-
-  /// The board writes straight onto the golden board (no submission).
-  bool addScholarshipAward(ScholarshipAward award) {
-    if (!canReviewScholarship) return false;
-    final a = award.id.isEmpty
-        ? ScholarshipAward.fromJson({
-            ...award.toJson(),
-            'id': _newUniqueId('aw', _scholarshipAwards.map((x) => x.id)),
-          })
-        : award;
-    _scholarshipAwards.insert(0, a);
-    _commit();
-    return true;
-  }
-
-  bool removeScholarshipAward(String id) {
-    if (!canReviewScholarship) return false;
-    // A reward already paid from the fund: take that spending back too.
-    final a = _scholarshipAwards.where((x) => x.id == id).firstOrNull;
-    if (a != null && a.claimed && a.fundEntryId.isNotEmpty) {
-      voidFundEntry(a.fundEntryId, reason: appL10n.scholarAwardDelete(a.studentName));
-    }
-    _scholarshipAwards.removeWhere((a) => a.id == id);
-    _commit();
-    return true;
-  }
-
-  bool updateScholarshipAward(ScholarshipAward updated) {
-    if (!canReviewScholarship) return false;
-    final idx = _scholarshipAwards.indexWhere((a) => a.id == updated.id);
-    if (idx == -1) return false;
-    _scholarshipAwards[idx] = updated;
-    _commit();
-    return true;
-  }
-
   // ==================== SENIOR SPEED-DIAL CONTACTS ====================
   final List<SeniorContact> _seniorContacts = [];
-
-  /// Most called first (order kept for ties).
-  List<SeniorContact> get seniorContacts {
-    final list = [..._seniorContacts];
-    final order = {for (var i = 0; i < list.length; i++) list[i].id: i};
-    list.sort((a, b) {
-      final c = b.callCount.compareTo(a.callCount);
-      return c != 0 ? c : order[a.id]!.compareTo(order[b.id]!);
-    });
-    return List.unmodifiable(list);
-  }
-
-  void noteSeniorCall(String contactId) {
-    final i = _seniorContacts.indexWhere((c) => c.id == contactId);
-    if (i == -1) return;
-    _seniorContacts[i] = _seniorContacts[i]
-        .copyWith(callCount: _seniorContacts[i].callCount + 1);
-    _commit();
-  }
 
   // ==================== SOS (DEC-029) ====================
   final List<SosLogEntry> _sosLog = [];
