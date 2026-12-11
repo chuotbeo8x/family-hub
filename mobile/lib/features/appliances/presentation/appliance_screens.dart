@@ -228,9 +228,9 @@ class ApplianceDetailBody extends StatelessWidget {
     }
     final today = hubToday();
     final w = parseDdMmYyyy(a.warrantyUntil);
-    final wLeft = w?.difference(today).inDays;
+    final wLeft = w == null ? null : daysBetween(today, w);
     final care = state.nextCareDate(a);
-    final careLeft = care?.difference(today).inDays;
+    final careLeft = care == null ? null : daysBetween(today, care);
     final repairs = state.repairsFor(a.id);
     final total = state.applianceCostTotal(a.id);
 

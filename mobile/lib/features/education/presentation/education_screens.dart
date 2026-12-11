@@ -499,14 +499,14 @@ class _EducationViewState extends State<EducationView> {
                     for (final e in upcomingExams)
                       HubListRow(
                         icon: Icons.edit_note_rounded,
-                        iconColor: _soonColor(listCtx, examDay(e).difference(today).inDays),
+                        iconColor: _soonColor(listCtx, daysBetween(today, examDay(e))),
                         title: '${e.title}${_child.isEmpty ? ' · ${e.studentName}' : ''}',
                         subtitle: [
                           e.examDate,
                           if (e.time.isNotEmpty) e.time,
                           if (e.subject.isNotEmpty) e.subject,
                         ].join(' · '),
-                        meta: _leftLabel(listCtx.l10n, examDay(e).difference(today).inDays),
+                        meta: _leftLabel(listCtx.l10n, daysBetween(today, examDay(e))),
                         highlight: split && effectiveKey == 'exam:${e.id}'
                             ? HubColors.accent(listCtx, AppTheme.primaryEmerald)
                             : null,
@@ -517,10 +517,10 @@ class _EducationViewState extends State<EducationView> {
                     for (final ev in events)
                       HubListRow(
                         icon: Icons.school_outlined,
-                        iconColor: _soonColor(listCtx, ev.solarDate.toDateTime().difference(today).inDays),
+                        iconColor: _soonColor(listCtx, daysBetween(today, ev.solarDate.toDateTime())),
                         title: ev.title,
                         subtitle: [ev.solarDate.formatted, if (ev.note.isNotEmpty) ev.note].join(' · '),
-                        meta: _leftLabel(listCtx.l10n, ev.solarDate.toDateTime().difference(today).inDays),
+                        meta: _leftLabel(listCtx.l10n, daysBetween(today, ev.solarDate.toDateTime())),
                         highlight: split && effectiveKey == 'event:${ev.id}'
                             ? HubColors.accent(listCtx, AppTheme.accentIndigo)
                             : null,
@@ -567,7 +567,7 @@ class _EducationViewState extends State<EducationView> {
                     for (final f in fees)
                       Builder(builder: (_) {
                         final d = parseDdMmYyyy(f.dueDate);
-                        final left = d?.difference(today).inDays;
+                        final left = d == null ? null : daysBetween(today, d);
                         return HubListRow(
                           icon: Icons.payments_outlined,
                           iconColor: f.paid

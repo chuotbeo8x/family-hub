@@ -399,7 +399,7 @@ extension FamilyHubClanFund on FamilyHubState {
       if (c.closed || c.deadline.isEmpty || hasGivenToFund(c.id, me, name: actingDisplayName)) continue;
       final due = parseDdMmYyyy(c.deadline);
       if (due == null) continue;
-      final left = due.difference(today).inDays;
+      final left = daysBetween(today, due);
       if (left < 0 || left > 7) continue;
       final note = HubNotification(
         id: 'live_fund_due_${c.id}',

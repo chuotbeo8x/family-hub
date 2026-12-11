@@ -297,7 +297,7 @@ class VehicleDetailBody extends StatelessWidget {
 
     Widget dateRow(String label, String raw, IconData icon, {String? action, VoidCallback? onAction}) {
       final d = parseDdMmYyyy(raw);
-      final left = d?.difference(dateOnly(today)).inDays;
+      final left = d == null ? null : daysBetween(today, d);
       return HubListRow(
         icon: icon,
         iconColor: left == null ? AppTheme.muted(context) : _dueColor(context, left),
@@ -408,7 +408,7 @@ class VehicleDetailBody extends StatelessWidget {
                 icon: Icons.battery_charging_full_rounded,
                 iconColor: rentDue == null
                     ? AppTheme.muted(context)
-                    : _dueColor(context, rentDue.difference(dateOnly(today)).inDays, soon: 5),
+                    : _dueColor(context, daysBetween(today, rentDue), soon: 5),
                 title: context.l10n.vehicleBatteryRentLine(state.maskedVnd(v.batteryRent)),
                 subtitle: rentDue == null
                     ? ''

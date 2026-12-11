@@ -870,6 +870,14 @@ class SyncEngine {
   }
 
   /// Xoá mọi bản sao đã cất cùng shadow của chúng (đăng xuất, dọn máy).
+  /// Xoá bản cất của mọi không gian không có trong [keep] (đã rời hoặc bị
+  /// mời ra), cùng shadow của chúng.
+  Future<void> forgetLocalCopiesExcept(Set<String> keep) async {
+    for (final id in await _localCopyIds()) {
+      if (!keep.contains(id)) await forgetShadow(id);
+    }
+  }
+
   Future<void> forgetAllLocalCopies() async {
     for (final id in await _localCopyIds()) {
       await forgetShadow(id);

@@ -3,29 +3,11 @@
 library;
 
 import 'remote_store.dart';
+import 'sync_merge.dart' show syncDeepEq;
 import 'sync_routes.dart';
 
 /// Tên bản ghi duy nhất của route singleDoc.
 const _singleDocId = 'value';
-
-bool _deepEq(dynamic a, dynamic b) {
-  if (identical(a, b)) return true;
-  if (a is Map && b is Map) {
-    if (a.length != b.length) return false;
-    for (final e in a.entries) {
-      if (!b.containsKey(e.key) || !_deepEq(e.value, b[e.key])) return false;
-    }
-    return true;
-  }
-  if (a is List && b is List) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (!_deepEq(a[i], b[i])) return false;
-    }
-    return true;
-  }
-  return a == b;
-}
 
 /// Mã tài liệu Firestore hợp lệ: không rỗng, không có '/', không là '.' '..'.
 bool _validId(String id) =>
@@ -102,7 +84,7 @@ void _diffList(SyncRoute r, String path, Object? before, Object? after,
       ops.add(UpsertOp(path, e.key, e.value));
       continue;
     }
-    if (_deepEq(old, e.value)) continue;
+    if (syncDeepEq(old, e.value)) continue;
     final counters = r.counterFields;
     if (counters.isEmpty) {
       ops.add(UpsertOp(path, e.key, e.value));
@@ -110,7 +92,7 @@ void _diffList(SyncRoute r, String path, Object? before, Object? after,
     }
     final others = {...e.value}..removeWhere((k, _) => counters.contains(k));
     final oldOthers = {...old}..removeWhere((k, _) => counters.contains(k));
-    if (!_deepEq(oldOthers, others)) {
+    if (!syncDeepEq(oldOthers, others)) {
       ops.add(UpsertOp(path, e.key, others, merge: true));
     }
     for (final f in counters) {
@@ -144,7 +126,7 @@ void _diffMap(SyncRoute r, String path, Object? before, Object? after,
     if (!_validId(e.key) || scopeOf(e.value) != scope) continue;
     if (b.containsKey(e.key) &&
         scopeOf(b[e.key]) == scope &&
-        _deepEq(b[e.key], e.value)) {
+        syncDeepEq(b[e.key], e.value)) {
       continue;
     }
     ops.add(UpsertOp(path, e.key, _docData(e.value)));
@@ -163,7 +145,7 @@ void _diffSingle(SyncRoute r, String path, Object? before, Object? after,
     b = b is Map ? b[scope.name] : null;
     if (a == null) return;
   }
-  if (_deepEq(a, b)) return;
+  if (syncDeepEq(a, b)) return;
   ops.add(UpsertOp(path, _singleDocId, {'value': a}));
 }
 
@@ -193,7 +175,7 @@ Map<String, dynamic> mergeUndo({
       case RouteShape.singleDoc:
         out[k] = r.spaceSubKey
             ? _mergeUndoMap(before[k], after[k], current[k])
-            : (_deepEq(current[k], after[k]) ? before[k] : current[k]);
+            : (syncDeepEq(current[k], after[k]) ? before[k] : current[k]);
     }
   }
   return out;
@@ -212,7 +194,7 @@ Object? _mergeUndoList(SyncRoute r, Object? b, Object? a, Object? c) {
       continue;
     }
     seen.add(id);
-    if (!ai.containsKey(id) || !_deepEq(ai[id], item)) {
+    if (!ai.containsKey(id) || !syncDeepEq(ai[id], item)) {
       out.add(item); // thêm hoặc sửa sau thao tác: giữ
     } else if (bi.containsKey(id)) {
       out.add(bi[id]); // chưa ai đụng: về như trước
@@ -236,7 +218,7 @@ Object? _mergeUndoMap(Object? b, Object? a, Object? c) {
   final am = a is Map ? _asMap(a) : <String, dynamic>{};
   final out = <String, dynamic>{};
   for (final e in _asMap(c).entries) {
-    if (!am.containsKey(e.key) || !_deepEq(am[e.key], e.value)) {
+    if (!am.containsKey(e.key) || !syncDeepEq(am[e.key], e.value)) {
       out[e.key] = e.value;
     } else if (bm.containsKey(e.key)) {
       out[e.key] = bm[e.key];

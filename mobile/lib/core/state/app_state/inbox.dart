@@ -446,7 +446,7 @@ extension FamilyHubInbox on FamilyHubState {
           due != null &&
           isModuleEnabled(OptionalModule.scholarship, AppSpace.clan)) {
         final left =
-            due.difference(dateOnly(now)).inDays;
+            daysBetween(now, due);
         if (left >= 0 && left <= 7) {
           addItem(HubNotification(
             id: 'live_scholar_round_${round.id}',

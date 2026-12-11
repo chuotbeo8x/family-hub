@@ -29,7 +29,7 @@ String webSessionMethodLabel(AppLocalizations l10n, WebSessionMethod m) =>
 String webSessionWhen(AppLocalizations l10n, DateTime at, DateTime now) {
   final local = at.toLocal();
   final time = formatHhMm(local.hour, local.minute);
-  final days = dateOnly(now).difference(dateOnly(local)).inDays;
+  final days = daysBetween(local, now);
   if (days <= 0) return l10n.webSessionsToday(time);
   if (days == 1) return l10n.webSessionsYesterday(time);
   return formatDdMm(local);

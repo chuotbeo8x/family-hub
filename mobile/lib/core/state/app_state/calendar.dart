@@ -537,7 +537,7 @@ extension FamilyHubCalendar on FamilyHubState {
         if (exp == null) continue;
         final space = ownerCodeToSpace(d.spaceOwner);
         if (!matches(space, CalendarSourceType.event)) continue;
-        final left = FamilyHubState._calendarDayDiff(date, exp);
+        final left = daysBetween(date, exp);
         if (left == 0 || docExpiryRemindDays.contains(left)) {
           items.add(UnifiedCalendarItem(
             id: 'u_docexp_${d.id}_$left',
@@ -798,7 +798,7 @@ extension FamilyHubCalendar on FamilyHubState {
           custom,
         ).firstWhere((o) => !o.solar.toDateTime().isBefore(today));
         final diff =
-            FamilyHubState._calendarDayDiff(today, occ.solar.toDateTime());
+            daysBetween(today, occ.solar.toDateTime());
         if (best == null || diff < best.daysUntil) {
           best = (
             member: m,
@@ -837,7 +837,7 @@ extension FamilyHubCalendar on FamilyHubState {
         custom,
       ).firstWhere((o) => !o.solar.toDateTime().isBefore(today));
       final diff =
-          FamilyHubState._calendarDayDiff(today, occ.solar.toDateTime());
+          daysBetween(today, occ.solar.toDateTime());
       if (diff > withinDays) continue;
       found.add((
         order: order,

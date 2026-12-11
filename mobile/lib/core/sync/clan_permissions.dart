@@ -3,6 +3,7 @@
 library;
 
 import 'genealogy_projection.dart';
+import 'sync_merge.dart' show syncDeepEq;
 
 class ClanRole {
   final String uid;
@@ -45,25 +46,6 @@ const _resubmitSubmissionFields = {
   'submittedAtIso',
 };
 
-bool _deepEq(dynamic a, dynamic b) {
-  if (identical(a, b)) return true;
-  if (a is Map && b is Map) {
-    if (a.length != b.length) return false;
-    for (final e in a.entries) {
-      if (!b.containsKey(e.key) || !_deepEq(e.value, b[e.key])) return false;
-    }
-    return true;
-  }
-  if (a is List && b is List) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (!_deepEq(a[i], b[i])) return false;
-    }
-    return true;
-  }
-  return a == b;
-}
-
 /// Khoá nếp giỗ trong cài đặt họ, Ban lễ nghi được đổi (giống luật
 /// Firestore của `clans/{cid}/spaceSettings`).
 const anniversaryCustomSettingKeys = {
@@ -79,7 +61,7 @@ bool _onlyChangedKeys(
   final allKeys = <String>{...before.keys, ...after.keys};
   for (final k in allKeys) {
     if (k == '_by' || k == '_at' || allowed.contains(k)) continue;
-    if (!_deepEq(before[k], after[k])) return false;
+    if (!syncDeepEq(before[k], after[k])) return false;
   }
   return true;
 }

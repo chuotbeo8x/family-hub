@@ -24,7 +24,7 @@ extension FamilyHubHealth on FamilyHubState {
     for (final v in _vaccines) {
       final d = parseDdMmYyyy(v.scheduledDate);
       if (v.completed || d == null) continue;
-      final left = d.difference(today).inDays;
+      final left = daysBetween(today, d);
       if (left > days || left < -30) continue;
       out.add((
         id: 'vac_${v.id}',
@@ -38,7 +38,7 @@ extension FamilyHubHealth on FamilyHubState {
     for (final v in _medicalVisits) {
       final d = parseDdMmYyyy(v.nextVisit);
       if (d == null) continue;
-      final left = d.difference(today).inDays;
+      final left = daysBetween(today, d);
       if (left > days || left < 0) continue;
       out.add((
         id: 'revisit_${v.id}',

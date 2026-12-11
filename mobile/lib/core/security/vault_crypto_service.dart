@@ -313,7 +313,7 @@ class VaultCryptoService {
           }
           final verifiedPlain =
               cryptoV2.decryptBytes(parsedV2, dek, aad: aad);
-          if (!_bytesEqual(verifiedPlain, plainBytes)) {
+          if (!vaultBytesEqual(verifiedPlain, plainBytes)) {
             throw VaultCryptoException(
               appL10n.vaultErrRereadContent,
             );
@@ -377,14 +377,6 @@ class VaultCryptoService {
     );
   }
 
-  static bool _bytesEqual(Uint8List a, Uint8List b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
-
   // ==================== APP PIN & BIOMETRICS ====================
 
   /// Số vòng PBKDF2 cho PIN ứng dụng. PIN chỉ có 4–6 số nên sức chống dò đến
@@ -418,7 +410,7 @@ class VaultCryptoService {
         final salt = base64Decode(parts[2]);
         final expected = base64Decode(parts[3]);
         final actual = cryptoV2.deriveKek(cleaned, salt, iterations: iterations);
-        return _constantTimeEquals(actual, expected);
+        return vaultBytesEqual(actual, expected);
       } on FormatException {
         return false;
       }
@@ -439,15 +431,6 @@ class VaultCryptoService {
     final parts = storedPinOrHash.split(':');
     final iterations = parts.length == 4 ? int.tryParse(parts[1]) : null;
     return iterations == null || iterations < appPinPbkdf2Iterations;
-  }
-
-  static bool _constantTimeEquals(List<int> a, List<int> b) {
-    if (a.length != b.length) return false;
-    var diff = 0;
-    for (var i = 0; i < a.length; i++) {
-      diff |= a[i] ^ b[i];
-    }
-    return diff == 0;
   }
 
   bool get _isMobileBiometricPlatform =>
@@ -492,4 +475,15 @@ class VaultCryptoService {
       return (authenticated: false, supported: false);
     }
   }
+}
+
+/// Hai dãy byte giống hệt nhau. So hết cả dãy (không dừng sớm) để thời gian
+/// so không lộ vị trí byte khác, dùng chung cho mọi chỗ so khoá và dữ liệu Két.
+bool vaultBytesEqual(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  var diff = 0;
+  for (var i = 0; i < a.length; i++) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff == 0;
 }

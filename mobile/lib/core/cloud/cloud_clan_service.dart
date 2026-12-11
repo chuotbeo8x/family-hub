@@ -22,6 +22,7 @@ import '../sync/genealogy_projection.dart';
 import '../sync/remote_store.dart';
 import '../sync/sync_engine.dart';
 import 'cloud_family_service.dart' show cloudSignOutStepLimit, inviteCodeAlphabet, inviteCodeLength;
+import 'cloud_helpers.dart';
 import 'invite_redeem_client.dart';
 import 'space_membership_client.dart';
 import '../l10n/app_locale.dart';
@@ -103,26 +104,12 @@ class CloudClanService {
 
   String _nowIso() => _now().toUtc().toIso8601String();
 
-  String _pick(String alphabet, int n) => String.fromCharCodes([
-        for (var i = 0; i < n; i++)
-          alphabet.codeUnitAt(_random.nextInt(alphabet.length)),
-      ]);
+  String _pick(String alphabet, int n) => randomCode(_random, alphabet, n);
 
-  String _memberNameOf(AuthUser user, {String? overrideName}) {
-    final override = overrideName?.trim() ?? '';
-    if (override.isNotEmpty) return override;
-    final profileName = _state.userProfile.fullName.trim();
-    if (profileName.isNotEmpty) return profileName;
-    final fbName = user.displayName?.trim() ?? '';
-    if (fbName.isNotEmpty) return fbName;
-    return user.email?.trim() ?? '';
-  }
+  String _memberNameOf(AuthUser user, {String? overrideName}) =>
+      accountMemberName(_state, user, overrideName: overrideName);
 
-  String _resolveMyPersonId() {
-    final existing = _state.myPersonId;
-    if (existing.isNotEmpty) return existing;
-    return 'p_self_${_now().microsecondsSinceEpoch}';
-  }
+  String _resolveMyPersonId() => ownPersonIdOrNew(_state, _now());
 
   Future<T> _exclusive<T>(Future<T> Function() run) async {
     if (_busy) throw StateError('Đang xử lý một yêu cầu khác'); // l10n-ignore: developer message

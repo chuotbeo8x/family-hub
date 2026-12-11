@@ -253,7 +253,7 @@ extension FamilyHubFinances on FamilyHubState {
     for (final b in _recurringBills) {
       if (b.paidIn(t)) continue;
       final due = clampedMonthDay(t.year, t.month, b.dueDayOfMonth);
-      final left = due.difference(today).inDays;
+      final left = daysBetween(today, due);
       if (left <= days) out.add((bill: b, daysLeft: left));
     }
     out.sort((a, b) => a.daysLeft.compareTo(b.daysLeft));

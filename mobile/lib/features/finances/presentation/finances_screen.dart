@@ -1652,7 +1652,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       final due = clampedMonthDay(
                           now.year, now.month, bill.dueDayOfMonth);
                       final left =
-                          due.difference(dateOnly(now)).inDays;
+                          daysBetween(now, due);
                       final late = !paid && left < 0;
                       final last = bill.lastPaidAmount > 0
                           ? bill.lastPaidAmount

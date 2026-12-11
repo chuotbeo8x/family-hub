@@ -146,17 +146,14 @@ class MedicineStock {
     final counted = DateTime.tryParse(countedAtIso) ?? now;
     final start = dateOnly(counted);
     final today = dateOnly(now);
-    final passed = today.difference(start).inDays.clamp(0, 100000);
+    final passed = daysBetween(start, today).clamp(0, 100000);
     final left = (pillsLeft / perDay).floor() - passed;
     return left < 0 ? 0 : left;
   }
 
   int pillsNow(DateTime now) {
     final counted = DateTime.tryParse(countedAtIso) ?? now;
-    final passed = dateOnly(now)
-        .difference(dateOnly(counted))
-        .inDays
-        .clamp(0, 100000);
+    final passed = daysBetween(counted, now).clamp(0, 100000);
     final v = pillsLeft - (passed * perDay).round();
     return v < 0 ? 0 : v;
   }

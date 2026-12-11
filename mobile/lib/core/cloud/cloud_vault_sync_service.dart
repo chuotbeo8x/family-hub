@@ -321,14 +321,6 @@ class CloudVaultSyncService {
     return res.isEmpty ? 'b' : (res.length > 24 ? res.substring(0, 24) : res);
   }
 
-  static bool _bytesEqual(Uint8List a, Uint8List b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
-
   static bool _isRemoteOlderThanLocal(
     String remoteUpdatedAtIso,
     String localUpdatedAtIso,
@@ -701,7 +693,7 @@ class CloudVaultSyncService {
         final previousLocalDek =
             _crypto.activeDek ?? await _crypto.restoreDekFromStorage();
         if (previousLocalDek != null &&
-            !_bytesEqual(previousLocalDek, serverDek)) {
+            !vaultBytesEqual(previousLocalDek, serverDek)) {
           await _reencryptLocalV2Documents(
             fromDek: previousLocalDek,
             toDek: serverDek,
@@ -813,7 +805,7 @@ class CloudVaultSyncService {
 
       final previousLocalDek =
           _crypto.activeDek ?? await _crypto.restoreDekFromStorage();
-      if (previousLocalDek != null && !_bytesEqual(previousLocalDek, dek)) {
+      if (previousLocalDek != null && !vaultBytesEqual(previousLocalDek, dek)) {
         await _reencryptLocalV2Documents(
           fromDek: previousLocalDek,
           toDek: dek,
@@ -900,7 +892,7 @@ class CloudVaultSyncService {
 
       final previousLocalDek =
           _crypto.activeDek ?? await _crypto.restoreDekFromStorage();
-      if (previousLocalDek != null && !_bytesEqual(previousLocalDek, dek)) {
+      if (previousLocalDek != null && !vaultBytesEqual(previousLocalDek, dek)) {
         await _reencryptLocalV2Documents(
           fromDek: previousLocalDek,
           toDek: dek,
@@ -1996,7 +1988,7 @@ class CloudVaultSyncService {
           docId: docId,
           dek: toDek,
         );
-        if (verifiedPlain == null || !_bytesEqual(verifiedPlain, plain)) {
+        if (verifiedPlain == null || !vaultBytesEqual(verifiedPlain, plain)) {
           throw VaultCryptoException(
             appL10n.vaultErrRewrapVerify,
           );
