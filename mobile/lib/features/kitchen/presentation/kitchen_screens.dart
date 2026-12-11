@@ -17,7 +17,7 @@ String _dm(DateTime d) => '${d.day}/${d.month}';
 
 /// "Thứ 2, 3/12/2026", with "Hôm nay · " in front for today.
 String _dayTitle(AppLocalizations t, DateTime day, {bool isToday = false}) {
-  final s = t.kitchenDayDate(weekdayName(day.weekday, t), '${_dm(day)}/${day.year}');
+  final s = t.commonWeekdayDate(weekdayName(day.weekday, t), '${_dm(day)}/${day.year}');
   return isToday ? t.kitchenTodayPrefix(s) : s;
 }
 
@@ -349,7 +349,7 @@ class _DayRow extends StatelessWidget {
         ),
       ),
       title: Text(
-        context.l10n.kitchenDayDate(isToday ? context.l10n.commonToday : weekdayName(day.weekday, context.l10n), _dm(day)),
+        context.l10n.commonWeekdayDate(isToday ? context.l10n.commonToday : weekdayName(day.weekday, context.l10n), _dm(day)),
         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
       ),
       subtitle: Column(

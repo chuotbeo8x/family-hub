@@ -37,7 +37,7 @@ void main() {
   test('câu có tham số ở cả hai ngôn ngữ', () {
     expect(vi.kitchenCopiedDays(3), 'Đã chép 3 ngày từ tuần trước.');
     expect(en.kitchenCopiedDays(1), 'Copied 1 day from last week.');
-    expect(vi.kitchenTodayPrefix(vi.kitchenDayDate('Thứ 2', '3/12/2026')), 'Hôm nay · Thứ 2, 3/12/2026');
+    expect(vi.kitchenTodayPrefix(vi.commonWeekdayDate('Thứ 2', '3/12/2026')), 'Hôm nay · Thứ 2, 3/12/2026');
     expect(vi.kitchenToBuyCount(2, 5), 'Cần mua (2/5)');
     expect(vi.kitchenGroupTitle('Rau củ quả', 4), 'Rau củ quả (4)');
     expect(vi.commonWeekRange('1/12', '7/12'), 'Tuần 1/12 – 7/12');

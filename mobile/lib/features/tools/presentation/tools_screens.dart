@@ -9,6 +9,7 @@ import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/utils/tu_vi.dart';
+import '../../../core/l10n/app_locale.dart';
 import '../../../core/utils/hub_clock.dart';
 
 // Tiện ích on Today: a small grid of mini apps. Web ones open in an in-app
@@ -34,7 +35,7 @@ Future<void> openMiniApp(BuildContext context, MiniApp app) async {
   if (app.isWeb) {
     final ok = await launchUrl(Uri.parse(app.url!), mode: LaunchMode.inAppBrowserView);
     if (!ok && context.mounted) {
-      showHubSnackBar(context, 'Không mở được ${app.title}. Kiểm tra mạng rồi thử lại.');
+      showHubSnackBar(context, context.l10n.toolsCannotOpen(app.titleIn(context.l10n)));
     }
     return;
   }
@@ -84,7 +85,7 @@ class _ToolTile extends StatelessWidget {
           const SizedBox(height: HubSpacing.xs),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(app.title,
+            child: Text(app.titleIn(context.l10n),
                 maxLines: 1,
                 style: TextStyle(
                     fontSize: HubFontSize.caption,
@@ -106,7 +107,7 @@ String _dmy(DateTime d) =>
 // CHIA TIỀN
 // =========================================================================
 
-String _vnd(FamilyHubState state, int v) => state.maskMoney('${formatVndDigits(v)} đ');
+String _vnd(FamilyHubState state, int v) => state.maskMoney(formatVnd(v));
 
 class SplitScreen extends StatelessWidget {
   const SplitScreen({super.key});
@@ -117,23 +118,23 @@ class SplitScreen extends StatelessWidget {
     final list = state.splits;
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
-      appBar: AppBar(title: const Text('Chia tiền')),
+      appBar: AppBar(title: Text(context.l10n.toolsSplit)),
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Chia khoản mới'),
+        label: Text(context.l10n.toolsNewSplit),
         onPressed: () => showSplitForm(context),
       ),
       body: list.isEmpty
-          ? const HubEmptyState(
+          ? HubEmptyState(
               icon: Icons.call_split_rounded,
-              title: 'Chưa chia khoản nào',
-              subtitle: 'Nhập tổng tiền và những ai cùng chia, sau đó ghi ai đã ứng bao nhiêu.',
+              title: context.l10n.toolsNoSplits,
+              subtitle: context.l10n.toolsNoSplitsHint,
             )
           : ListView(
               physics: AppTheme.scrollPhysics,
               padding: hubPagePadding(context, top: 8, bottom: HubSpacing.fabSafe),
               children: [
-                const SectionHeader(title: 'Lịch sử'),
+                SectionHeader(title: context.l10n.toolsHistory),
                 HubGap.xs,
                 HubPaged<SplitRecord>(
                   items: list,
@@ -143,10 +144,10 @@ class SplitScreen extends StatelessWidget {
                       icon: r.settled ? Icons.check_circle_rounded : Icons.call_split_rounded,
                       iconColor: r.settled ? HubColors.success(context).fg : AppTheme.primaryEmerald,
                       title: '${r.title} · ${_vnd(state, r.total)}',
-                      subtitle: '${_dmy(r.at)} · ${r.shares.length} người',
+                      subtitle: context.l10n.toolsDatePeople(_dmy(r.at), r.shares.length),
                       meta: r.settled
-                          ? 'Đã đủ'
-                          : 'Đã ứng ${_vnd(state, r.advancedTotal)} / ${_vnd(state, r.total)}',
+                          ? context.l10n.toolsSettled
+                          : context.l10n.toolsPaidOfTotal(_vnd(state, r.advancedTotal), _vnd(state, r.total)),
                       onTap: () => openSplitDetail(context, r.id),
                     ),
                   ]),
@@ -190,8 +191,10 @@ class SplitDetailScreen extends StatelessWidget {
                     children: [
                       Text(_vnd(state, r.total), style: HubText.display(context)),
                       Text(
-                        '${_dmy(r.at)} · đã ứng ${_vnd(state, r.advancedTotal)}'
-                        '${r.missing > 0 ? ' · còn thiếu ${_vnd(state, r.missing)}' : ''}',
+                        r.missing > 0
+                            ? context.l10n.toolsSummaryLineMissing(
+                                _dmy(r.at), _vnd(state, r.advancedTotal), _vnd(state, r.missing))
+                            : context.l10n.toolsSummaryLine(_dmy(r.at), _vnd(state, r.advancedTotal)),
                         style: HubText.caption(context),
                       ),
                     ],
@@ -202,9 +205,9 @@ class SplitDetailScreen extends StatelessWidget {
             ),
           ),
           HubGap.md,
-          const SectionHeader(title: 'Mỗi người'),
+          SectionHeader(title: context.l10n.toolsEachPerson),
           HubGap.xxs,
-          Text('Ai đã bỏ tiền ra trước thì điền vào ô Đã ứng.', style: HubText.caption(context)),
+          Text(context.l10n.toolsAdvancedHint, style: HubText.caption(context)),
           HubGap.xs,
           for (var i = 0; i < r.shares.length; i++) ...[
             SoftSurfaceCard(
@@ -220,18 +223,18 @@ class SplitDetailScreen extends StatelessWidget {
                           Text(
                             r.shares[i].weight == 1
                                 ? r.shares[i].name
-                                : '${r.shares[i].name} · ${_w(r.shares[i].weight)} phần',
+                                : context.l10n.toolsNameShares(r.shares[i].name, _w(r.shares[i].weight)),
                             style: HubText.title(context).copyWith(fontWeight: FontWeight.w700),
                           ),
-                          Text('Phải đóng ${_vnd(state, r.shares[i].amount)}', style: HubText.caption(context)),
+                          Text(context.l10n.toolsMustPay(_vnd(state, r.shares[i].amount)), style: HubText.caption(context)),
                           Builder(builder: (_) {
                             final b = r.shares[i].balance;
                             if (b == 0) {
-                              return Text(r.shares[i].advanced > 0 ? 'Đã đủ' : '',
+                              return Text(r.shares[i].advanced > 0 ? context.l10n.toolsSettled : '',
                                   style: HubText.caption(context).copyWith(color: ok.fg));
                             }
                             return Text(
-                              b > 0 ? 'Nhận lại ${_vnd(state, b)}' : 'Đóng thêm ${_vnd(state, -b)}',
+                              b > 0 ? context.l10n.toolsGetsBack(_vnd(state, b)) : context.l10n.toolsPayMore(_vnd(state, -b)),
                               style: HubText.bodySmall(context).copyWith(
                                   fontWeight: FontWeight.w700, color: b > 0 ? ok.fg : danger.fg),
                             );
@@ -254,17 +257,16 @@ class SplitDetailScreen extends StatelessWidget {
             HubGap.xs,
           ],
           HubGap.sm,
-          const SectionHeader(title: 'Chuyển tiền'),
+          SectionHeader(title: context.l10n.toolsTransfers),
           HubGap.xs,
           if (r.advancedTotal == 0)
-            Text('Nhập cột Đã ứng để biết ai chuyển cho ai.', style: HubText.bodySmall(context))
+            Text(context.l10n.toolsEnterAdvanced, style: HubText.bodySmall(context))
           else if (r.overpaid > 0)
             Text(
-                'Cột Đã ứng cộng lại nhiều hơn tổng ${_vnd(state, r.overpaid)}. '
-                'Kiểm tra lại số đã ứng hoặc sửa tổng tiền.',
+                context.l10n.toolsOverpaid(_vnd(state, r.overpaid)),
                 style: HubText.bodySmall(context).copyWith(color: HubColors.danger(context).fg))
           else if (transfers.isEmpty)
-            Text(r.missing > 0 ? 'Chưa ai phải chuyển cho ai.' : 'Đã đủ, không ai phải chuyển thêm.',
+            Text(r.missing > 0 ? context.l10n.toolsNoTransfersYet : context.l10n.toolsAllSettled,
                 style: HubText.bodySmall(context))
           else
             HubListGroup(children: [
@@ -272,14 +274,14 @@ class SplitDetailScreen extends StatelessWidget {
                 HubListRow(
                   icon: Icons.east_rounded,
                   iconColor: AppTheme.primaryEmerald,
-                  title: '${t.from} chuyển cho ${t.to}',
+                  title: context.l10n.toolsTransferLine(t.from, t.to),
                   trailing: Text(_vnd(state, t.amount),
                       style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
                 ),
             ]),
           if (r.missing > 0 && r.advancedTotal > 0) ...[
             HubGap.xs,
-            Text('Còn thiếu ${_vnd(state, r.missing)} chưa ai ứng: ai trả thì điền vào cột Đã ứng.',
+            Text(context.l10n.toolsMissingHint(_vnd(state, r.missing)),
                 style: HubText.caption(context)),
           ],
           HubGap.lg,
@@ -287,11 +289,11 @@ class SplitDetailScreen extends StatelessWidget {
             style: hubDangerOutlinedStyle(context).copyWith(
                 minimumSize: const WidgetStatePropertyAll(Size(double.infinity, 48))),
             icon: const Icon(Icons.delete_outline_rounded),
-            label: const Text('Xoá khỏi lịch sử'),
+            label: Text(context.l10n.toolsRemoveFromHistory),
             onPressed: () {
               Navigator.pop(context);
               deleteWithUndo(context,
-                  state: state, message: 'Đã xoá.', delete: () => state.removeSplit(r.id));
+                  state: state, message: context.l10n.commonDeleted, delete: () => state.removeSplit(r.id));
             },
           ),
         ],
@@ -304,16 +306,16 @@ class SplitDetailScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Tổng tiền'),
+        title: Text(ctx.l10n.toolsTotal),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(suffixText: 'đ'),
+          decoration: const InputDecoration(suffixText: vndSign),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Huỷ')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Lưu')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.l10n.commonSave)),
         ],
       ),
     );
@@ -340,35 +342,35 @@ class SplitDetailScreen extends StatelessWidget {
                   if (!isDialog) ...[
                     const HubSheetHandle(),
                     HubGap.sm,
-                    Text('${r.shares[i].name} đóng mấy phần', style: HubText.heading(ctx)),
+                    Text(ctx.l10n.toolsHowManyShares(r.shares[i].name), style: HubText.heading(ctx)),
                   ] else
                     Row(
                       children: [
                         Expanded(
                           child: Text(
-                            '${r.shares[i].name} đóng mấy phần',
+                            ctx.l10n.toolsHowManyShares(r.shares[i].name),
                             style: HubText.heading(ctx),
                           ),
                         ),
                         const CloseButton(),
                       ],
                     ),
-                  Text('Ví dụ người lớn 1 phần, trẻ con nửa phần.', style: HubText.caption(ctx)),
+                  Text(ctx.l10n.toolsSharesExample, style: HubText.caption(ctx)),
                   HubGap.md,
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       IconButton.outlined(
-                        tooltip: 'Bớt nửa phần',
+                        tooltip: ctx.l10n.toolsHalfLess,
                         onPressed: w > 0.5 ? () => setSheet(() => w -= 0.5) : null,
                         icon: const Icon(Icons.remove_rounded),
                       ),
                       SizedBox(
                         width: 90,
-                        child: Text('${_w(w)} phần', textAlign: TextAlign.center, style: HubText.heading(ctx)),
+                        child: Text(ctx.l10n.toolsShares(_w(w)), textAlign: TextAlign.center, style: HubText.heading(ctx)),
                       ),
                       IconButton.outlined(
-                        tooltip: 'Thêm nửa phần',
+                        tooltip: ctx.l10n.toolsHalfMore,
                         onPressed: () => setSheet(() => w += 0.5),
                         icon: const Icon(Icons.add_rounded),
                       ),
@@ -381,7 +383,7 @@ class SplitDetailScreen extends StatelessWidget {
                       state.setSplitWeight(r.id, i, w);
                       Navigator.pop(ctx);
                     },
-                    child: const Text('Lưu'),
+                    child: Text(ctx.l10n.commonSave),
                   ),
                 ],
               ),
@@ -436,7 +438,7 @@ class _AdvancedFieldState extends State<_AdvancedField> {
         textAlign: TextAlign.end,
         onSubmitted: (_) => _save(),
         onTapOutside: (_) => _focus.unfocus(),
-        decoration: const InputDecoration(labelText: 'Đã ứng', isDense: true, suffixText: 'đ'),
+        decoration: InputDecoration(labelText: context.l10n.toolsAdvanced, isDense: true, suffixText: vndSign),
       );
 }
 
@@ -450,13 +452,13 @@ Future<void> showSplitForm(BuildContext context) {
   final namesCtrl = TextEditingController();
   return openFullScreenForm(
     context: context,
-    title: 'Chia khoản mới',
-    saveLabel: 'Tạo',
+    title: context.l10n.toolsNewSplit,
+    saveLabel: context.l10n.commonCreate,
     onSave: (pageCtx, _) {
       final total = _digits(totalCtrl.text);
       final names = parseNames(namesCtrl.text);
       if (total <= 0 || names.isEmpty) {
-        showHubSnackBar(pageCtx, 'Nhập tổng tiền và tên những người cùng chia.');
+        showHubSnackBar(pageCtx, pageCtx.l10n.toolsNeedTotalAndNames);
         return false;
       }
       final r = state.addSplit(title: titleCtrl.text, total: total, names: names);
@@ -469,19 +471,19 @@ Future<void> showSplitForm(BuildContext context) {
       final names = parseNames(namesCtrl.text);
       return [
         HubFormSection(
-          title: 'Khoản chi',
+          title: ctx.l10n.toolsExpense,
           children: [
             TextField(
               controller: titleCtrl,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Chi cho gì (ăn lẩu, đi chơi…)'),
+              decoration: InputDecoration(labelText: ctx.l10n.toolsSplitFor),
             ),
             HubGap.sm,
             TextField(
               controller: totalCtrl,
               keyboardType: TextInputType.number,
               onChanged: (_) => setForm(() {}),
-              decoration: const InputDecoration(labelText: 'Tổng tiền', suffixText: 'đ'),
+              decoration: InputDecoration(labelText: ctx.l10n.toolsTotal, suffixText: vndSign),
             ),
             HubGap.sm,
             TextField(
@@ -490,19 +492,19 @@ Future<void> showSplitForm(BuildContext context) {
               maxLines: 3,
               textCapitalization: TextCapitalization.words,
               onChanged: (_) => setForm(() {}),
-              decoration: const InputDecoration(labelText: 'Những ai, cách nhau bằng dấu phẩy'),
+              decoration: InputDecoration(labelText: ctx.l10n.toolsWho),
             ),
             if (names.isNotEmpty) ...[
               HubGap.xs,
               Text(
                 total > 0
-                    ? '${names.length} người · mỗi người khoảng ${formatVndDigits((total / names.length / 1000).round() * 1000)} đ'
-                    : '${names.length} người: ${names.join(', ')}',
+                    ? ctx.l10n.toolsPerPerson(names.length, formatVnd((total / names.length / 1000).round() * 1000))
+                    : ctx.l10n.toolsPeopleList(names.length, names.join(', ')),
                 style: HubText.caption(ctx),
               ),
             ],
             HubGap.xs,
-            Text('Tạo xong sẽ ghi ai đã ứng bao nhiêu, và đổi số phần nếu có người đóng ít hơn.',
+            Text(ctx.l10n.toolsSplitHint,
                 style: HubText.caption(ctx)),
           ],
         ),
@@ -653,8 +655,8 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
         Center(
           child: Text(
             !ready
-                ? 'Nhập ít nhất 2 lựa chọn'
-                : (_result == null ? 'Chạm vòng quay hoặc bấm Quay' : 'Kết quả: $_result'),
+                ? context.l10n.toolsNeedTwoOptions
+                : (_result == null ? context.l10n.toolsTapToSpin : context.l10n.toolsResult(_result!)),
             style: _result == null ? HubText.bodySmall(context) : HubText.display(context),
             textAlign: TextAlign.center,
           ),
@@ -663,7 +665,7 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 52)),
           icon: const Icon(Icons.refresh_rounded),
-          label: const Text('Quay'),
+          label: Text(context.l10n.toolsSpin),
           onPressed: ready ? _go : null,
         ),
       ],
@@ -686,7 +688,7 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
               children: [
                 Expanded(
                   child: Text(
-                    'Các lựa chọn',
+                    context.l10n.toolsOptions,
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,
@@ -726,13 +728,13 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
                           if (i == _fields.length - 1) _addField();
                         },
                         decoration: InputDecoration(
-                          hintText: 'Lựa chọn ${i + 1}',
+                          hintText: context.l10n.toolsOptionN(i + 1),
                           isDense: true,
                         ),
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Bỏ lựa chọn này',
+                      tooltip: context.l10n.toolsRemoveOption,
                       icon: const Icon(Icons.close_rounded, size: 20),
                       color: AppTheme.muted(context),
                       onPressed: () => _removeField(i),
@@ -750,13 +752,13 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
               children: [
                 OutlinedButton.icon(
                   icon: const Icon(Icons.add_rounded, size: 20),
-                  label: const Text('Thêm lựa chọn'),
+                  label: Text(context.l10n.toolsAddOption),
                   onPressed: _fields.length >= _maxOptions ? null : _addField,
                 ),
                 if (dishes.length >= 2)
                   OutlinedButton.icon(
                     icon: const Icon(Icons.restaurant_rounded, size: 18),
-                    label: const Text('Hôm nay ăn gì'),
+                    label: Text(context.l10n.toolsWhatToEat),
                     onPressed: () {
                       final pick = ([...dishes]..shuffle()).take(8).toList();
                       setState(() => _resetFields(pick));
@@ -779,7 +781,7 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
     final wide = context.hubUsesSplitView;
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
-      appBar: AppBar(title: const Text('Vòng quay')),
+      appBar: AppBar(title: Text(context.l10n.toolsWheel)),
       body: wide
           // Màn rộng: vòng quay bên trái, danh sách lựa chọn bên phải.
           ? Center(
@@ -947,7 +949,7 @@ class _TuViScreenState extends State<TuViScreen> {
     final people = [...tuViPeople(state), ..._extra];
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
-      appBar: AppBar(title: const Text('Tử vi & xem ngày')),
+      appBar: AppBar(title: Text(context.l10n.toolsTuViTitle)),
       body: ListView(
         physics: AppTheme.scrollPhysics,
         padding: hubPagePadding(context, top: 8, bottom: HubSpacing.xl),
@@ -955,10 +957,10 @@ class _TuViScreenState extends State<TuViScreen> {
           HubSegmentedBar<int>(
             value: _tab,
             onChanged: (v) => setState(() => _tab = v),
-            items: const [
-              (value: 0, label: 'Năm nay', icon: null),
-              (value: 1, label: 'Hợp tuổi', icon: null),
-              (value: 2, label: 'Xem ngày', icon: null),
+            items: [
+              (value: 0, label: context.l10n.toolsThisYear, icon: null),
+              (value: 1, label: context.l10n.toolsMatch, icon: null),
+              (value: 2, label: context.l10n.toolsDayCheck, icon: null),
             ],
           ),
           HubGap.md,
@@ -968,7 +970,7 @@ class _TuViScreenState extends State<TuViScreen> {
             _ => _dayTab(context, people),
           },
           HubGap.md,
-          Text('Chỉ để tham khảo theo cách tính dân gian.',
+          Text(context.l10n.toolsFolkNote,
               textAlign: TextAlign.center, style: HubText.caption(context)),
         ],
       ),
@@ -977,17 +979,17 @@ class _TuViScreenState extends State<TuViScreen> {
 
   Widget _addPersonButton(BuildContext context) => OutlinedButton.icon(
         icon: const Icon(Icons.person_add_alt_rounded),
-        label: const Text('Xem tuổi người khác'),
+        label: Text(context.l10n.toolsOtherPerson),
         onPressed: () => _addPerson(context),
       );
 
   List<Widget> _yearTab(BuildContext context, List<TuViPerson> people) {
     final ly = _lunarYear;
     return [
-      Text('Năm ${VietnameseLunarCalendar.getCanChiYear(ly)} ($ly)', style: HubText.heading(context)),
+      Text(context.l10n.toolsYearCanChi(VietnameseLunarCalendar.getCanChiYear(ly), '$ly'), style: HubText.heading(context)),
       HubGap.sm,
       if (people.isEmpty)
-        Text('Chưa có năm sinh của ai. Thêm năm sinh trong hồ sơ thành viên, hoặc xem tuổi người khác.',
+        Text(context.l10n.toolsNoBirthYears,
             style: HubText.bodySmall(context)),
       for (final p in people) ...[
         _personCard(context, p, ly),
@@ -1006,6 +1008,7 @@ class _TuViScreenState extends State<TuViScreen> {
     final tamTai = isTamTai(p.year, ly);
     final good = HubColors.success(context), bad = HubColors.danger(context), mid = HubColors.warning(context);
     final starRole = sn.level == 'Tốt' ? good : (sn.level == 'Xấu' ? bad : mid);
+    final t = context.l10n;
     Widget line(String label, String value, {HubColorRole? role}) => Padding(
           padding: const EdgeInsets.only(top: HubSpacing.xxs),
           child: Row(
@@ -1027,19 +1030,20 @@ class _TuViScreenState extends State<TuViScreen> {
         children: [
           Text(p.name, style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
           Text(
-            '${VietnameseLunarCalendar.getCanChiYear(p.year)} (${p.year}) · tuổi ${tvGiap[chiOfYear(p.year)]} · ${p.male ? 'nam' : 'nữ'}, $age tuổi âm',
+            t.toolsPersonLine(VietnameseLunarCalendar.getCanChiYear(p.year), '${p.year}', tvGiap[chiOfYear(p.year)],
+                p.male ? t.toolsMaleLower : t.toolsFemaleLower, '$age'),
             style: HubText.caption(context),
           ),
           HubGap.xs,
-          line('Mệnh', napAm(p.year)),
-          line('Sao chiếu', '$star (${sn.level.toLowerCase()}). ${sn.note}', role: starRole),
-          line('Tam tai', tamTai ? 'Năm nay phạm Tam tai, nên cẩn trọng.' : 'Không phạm',
+          line(t.toolsElement, napAm(p.year)),
+          line(t.toolsStar, '$star (${sn.level.toLowerCase()}). ${sn.note}', role: starRole),
+          line(t.toolsTamTai, tamTai ? t.toolsTamTaiYes : t.toolsNotAffected,
               role: tamTai ? bad : null),
           // Weddings and building only make sense for grown-ups.
           if (age >= 18) ...[
-            line('Kim lâu', kl == null ? 'Không phạm, hợp cưới hỏi' : '$kl, chưa nên cưới hỏi',
+            line(t.toolsKimLau, kl == null ? t.toolsKimLauOk : t.toolsKimLauBad(kl),
                 role: kl == null ? null : bad),
-            line('Làm nhà', ho.good ? '${ho.name}: hợp làm nhà' : '${ho.name}: chưa nên làm nhà',
+            line(t.toolsBuildHouse, ho.good ? t.toolsBuildOk(ho.name) : t.toolsBuildBad(ho.name),
                 role: ho.good ? null : bad),
           ],
         ],
@@ -1050,7 +1054,7 @@ class _TuViScreenState extends State<TuViScreen> {
   List<Widget> _matchTab(BuildContext context, List<TuViPerson> people) {
     if (people.length < 2) {
       return [
-        Text('Cần ít nhất 2 người có năm sinh.', style: HubText.bodySmall(context)),
+        Text(context.l10n.toolsNeedTwoPeople, style: HubText.bodySmall(context)),
         HubGap.sm,
         _addPersonButton(context),
       ];
@@ -1074,11 +1078,11 @@ class _TuViScreenState extends State<TuViScreen> {
         ? HubColors.success(context)
         : (r.score < 0 ? HubColors.danger(context) : HubColors.warning(context));
     return [
-      Text('Người thứ nhất', style: HubText.caption(context)),
+      Text(context.l10n.toolsFirstPerson, style: HubText.caption(context)),
       HubGap.xxs,
       picker(a, (i) => _a = i),
       HubGap.sm,
-      Text('Người thứ hai', style: HubText.caption(context)),
+      Text(context.l10n.toolsSecondPerson, style: HubText.caption(context)),
       HubGap.xxs,
       picker(b, (i) => _b = i),
       HubGap.md,
@@ -1090,7 +1094,9 @@ class _TuViScreenState extends State<TuViScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              r.score > 0 ? 'Hợp tuổi' : (r.score < 0 ? 'Không hợp lắm' : 'Bình thường'),
+              r.score > 0
+                  ? context.l10n.toolsCompatible
+                  : (r.score < 0 ? context.l10n.toolsNotVeryCompatible : context.l10n.toolsNeutral),
               style: HubText.heading(context).copyWith(color: role.onTint),
             ),
             HubGap.xs,
@@ -1115,7 +1121,7 @@ class _TuViScreenState extends State<TuViScreen> {
       Row(
         children: [
           IconButton(
-            tooltip: 'Ngày trước',
+            tooltip: context.l10n.toolsPrevDay,
             icon: const Icon(Icons.chevron_left_rounded),
             onPressed: () => setState(() => _day = _day.subtract(const Duration(days: 1))),
           ),
@@ -1133,16 +1139,19 @@ class _TuViScreenState extends State<TuViScreen> {
               child: Column(
                 children: [
                   Text(
-                      '${VietnameseLunarCalendar.getWeekdayVietnamese(_day)}, ${_dmy(_day)}',
+                      context.l10n.commonWeekdayDate(weekdayName(_day.weekday, context.l10n), _dmy(_day)),
                       style: HubText.heading(context)),
-                  Text('${d.lunar.day}/${d.lunar.month}${d.lunar.leap ? ' nhuận' : ''} âm lịch · ngày ${d.canChi}',
+                  Text(
+                      d.lunar.leap
+                          ? context.l10n.toolsLunarLeapLine('${d.lunar.day}/${d.lunar.month}', d.canChi)
+                          : context.l10n.toolsLunarLine('${d.lunar.day}/${d.lunar.month}', d.canChi),
                       style: HubText.caption(context)),
                 ],
               ),
             ),
           ),
           IconButton(
-            tooltip: 'Ngày sau',
+            tooltip: context.l10n.toolsNextDay,
             icon: const Icon(Icons.chevron_right_rounded),
             onPressed: () => setState(() => _day = _day.add(const Duration(days: 1))),
           ),
@@ -1156,10 +1165,10 @@ class _TuViScreenState extends State<TuViScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(d.hoangDao ? 'Ngày hoàng đạo (${d.god})' : 'Ngày hắc đạo (${d.god})',
+            Text(d.hoangDao ? context.l10n.toolsGoodDay(d.god) : context.l10n.toolsBadDay(d.god),
                 style: HubText.heading(context).copyWith(color: (d.hoangDao ? good : bad).onTint)),
             HubGap.xs,
-            Text('Trực ${d.truc}: ${d.trucNote}',
+            Text(context.l10n.toolsTrucLine(d.truc, d.trucNote),
                 style: HubText.bodySmall(context).copyWith(color: (d.hoangDao ? good : bad).onTint)),
           ],
         ),
@@ -1169,15 +1178,15 @@ class _TuViScreenState extends State<TuViScreen> {
         HubListRow(
           icon: Icons.schedule_rounded,
           iconColor: AppTheme.primaryAmber,
-          title: 'Giờ hoàng đạo',
+          title: context.l10n.toolsGoodHours,
           subtitle: d.hours,
         ),
         if (people.isNotEmpty)
           HubListRow(
             icon: clash.isEmpty ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded,
             iconColor: clash.isEmpty ? good.fg : bad.fg,
-            title: clash.isEmpty ? 'Không xung tuổi ai trong nhà' : 'Xung tuổi: ${clash.join(', ')}',
-            subtitle: clash.isEmpty ? null : 'Người xung tuổi nên tránh việc lớn trong ngày này.',
+            title: clash.isEmpty ? context.l10n.toolsNoClash : context.l10n.toolsClash(clash.join(', ')),
+            subtitle: clash.isEmpty ? null : context.l10n.toolsClashHint,
           ),
       ]),
     ];
@@ -1189,16 +1198,16 @@ class _TuViScreenState extends State<TuViScreen> {
     var male = true;
     await openFullScreenForm(
       context: context,
-      title: 'Xem tuổi người khác',
-      saveLabel: 'Xem',
+      title: context.l10n.toolsOtherPerson,
+      saveLabel: context.l10n.commonView,
       onSave: (pageCtx, _) {
         final y = int.tryParse(yearCtrl.text.trim());
         if (y == null || y < 1900 || y > hubNow().year) {
-          showHubSnackBar(pageCtx, 'Nhập năm sinh âm lịch, ví dụ 1990.');
+          showHubSnackBar(pageCtx, pageCtx.l10n.toolsNeedLunarYear);
           return false;
         }
         setState(() => _extra.add((
-              name: nameCtrl.text.trim().isEmpty ? 'Năm $y' : nameCtrl.text.trim(),
+              name: nameCtrl.text.trim().isEmpty ? pageCtx.l10n.commonYearN(y) : nameCtrl.text.trim(),
               year: y,
               male: male,
             )));
@@ -1206,30 +1215,30 @@ class _TuViScreenState extends State<TuViScreen> {
       },
       builder: (ctx, setForm) => [
         HubFormSection(
-          title: 'Người cần xem',
+          title: ctx.l10n.toolsPersonToCheck,
           children: [
             TextField(
               controller: nameCtrl,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Tên (không bắt buộc)'),
+              decoration: InputDecoration(labelText: ctx.l10n.toolsNameOptional),
             ),
             HubGap.sm,
             TextField(
               controller: yearCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Năm sinh âm lịch'),
+              decoration: InputDecoration(labelText: ctx.l10n.toolsLunarBirthYear),
             ),
             HubGap.sm,
             HubSegmentedBar<bool>(
               value: male,
               onChanged: (v) => setForm(() => male = v),
-              items: const [
-                (value: true, label: 'Nam', icon: null),
-                (value: false, label: 'Nữ', icon: null),
+              items: [
+                (value: true, label: ctx.l10n.commonMale, icon: null),
+                (value: false, label: ctx.l10n.commonFemale, icon: null),
               ],
             ),
             HubGap.xs,
-            Text('Chỉ xem trong lúc này, không lưu lại.', style: HubText.caption(ctx)),
+            Text(ctx.l10n.toolsViewOnly, style: HubText.caption(ctx)),
           ],
         ),
       ],

@@ -1,23 +1,36 @@
 import 'dart:math' as math;
 
+import '../l10n/app_locale.dart';
+
 // Tiện ích on Today: mini apps (Karaoke, Chia tiền, Vòng quay, Đếm ngược).
 
 /// One mini app on the Today grid. [url] opens a web app in an in-app
 /// browser tab; otherwise [id] names a built-in screen.
 class MiniApp {
   final String id;
-  final String title;
   final String? url;
-  const MiniApp({required this.id, required this.title, this.url});
+  const MiniApp({required this.id, this.url});
   bool get isWeb => url != null;
+
+  String get title => titleIn();
+  String titleIn([AppLocalizations? l10n]) {
+    final t = l10n ?? appL10n;
+    return switch (id) {
+      'karaoke' => t.toolsKaraoke,
+      'split' => t.toolsSplit,
+      'wheel' => t.toolsWheel,
+      'tuvi' => t.toolsTuVi,
+      _ => id,
+    };
+  }
 }
 
 /// Add a line here to add a mini app.
 const miniApps = <MiniApp>[
-  MiniApp(id: 'karaoke', title: 'Karaoke', url: 'https://ktv.the18th.place'),
-  MiniApp(id: 'split', title: 'Chia tiền'),
-  MiniApp(id: 'wheel', title: 'Vòng quay'),
-  MiniApp(id: 'tuvi', title: 'Tử vi'),
+  MiniApp(id: 'karaoke', url: 'https://ktv.the18th.place'),
+  MiniApp(id: 'split'),
+  MiniApp(id: 'wheel'),
+  MiniApp(id: 'tuvi'),
 ];
 
 /// One person's part of a split bill.

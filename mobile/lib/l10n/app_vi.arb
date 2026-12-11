@@ -7385,8 +7385,8 @@
   "@clanCreateTitle": {
     "description": "Create clan form title"
   },
-  "clanCreateSave": "Tạo",
-  "@clanCreateSave": {
+  "commonCreate": "Tạo",
+  "@commonCreate": {
     "description": "Create clan form save button"
   },
   "clanCreateNameMissing": "Nhập tên dòng họ.",
@@ -11390,8 +11390,8 @@
       }
     }
   },
-  "kitchenDayDate": "{weekday}, {date}",
-  "@kitchenDayDate": {
+  "commonWeekdayDate": "{weekday}, {date}",
+  "@commonWeekdayDate": {
     "description": "Kitchen (Bếp) screens",
     "placeholders": {
       "weekday": {
@@ -11840,5 +11840,581 @@
   "kitchenGroupHousehold": "Đồ dùng nhà",
   "@kitchenGroupHousehold": {
     "description": "Shopping group"
+  },
+  "toolsCannotOpen": "Không mở được {app}. Kiểm tra mạng rồi thử lại.",
+  "@toolsCannotOpen": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsKaraoke": "Karaoke",
+  "@toolsKaraoke": {
+    "description": "Mini app name"
+  },
+  "toolsSplit": "Chia tiền",
+  "@toolsSplit": {
+    "description": "Mini app name"
+  },
+  "toolsWheel": "Vòng quay",
+  "@toolsWheel": {
+    "description": "Mini app name"
+  },
+  "toolsTuVi": "Tử vi",
+  "@toolsTuVi": {
+    "description": "Mini app name"
+  },
+  "toolsNewSplit": "Chia khoản mới",
+  "@toolsNewSplit": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsNoSplits": "Chưa chia khoản nào",
+  "@toolsNoSplits": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsNoSplitsHint": "Nhập tổng tiền và những ai cùng chia, sau đó ghi ai đã ứng bao nhiêu.",
+  "@toolsNoSplitsHint": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsHistory": "Lịch sử",
+  "@toolsHistory": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsDatePeople": "{count, plural, other{{date} · {count} người}}",
+  "@toolsDatePeople": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsSettled": "Đã đủ",
+  "@toolsSettled": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsPaidOfTotal": "Đã ứng {paid} / {total}",
+  "@toolsPaidOfTotal": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "paid": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsSummaryLine": "{date} · đã ứng {paid}",
+  "@toolsSummaryLine": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "paid": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsSummaryLineMissing": "{date} · đã ứng {paid} · còn thiếu {missing}",
+  "@toolsSummaryLineMissing": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "paid": {
+        "type": "String"
+      },
+      "missing": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsEachPerson": "Mỗi người",
+  "@toolsEachPerson": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsAdvancedHint": "Ai đã bỏ tiền ra trước thì điền vào ô Đã ứng.",
+  "@toolsAdvancedHint": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsNameShares": "{name} · {shares} phần",
+  "@toolsNameShares": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "shares": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsMustPay": "Phải đóng {amount}",
+  "@toolsMustPay": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsGetsBack": "Nhận lại {amount}",
+  "@toolsGetsBack": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsPayMore": "Đóng thêm {amount}",
+  "@toolsPayMore": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsTransfers": "Chuyển tiền",
+  "@toolsTransfers": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsEnterAdvanced": "Nhập cột Đã ứng để biết ai chuyển cho ai.",
+  "@toolsEnterAdvanced": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsOverpaid": "Cột Đã ứng cộng lại nhiều hơn tổng {amount}. Kiểm tra lại số đã ứng hoặc sửa tổng tiền.",
+  "@toolsOverpaid": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsNoTransfersYet": "Chưa ai phải chuyển cho ai.",
+  "@toolsNoTransfersYet": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsAllSettled": "Đã đủ, không ai phải chuyển thêm.",
+  "@toolsAllSettled": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsTransferLine": "{from} chuyển cho {to}",
+  "@toolsTransferLine": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsMissingHint": "Còn thiếu {amount} chưa ai ứng: ai trả thì điền vào cột Đã ứng.",
+  "@toolsMissingHint": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsRemoveFromHistory": "Xoá khỏi lịch sử",
+  "@toolsRemoveFromHistory": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsTotal": "Tổng tiền",
+  "@toolsTotal": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsHowManyShares": "{name} đóng mấy phần",
+  "@toolsHowManyShares": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsSharesExample": "Ví dụ người lớn 1 phần, trẻ con nửa phần.",
+  "@toolsSharesExample": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsHalfLess": "Bớt nửa phần",
+  "@toolsHalfLess": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsHalfMore": "Thêm nửa phần",
+  "@toolsHalfMore": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsShares": "{shares} phần",
+  "@toolsShares": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "shares": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsAdvanced": "Đã ứng",
+  "@toolsAdvanced": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsNeedTotalAndNames": "Nhập tổng tiền và tên những người cùng chia.",
+  "@toolsNeedTotalAndNames": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsExpense": "Khoản chi",
+  "@toolsExpense": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsSplitFor": "Chi cho gì (ăn lẩu, đi chơi…)",
+  "@toolsSplitFor": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsWho": "Những ai, cách nhau bằng dấu phẩy",
+  "@toolsWho": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsPerPerson": "{count, plural, other{{count} người · mỗi người khoảng {amount}}}",
+  "@toolsPerPerson": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsPeopleList": "{count, plural, other{{count} người: {names}}}",
+  "@toolsPeopleList": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsSplitHint": "Tạo xong sẽ ghi ai đã ứng bao nhiêu, và đổi số phần nếu có người đóng ít hơn.",
+  "@toolsSplitHint": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsNeedTwoOptions": "Nhập ít nhất 2 lựa chọn",
+  "@toolsNeedTwoOptions": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsTapToSpin": "Chạm vòng quay hoặc bấm Quay",
+  "@toolsTapToSpin": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsResult": "Kết quả: {result}",
+  "@toolsResult": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsSpin": "Quay",
+  "@toolsSpin": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsOptions": "Các lựa chọn",
+  "@toolsOptions": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsOptionN": "Lựa chọn {n}",
+  "@toolsOptionN": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsRemoveOption": "Bỏ lựa chọn này",
+  "@toolsRemoveOption": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsAddOption": "Thêm lựa chọn",
+  "@toolsAddOption": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsWhatToEat": "Hôm nay ăn gì",
+  "@toolsWhatToEat": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsTuViTitle": "Tử vi & xem ngày",
+  "@toolsTuViTitle": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsThisYear": "Năm nay",
+  "@toolsThisYear": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsMatch": "Hợp tuổi",
+  "@toolsMatch": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsDayCheck": "Xem ngày",
+  "@toolsDayCheck": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsFolkNote": "Chỉ để tham khảo theo cách tính dân gian.",
+  "@toolsFolkNote": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsOtherPerson": "Xem tuổi người khác",
+  "@toolsOtherPerson": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsYearCanChi": "Năm {canChi} ({year})",
+  "@toolsYearCanChi": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "canChi": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsNoBirthYears": "Chưa có năm sinh của ai. Thêm năm sinh trong hồ sơ thành viên, hoặc xem tuổi người khác.",
+  "@toolsNoBirthYears": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsPersonLine": "{canChi} ({year}) · tuổi {animal} · {gender}, {age} tuổi âm",
+  "@toolsPersonLine": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "canChi": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      },
+      "animal": {
+        "type": "String"
+      },
+      "gender": {
+        "type": "String"
+      },
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsMaleLower": "nam",
+  "@toolsMaleLower": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsFemaleLower": "nữ",
+  "@toolsFemaleLower": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsElement": "Mệnh",
+  "@toolsElement": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsStar": "Sao chiếu",
+  "@toolsStar": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsTamTai": "Tam tai",
+  "@toolsTamTai": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsTamTaiYes": "Năm nay phạm Tam tai, nên cẩn trọng.",
+  "@toolsTamTaiYes": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsNotAffected": "Không phạm",
+  "@toolsNotAffected": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsKimLau": "Kim lâu",
+  "@toolsKimLau": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsKimLauOk": "Không phạm, hợp cưới hỏi",
+  "@toolsKimLauOk": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsKimLauBad": "{name}, chưa nên cưới hỏi",
+  "@toolsKimLauBad": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsBuildHouse": "Làm nhà",
+  "@toolsBuildHouse": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsBuildOk": "{name}: hợp làm nhà",
+  "@toolsBuildOk": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsBuildBad": "{name}: chưa nên làm nhà",
+  "@toolsBuildBad": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsNeedTwoPeople": "Cần ít nhất 2 người có năm sinh.",
+  "@toolsNeedTwoPeople": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsFirstPerson": "Người thứ nhất",
+  "@toolsFirstPerson": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsSecondPerson": "Người thứ hai",
+  "@toolsSecondPerson": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsCompatible": "Hợp tuổi",
+  "@toolsCompatible": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsNotVeryCompatible": "Không hợp lắm",
+  "@toolsNotVeryCompatible": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsNeutral": "Bình thường",
+  "@toolsNeutral": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsPrevDay": "Ngày trước",
+  "@toolsPrevDay": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsNextDay": "Ngày sau",
+  "@toolsNextDay": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsLunarLine": "{date} âm lịch · ngày {canChi}",
+  "@toolsLunarLine": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "canChi": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsLunarLeapLine": "{date} nhuận âm lịch · ngày {canChi}",
+  "@toolsLunarLeapLine": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "canChi": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsGoodDay": "Ngày hoàng đạo ({god})",
+  "@toolsGoodDay": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "god": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsBadDay": "Ngày hắc đạo ({god})",
+  "@toolsBadDay": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "god": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsTrucLine": "Trực {truc}: {note}",
+  "@toolsTrucLine": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "truc": {
+        "type": "String"
+      },
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsGoodHours": "Giờ hoàng đạo",
+  "@toolsGoodHours": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsNoClash": "Không xung tuổi ai trong nhà",
+  "@toolsNoClash": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsClash": "Xung tuổi: {names}",
+  "@toolsClash": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsClashHint": "Người xung tuổi nên tránh việc lớn trong ngày này.",
+  "@toolsClashHint": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsNeedLunarYear": "Nhập năm sinh âm lịch, ví dụ 1990.",
+  "@toolsNeedLunarYear": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsPersonToCheck": "Người cần xem",
+  "@toolsPersonToCheck": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsNameOptional": "Tên (không bắt buộc)",
+  "@toolsNameOptional": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsLunarBirthYear": "Năm sinh âm lịch",
+  "@toolsLunarBirthYear": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
+  },
+  "toolsViewOnly": "Chỉ xem trong lúc này, không lưu lại.",
+  "@toolsViewOnly": {
+    "description": "Tools (Tiện ích) screens: split the bill, wheel, horoscope"
   }
 }
