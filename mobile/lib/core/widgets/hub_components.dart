@@ -1794,6 +1794,22 @@ void deleteWithUndo(
   );
 }
 
+/// Việc "Xoá" khi vuốt sang trái một dòng: xoá ngay, có Hoàn tác
+/// ([deleteWithUndo]). Dùng chung cho mọi danh sách có vuốt.
+HubRowSwipe hubSwipeDelete(
+  BuildContext context, {
+  required FamilyHubState state,
+  required String message,
+  required VoidCallback delete,
+  String? label,
+}) =>
+    HubRowSwipe(
+      label: label ?? context.l10n.commonDelete,
+      icon: Icons.delete_outline_rounded,
+      danger: true,
+      onAction: () => deleteWithUndo(context, state: state, message: message, delete: delete),
+    );
+
 /// Asks before a delete that cannot be undone. Say what will be lost in
 /// [message]; the red button names the action ("Xoá vĩnh viễn" by default).
 /// Prefer deleting at once with an "Hoàn tác" SnackBar ([showHubSnackBar]

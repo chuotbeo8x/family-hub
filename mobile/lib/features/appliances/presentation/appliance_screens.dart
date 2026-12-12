@@ -400,6 +400,13 @@ class ApplianceDetailBody extends StatelessWidget {
                     onDelete: () => deleteWithUndo(context,
                         state: state, message: context.l10n.commonDeleted, delete: () => state.removeApplianceRepair(r.id)),
                   ),
+                  swipeId: 'repair-${r.id}',
+                  swipeLeft: hubSwipeDelete(
+                    context,
+                    state: state,
+                    message: context.l10n.commonDeleted,
+                    delete: () => state.removeApplianceRepair(r.id),
+                  ),
                 ),
             ]),
           ),

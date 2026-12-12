@@ -22144,5 +22144,29 @@
   "msgRecipientDescendants": "Con cháu",
   "@msgRecipientDescendants": {
     "description": "Leftover strings (lỗi 10)"
+  },
+  "rowSwipeHide": "Ẩn",
+  "@rowSwipeHide": {
+    "description": "Nhãn khi vuốt một dòng để ẩn"
+  },
+  "rowSwipeRead": "Đã đọc",
+  "@rowSwipeRead": {
+    "description": "Nhãn khi vuốt một dòng để đánh dấu đã đọc"
+  },
+  "rowSwipePin": "Ghim",
+  "@rowSwipePin": {
+    "description": "Nhãn khi vuốt một ghi chú để ghim"
+  },
+  "rowSwipeUnpin": "Bỏ ghim",
+  "@rowSwipeUnpin": {
+    "description": "Nhãn khi vuốt một ghi chú để bỏ ghim"
+  },
+  "rowSwipeDone": "Xong",
+  "@rowSwipeDone": {
+    "description": "Nhãn khi vuốt một việc để đánh dấu xong"
+  },
+  "rowSwipeUndone": "Chưa xong",
+  "@rowSwipeUndone": {
+    "description": "Nhãn khi vuốt một việc đã xong để bỏ dấu xong"
   }
 }

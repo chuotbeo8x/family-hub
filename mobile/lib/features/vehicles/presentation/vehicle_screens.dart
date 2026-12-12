@@ -498,6 +498,13 @@ class VehicleDetailBody extends StatelessWidget {
                   ].join(' · '),
                   meta: m.cost > 0 ? state.maskedVnd(m.cost) : null,
                   onTap: () => _logDetail(context, state, v, m),
+                  swipeId: 'maint-${m.id}',
+                  swipeLeft: hubSwipeDelete(
+                    context,
+                    state: state,
+                    message: context.l10n.commonDeleted,
+                    delete: () => state.removeMaintenance(m.id),
+                  ),
                 ),
             ]),
           ),

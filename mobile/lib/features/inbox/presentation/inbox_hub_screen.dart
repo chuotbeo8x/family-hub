@@ -464,6 +464,21 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       highlight: emergency
           ? HubColors.danger(context)
           : (selected ? role : null),
+      swipeId: 'notif-${item.id}',
+      swipeLeft: HubRowSwipe(
+        label: context.l10n.rowSwipeHide,
+        icon: Icons.visibility_off_outlined,
+        danger: true,
+        onAction: () => _hideNotification(context, state, item),
+      ),
+      swipeRight: item.isRead
+          ? null
+          : HubRowSwipe(
+              label: context.l10n.rowSwipeRead,
+              icon: Icons.done_rounded,
+              onAction: () => state.markNotificationRead(item.id),
+            ),
+      onLongPress: () => _showNotificationMenu(context, state, item),
       onTap: isSplit
           ? () {
               setState(() => _selectedNotifId = item.id);

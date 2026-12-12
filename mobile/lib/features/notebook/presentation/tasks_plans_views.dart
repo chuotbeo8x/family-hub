@@ -807,9 +807,28 @@ class _TaskCard extends StatelessWidget {
     final lastDone =
         task.history.isNotEmpty && doneNow ? ' · ${l10n.notebookDoneByName(task.history.first.byName)}' : '';
     final canTick = state.canCompleteTask(task);
+    final canDelete = state.canEditTask(task) && state.canDeleteRecords(task.spaceOwner);
     return Padding(
       padding: const EdgeInsets.only(bottom: HubSpacing.sm),
-      child: SoftSurfaceCard(
+      child: HubSwipeRow(
+        swipeId: 'task-${task.id}',
+        menuTitle: task.title,
+        swipeRight: canTick
+            ? HubRowSwipe(
+                label: doneNow ? l10n.rowSwipeUndone : l10n.rowSwipeDone,
+                icon: doneNow ? Icons.undo_rounded : Icons.check_circle_rounded,
+                onAction: () => state.toggleTaskCompleted(task.id),
+              )
+            : null,
+        swipeLeft: canDelete
+            ? hubSwipeDelete(
+                context,
+                state: state,
+                message: l10n.notebookTaskDeleted,
+                delete: () => state.removeTask(task.id),
+              )
+            : null,
+        child: SoftSurfaceCard(
         padding: const EdgeInsets.fromLTRB(HubSpacing.xs, HubSpacing.sm, HubSpacing.md, HubSpacing.sm),
         color: selected ? AppTheme.tintSurface(context, AppTheme.accentTeal) : null,
         border: selected
@@ -871,6 +890,7 @@ class _TaskCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

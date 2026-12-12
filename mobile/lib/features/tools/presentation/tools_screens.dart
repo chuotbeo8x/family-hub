@@ -143,6 +143,13 @@ class SplitScreen extends StatelessWidget {
                           ? context.l10n.toolsSettled
                           : context.l10n.toolsPaidOfTotal(state.maskedVnd(r.advancedTotal), state.maskedVnd(r.total)),
                       onTap: () => openSplitDetail(context, r.id),
+                      swipeId: 'split-${r.id}',
+                      swipeLeft: hubSwipeDelete(
+                        context,
+                        state: state,
+                        message: context.l10n.commonDeleted,
+                        delete: () => state.removeSplit(r.id),
+                      ),
                     ),
                   ]),
                 ),

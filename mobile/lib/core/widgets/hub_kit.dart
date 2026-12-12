@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_locale.dart';
+import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import 'hub_components.dart';
 
@@ -237,6 +238,19 @@ class HubListRow extends StatelessWidget {
   final HubColorRole? highlight;
   final int titleMaxLines;
 
+  /// Vuốt sang trái (từ phải qua): xoá hoặc ẩn. Việc xoá phải tự có Hoàn
+  /// tác, thường gọi [deleteWithUndo].
+  final HubRowSwipe? swipeLeft;
+
+  /// Vuốt sang phải (từ trái qua): việc chính của mục (đã đọc, đã xong…).
+  final HubRowSwipe? swipeRight;
+
+  /// Nhấn giữ. Mặc định mở bảng thao tác gồm hai việc vuốt ở trên.
+  final VoidCallback? onLongPress;
+
+  /// Khoá riêng của mục, cần khi có vuốt (thường là id).
+  final String? swipeId;
+
   const HubListRow({
     super.key,
     required this.title,
@@ -251,10 +265,31 @@ class HubListRow extends StatelessWidget {
     this.nested = false,
     this.highlight,
     this.titleMaxLines = 2,
-  });
+    this.swipeLeft,
+    this.swipeRight,
+    this.onLongPress,
+    this.swipeId,
+  }) : assert(
+          (swipeLeft == null && swipeRight == null) || swipeId != null,
+          'swipeId is required when a swipe action is set',
+        );
 
   @override
   Widget build(BuildContext context) {
+    final row = _buildRow(context);
+    if (swipeLeft == null && swipeRight == null) return row;
+    return HubSwipeRow(
+      swipeId: swipeId!,
+      swipeLeft: swipeLeft,
+      swipeRight: swipeRight,
+      // Nhấn giữ: dòng có việc riêng thì dùng việc đó, không thì mở bảng
+      // gồm các việc vuốt.
+      menuTitle: onLongPress == null ? title : null,
+      child: row,
+    );
+  }
+
+  Widget _buildRow(BuildContext context) {
     final lead = leading ??
         (icon == null
             ? null
@@ -272,6 +307,7 @@ class HubListRow extends StatelessWidget {
       color: highlight?.tint ?? Colors.transparent,
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Padding(
           padding: EdgeInsets.fromLTRB(
             nested ? 64 : HubSpacing.md,
@@ -344,6 +380,128 @@ class HubListRow extends StatelessWidget {
         ),
       ),
       ),
+    );
+  }
+}
+
+/// Một việc khi vuốt một dòng trong danh sách ([HubListRow]).
+class HubRowSwipe {
+  final String label;
+  final IconData icon;
+
+  /// Đỏ: xoá, ẩn.
+  final bool danger;
+  final VoidCallback onAction;
+
+  const HubRowSwipe({
+    required this.label,
+    required this.icon,
+    required this.onAction,
+    this.danger = false,
+  });
+}
+
+/// Bọc một dòng để vuốt được. Vuốt đủ xa thì chạy việc rồi dòng trượt về;
+/// nếu việc làm mục biến mất (xoá, ẩn), danh sách tự vẽ lại không còn dòng
+/// đó. Không bỏ dòng ở đây vì danh sách mới là nơi biết mục còn hay không.
+class HubSwipeRow extends StatelessWidget {
+  final String swipeId;
+  final HubRowSwipe? swipeLeft;
+  final HubRowSwipe? swipeRight;
+
+  /// Có thì nhấn giữ dòng mở bảng thao tác (tiêu đề này) gồm các việc vuốt.
+  final String? menuTitle;
+  final Widget child;
+
+  const HubSwipeRow({
+    super.key,
+    required this.swipeId,
+    required this.child,
+    this.swipeLeft,
+    this.swipeRight,
+    this.menuTitle,
+  });
+
+  List<HubRowSwipe> get _swipes => [
+        if (swipeRight != null) swipeRight!,
+        if (swipeLeft != null) swipeLeft!,
+      ];
+
+  Future<void> _showMenu(BuildContext context) async {
+    final swipes = _swipes;
+    final choice = await showHubActionSheet<int>(
+      context: context,
+      title: menuTitle,
+      actions: [
+        for (var i = 0; i < swipes.length; i++)
+          HubSheetAction(i, swipes[i].label, swipes[i].icon, danger: swipes[i].danger),
+      ],
+    );
+    if (choice == null || !context.mounted) return;
+    swipes[choice].onAction();
+  }
+
+  Widget _background(BuildContext context, HubRowSwipe action, {required bool alignEnd}) {
+    final role = action.danger ? HubColors.danger(context) : HubColors.accent(context, Theme.of(context).colorScheme.primary);
+    return Container(
+      color: role.tint,
+      padding: const EdgeInsets.symmetric(horizontal: HubSpacing.lg),
+      alignment: alignEnd ? Alignment.centerRight : Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(action.icon, color: role.onTint, size: 22),
+          HubGap.xs,
+          Text(
+            action.label,
+            style: HubText.label(context).copyWith(color: role.onTint, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Chế độ Người cao tuổi không vuốt, không nhấn giữ, để tránh xoá nhầm.
+    final senior = FamilyHubScope.maybeOf(context)?.isSeniorMode ?? false;
+    if (senior || _swipes.isEmpty) return child;
+    final DismissDirection direction;
+    if (swipeLeft != null && swipeRight != null) {
+      direction = DismissDirection.horizontal;
+    } else if (swipeLeft != null) {
+      direction = DismissDirection.endToStart;
+    } else {
+      direction = DismissDirection.startToEnd;
+    }
+    const placeholder = SizedBox.shrink();
+    return Dismissible(
+      key: ValueKey('hub-swipe-$swipeId'),
+      direction: direction,
+      dismissThresholds: const {
+        DismissDirection.endToStart: 0.35,
+        DismissDirection.startToEnd: 0.35,
+      },
+      background: swipeRight != null
+          ? _background(context, swipeRight!, alignEnd: false)
+          : placeholder,
+      secondaryBackground: swipeLeft != null
+          ? _background(context, swipeLeft!, alignEnd: true)
+          : placeholder,
+      confirmDismiss: (dir) async {
+        final action = dir == DismissDirection.endToStart ? swipeLeft : swipeRight;
+        if (action == null) return false;
+        HubHaptics.light();
+        action.onAction();
+        return false;
+      },
+      child: menuTitle == null
+          ? child
+          : GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onLongPress: () => _showMenu(context),
+              child: child,
+            ),
     );
   }
 }

@@ -1682,6 +1682,15 @@ class _FinancesScreenState extends State<FinancesScreen> {
                               )
                             : null,
                         onTap: () => _showBillDetail(state, bill),
+                        swipeId: 'bill-${bill.id}',
+                        swipeLeft: canEditFinance
+                            ? hubSwipeDelete(
+                                context,
+                                state: state,
+                                message: context.l10n.financeBillDeleted,
+                                delete: () => state.removeRecurringBill(bill.id),
+                              )
+                            : null,
                       );
                     }),
                 ]),
@@ -1743,7 +1752,18 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                 endIndent: 16,
                                 color: AppTheme.divider(ctx),
                               ),
-                            _TransactionRow(
+                            HubSwipeRow(
+                              swipeId: 'expense-${visible[i].id}',
+                              menuTitle: visible[i].title,
+                              swipeLeft: state.canEditFinance(visible[i].spaceOwner)
+                                  ? hubSwipeDelete(
+                                      context,
+                                      state: state,
+                                      message: context.l10n.financeDeleted,
+                                      delete: () => state.removeExpense(visible[i].id),
+                                    )
+                                  : null,
+                              child: _TransactionRow(
                               item: visible[i],
                               displayAmount: state.maskMoney(
                                 '${visible[i].isIncome ? "+" : "-"}${formatVnd(visible[i].amount)}',
@@ -1759,6 +1779,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                   icon: Icons.share_rounded,
                                 );
                               },
+                            ),
                             ),
                           ],
                         ],

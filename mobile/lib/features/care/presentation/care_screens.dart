@@ -436,6 +436,13 @@ class _VitalsScreenState extends State<VitalsScreen> {
                       onDelete: () => deleteWithUndo(context,
                           state: state, message: context.l10n.careReadingDeleted, delete: () => state.removeVital(r.id)),
                     ),
+                    swipeId: 'vital-${r.id}',
+                    swipeLeft: hubSwipeDelete(
+                      context,
+                      state: state,
+                      message: context.l10n.careReadingDeleted,
+                      delete: () => state.removeVital(r.id),
+                    ),
                   );
                 }),
               ]),
@@ -563,6 +570,15 @@ class MedicalVisitRow extends StatelessWidget {
         if (v.nextVisit.isNotEmpty) context.l10n.careRevisitOn(v.nextVisit),
       ].join(' · '),
       onTap: () => showMedicalVisitDetail(context, state, v),
+      swipeId: 'visit-${v.id}',
+      swipeLeft: state.canEditHealth(AppSpace.family)
+          ? hubSwipeDelete(
+              context,
+              state: state,
+              message: context.l10n.careVisitDeleted,
+              delete: () => state.removeMedicalVisit(v.id),
+            )
+          : null,
     );
   }
 }
