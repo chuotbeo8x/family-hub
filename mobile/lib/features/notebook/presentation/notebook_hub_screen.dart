@@ -1464,6 +1464,24 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                 },
               ),
         onTap: () => open(loan),
+        swipeId: 'loan-${loan.id}',
+        swipeRight: loan.isSettled || loan.monthlyPayment <= 0 || !state.canEditFinance(loan.spaceOwner)
+            ? null
+            : HubRowSwipe(
+                label: loan.paidThisMonth
+                    ? context.l10n.notebookLoanUndoThisMonth
+                    : (loan.isLend ? context.l10n.notebookLoanReceived : context.l10n.notebookLoanPayPeriod),
+                icon: loan.paidThisMonth ? Icons.undo_rounded : Icons.payments_rounded,
+                onAction: () => state.toggleLoanPaid(loan.id),
+              ),
+        swipeLeft: state.canEditFinance(loan.spaceOwner)
+            ? hubSwipeDelete(
+                context,
+                state: state,
+                message: context.l10n.notebookLoanDeleted,
+                delete: () => state.removeLoan(loan.id),
+              )
+            : null,
       );
     }
 
@@ -2119,6 +2137,24 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                         },
                       ),
                 onTap: () => _showLoanDetailSheet(context, state, loan),
+                swipeId: 'loan-${loan.id}',
+                swipeRight: loan.isSettled || loan.monthlyPayment <= 0 || !state.canEditFinance(loan.spaceOwner)
+                    ? null
+                    : HubRowSwipe(
+                        label: loan.paidThisMonth
+                            ? context.l10n.notebookLoanUndoThisMonth
+                            : (loan.isLend ? context.l10n.notebookLoanReceived : context.l10n.notebookLoanPayPeriod),
+                        icon: loan.paidThisMonth ? Icons.undo_rounded : Icons.payments_rounded,
+                        onAction: () => state.toggleLoanPaid(loan.id),
+                      ),
+                swipeLeft: state.canEditFinance(loan.spaceOwner)
+                    ? hubSwipeDelete(
+                        context,
+                        state: state,
+                        message: context.l10n.notebookLoanDeleted,
+                        delete: () => state.removeLoan(loan.id),
+                      )
+                    : null,
               );
             }
 
@@ -2867,6 +2903,23 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                         final isSelected = split && selectedNote?.id == note.id;
                         return Padding(
                           padding: const EdgeInsets.only(bottom: HubSpacing.sm),
+                          child: HubSwipeRow(
+                          swipeId: 'note-${note.id}',
+                          menuTitle: note.title,
+                          swipeRight: HubRowSwipe(
+                            label: note.pinned ? listCtx.l10n.rowSwipeUnpin : listCtx.l10n.rowSwipePin,
+                            icon: note.pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
+                            onAction: () => state.togglePinNote(note.id),
+                          ),
+                          // Ghi chú có khoá phải mở khoá trước, nên không xoá bằng vuốt.
+                          swipeLeft: note.isSensitive
+                              ? null
+                              : hubSwipeDelete(
+                                  listCtx,
+                                  state: state,
+                                  message: listCtx.l10n.notebookNoteDeleted,
+                                  delete: () => state.removeSharedNote(note.id),
+                                ),
                           child: SoftSurfaceCard(
                             padding: const EdgeInsets.all(HubSpacing.md),
                             color: isSelected
@@ -2963,6 +3016,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                                   ),
                               ],
                             ),
+                          ),
                           ),
                         );
                       }),

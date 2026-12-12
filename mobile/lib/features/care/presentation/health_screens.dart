@@ -73,6 +73,21 @@ class _DoseRow extends StatelessWidget {
     final state = FamilyHubScope.of(context);
     final st = _doseStatus(context, state, dose, now);
     final taken = dose.takenOnDay(now);
+    return HubSwipeRow(
+      swipeId: 'dose-${dose.alarmId}',
+      menuTitle: dose.title,
+      swipeRight: state.canMarkDose(dose)
+          ? HubRowSwipe(
+              label: taken ? context.l10n.healthMarkNotTaken : context.l10n.commonMarkTaken,
+              icon: taken ? Icons.undo_rounded : Icons.check_circle_outline_rounded,
+              onAction: () => state.toggleMedicineTaken(dose.alarmId),
+            )
+          : null,
+      child: _doseRowBody(context, state, st, taken),
+    );
+  }
+
+  Widget _doseRowBody(BuildContext context, FamilyHubState state, ({String text, Color? color}) st, bool taken) {
     return InkWell(
       onTap: () => showMedicineGroupDetail(context, state, dose),
       child: Padding(
@@ -379,6 +394,15 @@ class MedicineGroupRow extends StatelessWidget {
           ? const Icon(Icons.chevron_right_rounded)
           : Icon(Icons.notifications_off_outlined, size: 18, color: AppTheme.muted(context)),
       onTap: () => showMedicineGroupDetail(context, state, d),
+      swipeId: 'med-${d.groupKey}',
+      swipeLeft: state.canEditHealth(d.spaceOwner)
+          ? hubSwipeDelete(
+              context,
+              state: state,
+              message: context.l10n.healthMedDeleted,
+              delete: () => state.removeMedicine(d.groupKey),
+            )
+          : null,
     );
   }
 }

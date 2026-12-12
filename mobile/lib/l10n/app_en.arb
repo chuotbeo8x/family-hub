@@ -4143,5 +4143,11 @@
   "clanTitleCouncil": "Clan council",
   "msgRecipientWholeClan": "Whole clan",
   "msgRecipientGrandparents": "Grandparents",
-  "msgRecipientDescendants": "Children and grandchildren"
+  "msgRecipientDescendants": "Children and grandchildren",
+  "rowSwipeHide": "Hide",
+  "rowSwipeRead": "Read",
+  "rowSwipePin": "Pin",
+  "rowSwipeUnpin": "Unpin",
+  "rowSwipeDone": "Done",
+  "rowSwipeUndone": "Not done"
 }

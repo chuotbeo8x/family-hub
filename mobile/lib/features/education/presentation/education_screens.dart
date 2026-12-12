@@ -393,6 +393,13 @@ class _EducationViewState extends State<EducationView> {
                   ].join(' · '),
                   meta: r.note.isEmpty ? null : r.note,
                   onTap: () => _resultDetail(context, r, focusMember),
+                  swipeId: 'result-${r.id}',
+                  swipeLeft: hubSwipeDelete(
+                    context,
+                    state: state,
+                    message: context.l10n.eduResultDeleted,
+                    delete: () => state.removeTermResult(r.id),
+                  ),
                 ),
             ]),
         ],
@@ -513,6 +520,13 @@ class _EducationViewState extends State<EducationView> {
                         onTap: split
                             ? () => setState(() => _selectedKey = 'exam:${e.id}')
                             : () => _examDetail(listCtx, e),
+                        swipeId: 'exam-${e.id}',
+                        swipeLeft: hubSwipeDelete(
+                          listCtx,
+                          state: state,
+                          message: listCtx.l10n.eduExamDeleted,
+                          delete: () => state.removeExamSchedule(e.id),
+                        ),
                       ),
                     for (final ev in events)
                       HubListRow(
@@ -527,6 +541,13 @@ class _EducationViewState extends State<EducationView> {
                         onTap: split
                             ? () => setState(() => _selectedKey = 'event:${ev.id}')
                             : () => _eventDetail(listCtx, ev),
+                        swipeId: 'event-${ev.id}',
+                        swipeLeft: hubSwipeDelete(
+                          listCtx,
+                          state: state,
+                          message: listCtx.l10n.commonDeleted,
+                          delete: () => state.removeCustomEvent(ev.id),
+                        ),
                       ),
                   ]),
                 ],
@@ -557,6 +578,13 @@ class _EducationViewState extends State<EducationView> {
                         onTap: split
                             ? () => setState(() => _selectedKey = 'class:${c.id}')
                             : () => _classDetail(listCtx, c),
+                        swipeId: 'class-${c.id}',
+                        swipeLeft: hubSwipeDelete(
+                          listCtx,
+                          state: state,
+                          message: listCtx.l10n.eduClassDeleted,
+                          delete: () => state.removeClassSchedule(c.id),
+                        ),
                       ),
                   ]),
                 if (fees.isNotEmpty) ...[
@@ -598,6 +626,24 @@ class _EducationViewState extends State<EducationView> {
                           onTap: split
                               ? () => setState(() => _selectedKey = 'fee:${f.id}')
                               : () => _feeDetail(listCtx, f),
+                          swipeId: 'fee-${f.id}',
+                          swipeLeft: hubSwipeDelete(
+                            listCtx,
+                            state: state,
+                            message: listCtx.l10n.eduFeeDeleted,
+                            delete: () => state.removeSchoolFee(f.id),
+                          ),
+                          swipeRight: f.paid
+                              ? null
+                              : HubRowSwipe(
+                                  label: listCtx.l10n.commonPaid,
+                                  icon: Icons.check_rounded,
+                                  onAction: () {
+                                    state.paySchoolFee(f.id);
+                                    showHubSnackBar(listCtx, listCtx.l10n.eduAddedToMoney(f.title),
+                                        icon: Icons.check_rounded, onUndo: () => state.undoSchoolFee(f.id));
+                                  },
+                                ),
                         );
                       }),
                   ]),
@@ -629,6 +675,13 @@ class _EducationViewState extends State<EducationView> {
                           ].join(' · '),
                           meta: r.note.isEmpty ? null : r.note,
                           onTap: () => _resultDetail(listCtx, r, childMember),
+                          swipeId: 'result-${r.id}',
+                          swipeLeft: hubSwipeDelete(
+                            listCtx,
+                            state: state,
+                            message: listCtx.l10n.eduResultDeleted,
+                            delete: () => state.removeTermResult(r.id),
+                          ),
                         ),
                     ]),
                   ],
@@ -656,6 +709,13 @@ class _EducationViewState extends State<EducationView> {
                           onTap: split
                               ? () => setState(() => _selectedKey = 'exam:${e.id}')
                               : () => _examDetail(context, e),
+                          swipeId: 'exam-${e.id}',
+                          swipeLeft: hubSwipeDelete(
+                            context,
+                            state: state,
+                            message: context.l10n.eduExamDeleted,
+                            delete: () => state.removeExamSchedule(e.id),
+                          ),
                         ),
                     ]),
                   ),
