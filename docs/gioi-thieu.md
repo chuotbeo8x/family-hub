@@ -13,7 +13,6 @@ Hệ điều hành gia đình và phả hệ dòng họ đa tầng theo mô hìn
 - **Đánh Giá Hiện Trạng Bố Cục Màn Rộng (25 màn × 4 cỡ):** [docs/ui-audit/2026-12-06-man-rong/DANH-GIA.md](ui-audit/2026-12-06-man-rong/DANH-GIA.md)
 - **Kế hoạch Bố Cục Màn Rộng (Máy Tính Bảng & Máy Tính):** [docs/superpowers/plans/2026-12-06-bo-cuc-man-rong.md](superpowers/plans/2026-12-06-bo-cuc-man-rong.md)
 - **Tiến Độ Dự Án:** [docs/PROGRESS.md](PROGRESS.md)
-- **Bản Mẫu Giao Diện Tương Tác (Interactive UI Prototype):** [prototype/index.html](../prototype/index.html)
 
 ---
 
@@ -30,16 +29,7 @@ Hệ điều hành gia đình và phả hệ dòng họ đa tầng theo mô hìn
 
 ## Hướng Dẫn Chạy & Build
 
-### 1. Backend tham chiếu cũ (Node.js + TypeScript + PostgreSQL RLS)
-
-```bash
-cd backend
-npm ci
-npm test
-npm run dev
-```
-
-### 2. Mobile App & Bản Web (Flutter Material Design 3 — Android / iOS / Web)
+### 1. Mobile App & Bản Web (Flutter Material Design 3 — Android / iOS / Web)
 
 ```bash
 cd mobile
@@ -75,7 +65,7 @@ Bản Web đầu ra nằm ở `mobile/build/web/`. Cấu hình Firebase Hosting 
 
 Các script trên tự build `flutter build web --release`, copy `mobile/build/web` sang `firebase/web-build/` (đã ignore trong `.gitignore`) và chạy `npx firebase deploy --only hosting --project gia-ky`.
 
-### 3. Cài Firebase (đăng nhập, đồng bộ Gia đình, Dòng họ, Ảnh Storage, Két E2EE, Thông báo đẩy và Bản Web)
+### 2. Cài Firebase (đăng nhập, đồng bộ Gia đình, Dòng họ, Ảnh Storage, Két E2EE, Thông báo đẩy và Bản Web)
 
 Project Firebase `gia-ky` đã tạo sẵn: Firestore ở `asia-southeast1`, đăng nhập Google và Email/Mật khẩu đã bật, app Android `com.giaky.familyhub` đã thêm. File cấu hình Android nằm ở `mobile/android/app/google-services.json`, còn cấu hình đa nền tảng (kèm Web) nằm ở `mobile/lib/firebase_options.dart`. Thiếu cấu hình thật thì app vẫn chạy cục bộ an toàn (màn chào chỉ có dùng trên máy và dùng thử).
 
