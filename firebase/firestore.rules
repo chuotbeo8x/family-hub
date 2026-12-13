@@ -72,6 +72,14 @@ service cloud.firestore {
         && !exists(/databases/$(database)/documents/$(root)/$(spaceId)/$(d.coll)/$(d.docId));
     }
 
+    // Bản ghi đồng bộ phải mang giờ máy chủ ở `_at`: máy khác chỉ tải phần có
+    // `_at` mới hơn lần tải trước, nên ghi giờ giả (ở tương lai) sẽ làm máy
+    // khác bỏ sót thay đổi. Xoá thì không có dữ liệu để kiểm.
+    function serverStampedOrDelete() {
+      return request.resource == null
+        || request.resource.data.get('_at', null) == request.time;
+    }
+
     // --- Helper dùng chung cho Dòng họ ---
 
     function clanMemberPath(cid, uid) {
@@ -421,6 +429,7 @@ service cloud.firestore {
             'vaultMeta'
           ])
           && isMember(fid)
+          && serverStampedOrDelete()
           && (!adminOnly(coll) || levelOf(fid) == 'admin')
           && (levelOf(fid) != 'senior' || seniorWritable(coll))
           && (coll != 'familyMessages'

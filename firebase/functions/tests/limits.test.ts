@@ -235,6 +235,21 @@ describe('Đếm Két và gia phả họ', () => {
     expect((await db.doc('userUsage/u1').get()).data()?.vaultDocs).toBe(3);
   });
 
+  test('tài khoản đã xoá: trigger chạy sau không tạo lại dòng đếm rỗng hay số âm', async () => {
+    // Xoá tài khoản đã dọn userUsage/u_gone; giấy tờ Két và ảnh xoá sau đó.
+    await handleVaultDocWritten(db, 'u_gone');
+    await handleStorageChange({ db, eventId: 'gone1', path: 'users/u_gone/vault/a.jpg', size: 5 * MB, sign: -1 });
+    expect((await db.doc('userUsage/u_gone').get()).exists).toBe(false);
+
+    // Tài khoản còn dùng thì vẫn ghi số như cũ.
+    await db.doc('userUsage/u_live').set({ vaultBytes: 10 * MB, vaultDocs: 1 });
+    await handleVaultDocWritten(db, 'u_live');
+    await handleStorageChange({ db, eventId: 'live1', path: 'users/u_live/vault/a.jpg', size: 4 * MB, sign: -1 });
+    const live = (await db.doc('userUsage/u_live').get()).data();
+    expect(live?.vaultDocs).toBe(0);
+    expect(live?.vaultBytes).toBe(6 * MB);
+  });
+
   test('gia phả họ: đếm lại số người, sự kiện gửi lặp không làm lệch', async () => {
     await db.doc('clans/C1/clanPersons/p1').set({});
     await db.doc('clans/C1/clanPersons/p2').set({});

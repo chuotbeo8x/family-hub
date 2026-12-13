@@ -351,6 +351,24 @@ describe('Thành viên', () => {
     await assertSucceeds(deleteDoc(doc(f, 'users/member')));
   });
 
+  it('dữ liệu chung phải mang giờ máy chủ ở _at (thiếu hoặc giờ giả thì bị chặn)', async () => {
+    const f = db('member');
+    const ref = doc(f, 'families/F1/tasks/t_time');
+    await assertFails(setDoc(ref, { id: 't_time', _by: 'device-1' }));
+    await assertFails(
+      setDoc(ref, { id: 't_time', _by: 'device-1', _at: new Date('2099-01-01T00:00:00.000Z') }),
+    );
+    await assertSucceeds(setDoc(ref, { id: 't_time', ...stamp() }));
+    // Sửa cũng vậy: giữ nguyên _at cũ hay ghi giờ giả đều bị chặn.
+    await assertFails(updateDoc(ref, { title: 'mới' }));
+    await assertFails(
+      updateDoc(ref, { title: 'mới', _at: new Date('2099-01-01T00:00:00.000Z') }),
+    );
+    await assertSucceeds(updateDoc(ref, { title: 'mới', ...stamp() }));
+    await assertSucceeds(setDoc(ref, { done: 1, ...stamp() }, { merge: true }));
+    await assertSucceeds(deleteDoc(ref));
+  });
+
   it('không ghi vào collection lồng sâu hơn', async () => {
     await assertFails(setDoc(doc(db('member'), 'families/F1/tasks/t1/sub/x'), { a: 1 }));
   });

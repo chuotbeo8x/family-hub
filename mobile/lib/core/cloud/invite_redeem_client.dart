@@ -217,7 +217,7 @@ class CloudFunctionsInviteClient implements InviteRedeemClient {
           code: e.code,
         );
       case 'resource-exhausted':
-        // Nhập sai mã ghép máy ông bà quá nhiều lần (B-002).
+        // Nhập sai mã quá nhiều lần: mã ghép máy ông bà (B-002) hoặc mã mời nhà/họ.
         return InviteCallFailureException(
           appL10n.seniorInviteTooManyTries,
           code: e.code,
