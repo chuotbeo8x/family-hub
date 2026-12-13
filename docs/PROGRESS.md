@@ -1,7 +1,7 @@
 # Tiến độ
 
 ## Đang dở
-- Cập nhật 13/12/2026. Ba PR mở từ đợt kiểm tra toàn bộ (12/12), chờ chủ dự án xem và gộp: #129 Gói B (màn hẹp 360, chữ to; chỉ cần dựng app mới), #130 Gói C (giới hạn thử mã mời nhà/họ, luật nhà bắt giờ máy chủ, xoá tài khoản dọn số đếm; cần deploy `functions` và `firestore:rules`), và PR Gói D này (dọn tài liệu, bỏ `backend/` và `prototype/`; không cần deploy).
+- Cập nhật 13/12/2026. Ba PR mở từ đợt kiểm tra toàn bộ (12/12), chờ chủ dự án xem và gộp: #129 Gói B (màn hẹp 360, chữ to; chỉ cần dựng app mới), #130 Gói C (giới hạn thử mã mời nhà/họ, luật nhà bắt giờ máy chủ, xoá tài khoản dọn số đếm; cần deploy `functions` và `firestore:rules`), và #131 Gói D (dọn tài liệu, bỏ `backend/` và `prototype/`; không cần deploy).
 - Bản đang chạy (theo các lượt workflow chạy tay đêm 12/12): luật, chỉ mục, Storage, web và APK dựng từ `255611a`; Cloud Functions từ `60d6d52`. Sau đó `main` có thêm #127 (vuốt và nhấn giữ, chỉ app) và #128 (Gói A, chữ tiếng Anh: app và `functions`), nên còn thiếu: deploy `functions`, dựng lại web và APK.
 - GitHub Actions của repo không chạy (hết phút miễn phí khi repo để riêng tư), nên CI không tự kiểm PR; mỗi PR ghi rõ đã kiểm gì trên máy cloud.
 
