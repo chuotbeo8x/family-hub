@@ -11,6 +11,7 @@ import {
   callerRateKey,
   recordRateHit,
   type RateWindow,
+  uidRateKey,
 } from './rate_limit';
 
 /** Mã ghép máy ông bà sống lâu nhất 24 giờ kể từ lúc dùng thử (B-002). */
@@ -19,6 +20,10 @@ export const SENIOR_INVITE_MAX_TTL_MS = 24 * 60 * 60 * 1000;
 export const SENIOR_REDEEM_MAX_FAILS = 10;
 /** Độ dài khung giờ đếm số lần nhập sai. */
 export const SENIOR_REDEEM_WINDOW_MS = 60 * 60 * 1000;
+/** Số lần nhập sai mã mời nhà/họ cho phép trong một khung giờ. */
+export const INVITE_CODE_MAX_FAILS = 10;
+/** Độ dài khung giờ đếm số lần nhập sai mã mời nhà/họ. */
+export const INVITE_CODE_WINDOW_MS = 60 * 60 * 1000;
 function ensureApp(): void {
   ensureDefaultApp();
 }
@@ -96,6 +101,66 @@ async function recordSeniorRedeemFail(
   nowMs: number,
 ): Promise<void> {
   await recordRateHit(db, key, SENIOR_REDEEM_LIMIT, nowMs);
+}
+
+/**
+ * Giới hạn nhập sai mã mời nhà/họ (xem trước và vào nhà/họ dùng chung một
+ * bộ đếm), để không ai dò ra mã của nhà khác.
+ */
+const INVITE_CODE_LIMIT: RateWindow = {
+  max: INVITE_CODE_MAX_FAILS,
+  windowMs: INVITE_CODE_WINDOW_MS,
+  messageKey: 'inviteTooManyTries',
+};
+
+/**
+ * Khoá đếm số lần nhập sai mã mời nhà/họ: một theo tài khoản, một theo địa
+ * chỉ mạng (để đổi tài khoản cũng không dò tiếp được). Khoá rỗng thì bỏ qua.
+ */
+export function inviteCodeRateKeys(uid: string, rawRequest: unknown): string[] {
+  return [
+    uidRateKey('inviteCode', uid),
+    callerRateKey('inviteCode', rawRequest),
+  ].filter((key) => key.length > 0);
+}
+
+async function assertInviteCodeAllowed(
+  db: Firestore,
+  keys: string[],
+  nowMs: number,
+): Promise<void> {
+  for (const key of keys) {
+    await assertUnderRateLimit(db, key, INVITE_CODE_LIMIT, nowMs);
+  }
+}
+
+async function recordInviteCodeFail(
+  db: Firestore,
+  keys: string[],
+  nowMs: number,
+): Promise<void> {
+  for (const key of keys) {
+    await recordRateHit(db, key, INVITE_CODE_LIMIT, nowMs);
+  }
+}
+
+/**
+ * Chạy [run] trong giới hạn nhập sai mã mời nhà/họ: hết lượt thì báo lỗi
+ * trước khi đọc mã; mã không có thì đếm thêm một lần sai.
+ */
+async function limitInviteCodeTries<R extends { status: string }>(
+  uid: string,
+  rawRequest: unknown,
+  run: () => Promise<R>,
+): Promise<R> {
+  const db = getFirestore();
+  const keys = inviteCodeRateKeys(uid, rawRequest);
+  await assertInviteCodeAllowed(db, keys, Date.now());
+  const result = await run();
+  if (result.status === 'notFound') {
+    await recordInviteCodeFail(db, keys, Date.now());
+  }
+  return result;
 }
 
 function normalizeFamilyLevel(raw: unknown): 'admin' | 'member' | 'senior' {
@@ -244,56 +309,57 @@ export const previewFamilyInvite = onCall<
   if (!uid) {
     throw userError('unauthenticated', 'inviteSignInFirst');
   }
+  return limitInviteCodeTries(uid, request.rawRequest, async () => {
+    const code = normalizeCode(request.data?.code);
+    if (!isValidDocId(code)) {
+      return { status: 'notFound' };
+    }
+    const db = getFirestore();
+    const inviteSnap = await db.doc(`invites/${code}`).get();
+    if (!inviteSnap.exists) {
+      return { status: 'notFound' };
+    }
+    const invite = inviteSnap.data() ?? {};
+    const familyId = cleanString(invite.familyId);
+    if (!isValidDocId(familyId)) {
+      return { status: 'notFound' };
+    }
+    const createdBy = cleanString(invite.createdBy);
+    const [familySnap, memberSnap, adminSnap] = await Promise.all([
+      db.doc(`families/${familyId}`).get(),
+      db.doc(`families/${familyId}/members/${uid}`).get(),
+      isValidDocId(createdBy)
+        ? db.doc(`families/${familyId}/members/${createdBy}`).get()
+        : Promise.resolve(null),
+    ]);
+    if (!familySnap.exists) {
+      return { status: 'notFound' };
+    }
+    const rawFamilyName = cleanString(familySnap.data()?.name);
+    const familyName = rawFamilyName.length > 0 ? rawFamilyName : 'Gia đình';
 
-  const code = normalizeCode(request.data?.code);
-  if (!isValidDocId(code)) {
-    return { status: 'notFound' };
-  }
-  const db = getFirestore();
-  const inviteSnap = await db.doc(`invites/${code}`).get();
-  if (!inviteSnap.exists) {
-    return { status: 'notFound' };
-  }
-  const invite = inviteSnap.data() ?? {};
-  const familyId = cleanString(invite.familyId);
-  if (!isValidDocId(familyId)) {
-    return { status: 'notFound' };
-  }
-  const createdBy = cleanString(invite.createdBy);
-  const [familySnap, memberSnap, adminSnap] = await Promise.all([
-    db.doc(`families/${familyId}`).get(),
-    db.doc(`families/${familyId}/members/${uid}`).get(),
-    isValidDocId(createdBy)
-      ? db.doc(`families/${familyId}/members/${createdBy}`).get()
-      : Promise.resolve(null),
-  ]);
-  if (!familySnap.exists) {
-    return { status: 'notFound' };
-  }
-  const rawFamilyName = cleanString(familySnap.data()?.name);
-  const familyName = rawFamilyName.length > 0 ? rawFamilyName : 'Gia đình';
+    if (memberSnap.exists) {
+      return { status: 'alreadyMember', familyName };
+    }
+    if (invite.presetLevel === 'senior') {
+      return { status: 'senior' };
+    }
+    if (isInviteExpired(invite, Date.now())) {
+      return { status: 'expired' };
+    }
+    const uses = typeof invite.uses === 'number' ? invite.uses : -1;
+    const maxUses = typeof invite.maxUses === 'number' ? invite.maxUses : 0;
+    if (uses < 0 || maxUses <= 0 || uses >= maxUses) {
+      return { status: 'used' };
+    }
 
-  if (memberSnap.exists) {
-    return { status: 'alreadyMember', familyName };
-  }
-  if (invite.presetLevel === 'senior') {
-    return { status: 'senior' };
-  }
-  if (isInviteExpired(invite, Date.now())) {
-    return { status: 'expired' };
-  }
-  const uses = typeof invite.uses === 'number' ? invite.uses : -1;
-  const maxUses = typeof invite.maxUses === 'number' ? invite.maxUses : 0;
-  if (uses < 0 || maxUses <= 0 || uses >= maxUses) {
-    return { status: 'used' };
-  }
-
-  const result: PreviewFamilyInviteResult = { status: 'ok', familyName };
-  const adminName = cleanString(adminSnap?.data()?.name);
-  if (adminName.length > 0) result.adminName = adminName;
-  const targetName = cleanString(invite.targetName);
-  if (targetName.length > 0) result.targetName = targetName;
-  return result;
+    const result: PreviewFamilyInviteResult = { status: 'ok', familyName };
+    const adminName = cleanString(adminSnap?.data()?.name);
+    if (adminName.length > 0) result.adminName = adminName;
+    const targetName = cleanString(invite.targetName);
+    if (targetName.length > 0) result.targetName = targetName;
+    return result;
+  });
 }));
 
 export const redeemFamilyInvite = onCall<
@@ -305,156 +371,157 @@ export const redeemFamilyInvite = onCall<
   if (!uid) {
     throw userError('unauthenticated', 'inviteSignInFirst');
   }
-
-  const code = normalizeCode(request.data?.code);
-  if (!isValidDocId(code)) {
-    return { status: 'notFound' };
-  }
-
-  const fallbackPersonId = cleanPersonId(request.data?.personId);
-  const memberName = resolveDisplayName(
-    request.data?.displayName,
-    request.auth?.token as Record<string, unknown> | undefined,
-  );
-  const db = getFirestore();
-
-  return db.runTransaction<RedeemFamilyInviteResult>(async (tx) => {
-    const inviteRef = db.doc(`invites/${code}`);
-    const inviteSnap = await tx.get(inviteRef);
-    if (!inviteSnap.exists) {
+  return limitInviteCodeTries(uid, request.rawRequest, async () => {
+    const code = normalizeCode(request.data?.code);
+    if (!isValidDocId(code)) {
       return { status: 'notFound' };
     }
 
-    const invite = inviteSnap.data() ?? {};
-    const familyId = cleanString(invite.familyId);
-    if (!isValidDocId(familyId)) {
-      return { status: 'notFound' };
-    }
+    const fallbackPersonId = cleanPersonId(request.data?.personId);
+    const memberName = resolveDisplayName(
+      request.data?.displayName,
+      request.auth?.token as Record<string, unknown> | undefined,
+    );
+    const db = getFirestore();
 
-    const memberRef = db.doc(`families/${familyId}/members/${uid}`);
-    const userRef = db.doc(`users/${uid}`);
-    const familyRef = db.doc(`families/${familyId}`);
-    const membersColRef = db.collection(`families/${familyId}/members`);
-
-    const [memberSnap, userSnap, familySnap, membersSnap] = await Promise.all([
-      tx.get(memberRef),
-      tx.get(userRef),
-      tx.get(familyRef),
-      tx.get(membersColRef),
-    ]);
-
-    const existingFamilyId = cleanString(userSnap.data()?.familyId);
-    if (isValidDocId(existingFamilyId) && existingFamilyId !== familyId) {
-      const otherMemberSnap = await tx.get(
-        db.doc(`families/${existingFamilyId}/members/${uid}`),
-      );
-      if (otherMemberSnap.exists) {
-        throw userError('failed-precondition', 'inviteInOtherFamily');
+    return db.runTransaction<RedeemFamilyInviteResult>(async (tx) => {
+      const inviteRef = db.doc(`invites/${code}`);
+      const inviteSnap = await tx.get(inviteRef);
+      if (!inviteSnap.exists) {
+        return { status: 'notFound' };
       }
-    }
 
-    if (!familySnap.exists) {
-      return { status: 'notFound' };
-    }
+      const invite = inviteSnap.data() ?? {};
+      const familyId = cleanString(invite.familyId);
+      if (!isValidDocId(familyId)) {
+        return { status: 'notFound' };
+      }
 
-    const rawFamilyName = cleanString(familySnap.data()?.name);
-    const familyName = rawFamilyName.length > 0 ? rawFamilyName : 'Gia đình';
+      const memberRef = db.doc(`families/${familyId}/members/${uid}`);
+      const userRef = db.doc(`users/${uid}`);
+      const familyRef = db.doc(`families/${familyId}`);
+      const membersColRef = db.collection(`families/${familyId}/members`);
 
-    if (memberSnap.exists) {
-      const mData = memberSnap.data() ?? {};
-      if (existingFamilyId !== familyId) {
-        tx.set(
-          userRef,
-          {
-            familyId,
-            familyIds: FieldValue.arrayUnion(familyId),
-            _by: 'cloud_function',
-            _at: FieldValue.serverTimestamp(),
-          },
-          { merge: true },
+      const [memberSnap, userSnap, familySnap, membersSnap] = await Promise.all([
+        tx.get(memberRef),
+        tx.get(userRef),
+        tx.get(familyRef),
+        tx.get(membersColRef),
+      ]);
+
+      const existingFamilyId = cleanString(userSnap.data()?.familyId);
+      if (isValidDocId(existingFamilyId) && existingFamilyId !== familyId) {
+        const otherMemberSnap = await tx.get(
+          db.doc(`families/${existingFamilyId}/members/${uid}`),
         );
+        if (otherMemberSnap.exists) {
+          throw userError('failed-precondition', 'inviteInOtherFamily');
+        }
       }
-      const existingPerson = cleanString(mData.personId);
-      return {
-        status: 'alreadyMember',
-        familyId,
-        familyName,
-        memberCount: membersSnap.size,
-        personId:
-          existingPerson.length > 0
-            ? existingPerson
-            : fallbackPersonId || `p_self_${Date.now()}`,
-        level: normalizeFamilyLevel(mData.level),
-        memberName: cleanString(mData.name) || memberName,
-      };
-    }
 
-    if (invite.presetLevel === 'senior') {
-      throw userError('failed-precondition', 'inviteIsSeniorCode');
-    }
+      if (!familySnap.exists) {
+        return { status: 'notFound' };
+      }
 
-    const nowMs = Date.now();
-    if (isInviteExpired(invite, nowMs)) {
-      return { status: 'expired' };
-    }
+      const rawFamilyName = cleanString(familySnap.data()?.name);
+      const familyName = rawFamilyName.length > 0 ? rawFamilyName : 'Gia đình';
 
-    const uses = typeof invite.uses === 'number' ? invite.uses : -1;
-    const maxUses = typeof invite.maxUses === 'number' ? invite.maxUses : 0;
-    if (uses < 0 || maxUses <= 0 || uses >= maxUses) {
-      return { status: 'used' };
-    }
+      if (memberSnap.exists) {
+        const mData = memberSnap.data() ?? {};
+        if (existingFamilyId !== familyId) {
+          tx.set(
+            userRef,
+            {
+              familyId,
+              familyIds: FieldValue.arrayUnion(familyId),
+              _by: 'cloud_function',
+              _at: FieldValue.serverTimestamp(),
+            },
+            { merge: true },
+          );
+        }
+        const existingPerson = cleanString(mData.personId);
+        return {
+          status: 'alreadyMember',
+          familyId,
+          familyName,
+          memberCount: membersSnap.size,
+          personId:
+            existingPerson.length > 0
+              ? existingPerson
+              : fallbackPersonId || `p_self_${Date.now()}`,
+          level: normalizeFamilyLevel(mData.level),
+          memberName: cleanString(mData.name) || memberName,
+        };
+      }
 
-    await assertRoomForMember(db, tx, 'families', familyId);
+      if (invite.presetLevel === 'senior') {
+        throw userError('failed-precondition', 'inviteIsSeniorCode');
+      }
 
-    const targetPersonId = cleanString(invite.targetPersonId);
-    // Một hồ sơ chỉ gắn với một tài khoản. Hồ sơ gắn sẵn đã có người nối
-    // (L-006), hoặc mã hồ sơ app gửi lên trùng người đang ở trong nhà, thì tạo
-    // mã mới: không để người vào sau đọc tin nhắn riêng của người kia.
-    const takenPersonIds = personIdsOfOtherMembers(membersSnap.docs, uid);
-    const ownPersonId =
-      fallbackPersonId.length > 0 && !takenPersonIds.has(fallbackPersonId)
-        ? fallbackPersonId
-        : newSelfPersonId(nowMs);
-    const resolvedPersonId =
-      isValidDocId(targetPersonId) && !takenPersonIds.has(targetPersonId)
-        ? targetPersonId
-        : ownPersonId;
-    const level = 'member';
+      const nowMs = Date.now();
+      if (isInviteExpired(invite, nowMs)) {
+        return { status: 'expired' };
+      }
 
-    tx.update(inviteRef, {
-      uses: uses + 1,
-      _by: 'cloud_function',
-      _at: FieldValue.serverTimestamp(),
-    });
-    tx.set(memberRef, {
-      personId: resolvedPersonId,
-      name: memberName,
-      level,
-      joinedAt: new Date(nowMs).toISOString(),
-      inviteCode: code,
-      _by: 'cloud_function',
-      _at: FieldValue.serverTimestamp(),
-    });
-    tx.set(
-      userRef,
-      {
-        familyId,
-        familyIds: FieldValue.arrayUnion(familyId),
+      const uses = typeof invite.uses === 'number' ? invite.uses : -1;
+      const maxUses = typeof invite.maxUses === 'number' ? invite.maxUses : 0;
+      if (uses < 0 || maxUses <= 0 || uses >= maxUses) {
+        return { status: 'used' };
+      }
+
+      await assertRoomForMember(db, tx, 'families', familyId);
+
+      const targetPersonId = cleanString(invite.targetPersonId);
+      // Một hồ sơ chỉ gắn với một tài khoản. Hồ sơ gắn sẵn đã có người nối
+      // (L-006), hoặc mã hồ sơ app gửi lên trùng người đang ở trong nhà, thì tạo
+      // mã mới: không để người vào sau đọc tin nhắn riêng của người kia.
+      const takenPersonIds = personIdsOfOtherMembers(membersSnap.docs, uid);
+      const ownPersonId =
+        fallbackPersonId.length > 0 && !takenPersonIds.has(fallbackPersonId)
+          ? fallbackPersonId
+          : newSelfPersonId(nowMs);
+      const resolvedPersonId =
+        isValidDocId(targetPersonId) && !takenPersonIds.has(targetPersonId)
+          ? targetPersonId
+          : ownPersonId;
+      const level = 'member';
+
+      tx.update(inviteRef, {
+        uses: uses + 1,
         _by: 'cloud_function',
         _at: FieldValue.serverTimestamp(),
-      },
-      { merge: true },
-    );
+      });
+      tx.set(memberRef, {
+        personId: resolvedPersonId,
+        name: memberName,
+        level,
+        joinedAt: new Date(nowMs).toISOString(),
+        inviteCode: code,
+        _by: 'cloud_function',
+        _at: FieldValue.serverTimestamp(),
+      });
+      tx.set(
+        userRef,
+        {
+          familyId,
+          familyIds: FieldValue.arrayUnion(familyId),
+          _by: 'cloud_function',
+          _at: FieldValue.serverTimestamp(),
+        },
+        { merge: true },
+      );
 
-    return {
-      status: 'joined',
-      familyId,
-      familyName,
-      memberCount: membersSnap.size + 1,
-      personId: resolvedPersonId,
-      level,
-      memberName,
-    };
+      return {
+        status: 'joined',
+        familyId,
+        familyName,
+        memberCount: membersSnap.size + 1,
+        personId: resolvedPersonId,
+        level,
+        memberName,
+      };
+    });
   });
 }));
 
@@ -467,164 +534,165 @@ export const redeemClanInvite = onCall<
   if (!uid) {
     throw userError('unauthenticated', 'inviteSignInFirst');
   }
-
-  const code = normalizeCode(request.data?.code);
-  if (!isValidDocId(code)) {
-    return { status: 'notFound' };
-  }
-
-  const fallbackPersonId = cleanPersonId(request.data?.personId);
-  const memberName = resolveDisplayName(
-    request.data?.displayName,
-    request.auth?.token as Record<string, unknown> | undefined,
-  );
-  const db = getFirestore();
-
-  return db.runTransaction<RedeemClanInviteResult>(async (tx) => {
-    const inviteRef = db.doc(`clanInvites/${code}`);
-    const inviteSnap = await tx.get(inviteRef);
-    if (!inviteSnap.exists) {
+  return limitInviteCodeTries(uid, request.rawRequest, async () => {
+    const code = normalizeCode(request.data?.code);
+    if (!isValidDocId(code)) {
       return { status: 'notFound' };
     }
 
-    const invite = inviteSnap.data() ?? {};
-    const clanId = cleanString(invite.clanId);
-    if (!isValidDocId(clanId)) {
-      return { status: 'notFound' };
-    }
+    const fallbackPersonId = cleanPersonId(request.data?.personId);
+    const memberName = resolveDisplayName(
+      request.data?.displayName,
+      request.auth?.token as Record<string, unknown> | undefined,
+    );
+    const db = getFirestore();
 
-    const memberRef = db.doc(`clans/${clanId}/members/${uid}`);
-    const userRef = db.doc(`users/${uid}`);
-    const clanRef = db.doc(`clans/${clanId}`);
-
-    const [memberSnap, userSnap, clanSnap] = await Promise.all([
-      tx.get(memberRef),
-      tx.get(userRef),
-      tx.get(clanRef),
-    ]);
-
-    const existingClanId = cleanString(userSnap.data()?.clanId);
-    if (isValidDocId(existingClanId) && existingClanId !== clanId) {
-      const otherMemberSnap = await tx.get(
-        db.doc(`clans/${existingClanId}/members/${uid}`),
-      );
-      if (otherMemberSnap.exists) {
-        throw userError('failed-precondition', 'inviteInOtherClan');
+    return db.runTransaction<RedeemClanInviteResult>(async (tx) => {
+      const inviteRef = db.doc(`clanInvites/${code}`);
+      const inviteSnap = await tx.get(inviteRef);
+      if (!inviteSnap.exists) {
+        return { status: 'notFound' };
       }
-    }
 
-    if (!clanSnap.exists) {
-      return { status: 'notFound' };
-    }
+      const invite = inviteSnap.data() ?? {};
+      const clanId = cleanString(invite.clanId);
+      if (!isValidDocId(clanId)) {
+        return { status: 'notFound' };
+      }
 
-    const rawClanName = cleanString(clanSnap.data()?.name);
-    const clanName = rawClanName.length > 0 ? rawClanName : 'Dòng họ';
+      const memberRef = db.doc(`clans/${clanId}/members/${uid}`);
+      const userRef = db.doc(`users/${uid}`);
+      const clanRef = db.doc(`clans/${clanId}`);
 
-    if (memberSnap.exists) {
-      const mData = memberSnap.data() ?? {};
-      if (existingClanId !== clanId) {
-        tx.set(
-          userRef,
-          {
-            clanId,
-            _by: 'cloud_function',
-            _at: FieldValue.serverTimestamp(),
-          },
-          { merge: true },
+      const [memberSnap, userSnap, clanSnap] = await Promise.all([
+        tx.get(memberRef),
+        tx.get(userRef),
+        tx.get(clanRef),
+      ]);
+
+      const existingClanId = cleanString(userSnap.data()?.clanId);
+      if (isValidDocId(existingClanId) && existingClanId !== clanId) {
+        const otherMemberSnap = await tx.get(
+          db.doc(`clans/${existingClanId}/members/${uid}`),
         );
+        if (otherMemberSnap.exists) {
+          throw userError('failed-precondition', 'inviteInOtherClan');
+        }
       }
-      const existingPerson = cleanString(mData.personId);
-      return {
-        status: 'alreadyMember',
-        clanId,
-        clanName,
-        personId:
-          existingPerson.length > 0
-            ? existingPerson
-            : fallbackPersonId || `p_self_${Date.now()}`,
-        level: normalizeClanLevel(mData.level),
-        duties: normalizeDuties(mData.duties),
-        branchKey: typeof mData.branchKey === 'string' ? mData.branchKey : '',
-        memberName: cleanString(mData.name) || memberName,
-        targetPersonId: null,
-      };
-    }
 
-    const nowMs = Date.now();
-    if (isInviteExpired(invite, nowMs)) {
-      return { status: 'expired' };
-    }
+      if (!clanSnap.exists) {
+        return { status: 'notFound' };
+      }
 
-    const uses = typeof invite.uses === 'number' ? invite.uses : -1;
-    const maxUses = typeof invite.maxUses === 'number' ? invite.maxUses : 0;
-    if (uses < 0 || maxUses <= 0 || uses >= maxUses) {
-      return { status: 'used' };
-    }
+      const rawClanName = cleanString(clanSnap.data()?.name);
+      const clanName = rawClanName.length > 0 ? rawClanName : 'Dòng họ';
 
-    const rawPreset = invite.presetLevel;
-    if (rawPreset !== 'member' && rawPreset !== 'viewer') {
-      throw userError('failed-precondition', 'inviteClanInvalid');
-    }
-    const presetLevel: 'member' | 'viewer' = rawPreset;
+      if (memberSnap.exists) {
+        const mData = memberSnap.data() ?? {};
+        if (existingClanId !== clanId) {
+          tx.set(
+            userRef,
+            {
+              clanId,
+              _by: 'cloud_function',
+              _at: FieldValue.serverTimestamp(),
+            },
+            { merge: true },
+          );
+        }
+        const existingPerson = cleanString(mData.personId);
+        return {
+          status: 'alreadyMember',
+          clanId,
+          clanName,
+          personId:
+            existingPerson.length > 0
+              ? existingPerson
+              : fallbackPersonId || `p_self_${Date.now()}`,
+          level: normalizeClanLevel(mData.level),
+          duties: normalizeDuties(mData.duties),
+          branchKey: typeof mData.branchKey === 'string' ? mData.branchKey : '',
+          memberName: cleanString(mData.name) || memberName,
+          targetPersonId: null,
+        };
+      }
 
-    await assertRoomForMember(db, tx, 'clans', clanId);
+      const nowMs = Date.now();
+      if (isInviteExpired(invite, nowMs)) {
+        return { status: 'expired' };
+      }
 
-    // Một hồ sơ chỉ gắn với một tài khoản. Mã hồ sơ app gửi lên mà trùng
-    // người đang ở trong họ, hoặc trùng một người đã có trong gia phả, thì tạo
-    // mã mới: nhận người trong gia phả phải qua yêu cầu nhận hồ sơ (người quản
-    // lý duyệt), không tự nhận bằng cách gửi mã của người đó.
-    const membersSnap = await tx.get(db.collection(`clans/${clanId}/members`));
-    const takenPersonIds = personIdsOfOtherMembers(membersSnap.docs, uid);
-    const rawTarget = cleanString(invite.targetPersonId);
-    const targetPersonId =
-      isValidDocId(rawTarget) && !takenPersonIds.has(rawTarget) ? rawTarget : null;
-    let ownPersonId = '';
-    if (fallbackPersonId.length > 0 && !takenPersonIds.has(fallbackPersonId)) {
-      const inTree = await tx.get(
-        db.doc(`clans/${clanId}/clanPersons/${fallbackPersonId}`),
-      );
-      if (!inTree.exists) ownPersonId = fallbackPersonId;
-    }
-    const resolvedPersonId =
-      targetPersonId ?? (ownPersonId || newSelfPersonId(nowMs));
+      const uses = typeof invite.uses === 'number' ? invite.uses : -1;
+      const maxUses = typeof invite.maxUses === 'number' ? invite.maxUses : 0;
+      if (uses < 0 || maxUses <= 0 || uses >= maxUses) {
+        return { status: 'used' };
+      }
 
-    tx.update(inviteRef, {
-      uses: uses + 1,
-      _by: 'cloud_function',
-      _at: FieldValue.serverTimestamp(),
-    });
-    tx.set(memberRef, {
-      personId: resolvedPersonId,
-      name: memberName,
-      level: presetLevel,
-      duties: [],
-      branchKey: '',
-      joinedAt: new Date(nowMs).toISOString(),
-      inviteCode: code,
-      _by: 'cloud_function',
-      _at: FieldValue.serverTimestamp(),
-    });
-    tx.set(
-      userRef,
-      {
-        clanId,
+      const rawPreset = invite.presetLevel;
+      if (rawPreset !== 'member' && rawPreset !== 'viewer') {
+        throw userError('failed-precondition', 'inviteClanInvalid');
+      }
+      const presetLevel: 'member' | 'viewer' = rawPreset;
+
+      await assertRoomForMember(db, tx, 'clans', clanId);
+
+      // Một hồ sơ chỉ gắn với một tài khoản. Mã hồ sơ app gửi lên mà trùng
+      // người đang ở trong họ, hoặc trùng một người đã có trong gia phả, thì tạo
+      // mã mới: nhận người trong gia phả phải qua yêu cầu nhận hồ sơ (người quản
+      // lý duyệt), không tự nhận bằng cách gửi mã của người đó.
+      const membersSnap = await tx.get(db.collection(`clans/${clanId}/members`));
+      const takenPersonIds = personIdsOfOtherMembers(membersSnap.docs, uid);
+      const rawTarget = cleanString(invite.targetPersonId);
+      const targetPersonId =
+        isValidDocId(rawTarget) && !takenPersonIds.has(rawTarget) ? rawTarget : null;
+      let ownPersonId = '';
+      if (fallbackPersonId.length > 0 && !takenPersonIds.has(fallbackPersonId)) {
+        const inTree = await tx.get(
+          db.doc(`clans/${clanId}/clanPersons/${fallbackPersonId}`),
+        );
+        if (!inTree.exists) ownPersonId = fallbackPersonId;
+      }
+      const resolvedPersonId =
+        targetPersonId ?? (ownPersonId || newSelfPersonId(nowMs));
+
+      tx.update(inviteRef, {
+        uses: uses + 1,
         _by: 'cloud_function',
         _at: FieldValue.serverTimestamp(),
-      },
-      { merge: true },
-    );
+      });
+      tx.set(memberRef, {
+        personId: resolvedPersonId,
+        name: memberName,
+        level: presetLevel,
+        duties: [],
+        branchKey: '',
+        joinedAt: new Date(nowMs).toISOString(),
+        inviteCode: code,
+        _by: 'cloud_function',
+        _at: FieldValue.serverTimestamp(),
+      });
+      tx.set(
+        userRef,
+        {
+          clanId,
+          _by: 'cloud_function',
+          _at: FieldValue.serverTimestamp(),
+        },
+        { merge: true },
+      );
 
-    return {
-      status: 'joined',
-      clanId,
-      clanName,
-      personId: resolvedPersonId,
-      level: presetLevel,
-      duties: [],
-      branchKey: '',
-      memberName,
-      targetPersonId,
-    };
+      return {
+        status: 'joined',
+        clanId,
+        clanName,
+        personId: resolvedPersonId,
+        level: presetLevel,
+        duties: [],
+        branchKey: '',
+        memberName,
+        targetPersonId,
+      };
+    });
   });
 }));
 

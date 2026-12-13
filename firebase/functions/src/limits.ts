@@ -284,6 +284,24 @@ const CREATED_KEY: Record<SpaceKind, 'familiesCreated' | 'clansCreated'> = {
   clans: 'clansCreated',
 };
 
+/**
+ * Ghi một số đếm vào `userUsage/{uid}`. Số bằng 0 mà dòng chưa có thì bỏ qua:
+ * xoá tài khoản dọn luôn dòng này, nên các trigger chạy sau (xoá giấy tờ Két,
+ * xoá nhà/họ) không tạo lại dòng rỗng cho tài khoản đã xoá.
+ */
+async function setUserUsageCount(
+  db: Firestore,
+  uid: string,
+  field: string,
+  count: number,
+): Promise<void> {
+  const ref = db.doc(USER_USAGE_DOC(uid));
+  await db.runTransaction(async (tx) => {
+    if (count === 0 && !(await tx.get(ref)).exists) return;
+    tx.set(ref, { [field]: count }, { merge: true });
+  });
+}
+
 export async function countCreated(db: Firestore, kind: SpaceKind, uid: string): Promise<number> {
   const snap = await db.collection(kind).where('createdBy', '==', uid).count().get();
   return snap.data().count;
@@ -310,7 +328,7 @@ export async function handleSpaceCreatedOrDeleted(params: {
 
   const key = CREATED_KEY[kind];
   const count = await countCreated(db, kind, owner);
-  await db.doc(USER_USAGE_DOC(owner)).set({ [key]: count }, { merge: true });
+  await setUserUsageCount(db, owner, key, count);
 
   if (!after) return { removed: false };
   const limit = (await readLimits(db)).account[key];
@@ -363,7 +381,7 @@ export async function countVaultDocs(db: Firestore, uid: string): Promise<number
 }
 
 export async function handleVaultDocWritten(db: Firestore, uid: string): Promise<void> {
-  await db.doc(USER_USAGE_DOC(uid)).set({ vaultDocs: await countVaultDocs(db, uid) }, { merge: true });
+  await setUserUsageCount(db, uid, 'vaultDocs', await countVaultDocs(db, uid));
 }
 
 /** Xoá mọi tệp dưới một thư mục trên Storage. */
@@ -583,10 +601,15 @@ export async function handleStorageChange(params: {
   const marker = db.doc(`usageEvents/${eventId.replace(/\//g, '_')}`);
   const fresh = await db.runTransaction(async (tx) => {
     if ((await tx.get(marker)).exists) return false;
+    // Trừ dung lượng khi chưa có dòng đếm (tài khoản vừa xoá đã dọn dòng
+    // này) thì bỏ qua, không tạo lại dòng với số âm.
+    const skip = sign < 0 && !(await tx.get(ref)).exists;
     // expireAt: bật chính sách TTL cho usageEvents để Firestore tự dọn.
     const nowMs = params.nowMs ?? Date.now();
     tx.set(marker, { path, at: nowMs, expireAt: new Date(nowMs + 7 * 86_400_000) });
-    tx.set(ref, { [target.field]: FieldValue.increment(sign * size) }, { merge: true });
+    if (!skip) {
+      tx.set(ref, { [target.field]: FieldValue.increment(sign * size) }, { merge: true });
+    }
     return true;
   });
   if (!fresh || sign < 0) return { removed: false };

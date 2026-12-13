@@ -77,6 +77,9 @@ describe('deleteMyAccount: xoá tài khoản của chính mình', () => {
     await db.doc('users/u1').set({ familyId: 'f1', clanId: 'c1' });
     await db.doc('users/u1/devices/d1').set({ fcmToken: 't' });
     await db.doc('users/u1/vaultDocs/v1').set({ title: 'x' });
+    await db.doc('userUsage/u1').set({ familiesCreated: 0, vaultDocs: 1 });
+    await db.doc('userPlans/u1').set({ uid: 'u1', plan: 'plus', until: '', untilMs: 0 });
+    await db.doc('userUsage/boss').set({ familiesCreated: 1 });
 
     const r = run('u1');
     const res = await r.call();
@@ -88,6 +91,10 @@ describe('deleteMyAccount: xoá tài khoản của chính mình', () => {
     expect((await db.doc('users/u1').get()).exists).toBe(false);
     expect((await db.doc('users/u1/devices/d1').get()).exists).toBe(false);
     expect((await db.doc('users/u1/vaultDocs/v1').get()).exists).toBe(false);
+    // Số đếm và gói của tài khoản đã xoá không còn; của người khác giữ nguyên.
+    expect((await db.doc('userUsage/u1').get()).exists).toBe(false);
+    expect((await db.doc('userPlans/u1').get()).exists).toBe(false);
+    expect((await db.doc('userUsage/boss').get()).exists).toBe(true);
     expect(r.storage.prefixes).toEqual(['users/u1/']);
     expect(r.auth.deleted).toEqual(['u1']);
   });
