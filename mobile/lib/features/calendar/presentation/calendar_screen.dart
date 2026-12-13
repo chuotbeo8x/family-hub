@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import '../../hub/presentation/clan_start.dart';
 import '../../../core/state/app_state.dart';
@@ -537,33 +539,39 @@ class _CalendarScreenState extends State<CalendarScreen> {
             ],
           ),
           const SizedBox(height: HubSpacing.xs),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              ActionChip(
-                visualDensity: VisualDensity.compact,
-                avatar: const Icon(Icons.today_rounded, size: 15),
-                label: Text(
-                  context.l10n.commonToday,
-                  style: const TextStyle(
-                    fontSize: HubFontSize.caption,
-                    fontWeight: FontWeight.w700,
+          // Wrap: chữ rất to thì nút Hôm nay và Tuần/Tháng xuống hai dòng.
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              runSpacing: HubSpacing.xs,
+                children: [
+                  ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    avatar: const Icon(Icons.today_rounded, size: 15),
+                    label: Text(
+                      context.l10n.commonToday,
+                      style: const TextStyle(
+                        fontSize: HubFontSize.caption,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onPressed: _jumpToToday,
                   ),
-                ),
-                onPressed: _jumpToToday,
-              ),
-              SizedBox(
-                width: 168,
-                child: HubSegmentedBar<bool>(
-                  items: [
-                    (value: true, label: context.l10n.calendarWeek, icon: null),
-                    (value: false, label: context.l10n.calendarMonth, icon: null),
-                  ],
-                  value: _isWeekView,
-                  onChanged: (v) => setState(() => _isWeekView = v),
-                ),
-              ),
-            ],
+                  SizedBox(
+                    width: 168,
+                    child: HubSegmentedBar<bool>(
+                      items: [
+                        (value: true, label: context.l10n.calendarWeek, icon: null),
+                        (value: false, label: context.l10n.calendarMonth, icon: null),
+                      ],
+                      value: _isWeekView,
+                      onChanged: (v) => setState(() => _isWeekView = v),
+                    ),
+                  ),
+                ],
+            ),
           ),
           const SizedBox(height: HubSpacing.sm),
 
@@ -1074,7 +1082,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     borderRadius: HubRadius.xsAll,
                     onTap: () => _selectDay(day),
                     child: Container(
-                      height: 48,
+                      // Ô cao theo cỡ chữ (cài đặt chữ Lớn, chữ to của máy).
+                      height: 48 *
+                          math.max(
+                            1.0,
+                            MediaQuery.textScalerOf(context).scale(16) / 16,
+                          ),
                       margin: EdgeInsets.zero,
                       decoration: BoxDecoration(
                         color: selected
@@ -1275,48 +1288,42 @@ class _CalendarScreenState extends State<CalendarScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  // Wrap để nhãn xuống dòng thay vì tràn ở máy hẹp (360).
+                  Wrap(
+                    spacing: HubSpacing.xs,
+                    runSpacing: HubSpacing.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (!item.isCommon) ...[
+                      if (!item.isCommon)
                         StatusPill(
                           label: item.space.shortLabel,
                           backgroundColor: spaceColor.withValues(alpha: 0.12),
                           textColor: spaceColor,
                           fontSize: HubFontSize.caption,
                         ),
-                        const SizedBox(width: HubSpacing.xs),
-                      ],
                       StatusPill(
                         label: item.sourceType.labelIn(context.l10n),
                         backgroundColor: typeColor.withValues(alpha: 0.12),
                         textColor: typeColor,
                         fontSize: HubFontSize.caption,
                       ),
-                      if (item.familySide != null) ...[
-                        const SizedBox(width: HubSpacing.xs),
-                        Flexible(
-                          child: StatusPill(
-                            label: clanSideLabel(item.familySide, context.l10n),
-                            backgroundColor: AppTheme.subtleBg(context),
-                            textColor: AppTheme.inkSecondaryOf(context),
-                            fontSize: HubFontSize.caption,
-                          ),
+                      if (item.familySide != null)
+                        StatusPill(
+                          label: clanSideLabel(item.familySide, context.l10n),
+                          backgroundColor: AppTheme.subtleBg(context),
+                          textColor: AppTheme.inkSecondaryOf(context),
+                          fontSize: HubFontSize.caption,
                         ),
-                      ],
-                      if (item.isCompleted) ...[
-                        const SizedBox(width: HubSpacing.xs),
+                      if (item.isCompleted)
                         const Icon(Icons.check_circle_rounded,
                             size: 16, color: AppTheme.primaryEmerald),
-                      ],
-                      if (state.isCalendarItemOverdue(item)) ...[
-                        const SizedBox(width: HubSpacing.xs),
+                      if (state.isCalendarItemOverdue(item))
                         StatusPill(
                           label: context.l10n.commonOverdue,
                           backgroundColor: HubColors.danger(context).tint,
                           textColor: HubColors.danger(context).onTint,
                           fontSize: HubFontSize.caption,
                         ),
-                      ],
                     ],
                   ),
                   const SizedBox(height: HubSpacing.xs),
