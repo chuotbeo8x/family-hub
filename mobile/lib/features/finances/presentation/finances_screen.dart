@@ -1454,15 +1454,21 @@ class _FinancesScreenState extends State<FinancesScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  cardHeader,
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.78),
-                                    fontSize: HubFontSize.caption,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.9,
+                                // Flexible: chữ to hoặc máy hẹp thì tiêu đề tự rút gọn.
+                                Flexible(
+                                  child: Text(
+                                    cardHeader,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(alpha: 0.78),
+                                      fontSize: HubFontSize.caption,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.9,
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: HubSpacing.xs),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: HubSpacing.xs,
