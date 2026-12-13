@@ -91,8 +91,9 @@ class CloudFunctionsMembershipClient implements SpaceMembershipClient {
 
   Future<Map<String, dynamic>> _call(
     String name,
-    Map<String, dynamic> payload,
+    Map<String, dynamic> rawPayload,
   ) async {
+    final payload = withAppLang(rawPayload);
     try {
       if (_caller != null) {
         return await _caller(name, payload).timeout(timeout);

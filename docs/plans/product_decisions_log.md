@@ -500,3 +500,10 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
 - **Quyết định:** người dùng chọn **làm bản nhỏ để thử, cách B**: chọn ngôn ngữ trong Cài đặt (mặc định Tiếng Việt), nhắc trên máy theo giờ nơi ở, ngày giỗ và ngày âm vẫn theo Việt Nam kèm dòng giải thích giờ Việt Nam.
 - **Phương án đã loại (để sau):** máy chủ gửi nhắc theo giờ từng người (cách C); mục Hôm nay theo ngày nơi ở.
 - **Đặc tả:** `docs/features/tieng-anh-mui-gio.md`.
+
+## DEC-042: Câu báo lỗi máy chủ theo ngôn ngữ app
+- **Trạng thái:** Đã chốt (13/12/2026), gói A sau đợt kiểm tra toàn bộ.
+- **Bối cảnh:** máy chủ trả câu báo lỗi tiếng Việt viết thẳng; app hiện nguyên câu đó, nên người dùng tiếng Anh vẫn thấy tiếng Việt.
+- **Quyết định:** app gửi kèm `lang` khi gọi hàm; máy chủ lấy câu từ `messages.ts` theo `lang` (một hàm bọc chung `inUserLang`). Không gửi `lang` thì tiếng Việt, nên app cũ không đổi gì.
+- **Phương án đã loại:** máy chủ chỉ gửi mã lỗi để app tự dịch (phải thêm hàng chục khoá vào app và đổi mọi chỗ bắt lỗi; câu vẫn phải giữ ở máy chủ cho app cũ); đọc ngôn ngữ từ hồ sơ máy (chậm thêm một lượt đọc, và máy web không có).
+

@@ -8,7 +8,9 @@ import {
   type Transaction,
 } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onCall } from 'firebase-functions/v2/https';
+import type { MessageKey } from './messages';
+import { inUserLang, userError } from './user_errors';
 
 const REGION = 'asia-southeast1';
 
@@ -49,10 +51,7 @@ function extractSettingsName(
 function requireAuthUid(rawUid?: string): string {
   const uid = cleanString(rawUid);
   if (!uid) {
-    throw new HttpsError(
-      'unauthenticated',
-      'Cần đăng nhập trước khi thực hiện thao tác này.',
-    );
+    throw userError('unauthenticated', 'errSignInFirst');
   }
   return uid;
 }
@@ -62,7 +61,7 @@ function normalizeInputObject<T extends object>(
 ): Partial<T> | undefined {
   if (raw === undefined || raw === null) return undefined;
   if (typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new HttpsError('invalid-argument', 'Dữ liệu đầu vào không hợp lệ.');
+    throw userError('invalid-argument', 'errBadInput');
   }
   return raw as Partial<T>;
 }
@@ -231,14 +230,14 @@ interface SpaceMeta {
   pointerField: 'familyId' | 'clanId';
   otherPointerField: 'clanId' | 'familyId';
   defaultName: 'Gia đình' | 'Dòng họ';
-  invalidIdMessage: string;
-  notDeterminedMessage: string;
-  soleMemberLeaveMessage: string;
-  onlyAdminDeleteMessage: string;
-  otherMembersDeleteMessage: string;
-  confirmNameMismatchMessage: string;
-  invalidSuccessorMemberMessage: string;
-  noOtherMemberForSuccessorMessage: string;
+  invalidIdMessage: MessageKey;
+  notDeterminedMessage: MessageKey;
+  soleMemberLeaveMessage: MessageKey;
+  onlyAdminDeleteMessage: MessageKey;
+  otherMembersDeleteMessage: MessageKey;
+  confirmNameMismatchMessage: MessageKey;
+  invalidSuccessorMemberMessage: MessageKey;
+  noOtherMemberForSuccessorMessage: MessageKey;
 }
 
 const FAMILY_META: SpaceMeta = {
@@ -247,18 +246,14 @@ const FAMILY_META: SpaceMeta = {
   pointerField: 'familyId',
   otherPointerField: 'clanId',
   defaultName: 'Gia đình',
-  invalidIdMessage: 'Mã mời không hợp lệ.',
-  notDeterminedMessage: 'Không xác định được gia đình hiện tại.',
-  soleMemberLeaveMessage:
-    'Chỉ còn mình bạn trong nhà. Hãy dùng chức năng Xoá nhà.',
-  onlyAdminDeleteMessage: 'Chỉ quản trị mới được xoá nhà.',
-  otherMembersDeleteMessage:
-    'Nhà vẫn còn thành viên khác. Hãy trao quyền quản trị rồi rời nhà.',
-  confirmNameMismatchMessage: 'Tên nhà xác nhận chưa khớp.',
-  invalidSuccessorMemberMessage:
-    'Người được chọn không phải là thành viên trong nhà.',
-  noOtherMemberForSuccessorMessage:
-    'Nhà không còn thành viên nào khác để trao quyền.',
+  invalidIdMessage: 'familyInvalidId',
+  notDeterminedMessage: 'familyNotDetermined',
+  soleMemberLeaveMessage: 'familySoleMemberLeave',
+  onlyAdminDeleteMessage: 'familyOnlyAdminDelete',
+  otherMembersDeleteMessage: 'familyOtherMembersDelete',
+  confirmNameMismatchMessage: 'familyConfirmNameMismatch',
+  invalidSuccessorMemberMessage: 'familySuccessorNotMember',
+  noOtherMemberForSuccessorMessage: 'familyNoOtherMember',
 };
 
 const CLAN_META: SpaceMeta = {
@@ -267,18 +262,14 @@ const CLAN_META: SpaceMeta = {
   pointerField: 'clanId',
   otherPointerField: 'familyId',
   defaultName: 'Dòng họ',
-  invalidIdMessage: 'Mã dòng họ không hợp lệ.',
-  notDeterminedMessage: 'Không xác định được dòng họ hiện tại.',
-  soleMemberLeaveMessage:
-    'Chỉ còn mình bạn trong họ. Hãy dùng chức năng Xoá họ.',
-  onlyAdminDeleteMessage: 'Chỉ quản trị mới được xoá họ.',
-  otherMembersDeleteMessage:
-    'Họ vẫn còn thành viên khác. Hãy trao quyền quản trị rồi rời họ.',
-  confirmNameMismatchMessage: 'Tên dòng họ xác nhận chưa khớp.',
-  invalidSuccessorMemberMessage:
-    'Người được chọn không phải là thành viên trong họ.',
-  noOtherMemberForSuccessorMessage:
-    'Họ không còn thành viên nào khác để trao quyền.',
+  invalidIdMessage: 'clanInvalidId',
+  notDeterminedMessage: 'clanNotDetermined',
+  soleMemberLeaveMessage: 'clanSoleMemberLeave',
+  onlyAdminDeleteMessage: 'clanOnlyAdminDelete',
+  otherMembersDeleteMessage: 'clanOtherMembersDelete',
+  confirmNameMismatchMessage: 'clanConfirmNameMismatch',
+  invalidSuccessorMemberMessage: 'clanSuccessorNotMember',
+  noOtherMemberForSuccessorMessage: 'clanNoOtherMember',
 };
 
 async function resolveSpaceIdInTx(
@@ -297,11 +288,11 @@ async function resolveSpaceIdInTx(
 
   if (rawExplicitId !== undefined && rawExplicitId !== null) {
     if (typeof rawExplicitId !== 'string') {
-      throw new HttpsError('failed-precondition', meta.invalidIdMessage);
+      throw userError('failed-precondition', meta.invalidIdMessage);
     }
     const explicit = rawExplicitId.trim();
     if (!isValidDocId(explicit)) {
-      throw new HttpsError('failed-precondition', meta.invalidIdMessage);
+      throw userError('failed-precondition', meta.invalidIdMessage);
     }
     return { spaceId: explicit, userRef, userSnap };
   }
@@ -310,11 +301,11 @@ async function resolveSpaceIdInTx(
     ? (userSnap.data()?.[meta.pointerField] as unknown)
     : undefined;
   if (typeof pointer !== 'string') {
-    throw new HttpsError('failed-precondition', meta.notDeterminedMessage);
+    throw userError('failed-precondition', meta.notDeterminedMessage);
   }
   const fromUser = pointer.trim();
   if (!isValidDocId(fromUser)) {
-    throw new HttpsError('failed-precondition', meta.invalidIdMessage);
+    throw userError('failed-precondition', meta.invalidIdMessage);
   }
   return { spaceId: fromUser, userRef, userSnap };
 }
@@ -409,7 +400,7 @@ async function handleLeaveSpace(params: {
     params.rawSuccessorUid !== null &&
     typeof params.rawSuccessorUid !== 'string'
   ) {
-    throw new HttpsError('invalid-argument', 'Người được chọn không hợp lệ.');
+    throw userError('invalid-argument', 'errSuccessorInvalid');
   }
   const successorUid = cleanString(params.rawSuccessorUid);
   const hasSuccessor = successorUid.length > 0;
@@ -465,44 +456,26 @@ async function handleLeaveSpace(params: {
     );
 
     if (callerLevel !== 'admin' && hasSuccessor) {
-      throw new HttpsError(
-        'permission-denied',
-        'Chỉ quản trị mới được trao quyền quản trị.',
-      );
+      throw userError('permission-denied', 'errOnlyAdminHandsOver');
     }
 
     if (callerLevel === 'admin' && otherDocs.length === 0) {
       if (hasSuccessor) {
-        throw new HttpsError(
-          'invalid-argument',
-          params.meta.noOtherMemberForSuccessorMessage,
-        );
+        throw userError('invalid-argument', params.meta.noOtherMemberForSuccessorMessage);
       }
-      throw new HttpsError(
-        'failed-precondition',
-        params.meta.soleMemberLeaveMessage,
-      );
+      throw userError('failed-precondition', params.meta.soleMemberLeaveMessage);
     }
 
     if (callerLevel === 'admin' && otherAdmins.length === 0) {
       if (!hasSuccessor) {
-        throw new HttpsError(
-          'failed-precondition',
-          'Hãy chọn người quản trị thay bạn trước khi rời.',
-        );
+        throw userError('failed-precondition', 'errPickSuccessorFirst');
       }
       if (!isValidDocId(successorUid) || successorUid === uid) {
-        throw new HttpsError(
-          'invalid-argument',
-          'Người được chọn không hợp lệ.',
-        );
+        throw userError('invalid-argument', 'errSuccessorInvalid');
       }
       const successorDoc = otherDocs.find((d) => d.id === successorUid);
       if (!successorDoc) {
-        throw new HttpsError(
-          'failed-precondition',
-          params.meta.invalidSuccessorMemberMessage,
-        );
+        throw userError('failed-precondition', params.meta.invalidSuccessorMemberMessage);
       }
 
       tx.set(
@@ -534,10 +507,7 @@ async function handleLeaveSpace(params: {
         ? otherDocs.find((d) => d.id === successorUid)
         : undefined;
       if (!successorDoc) {
-        throw new HttpsError(
-          'invalid-argument',
-          'Người được chọn quản trị thay không tồn tại trong nhóm.',
-        );
+        throw userError('invalid-argument', 'errSuccessorNotInGroup');
       }
 
       tx.set(
@@ -630,17 +600,11 @@ async function handleDeleteSpace(params: {
 
     const callerDoc = membersSnap.docs.find((d) => d.id === uid);
     if (!callerDoc || cleanString(callerDoc.data()?.level) !== 'admin') {
-      throw new HttpsError(
-        'permission-denied',
-        params.meta.onlyAdminDeleteMessage,
-      );
+      throw userError('permission-denied', params.meta.onlyAdminDeleteMessage);
     }
 
     if (membersSnap.docs.length !== 1) {
-      throw new HttpsError(
-        'failed-precondition',
-        params.meta.otherMembersDeleteMessage,
-      );
+      throw userError('failed-precondition', params.meta.otherMembersDeleteMessage);
     }
 
     const settingsName = extractSettingsName(
@@ -655,10 +619,7 @@ async function handleDeleteSpace(params: {
       typeof params.rawConfirmName !== 'string' ||
       normalizeName(params.rawConfirmName) !== normalizeName(expectedName)
     ) {
-      throw new HttpsError(
-        'invalid-argument',
-        params.meta.confirmNameMismatchMessage,
-      );
+      throw userError('invalid-argument', params.meta.confirmNameMismatchMessage);
     }
 
     tx.delete(spaceRef);
@@ -799,19 +760,19 @@ export async function handleDeleteClan(params: {
 export const leaveFamily = onCall<
   LeaveFamilyInput,
   Promise<LeaveFamilyResult>
->({ region: REGION }, async (request) => {
+>({ region: REGION }, inUserLang(async (request) => {
   ensureApp();
   return handleLeaveFamily({
     db: getFirestore(),
     uid: request.auth?.uid,
     data: request.data,
   });
-});
+}));
 
 export const deleteFamily = onCall<
   DeleteFamilyInput,
   Promise<DeleteFamilyResult>
->({ region: REGION }, async (request) => {
+>({ region: REGION }, inUserLang(async (request) => {
   ensureApp();
   return handleDeleteFamily({
     db: getFirestore(),
@@ -819,23 +780,23 @@ export const deleteFamily = onCall<
     uid: request.auth?.uid,
     data: request.data,
   });
-});
+}));
 
 export const leaveClan = onCall<LeaveClanInput, Promise<LeaveClanResult>>(
   { region: REGION },
-  async (request) => {
+  inUserLang(async (request) => {
     ensureApp();
     return handleLeaveClan({
       db: getFirestore(),
       uid: request.auth?.uid,
       data: request.data,
     });
-  },
+  }),
 );
 
 export const deleteClan = onCall<DeleteClanInput, Promise<DeleteClanResult>>(
   { region: REGION },
-  async (request) => {
+  inUserLang(async (request) => {
     ensureApp();
     return handleDeleteClan({
       db: getFirestore(),
@@ -843,5 +804,5 @@ export const deleteClan = onCall<DeleteClanInput, Promise<DeleteClanResult>>(
       uid: request.auth?.uid,
       data: request.data,
     });
-  },
+  }),
 );

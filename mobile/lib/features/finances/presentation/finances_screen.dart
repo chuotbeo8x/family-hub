@@ -872,9 +872,15 @@ class _FinancesScreenState extends State<FinancesScreen> {
     final toggle = ordered(
       1,
       SegmentedButton<bool>(
-        segments: const [
-          ButtonSegment(value: false, label: Text('Chi', maxLines: 1, softWrap: false)),
-          ButtonSegment(value: true, label: Text('Thu', maxLines: 1, softWrap: false)),
+        segments: [
+          ButtonSegment(
+            value: false,
+            label: Text(context.l10n.financeExpenseShort, maxLines: 1, softWrap: false),
+          ),
+          ButtonSegment(
+            value: true,
+            label: Text(context.l10n.financeIncomeShort, maxLines: 1, softWrap: false),
+          ),
         ],
         selected: {_qeIncome},
         showSelectedIcon: false,
@@ -1887,12 +1893,12 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       ],
                     ),
                     HubLedgerStat(
-                      label: 'Thu',
+                      label: context.l10n.financeIncomeShort,
                       value: state.maskMoney('+${formatVnd(incomeTotal)}'),
                       color: incomeColor,
                     ),
                     HubLedgerStat(
-                      label: 'Chi',
+                      label: context.l10n.financeExpenseShort,
                       value: state.maskMoney('-${formatVnd(spent)}'),
                       color: danger,
                     ),

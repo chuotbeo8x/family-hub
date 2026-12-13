@@ -1254,7 +1254,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       ),
                     ),
                     Text(
-                      'Th${item.date.month}',
+                      monthShortLabel(context.l10n, item.date.month),
                       style: TextStyle(
                         fontSize: HubFontSize.caption,
                         fontWeight: FontWeight.w700,

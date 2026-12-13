@@ -602,6 +602,18 @@ describe('Cloud Functions invites.ts', () => {
     });
   });
 
+  test('câu báo lỗi theo ngôn ngữ app gửi kèm (lang), không gửi thì tiếng Việt', async () => {
+    await expect(
+      callPreviewFamily(makeRequest({ code: 'GOOD11', lang: 'en' })),
+    ).rejects.toMatchObject({
+      code: 'unauthenticated',
+      message: 'Please sign in before using an invite code.',
+    });
+    await expect(callPreviewFamily(makeRequest({ code: 'GOOD11' }))).rejects.toMatchObject({
+      message: 'Cần đăng nhập trước khi dùng mã mời.',
+    });
+  });
+
   test('previewFamilyInvite mã hợp lệ trả tên nhà, tên quản trị, không ghi gì', async () => {
     await seedPreviewFamily(Date.now());
     const res = await callPreviewFamily(makeRequest({ code: ' good11 ' }, 'u_new'));

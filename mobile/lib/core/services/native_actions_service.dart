@@ -125,7 +125,7 @@ class NativeActionsService {
     bool shareImmediately = true,
   }) async {
     final pdf = pw.Document(
-      title: 'Gia Pha $clanName',
+      title: _stripVietnameseDiacritics(appL10n.pdfBookDocTitle(clanName)),
       author: 'Gia Ký', // l10n-ignore: brand name
     );
 
@@ -134,6 +134,7 @@ class NativeActionsService {
       ..sort((a, b) => a.generation.compareTo(b.generation));
     final deceased = sorted.where((m) => !m.isAlive).toList();
 
+    final l = appL10n;
     String asciiSafe(String input) => _stripVietnameseDiacritics(input);
 
     pdf.addPage(
@@ -151,7 +152,7 @@ class NativeActionsService {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 pw.Text(
-                  'SACH GIA PHA DONG HO',
+                  asciiSafe(l.pdfBookKicker),
                   style: pw.TextStyle(
                     color: PdfColor.fromHex('#FBBF24'),
                     fontSize: 12,
@@ -170,7 +171,7 @@ class NativeActionsService {
                 if (hometown != null && hometown.trim().isNotEmpty) ...[
                   pw.SizedBox(height: 4),
                   pw.Text(
-                    'Que quan: ${asciiSafe(hometown)}',
+                    asciiSafe(l.pdfHometown(hometown)),
                     style: const pw.TextStyle(
                       color: PdfColors.grey300,
                       fontSize: 10,
@@ -179,8 +180,10 @@ class NativeActionsService {
                 ],
                 pw.SizedBox(height: 6),
                 pw.Text(
-                  'Nam $currentYear • Tong ${sorted.length} thanh vien'
-                  '${clanHeadName != null && clanHeadName.isNotEmpty ? " • Truong ho: ${asciiSafe(clanHeadName)}" : ""}',
+                  asciiSafe(l.pdfBookSummary('$currentYear', '${sorted.length}')) +
+                      (clanHeadName != null && clanHeadName.isNotEmpty
+                          ? asciiSafe(l.pdfClanHead(clanHeadName))
+                          : ''),
                   style: const pw.TextStyle(
                     color: PdfColors.grey300,
                     fontSize: 10,
@@ -208,7 +211,7 @@ class NativeActionsService {
           ],
           pw.SizedBox(height: 20),
           pw.Text(
-            '1. DANH SACH PHA DO THEO DOI',
+            asciiSafe(l.pdfBookSection1),
             style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
           ),
           pw.SizedBox(height: 8),
@@ -223,21 +226,30 @@ class NativeActionsService {
             ),
             cellStyle: const pw.TextStyle(fontSize: 9.5),
             cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-            headers: ['Doi', 'Ho va Ten', 'Vai ve', 'Chi ho', 'Nam sinh / Trang thai'],
+            headers: [
+              for (final h in [
+                l.pdfColGeneration,
+                l.pdfColName,
+                l.pdfColRelation,
+                l.pdfColBranch,
+                l.pdfColBirthStatus,
+              ])
+                asciiSafe(h),
+            ],
             data: sorted
                 .map((m) => [
-                      'Doi ${m.generation}',
+                      asciiSafe(l.pdfGenerationN('${m.generation}')),
                       asciiSafe(m.name),
                       asciiSafe(m.relation),
                       asciiSafe(m.branch),
-                      '${m.birthYear ?? "-"} • ${m.isAlive ? "Con song" : "Da khuat"}',
+                      '${m.birthYear ?? "-"} • ${asciiSafe(m.isAlive ? l.pdfAlive : l.pdfDeceased)}',
                     ])
                 .toList(),
           ),
           if (deceased.isNotEmpty) ...[
             pw.SizedBox(height: 22),
             pw.Text(
-              '2. BANG TONG HOP NGAY GIO & MO PHAN NAM $currentYear',
+              asciiSafe(l.pdfBookSection2('$currentYear')),
               style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
             ),
             pw.SizedBox(height: 8),
@@ -254,10 +266,13 @@ class NativeActionsService {
               cellPadding:
                   const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
               headers: [
-                'Ho va Ten',
-                'Ngay Gio Am',
-                'Duong lich $currentYear',
-                'Noi an nghi / Mo phan',
+                for (final h in [
+                  l.pdfColName,
+                  l.pdfColLunarAnniv,
+                  l.pdfColSolarYear('$currentYear'),
+                  l.pdfColResting,
+                ])
+                  asciiSafe(h),
               ],
               data: deceased
                   .map((m) {
@@ -280,7 +295,7 @@ class NativeActionsService {
           if (heritageAppendix.isNotEmpty) ...[
             pw.SizedBox(height: 22),
             pw.Text(
-              '3. PHU LUC NEP NHA & GIA PHONG',
+              asciiSafe(l.pdfBookSection3),
               style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
             ),
             pw.SizedBox(height: 8),
@@ -304,7 +319,7 @@ class NativeActionsService {
                     ),
                     if (art.author.isNotEmpty)
                       pw.Text(
-                        'Bien soan: ${asciiSafe(art.author)}',
+                        asciiSafe(l.pdfAuthor(art.author)),
                         style: const pw.TextStyle(
                           fontSize: 8.5,
                           color: PdfColors.grey700,
@@ -350,9 +365,11 @@ class NativeActionsService {
     bool shareImmediately = true,
   }) async {
     final pdf = pw.Document(
-      title: 'Lich Gio Chap $clanName Nam $year',
+      title: _stripVietnameseDiacritics(
+          appL10n.pdfAnnivDocTitle(clanName, '$year')),
       author: 'Gia Ký', // l10n-ignore: brand name
     );
+    final l = appL10n;
     String asciiSafe(String input) => _stripVietnameseDiacritics(input);
 
     final entries = <({
@@ -364,8 +381,11 @@ class NativeActionsService {
 
     for (final m in members) {
       if (!m.isAlive && m.deathLunarDay != null && m.deathLunarMonth != null) {
-        final lunarStr =
-            '${m.deathLunarDay.toString().padLeft(2, '0')}/${m.deathLunarMonth.toString().padLeft(2, '0')}${m.deathLunarLeap ? " nhuan" : ""} Am';
+        final dayMonth =
+            '${m.deathLunarDay.toString().padLeft(2, '0')}/${m.deathLunarMonth.toString().padLeft(2, '0')}';
+        final lunarStr = asciiSafe(m.deathLunarLeap
+            ? l.pdfLunarDateLeap(dayMonth)
+            : l.pdfLunarDate(dayMonth));
         // Năm dương [year] có thể có 0, 1 hoặc 2 lần giỗ của cùng một người,
         // mỗi lần một hoặc hai ngày cúng theo nếp giỗ của họ.
         for (final occ in anniversaryOccurrencesInSolarYear(
@@ -382,7 +402,7 @@ class NativeActionsService {
             weekday:
                 weekdayName(solar.toDateTime().weekday),
             lunarLabel: occ.isEve
-                ? '$lunarStr • ${asciiSafe(appL10n.annivNoteEve)}'
+                ? '$lunarStr • ${asciiSafe(l.annivNoteEve)}'
                 : lunarStr,
           ));
         }
@@ -410,7 +430,7 @@ class NativeActionsService {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 pw.Text(
-                  'LICH GIO CHAP NAM $year',
+                  asciiSafe(l.pdfAnnivKicker('$year')),
                   style: pw.TextStyle(
                     color: PdfColor.fromHex('#FDE68A'),
                     fontSize: 12,
@@ -429,7 +449,7 @@ class NativeActionsService {
                 if (hometown != null && hometown.trim().isNotEmpty) ...[
                   pw.SizedBox(height: 4),
                   pw.Text(
-                    'Nha tho to / Que quan: ${asciiSafe(hometown)}',
+                    asciiSafe(l.pdfAncestralHall(hometown)),
                     style: const pw.TextStyle(
                       color: PdfColors.grey200,
                       fontSize: 10,
@@ -438,8 +458,10 @@ class NativeActionsService {
                 ],
                 pw.SizedBox(height: 6),
                 pw.Text(
-                  'Tong cong ${entries.length} ngay gio trong nam $year (da quy doi sang Duong lich)'
-                  '${clanHeadName != null && clanHeadName.isNotEmpty ? " • Truong ho: ${asciiSafe(clanHeadName)}" : ""}',
+                  asciiSafe(l.pdfAnnivSummary('${entries.length}', '$year')) +
+                      (clanHeadName != null && clanHeadName.isNotEmpty
+                          ? asciiSafe(l.pdfClanHead(clanHeadName))
+                          : ''),
                   style: const pw.TextStyle(
                     color: PdfColors.grey200,
                     fontSize: 10,
@@ -451,7 +473,7 @@ class NativeActionsService {
           pw.SizedBox(height: 18),
           if (entries.isEmpty)
             pw.Text(
-              'Chua co du lieu ngay gio Am lich nao trong ho so Gia pha.',
+              asciiSafe(l.pdfAnnivEmpty),
               style: const pw.TextStyle(fontSize: 11),
             )
           else
@@ -468,12 +490,15 @@ class NativeActionsService {
               cellPadding:
                   const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
               headers: [
-                'STT',
-                'Ngay Gio Am',
-                'Duong Lich $year',
-                'Ho va Ten',
-                'Vai ve / Doi',
-                'Chi ho',
+                for (final h in [
+                  l.pdfColNo,
+                  l.pdfColLunarAnniv,
+                  l.pdfColSolarYear('$year'),
+                  l.pdfColName,
+                  l.pdfColRelationGen,
+                  l.pdfColBranch,
+                ])
+                  asciiSafe(h),
               ],
               data: [
                 for (var i = 0; i < entries.length; i++)
@@ -484,14 +509,15 @@ class NativeActionsService {
                         ? '${asciiSafe(entries[i].weekday)}, ${entries[i].solar!.formatted}'
                         : '-',
                     asciiSafe(entries[i].member.name),
-                    '${asciiSafe(entries[i].member.relation)} (Doi ${entries[i].member.generation})',
+                    asciiSafe(l.pdfRelationGen(entries[i].member.relation,
+                        '${entries[i].member.generation}')),
                     asciiSafe(entries[i].member.branch),
                   ],
               ],
             ),
           pw.SizedBox(height: 16),
           pw.Text(
-            'Ghi chu: Lich Duong quy doi theo thuat toan Am lich Viet Nam (Ho Ngoc Duc).',
+            asciiSafe(l.pdfAnnivNote),
             style: pw.TextStyle(
               fontSize: 8.5,
               color: PdfColors.grey700,
@@ -528,6 +554,7 @@ class NativeActionsService {
     bool showAmounts = true,
     bool shareImmediately = true,
   }) async {
+    final l = appL10n;
     String a(String s) => _stripVietnameseDiacritics(s);
     String money(int v) {
       final d = v.abs().toString();
@@ -540,7 +567,7 @@ class NativeActionsService {
     }
 
     final now = DateTime.now();
-    final pdf = pw.Document(title: 'Bao cao quy ${a(campaign.title)}', author: 'Gia Ký'); // l10n-ignore: brand name
+    final pdf = pw.Document(title: a(l.pdfFundDocTitle(campaign.title)), author: 'Gia Ký'); // l10n-ignore: brand name
     final rows = entries.where((e) => !e.isVoid).toList()
       ..sort((x, y) => x.atIso.compareTo(y.atIso));
     final voids = entries.where((e) => e.isVoid).toList();
@@ -553,21 +580,23 @@ class NativeActionsService {
           pw.Text(a(clanName).toUpperCase(),
               style: pw.TextStyle(fontSize: 12, color: PdfColors.grey700)),
           pw.SizedBox(height: 4),
-          pw.Text('BAO CAO THU - CHI: ${a(campaign.title).toUpperCase()}',
+          pw.Text(a(l.pdfFundHeading(campaign.title.toUpperCase())),
               style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
           pw.SizedBox(height: 4),
           pw.Text(
-            'Cach dong: ${a(campaign.modeLabel)}'
-            '${campaign.goal > 0 ? '  -  Muc tieu: ${money(campaign.goal)}' : ''}'
-            '${campaign.deadline.isEmpty ? '' : '  -  Han: ${campaign.deadline}'}',
+            a(l.pdfFundMode(campaign.modeLabel)) +
+                (campaign.goal > 0 ? a(l.pdfFundGoal(money(campaign.goal))) : '') +
+                (campaign.deadline.isEmpty
+                    ? ''
+                    : a(l.pdfFundDeadline(campaign.deadline))),
             style: const pw.TextStyle(fontSize: 10),
           ),
           pw.SizedBox(height: 12),
           pw.Row(children: [
             for (final (label, v) in [
-              ('Da thu', totals.collected),
-              ('Da chi', totals.spent),
-              ('Con lai', totals.balance),
+              (a(l.pdfFundCollected), totals.collected),
+              (a(l.pdfFundSpent), totals.spent),
+              (a(l.pdfFundBalance), totals.balance),
             ])
               pw.Expanded(
                 child: pw.Container(
@@ -593,34 +622,44 @@ class NativeActionsService {
           pw.TableHelper.fromTextArray(
             headerStyle: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
             cellStyle: const pw.TextStyle(fontSize: 9),
-            headers: ['Ngay', 'Thu / Chi', 'Ten / Noi dung', 'So tien', 'Ghi chu'],
+            headers: [
+              for (final h in [
+                l.pdfColDate,
+                l.pdfColInOut,
+                l.pdfColNameContent,
+                l.pdfColAmount,
+                l.pdfColNote,
+              ])
+                a(h),
+            ],
             data: [
               for (final e in rows)
                 [
                   formatDdMmYyyy(e.at),
-                  e.isIn ? 'Thu' : 'Chi',
+                  a(e.isIn ? l.financeIncomeShort : l.financeExpenseShort),
                   a(e.isIn ? e.personName : e.note),
-                  e.isIn && !showAmounts ? 'Da dong' : money(e.amount),
+                  e.isIn && !showAmounts ? a(l.pdfFundPaid) : money(e.amount),
                   voidedIds.contains(e.id)
-                      ? 'DA HUY'
-                      : (e.isIn && !e.confirmed ? 'Cho xac nhan' : ''),
+                      ? a(l.pdfFundVoided)
+                      : (e.isIn && !e.confirmed ? a(l.pdfFundPending) : ''),
                 ],
             ],
           ),
           if (voids.isNotEmpty) ...[
             pw.SizedBox(height: 12),
-            pw.Text('But toan dieu chinh',
+            pw.Text(a(l.pdfFundAdjustments),
                 style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
             pw.SizedBox(height: 4),
             for (final v in voids)
               pw.Text(
-                '${formatDdMmYyyy(v.at)}: huy ${money(v.amount)} - ${a(v.note)} (${a(v.personName)})',
+                a(l.pdfFundVoidLine(
+                    formatDdMmYyyy(v.at), money(v.amount), v.note, v.personName)),
                 style: const pw.TextStyle(fontSize: 9),
               ),
           ],
           pw.SizedBox(height: 16),
           pw.Text(
-            'Lap ngay ${now.day}/${now.month}/${now.year}. So cai khong xoa: ghi nham duoc huy bang but toan dieu chinh.',
+            a(l.pdfFundFooter('${now.day}/${now.month}/${now.year}')),
             style: pw.TextStyle(
                 fontSize: 8.5, color: PdfColors.grey700, fontStyle: pw.FontStyle.italic),
           ),

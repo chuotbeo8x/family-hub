@@ -3,7 +3,8 @@
 // `rateLimits`, đếm trong một khung giờ. Chỉ lưu mã băm, không lưu địa chỉ.
 import { createHash } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
-import { HttpsError } from 'firebase-functions/v2/https';
+import type { MessageKey } from './messages';
+import { userError } from './user_errors';
 
 export const RATE_LIMITS = 'rateLimits';
 
@@ -34,8 +35,8 @@ export interface RateWindow {
   max: number;
   /** Độ dài khung, tính bằng mili giây. */
   windowMs: number;
-  /** Câu báo khi vượt giới hạn. */
-  message: string;
+  /** Khoá câu báo khi vượt giới hạn (messages.ts). */
+  messageKey: MessageKey;
 }
 
 interface RateDoc {
@@ -65,7 +66,7 @@ export async function assertUnderRateLimit(
   const snap = await db.doc(`${RATE_LIMITS}/${key}`).get();
   const rate = readRate(snap.data(), nowMs, limit.windowMs);
   if (rate.fails >= limit.max) {
-    throw new HttpsError('resource-exhausted', limit.message);
+    throw userError('resource-exhausted', limit.messageKey);
   }
 }
 
@@ -103,7 +104,7 @@ export async function takeRateSlot(
     const snap = await tx.get(ref);
     const rate = readRate(snap.data(), nowMs, limit.windowMs);
     if (rate.fails >= limit.max) {
-      throw new HttpsError('resource-exhausted', limit.message);
+      throw userError('resource-exhausted', limit.messageKey);
     }
     tx.set(ref, {
       fails: rate.fails + 1,

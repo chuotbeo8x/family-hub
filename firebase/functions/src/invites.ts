@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { ensureDefaultApp } from './firebase_app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firestore';
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onCall } from 'firebase-functions/v2/https';
+import { inUserLang, userError } from './user_errors';
 
 import { assertRoomForMember } from './limits';
 import {
@@ -70,7 +71,7 @@ function isSeniorInviteExpired(
 const SENIOR_REDEEM_LIMIT: RateWindow = {
   max: SENIOR_REDEEM_MAX_FAILS,
   windowMs: SENIOR_REDEEM_WINDOW_MS,
-  message: 'Nhập sai mã quá nhiều lần. Thử lại sau một giờ.',
+  messageKey: 'inviteTooManyTries',
 };
 
 /**
@@ -237,14 +238,11 @@ export interface PreviewFamilyInviteResult {
 export const previewFamilyInvite = onCall<
   PreviewFamilyInviteInput,
   Promise<PreviewFamilyInviteResult>
->({ region: 'asia-southeast1' }, async (request) => {
+>({ region: 'asia-southeast1' }, inUserLang(async (request) => {
   ensureApp();
   const uid = request.auth?.uid;
   if (!uid) {
-    throw new HttpsError(
-      'unauthenticated',
-      'Cần đăng nhập trước khi dùng mã mời.',
-    );
+    throw userError('unauthenticated', 'inviteSignInFirst');
   }
 
   const code = normalizeCode(request.data?.code);
@@ -296,19 +294,16 @@ export const previewFamilyInvite = onCall<
   const targetName = cleanString(invite.targetName);
   if (targetName.length > 0) result.targetName = targetName;
   return result;
-});
+}));
 
 export const redeemFamilyInvite = onCall<
   RedeemFamilyInviteInput,
   Promise<RedeemFamilyInviteResult>
->({ region: 'asia-southeast1' }, async (request) => {
+>({ region: 'asia-southeast1' }, inUserLang(async (request) => {
   ensureApp();
   const uid = request.auth?.uid;
   if (!uid) {
-    throw new HttpsError(
-      'unauthenticated',
-      'Cần đăng nhập trước khi dùng mã mời.',
-    );
+    throw userError('unauthenticated', 'inviteSignInFirst');
   }
 
   const code = normalizeCode(request.data?.code);
@@ -354,10 +349,7 @@ export const redeemFamilyInvite = onCall<
         db.doc(`families/${existingFamilyId}/members/${uid}`),
       );
       if (otherMemberSnap.exists) {
-        throw new HttpsError(
-          'failed-precondition',
-          'Tài khoản đang ở một gia đình khác. Hãy rời nhà đó trước.',
-        );
+        throw userError('failed-precondition', 'inviteInOtherFamily');
       }
     }
 
@@ -398,10 +390,7 @@ export const redeemFamilyInvite = onCall<
     }
 
     if (invite.presetLevel === 'senior') {
-      throw new HttpsError(
-        'failed-precondition',
-        'Mã này dùng để ghép máy Ông/Bà, hãy chọn mục Máy của ông bà.',
-      );
+      throw userError('failed-precondition', 'inviteIsSeniorCode');
     }
 
     const nowMs = Date.now();
@@ -467,19 +456,16 @@ export const redeemFamilyInvite = onCall<
       memberName,
     };
   });
-});
+}));
 
 export const redeemClanInvite = onCall<
   RedeemClanInviteInput,
   Promise<RedeemClanInviteResult>
->({ region: 'asia-southeast1' }, async (request) => {
+>({ region: 'asia-southeast1' }, inUserLang(async (request) => {
   ensureApp();
   const uid = request.auth?.uid;
   if (!uid) {
-    throw new HttpsError(
-      'unauthenticated',
-      'Cần đăng nhập trước khi dùng mã mời.',
-    );
+    throw userError('unauthenticated', 'inviteSignInFirst');
   }
 
   const code = normalizeCode(request.data?.code);
@@ -523,10 +509,7 @@ export const redeemClanInvite = onCall<
         db.doc(`clans/${existingClanId}/members/${uid}`),
       );
       if (otherMemberSnap.exists) {
-        throw new HttpsError(
-          'failed-precondition',
-          'Tài khoản đang ở một dòng họ khác. Hãy rời họ đó trước.',
-        );
+        throw userError('failed-precondition', 'inviteInOtherClan');
       }
     }
 
@@ -580,10 +563,7 @@ export const redeemClanInvite = onCall<
 
     const rawPreset = invite.presetLevel;
     if (rawPreset !== 'member' && rawPreset !== 'viewer') {
-      throw new HttpsError(
-        'failed-precondition',
-        'Mã mời dòng họ không hợp lệ.',
-      );
+      throw userError('failed-precondition', 'inviteClanInvalid');
     }
     const presetLevel: 'member' | 'viewer' = rawPreset;
 
@@ -646,12 +626,12 @@ export const redeemClanInvite = onCall<
       targetPersonId,
     };
   });
-});
+}));
 
 export const redeemSeniorInvite = onCall<
   RedeemSeniorInviteInput,
   Promise<RedeemSeniorInviteResult>
->({ region: 'asia-southeast1' }, async (request) => {
+>({ region: 'asia-southeast1' }, inUserLang(async (request) => {
   ensureApp();
   const db = getFirestore();
   const rateKey = redeemRateKey(request.rawRequest);
@@ -776,4 +756,4 @@ export const redeemSeniorInvite = onCall<
     ...txResult,
     customToken,
   };
-});
+}));

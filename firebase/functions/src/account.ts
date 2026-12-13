@@ -1,7 +1,8 @@
 import { ensureDefaultApp } from './firebase_app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onCall } from 'firebase-functions/v2/https';
+import { inUserLang, userError } from './user_errors';
 
 import {
   createDefaultStoragePrefixDeleter,
@@ -60,20 +61,20 @@ async function assertCanLeave(
   const me = members.docs.find((d) => d.id === uid);
   if (!me || cleanId(me.data()?.level) !== 'admin') return;
   const others = members.docs.filter((d) => d.id !== uid);
-  const where = root === 'families' ? 'nhà' : 'họ';
+  const isFamily = root === 'families';
   if (others.length === 0) {
-    throw new HttpsError(
+    throw userError(
       'failed-precondition',
-      `Bạn là người duy nhất trong ${where}. Hãy xoá ${where} trước, rồi mới xoá tài khoản.`,
+      isFamily ? 'accountSoleMemberFamily' : 'accountSoleMemberClan',
     );
   }
   const otherAdmins = others.filter(
     (d) => cleanId(d.data()?.level) === 'admin',
   );
   if (otherAdmins.length === 0) {
-    throw new HttpsError(
+    throw userError(
       'failed-precondition',
-      `Bạn là quản trị duy nhất của ${where}. Hãy trao quyền quản trị cho người khác rồi mới xoá tài khoản.`,
+      isFamily ? 'accountSoleAdminFamily' : 'accountSoleAdminClan',
     );
   }
 }
@@ -92,7 +93,7 @@ export async function handleDeleteMyAccount(params: {
 }): Promise<DeleteMyAccountResult> {
   const uid = cleanId(params.uid);
   if (!uid) {
-    throw new HttpsError('unauthenticated', 'Bạn cần đăng nhập.');
+    throw userError('unauthenticated', 'errSignInFirst');
   }
   const userRef = params.db.doc(`users/${uid}`);
   const userSnap = await userRef.get();
@@ -131,7 +132,7 @@ export async function handleDeleteMyAccount(params: {
 
 export const deleteMyAccount = onCall<unknown, Promise<DeleteMyAccountResult>>(
   { region: REGION },
-  async (request) => {
+  inUserLang(async (request) => {
     ensureApp();
     return handleDeleteMyAccount({
       db: getFirestore(),
@@ -139,5 +140,5 @@ export const deleteMyAccount = onCall<unknown, Promise<DeleteMyAccountResult>>(
       authDeleter: createDefaultAuthUserDeleter(),
       uid: request.auth?.uid,
     });
-  },
+  }),
 );
