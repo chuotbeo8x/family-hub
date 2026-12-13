@@ -1406,23 +1406,12 @@ class _VaultScreenState extends State<VaultScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            if (isSplit)
-              Expanded(
-                child: Text(
-                  context.l10n.vaultDocsHeader(docs.length),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: HubFontSize.title,
-                    letterSpacing: -0.3,
-                    color: AppTheme.ink(context),
-                  ),
-                ),
-              )
-            else
-              Text(
+            // Expanded: máy hẹp hoặc chữ to thì tiêu đề rút gọn, nút giữ nguyên.
+            Expanded(
+              child: Text(
                 context.l10n.vaultDocsHeader(docs.length),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: HubFontSize.title,
@@ -1430,6 +1419,7 @@ class _VaultScreenState extends State<VaultScreen> {
                   color: AppTheme.ink(context),
                 ),
               ),
+            ),
             Row(
               children: [
                 IconButton.filledTonal(

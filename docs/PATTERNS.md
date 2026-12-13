@@ -10,6 +10,7 @@ Một vấn đề — một cách giải. Trước khi viết mới, xem bảng 
 |---|---|---|
 | Khoảng cách, lề, đệm | `HubSpacing.xxs/xs/sm/md/lg/xl` (4/8/12/16/24/32), `HubGap.xs` thay `SizedBox(height: 10)` | `core/theme/app_theme.dart`, `core/widgets/hub_components.dart` |
 | Thân trang cuộn (lề 16, màn rộng căn giữa 720, đệm đáy khi có nút nổi) | `HubPage` hoặc `hubPagePadding(context, hasFab: true)` | `core/widgets/hub_components.dart` |
+| Hàng nhãn, nút nằm ngang có thể dài (máy hẹp 360, chữ to) | Dãy nhãn dùng `Wrap(spacing: HubSpacing.xs, runSpacing: HubSpacing.xs)` thay `Row`; tiêu đề cạnh nút bọc `Expanded`/`Flexible` + `maxLines: 1, overflow: ellipsis`; ô cao cố định nhân theo cỡ chữ `MediaQuery.textScalerOf(context).scale(16) / 16`. Bộ kiểm 25 màn ở 360 với chữ thường và chữ to nhất chạy cùng `flutter test` | `mobile/test/ui_audit/wide_layout_screenshots_test.dart` |
 | Một mục có tiêu đề + "Xem tất cả" | `HubSection` (hoặc `SectionHeader` nếu tự xếp) | `core/widgets/hub_components.dart` |
 | Cỡ chữ | `HubText.title(context)`… (hoặc `HubFontSize.small` trong code cũ); không gõ số | `core/theme/app_theme.dart` |
 | Màu theo ý nghĩa | `HubColors.success(context).tint / .onTint / .fg` | `core/theme/app_theme.dart` |

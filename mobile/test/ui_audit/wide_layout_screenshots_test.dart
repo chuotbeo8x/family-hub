@@ -41,6 +41,8 @@ const String _allowDiff390Raw = String.fromEnvironment('ALLOW_DIFF_390');
 final DateTime _fixedAuditNow = DateTime(2026, 12, 7, 7, 30);
 
 const List<({String label, Size size})> _viewports = [
+  // 360: nhiều máy Android phổ thông; luôn chạy để bắt tràn chữ ở máy hẹp.
+  (label: '360x800', size: Size(360, 800)),
   (label: '390x844', size: Size(390, 844)),
   (label: '820x1180', size: Size(820, 1180)),
   (label: '1180x820', size: Size(1180, 820)),
@@ -878,7 +880,7 @@ void main() {
 
   if (!_captureScreenshots && !_compare390) {
     test('wide layout audit descriptors & viewports are valid', () {
-      expect(_viewports.length, 4);
+      expect(_viewports.length, 5);
       expect(_screens.length, 25);
       final ids = _screens.map((s) => s.id).toSet();
       final slugs = _screens.map((s) => s.slug).toSet();
@@ -943,13 +945,21 @@ void main() {
       hubNowOverride = () => DateTime(2026, 12, 7, 2, 0);
       expect(state.isCurrentlyInQuietHours, isTrue);
     });
-    return;
   }
 
   final allowDiffTokens = _parseAllowDiff390();
+  // Chạy thường (không cờ): chỉ dựng 25 màn ở 360 để bắt tràn chữ, không chụp.
   final activeViewports = _captureScreenshots
       ? _viewports
-      : _viewports.where((vp) => vp.label == '390x844').toList();
+      : _viewports
+          .where((vp) =>
+              vp.label == '360x800' || (_compare390 && vp.label == '390x844'))
+          .toList();
+  // Chạy thường còn dựng thêm với chữ to nhất (chữ to của máy × chữ Lớn của app,
+  // trần kMaxTextScale) để bắt tràn chữ khi người dùng phóng chữ.
+  final activeTextScales = (_captureScreenshots || _compare390)
+      ? const [1.0]
+      : const [1.0, kMaxTextScale];
 
   setUpAll(() async {
     hubNowOverride = () => _fixedAuditNow;
@@ -972,47 +982,54 @@ void main() {
 
   for (final screen in _screens) {
     for (final viewport in activeViewports) {
-      testWidgets(
-        '${screen.id}-${screen.slug} [${viewport.label}]',
-        (t) async {
-          t.view.physicalSize = viewport.size;
-          t.view.devicePixelRatio = 1.0;
-          addTearDown(t.view.reset);
-
-          final boundaryKey = GlobalKey();
-          await screen.render(t, boundaryKey, viewport);
-
-          final exceptions = <Object>[];
-          while (true) {
-            final ex = t.takeException();
-            if (ex == null) break;
-            exceptions.add(ex);
-          }
-
-          final filename =
-              '${screen.id}-${screen.slug}-${viewport.label}.png';
-          await _capturePng(t, boundaryKey, filename);
-          if (viewport.label == '390x844') {
-            await _compareBaselinePng390(
-              t,
-              boundaryKey,
-              screen,
-              filename,
-              allowDiffTokens,
-            );
-          }
-
-          if (exceptions.isNotEmpty) {
-            for (final ex in exceptions) {
-              final line =
-                  '${screen.id}-${screen.slug} (${viewport.label}): $ex';
-              capturedExceptions.add(line);
-              debugPrint('[UI-AUDIT-EXCEPTION] $line');
+      for (final textScale in activeTextScales) {
+        final scaleSuffix = textScale == 1.0 ? '' : ' chu x$textScale';
+        testWidgets(
+          '${screen.id}-${screen.slug} [${viewport.label}]$scaleSuffix',
+          (t) async {
+            t.view.physicalSize = viewport.size;
+            t.view.devicePixelRatio = 1.0;
+            addTearDown(t.view.reset);
+            if (textScale != 1.0) {
+              t.platformDispatcher.textScaleFactorTestValue = textScale;
+              addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
             }
-          }
-          expect(exceptions, isEmpty);
-        },
-      );
+
+            final boundaryKey = GlobalKey();
+            await screen.render(t, boundaryKey, viewport);
+
+            final exceptions = <Object>[];
+            while (true) {
+              final ex = t.takeException();
+              if (ex == null) break;
+              exceptions.add(ex);
+            }
+
+            final filename =
+                '${screen.id}-${screen.slug}-${viewport.label}.png';
+            await _capturePng(t, boundaryKey, filename);
+            if (viewport.label == '390x844') {
+              await _compareBaselinePng390(
+                t,
+                boundaryKey,
+                screen,
+                filename,
+                allowDiffTokens,
+              );
+            }
+
+            if (exceptions.isNotEmpty) {
+              for (final ex in exceptions) {
+                final line =
+                    '${screen.id}-${screen.slug} (${viewport.label}$scaleSuffix): $ex';
+                capturedExceptions.add(line);
+                debugPrint('[UI-AUDIT-EXCEPTION] $line');
+              }
+            }
+            expect(exceptions, isEmpty);
+          },
+        );
+      }
     }
   }
 }
