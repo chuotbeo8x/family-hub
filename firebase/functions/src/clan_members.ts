@@ -4,8 +4,8 @@ import {
   getFirestore,
   type Firestore,
 } from 'firebase-admin/firestore';
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { t } from './messages';
+import { onCall } from 'firebase-functions/v2/https';
+import { inUserLang, userError } from './user_errors';
 
 const REGION = 'asia-southeast1';
 
@@ -53,18 +53,18 @@ export async function handleSetClanMemberPersonId(params: {
 }): Promise<SetClanMemberPersonIdResult> {
   const callerUid = cleanString(params.uid);
   if (!callerUid) {
-    throw new HttpsError('unauthenticated', t('clanLinkSignInFirst'));
+    throw userError('unauthenticated', 'errSignInFirst');
   }
   const raw = params.data;
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new HttpsError('invalid-argument', t('clanLinkBadInput'));
+    throw userError('invalid-argument', 'clanLinkBadInput');
   }
   const input = raw as SetClanMemberPersonIdInput;
   const clanId = cleanString(input.clanId);
   const targetUid = cleanString(input.uid);
   const personId = cleanString(input.personId);
   if (!isValidDocId(clanId) || !isValidDocId(targetUid) || !isValidDocId(personId)) {
-    throw new HttpsError('invalid-argument', t('clanLinkBadInput'));
+    throw userError('invalid-argument', 'clanLinkBadInput');
   }
 
   const db = params.db;
@@ -82,16 +82,16 @@ export async function handleSetClanMemberPersonId(params: {
       tx.get(sameCol),
     ]);
     if (!callerSnap.exists || callerSnap.get('level') !== 'admin') {
-      throw new HttpsError('permission-denied', t('clanLinkAdminOnly'));
+      throw userError('permission-denied', 'clanLinkAdminOnly');
     }
     if (!targetSnap.exists) {
-      throw new HttpsError('failed-precondition', t('clanLinkMemberMissing'));
+      throw userError('failed-precondition', 'clanLinkMemberMissing');
     }
     if (!personSnap.exists) {
-      throw new HttpsError('failed-precondition', t('clanLinkPersonMissing'));
+      throw userError('failed-precondition', 'clanLinkPersonMissing');
     }
     if (sameSnap.docs.some((d) => d.id !== targetUid)) {
-      throw new HttpsError('failed-precondition', t('clanLinkPersonTaken'));
+      throw userError('failed-precondition', 'clanLinkPersonTaken');
     }
     if (targetSnap.get('personId') === personId) {
       return { status: 'unchanged', clanId, uid: targetUid, personId };
@@ -108,11 +108,11 @@ export async function handleSetClanMemberPersonId(params: {
 export const setClanMemberPersonId = onCall<
   SetClanMemberPersonIdInput,
   Promise<SetClanMemberPersonIdResult>
->({ region: REGION }, async (request) => {
+>({ region: REGION }, inUserLang(async (request) => {
   ensureDefaultApp();
   return handleSetClanMemberPersonId({
     db: getFirestore(),
     uid: request.auth?.uid,
     data: request.data,
   });
-});
+}));

@@ -1737,7 +1737,7 @@ class _MessageComposerState extends State<MessageComposer> {
               ),
             if (widget.allowPin)
               IconButton(
-                tooltip: 'Ghim tin',
+                tooltip: context.l10n.msgPin,
                 icon: Icon(
                   _pin ? Icons.push_pin_rounded : Icons.push_pin_outlined,
                   color: _pin ? widget.accent : AppTheme.muted(context),

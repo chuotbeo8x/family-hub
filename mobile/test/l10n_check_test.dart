@@ -54,6 +54,17 @@ diff --git a/lib/a.dart b/lib/a.dart
     expect(problems.single, contains('Gửi ngay'));
   });
 
+  test('bắt cả chữ tiếng Việt không dấu làm nhãn, không bắt tên trường', () {
+    expect(looksVietnamese('Xong'), isTrue);
+    expect(looksVietnamese(r'Th${item.date.month}'), isTrue);
+    expect(looksVietnamese('Chi'), isTrue);
+    expect(looksVietnamese('Gửi ngay'), isTrue);
+    expect(looksVietnamese('task'), isFalse);
+    expect(looksVietnamese('familyId'), isFalse);
+    expect(looksVietnamese('Thursday'), isFalse);
+    expect(looksVietnamese(r'w_${y}_$m'), isFalse);
+  });
+
   test('tách đúng chữ trong dấu nháy, bỏ chú thích ngoài dấu nháy', () {
     expect(stringLiterals("f('a', \"b\") // 'c'"), ['a', 'b']);
     expect(stringLiterals("url('https://x.vn')"), ['https://x.vn']);

@@ -19,7 +19,9 @@ import {
 } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
-import { HttpsError } from 'firebase-functions/v2/https';
+import type { HttpsError } from 'firebase-functions/v2/https';
+import type { MessageKey } from './messages';
+import { userError } from './user_errors';
 import { onObjectDeleted, onObjectFinalized } from 'firebase-functions/v2/storage';
 
 const region = 'asia-southeast1';
@@ -247,8 +249,8 @@ export function underLimit(used: number, limit: number): boolean {
 }
 
 /** Lỗi gửi về app khi chạm giới hạn. App cũ hiện nguyên câu (failed-precondition). */
-export function limitError(key: string, limit: number, message: string): HttpsError {
-  return new HttpsError('failed-precondition', message, { reason: 'limit', key, limit });
+export function limitError(key: string, limit: number, messageKey: MessageKey): HttpsError {
+  return userError('failed-precondition', messageKey, { limit }, { reason: 'limit', key, limit });
 }
 
 /**
@@ -271,9 +273,7 @@ export async function assertRoomForMember(
   throw limitError(
     key,
     limit,
-    kind === 'families'
-      ? `Nhà đã đủ ${limit} người. Liên hệ đội Gia Ký để mở thêm.`
-      : `Dòng họ đã đủ ${limit} thành viên. Liên hệ đội Gia Ký để mở thêm.`,
+    kind === 'families' ? 'limitFamilyMembers' : 'limitClanMembers',
   );
 }
 

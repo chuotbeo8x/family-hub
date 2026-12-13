@@ -13,7 +13,8 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { ensureDefaultApp } from './firebase_app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onCall } from 'firebase-functions/v2/https';
+import { inUserLang, userError } from './user_errors';
 import { callerRateKey, takeRateSlot, type RateWindow } from './rate_limit';
 
 /** QR sống bao lâu nếu chưa ai quét. */
@@ -31,7 +32,7 @@ const COLLECTION = 'webLogins';
 export const WEB_LOGIN_START_LIMIT: RateWindow = {
   max: 20,
   windowMs: 10 * 60 * 1000,
-  message: 'Tạo mã QR quá nhiều lần. Thử lại sau ít phút.',
+  messageKey: 'webQrTooMany',
 };
 
 export interface TokenMinter {
@@ -146,7 +147,7 @@ export async function handlePeekWebLogin(args: {
   nowMs?: number;
 }): Promise<PeekWebLoginResult> {
   if (!args.uid) {
-    throw new HttpsError('unauthenticated', 'Cần đăng nhập trên app trước.');
+    throw userError('unauthenticated', 'webSignInOnApp');
   }
   const id = cleanId(args.id);
   if (!id) return { status: 'notFound' };
@@ -169,7 +170,7 @@ export async function handleApproveWebLogin(args: {
 }): Promise<{ status: WebLoginStatus }> {
   const uid = args.uid;
   if (!uid) {
-    throw new HttpsError('unauthenticated', 'Cần đăng nhập trên app trước.');
+    throw userError('unauthenticated', 'webSignInOnApp');
   }
   const id = cleanId(args.id);
   if (!id) return { status: 'notFound' };
@@ -242,7 +243,7 @@ const opts = { region: 'asia-southeast1' } as const;
 
 export const startWebLogin = onCall<unknown, Promise<StartWebLoginResult>>(
   opts,
-  async (request) => {
+  inUserLang(async (request) => {
     ensureApp();
     const ua = request.rawRequest?.headers?.['user-agent'];
     return handleStartWebLogin({
@@ -250,37 +251,37 @@ export const startWebLogin = onCall<unknown, Promise<StartWebLoginResult>>(
       userAgent: typeof ua === 'string' ? ua : '',
       rateKey: callerRateKey('webLoginStart', request.rawRequest),
     });
-  },
+  }),
 );
 
 export const peekWebLogin = onCall<{ id?: unknown }, Promise<PeekWebLoginResult>>(
   opts,
-  async (request) => {
+  inUserLang(async (request) => {
     ensureApp();
     return handlePeekWebLogin({
       db: getFirestore(),
       uid: request.auth?.uid,
       id: request.data?.id,
     });
-  },
+  }),
 );
 
 export const approveWebLogin = onCall<
   { id?: unknown },
   Promise<{ status: WebLoginStatus }>
->(opts, async (request) => {
+>(opts, inUserLang(async (request) => {
   ensureApp();
   return handleApproveWebLogin({
     db: getFirestore(),
     uid: request.auth?.uid,
     id: request.data?.id,
   });
-});
+}));
 
 export const claimWebLogin = onCall<
   { id?: unknown; secret?: unknown },
   Promise<ClaimWebLoginResult>
->(opts, async (request) => {
+>(opts, inUserLang(async (request) => {
   ensureApp();
   return handleClaimWebLogin({
     db: getFirestore(),
@@ -288,4 +289,4 @@ export const claimWebLogin = onCall<
     id: request.data?.id,
     secret: request.data?.secret,
   });
-});
+}));

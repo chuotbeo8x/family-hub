@@ -49,6 +49,20 @@ Locale resolveAppLocale(AppLanguage choice, Iterable<Locale> deviceLocales) {
 Locale currentAppLocale() => resolveAppLocale(
     appLanguage.value, ui.PlatformDispatcher.instance.locales);
 
+/// Tên tháng ngắn ([month] từ 1 đến 12) theo ngôn ngữ app: "Th12", "Dec".
+String monthShortLabel(AppLocalizations l10n, int month) {
+  final names = l10n.calendarMonthShortNames.split(',');
+  if (month < 1 || month > names.length) return '$month';
+  return names[month - 1];
+}
+
+/// Dữ liệu gửi khi gọi hàm máy chủ, kèm ngôn ngữ app đang dùng (`lang`) để
+/// máy chủ trả câu báo lỗi đúng ngôn ngữ (DEC-042).
+Map<String, dynamic> withAppLang(Map<String, dynamic> payload) => {
+      ...payload,
+      'lang': currentAppLocale().languageCode,
+    };
+
 /// Đọc lựa chọn đã lưu trên máy. Chưa chọn hoặc lỗi đọc: tiếng Việt.
 Future<void> loadAppLanguage(LocalKeyValueStore store) async {
   try {

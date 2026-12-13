@@ -22168,5 +22168,348 @@
   "rowSwipeUndone": "Chưa xong",
   "@rowSwipeUndone": {
     "description": "Nhãn khi vuốt một việc đã xong để bỏ dấu xong"
+  },
+  "calendarMonthShortNames": "Th1,Th2,Th3,Th4,Th5,Th6,Th7,Th8,Th9,Th10,Th11,Th12",
+  "@calendarMonthShortNames": {
+    "description": "Tên tháng ngắn cho ô ngày trên thẻ Lịch: đúng 12 tên, cách nhau bằng dấu phẩy, không dấu cách."
+  },
+  "financeIncomeShort": "Thu",
+  "@financeIncomeShort": {
+    "description": "Nhãn ngắn tiền vào (nút chọn Thu/Chi, ô tổng trong tháng)."
+  },
+  "financeExpenseShort": "Chi",
+  "@financeExpenseShort": {
+    "description": "Nhãn ngắn tiền ra (nút chọn Thu/Chi, ô tổng trong tháng)."
+  },
+  "pdfBookDocTitle": "Gia phả {name}",
+  "@pdfBookDocTitle": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfBookKicker": "SÁCH GIA PHẢ DÒNG HỌ",
+  "@pdfBookKicker": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfHometown": "Quê quán: {place}",
+  "@pdfHometown": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfBookSummary": "Năm {year} • Tổng {count} thành viên",
+  "@pdfBookSummary": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfClanHead": " • Trưởng họ: {name}",
+  "@pdfClanHead": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfBookSection1": "1. DANH SÁCH PHẢ ĐỒ THEO ĐỜI",
+  "@pdfBookSection1": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfColGeneration": "Đời",
+  "@pdfColGeneration": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfColName": "Họ và tên",
+  "@pdfColName": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfColRelation": "Vai vế",
+  "@pdfColRelation": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfColBranch": "Chi họ",
+  "@pdfColBranch": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfColBirthStatus": "Năm sinh / Trạng thái",
+  "@pdfColBirthStatus": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfGenerationN": "Đời {n}",
+  "@pdfGenerationN": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfAlive": "Còn sống",
+  "@pdfAlive": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfDeceased": "Đã khuất",
+  "@pdfDeceased": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfBookSection2": "2. BẢNG TỔNG HỢP NGÀY GIỖ & MỘ PHẦN NĂM {year}",
+  "@pdfBookSection2": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfColLunarAnniv": "Ngày giỗ âm",
+  "@pdfColLunarAnniv": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfColSolarYear": "Dương lịch {year}",
+  "@pdfColSolarYear": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfColResting": "Nơi an nghỉ / Mộ phần",
+  "@pdfColResting": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfBookSection3": "3. PHỤ LỤC NẾP NHÀ & GIA PHONG",
+  "@pdfBookSection3": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfAuthor": "Biên soạn: {name}",
+  "@pdfAuthor": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfAnnivDocTitle": "Lịch giỗ chạp {name} năm {year}",
+  "@pdfAnnivDocTitle": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfLunarDate": "{date} âm",
+  "@pdfLunarDate": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfLunarDateLeap": "{date} nhuận âm",
+  "@pdfLunarDateLeap": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfAnnivKicker": "LỊCH GIỖ CHẠP NĂM {year}",
+  "@pdfAnnivKicker": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfAncestralHall": "Nhà thờ tổ / Quê quán: {place}",
+  "@pdfAncestralHall": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfAnnivSummary": "Tổng cộng {count} ngày giỗ trong năm {year} (đã quy đổi sang Dương lịch)",
+  "@pdfAnnivSummary": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfAnnivEmpty": "Chưa có dữ liệu ngày giỗ Âm lịch nào trong hồ sơ Gia phả.",
+  "@pdfAnnivEmpty": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfColNo": "STT",
+  "@pdfColNo": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfColRelationGen": "Vai vế / Đời",
+  "@pdfColRelationGen": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfRelationGen": "{relation} (Đời {n})",
+  "@pdfRelationGen": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "relation": {
+        "type": "String"
+      },
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfAnnivNote": "Ghi chú: Lịch Dương quy đổi theo thuật toán Âm lịch Việt Nam (Hồ Ngọc Đức).",
+  "@pdfAnnivNote": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfFundDocTitle": "Báo cáo quỹ {title}",
+  "@pdfFundDocTitle": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfFundHeading": "BÁO CÁO THU - CHI: {title}",
+  "@pdfFundHeading": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfFundMode": "Cách đóng: {mode}",
+  "@pdfFundMode": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfFundGoal": "  -  Mục tiêu: {amount}",
+  "@pdfFundGoal": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfFundDeadline": "  -  Hạn: {date}",
+  "@pdfFundDeadline": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfFundCollected": "Đã thu",
+  "@pdfFundCollected": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfFundSpent": "Đã chi",
+  "@pdfFundSpent": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfFundBalance": "Còn lại",
+  "@pdfFundBalance": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfColDate": "Ngày",
+  "@pdfColDate": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfColInOut": "Thu / Chi",
+  "@pdfColInOut": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfColNameContent": "Tên / Nội dung",
+  "@pdfColNameContent": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfColAmount": "Số tiền",
+  "@pdfColAmount": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfColNote": "Ghi chú",
+  "@pdfColNote": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfFundPaid": "Đã đóng",
+  "@pdfFundPaid": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfFundVoided": "ĐÃ HUỶ",
+  "@pdfFundVoided": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfFundPending": "Chờ xác nhận",
+  "@pdfFundPending": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfFundAdjustments": "Bút toán điều chỉnh",
+  "@pdfFundAdjustments": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi."
+  },
+  "pdfFundVoidLine": "{date}: huỷ {amount} - {note} ({name})",
+  "@pdfFundVoidLine": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "note": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfFundFooter": "Lập ngày {date}. Sổ cái không xoá: ghi nhầm được huỷ bằng bút toán điều chỉnh.",
+  "@pdfFundFooter": {
+    "description": "Chữ trong tệp PDF in ra (gia phả, lịch giỗ, báo cáo quỹ). Máy in PDF bỏ dấu khi ghi.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   }
 }

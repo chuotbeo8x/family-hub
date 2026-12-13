@@ -25,6 +25,26 @@ final _vietnameseLetter = RegExp(
   caseSensitive: false,
 );
 
+/// Chữ tiếng Việt không dấu hay làm nhãn nút, nhãn ô (viết hoa chữ đầu).
+/// Không có dấu nên [_vietnameseLetter] không bắt được, ví dụ 'Xong', 'Thu',
+/// 'Chi', 'Th${thang}'. Chỉ bắt khi cả chuỗi (bỏ phần `${...}`) đúng một chữ
+/// trong danh sách, để không nhầm với tên trường, mã dữ liệu.
+const _plainVietnameseWords = {
+  'Xong', 'Thu', 'Chi', 'Huy', 'Luu', 'Sua', 'Xoa', 'Them', 'Gui', 'Ghim',
+  'Dong', 'Th', 'Ngay', 'Thang', 'Tuan', 'Tim', 'Chon', 'Nhac', 'Mo',
+};
+
+/// Chuỗi là chữ tiếng Việt viết thẳng: có chữ cái kèm dấu, hoặc cả chuỗi là
+/// một chữ không dấu trong [_plainVietnameseWords].
+bool looksVietnamese(String literal) {
+  if (_vietnameseLetter.hasMatch(literal)) return true;
+  final bare = literal
+      .replaceAll(RegExp(r'\$\{[^}]*\}'), '')
+      .replaceAll(RegExp(r'\$\w+'), '')
+      .trim();
+  return _plainVietnameseWords.contains(bare);
+}
+
 /// Tên tham số: `{ten}` hoặc đầu câu số nhiều `{ten, plural, ...}`. Chữ trong
 /// nhánh số nhiều như `=1{Reminder {count} day}` không bị nhầm là tham số.
 final _placeholder = RegExp(r'\{(\w+)\s*[,}]');
@@ -146,7 +166,7 @@ List<String> findHardcodedVietnamese(String unifiedDiff) {
     final code = line.substring(1);
     if (code.contains(_ignoreMarker)) continue;
     for (final literal in stringLiterals(code)) {
-      if (_vietnameseLetter.hasMatch(literal)) {
+      if (looksVietnamese(literal)) {
         problems.add(
           '$file:$current có chữ viết thẳng "$literal". '
           'Đưa vào lib/l10n/app_vi.arb và app_en.arb.',

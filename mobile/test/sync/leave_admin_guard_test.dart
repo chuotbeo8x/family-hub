@@ -7,6 +7,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/cloud/cloud_scope.dart';
 import 'package:family_hub/core/cloud/space_membership_client.dart';
+import 'package:family_hub/core/l10n/app_locale.dart';
 import 'package:family_hub/core/media/media_upload_queue.dart';
 import 'package:family_hub/core/media/memory_storage_backend.dart';
 import 'package:family_hub/core/state/app_state.dart';
@@ -464,15 +465,25 @@ void main() {
 
       expect(calls, hasLength(5));
       expect(calls[0].$1, 'leaveFamily');
-      expect(calls[0].$2, {'familyId': 'F1', 'successorUid': 'u_2'});
+      expect(calls[0].$2, {'familyId': 'F1', 'successorUid': 'u_2', 'lang': 'vi'});
       expect(calls[1].$1, 'leaveFamily');
-      expect(calls[1].$2, {'familyId': 'F1'});
+      expect(calls[1].$2, {'familyId': 'F1', 'lang': 'vi'});
       expect(calls[2].$1, 'deleteFamily');
-      expect(calls[2].$2, {'familyId': 'F1', 'confirmName': 'Nhà An'});
+      expect(calls[2].$2, {'familyId': 'F1', 'confirmName': 'Nhà An', 'lang': 'vi'});
       expect(calls[3].$1, 'leaveClan');
-      expect(calls[3].$2, {'clanId': 'C1', 'successorUid': 'u_3'});
+      expect(calls[3].$2, {'clanId': 'C1', 'successorUid': 'u_3', 'lang': 'vi'});
       expect(calls[4].$1, 'deleteClan');
-      expect(calls[4].$2, {'clanId': 'C1', 'confirmName': 'Họ Nguyễn'});
+      expect(calls[4].$2, {'clanId': 'C1', 'confirmName': 'Họ Nguyễn', 'lang': 'vi'});
+
+      // App đang dùng tiếng Anh thì gửi lang 'en' để máy chủ báo lỗi bằng
+      // tiếng Anh (DEC-042).
+      appLanguage.value = AppLanguage.en;
+      try {
+        await client.leaveFamily(user: user, familyId: 'F1');
+      } finally {
+        appLanguage.value = AppLanguage.vi;
+      }
+      expect(calls.last.$2, {'familyId': 'F1', 'lang': 'en'});
 
       Future<MembershipCallFailureException> captureError(Object thrown) async {
         final errClient = CloudFunctionsMembershipClient(

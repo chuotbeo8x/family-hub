@@ -18,7 +18,8 @@ import {
   type Firestore,
   type QueryDocumentSnapshot,
 } from 'firebase-admin/firestore';
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onCall } from 'firebase-functions/v2/https';
+import { inUserLang, userError } from './user_errors';
 import { describeDeviceParts } from './web_login';
 
 /** Tối đa số máy web mỗi tài khoản; thêm máy thứ 21 thì máy cũ nhất thoát. */
@@ -45,7 +46,7 @@ function millisOf(raw: unknown): number {
 
 function needUid(uid: string | undefined): string {
   if (!uid) {
-    throw new HttpsError('unauthenticated', 'Cần đăng nhập trước.');
+    throw userError('unauthenticated', 'errSignInFirst');
   }
   return uid;
 }
@@ -60,7 +61,7 @@ export async function handleRegisterWebSession(args: {
   const uid = needUid(args.uid);
   const method = typeof args.method === 'string' ? args.method : '';
   if (!METHODS.has(method as WebSessionMethod)) {
-    throw new HttpsError('invalid-argument', 'Cách đăng nhập không hợp lệ.');
+    throw userError('invalid-argument', 'webBadMethod');
   }
   const now = args.nowMs ?? Date.now();
   const { browser, os } = describeDeviceParts(args.userAgent);
@@ -132,7 +133,7 @@ const opts = { region: 'asia-southeast1' } as const;
 export const registerWebSession = onCall<
   { method?: unknown },
   Promise<{ sessionId: string }>
->(opts, async (request) => {
+>(opts, inUserLang(async (request) => {
   ensureDefaultApp();
   const ua = request.rawRequest?.headers?.['user-agent'];
   return handleRegisterWebSession({
@@ -141,16 +142,16 @@ export const registerWebSession = onCall<
     method: request.data?.method,
     userAgent: typeof ua === 'string' ? ua : '',
   });
-});
+}));
 
 export const signOutAllWebSessions = onCall<unknown, Promise<{ token: string }>>(
   opts,
-  async (request) => {
+  inUserLang(async (request) => {
     ensureDefaultApp();
     return handleSignOutAllWebSessions({
       db: getFirestore(),
       auth: getAuth(),
       uid: request.auth?.uid,
     });
-  },
+  }),
 );

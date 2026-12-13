@@ -1537,7 +1537,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           state.toggleMedicineTaken(int.parse(u.id)),
                     ),
                   'task' => HubRowAction(
-                      label: 'Xong',
+                      label: context.l10n.commonDone,
                       onPressed: () => state.toggleTaskCompleted(u.id),
                     ),
                   'bill' => HubRowAction(

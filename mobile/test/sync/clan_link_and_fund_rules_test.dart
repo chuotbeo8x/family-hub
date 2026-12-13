@@ -192,7 +192,7 @@ void main() {
         personId: 'p_real',
       );
       expect(calls.single.$1, 'setClanMemberPersonId');
-      expect(calls.single.$2, {'clanId': 'C1', 'uid': 'u_b', 'personId': 'p_real'});
+      expect(calls.single.$2, {'clanId': 'C1', 'uid': 'u_b', 'personId': 'p_real', 'lang': 'vi'});
     });
   });
 }
