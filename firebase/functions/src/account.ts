@@ -4,6 +4,7 @@ import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { onCall } from 'firebase-functions/v2/https';
 import { inUserLang, userError } from './user_errors';
 
+import { USER_PLAN_DOC, USER_USAGE_DOC } from './limits';
 import {
   createDefaultStoragePrefixDeleter,
   handleLeaveClan,
@@ -81,7 +82,8 @@ async function assertCanLeave(
 
 /**
  * Xoá hẳn tài khoản của người đang gọi: rời nhà và họ, xoá dữ liệu riêng
- * (thiết bị nhận thông báo, Két), ảnh trong Két, rồi xoá tài khoản đăng nhập.
+ * (thiết bị nhận thông báo, Két, số đếm, gói), ảnh trong Két, rồi xoá tài
+ * khoản đăng nhập.
  * Dữ liệu chung đã ghi trong nhà, họ (việc, gia phả, quỹ...) vẫn giữ cho
  * những người còn lại.
  */
@@ -126,6 +128,9 @@ export async function handleDeleteMyAccount(params: {
 
   await params.db.recursiveDelete(userRef);
   await params.storageDeleter.deletePrefix(`users/${uid}/`);
+  // Số đếm (nhà/họ đã tạo, Két) và gói của riêng tài khoản này cũng xoá luôn.
+  await params.db.doc(USER_USAGE_DOC(uid)).delete();
+  await params.db.doc(USER_PLAN_DOC(uid)).delete();
   await params.authDeleter.deleteUser(uid);
   return result;
 }

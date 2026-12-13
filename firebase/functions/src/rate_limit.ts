@@ -30,6 +30,16 @@ export function callerRateKey(scope: string, rawRequest: unknown): string {
   return `${scope}_${hash.slice(0, 40)}`;
 }
 
+/**
+ * Khoá đếm cho [scope] theo tài khoản, dùng cho hàm cần đăng nhập. Chỉ lưu
+ * mã băm của mã tài khoản. Không có tài khoản thì trả rỗng.
+ */
+export function uidRateKey(scope: string, uid: string): string {
+  if (uid.length === 0) return '';
+  const hash = createHash('sha256').update(`${scope}|uid|${uid}`).digest('hex');
+  return `${scope}_u${hash.slice(0, 40)}`;
+}
+
 export interface RateWindow {
   /** Số lần tối đa trong một khung. */
   max: number;

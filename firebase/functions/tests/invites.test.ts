@@ -8,6 +8,8 @@ import {
   redeemClanInvite,
   redeemFamilyInvite,
   redeemRateKey,
+  inviteCodeRateKeys,
+  INVITE_CODE_MAX_FAILS,
   redeemSeniorInvite,
   SENIOR_REDEEM_MAX_FAILS,
 } from '../src/invites';
@@ -516,6 +518,72 @@ describe('Cloud Functions invites.ts', () => {
     expect(rate.data()?.fails).toBe(SENIOR_REDEEM_MAX_FAILS);
     expect(JSON.stringify(rate.data())).not.toContain('203.0.113.7');
     expect(key).not.toContain('203.0.113.7');
+  });
+
+  test('mã mời nhà/họ: nhập sai quá số lần thì bị chặn theo tài khoản và theo địa chỉ mạng, kể cả mã đúng', async () => {
+    const now = Date.now();
+    await db.doc('families/F1').set({ name: 'Nhà Nội', createdBy: 'u_admin' });
+    await db.doc('invites/GOODF1').set({
+      familyId: 'F1',
+      createdBy: 'u_admin',
+      expiresAt: new Date(now + DAY).toISOString(),
+      expiresAtMs: now + DAY,
+      maxUses: 10,
+      uses: 0,
+    });
+    await db.doc('clans/C1').set({ name: 'Họ Trần', createdBy: 'u_c_admin' });
+    await db.doc('clanInvites/GOODC1').set({
+      clanId: 'C1',
+      createdBy: 'u_c_admin',
+      expiresAt: new Date(now + DAY).toISOString(),
+      expiresAtMs: now + DAY,
+      maxUses: 10,
+      uses: 0,
+      presetLevel: 'member',
+    });
+    const fromIp = <T,>(data: T, uid: string, ip: string) => ({
+      ...makeRequest(data, uid),
+      rawRequest: { ip, headers: {} } as never,
+    });
+
+    // Xem trước, vào nhà và vào họ dùng chung một bộ đếm.
+    for (let i = 0; i < INVITE_CODE_MAX_FAILS; i++) {
+      const call =
+        i % 3 === 0
+          ? callPreviewFamily(fromIp({ code: `SAI${i}` }, 'u_guess', '203.0.113.7'))
+          : i % 3 === 1
+            ? callRedeemFamily(fromIp({ code: `SAI${i}` }, 'u_guess', '203.0.113.7'))
+            : callRedeemClan(fromIp({ code: `SAI${i}` }, 'u_guess', '203.0.113.7'));
+      expect((await call).status).toBe('notFound');
+    }
+
+    // Tài khoản đó bị chặn, kể cả với mã đúng, và mã không bị dùng.
+    await expect(
+      callRedeemFamily(fromIp({ code: 'GOODF1' }, 'u_guess', '198.51.100.9')),
+    ).rejects.toMatchObject({ code: 'resource-exhausted' });
+    await expect(
+      callPreviewFamily(fromIp({ code: 'GOODF1' }, 'u_guess', '198.51.100.9')),
+    ).rejects.toMatchObject({ code: 'resource-exhausted' });
+    expect((await db.doc('invites/GOODF1').get()).data()?.uses).toBe(0);
+
+    // Đổi tài khoản nhưng cùng địa chỉ mạng cũng bị chặn.
+    await expect(
+      callRedeemClan(fromIp({ code: 'GOODC1' }, 'u_guess2', '203.0.113.7')),
+    ).rejects.toMatchObject({ code: 'resource-exhausted' });
+    expect((await db.doc('clanInvites/GOODC1').get()).data()?.uses).toBe(0);
+
+    // Người khác, máy khác vẫn dùng mã đúng bình thường.
+    const ok = await callRedeemFamily(fromIp({ code: 'GOODF1' }, 'u_new', '192.0.2.4'));
+    expect(ok.status).toBe('joined');
+
+    // Dùng mã đúng thì không bị đếm; khoá chỉ lưu mã băm.
+    const keys = inviteCodeRateKeys('u_new', { ip: '192.0.2.4', headers: {} });
+    expect(keys).toHaveLength(2);
+    for (const key of keys) {
+      expect((await db.doc(`rateLimits/${key}`).get()).exists).toBe(false);
+      expect(key).not.toContain('u_new');
+      expect(key).not.toContain('192.0.2.4');
+    }
   });
 
   test('redeemRateKey lấy địa chỉ đầu trong x-forwarded-for, không có địa chỉ thì trả rỗng', () => {
