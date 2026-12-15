@@ -1,18 +1,61 @@
 // Đồng bộ nhiều nhà (DEC-034): tạo 2 nhà -> chuyển qua lại không ghi đè ->
 // đăng xuất -> đăng nhập lại vẫn đủ cả 2 nhà; chặn + báo rõ khi chạm giới hạn
 // hoặc không có quyền tạo thêm.
+import 'dart:typed_data';
+
 import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/cloud/cloud_scope.dart';
 import 'package:family_hub/core/cloud/usage_limits.dart';
+import 'package:family_hub/core/media/media_local_cache.dart';
+import 'package:family_hub/core/media/memory_storage_backend.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
 import 'package:family_hub/core/sync/remote_store.dart';
+import 'package:family_hub/core/sync/sync_engine.dart';
 import 'package:family_hub/core/theme/app_theme.dart';
+import 'package:family_hub/core/widgets/hub_components.dart';
 import 'package:family_hub/features/onboarding/presentation/account_identity_sheets.dart';
+import 'package:family_hub/features/settings/presentation/settings_screen.dart';
 import 'package:family_hub/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+
+Future<T> _awaitInTest<T>(WidgetTester t, Future<T> future) async {
+  var done = false;
+  late T result;
+  Object? err;
+  StackTrace? st;
+  future.then((v) {
+    result = v;
+    done = true;
+  }, onError: (Object e, StackTrace s) {
+    err = e;
+    st = s;
+    done = true;
+  });
+  for (var i = 0; i < 400 && !done; i++) {
+    await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)));
+    await t.pump(const Duration(milliseconds: 20));
+  }
+  if (!done) {
+    throw StateError('Timed out waiting for async future in widget test');
+  }
+  if (err != null) {
+    Error.throwWithStackTrace(err!, st ?? StackTrace.current);
+  }
+  return result;
+}
+
+Future<void> _pumpFrames(WidgetTester t, [int count = 12]) async {
+  for (var i = 0; i < count; i++) {
+    await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 15)));
+    await t.pump(const Duration(milliseconds: 50));
+  }
+}
 
 Future<
         ({
@@ -38,11 +81,9 @@ Future<
   );
   addTearDown(() async {
     if (t != null) {
-      await t.runAsync(() async {
-        await cloud.personalSync?.stop();
-        await cloud.clanSync?.stop();
-        await cloud.sync.stop();
-      });
+      await _awaitInTest(t, cloud.personalSync?.stop() ?? Future<void>.value());
+      await _awaitInTest(t, cloud.clanSync?.stop() ?? Future<void>.value());
+      await _awaitInTest(t, cloud.sync.stop());
     } else {
       await cloud.personalSync?.stop();
       await cloud.clanSync?.stop();
@@ -619,5 +660,152 @@ void main() {
     expect(state.cloudFamilyId, fid2);
     expect(state.spacesOfType(AppSpace.family).map((s) => s.id),
         isNot(contains(fid1)));
+  });
+
+  testWidgets(
+      'N-02: bấm nút bánh răng của gia đình chưa active chuyển sang đúng cloudFamilyId trước khi mở Cài đặt',
+      (t) async {
+    final backend = MemoryBackend();
+    late CloudServices cloud;
+    late FamilyHubState state;
+    late String fid1;
+    late String fid2;
+    await _awaitInTest(t, () async {
+      final setup = await _buildSetup(backend, t);
+      cloud = setup.cloud;
+      state = setup.state;
+      final user = await setup.auth.signInWithGoogle();
+      state.completeOnboardingCreateNew(
+        fullName: 'Nguyễn Hùng',
+        familyName: 'Nhà Nội',
+      );
+      fid1 = await cloud.family.createFamily(user);
+      fid2 = await cloud.family.createAdditionalFamily(
+        user,
+        name: 'Nhà Ngoại',
+      );
+      await cloud.family.switchFamily(user, fid1);
+      await cloud.family.settleSwitch();
+    }());
+    expect(state.cloudFamilyId, fid1);
+
+    await t.binding.setSurfaceSize(const Size(412, 900));
+    addTearDown(() async {
+      await t.pumpWidget(const SizedBox.shrink());
+      await _pumpFrames(t, 4);
+      await t.binding.setSurfaceSize(null);
+    });
+
+    await t.pumpWidget(FamilyHubApp(initialState: state, cloud: cloud));
+    await _pumpFrames(t, 8);
+
+    // Mở bộ chọn Không gian trên AppBar
+    await t.tap(find.byIcon(Icons.keyboard_arrow_down_rounded).first);
+    await _pumpFrames(t, 12);
+
+    final ngoaiCard = find.ancestor(
+      of: find.text('Nhà Ngoại'),
+      matching: find.byType(SoftSurfaceCard),
+    );
+    expect(ngoaiCard, findsOneWidget);
+    final gearBtn = find.descendant(
+      of: ngoaiCard,
+      matching: find.byIcon(Icons.settings_outlined),
+    );
+    await t.tap(gearBtn);
+    await _pumpFrames(t, 12);
+    await _awaitInTest(t, cloud.family.settleSwitch());
+    await _pumpFrames(t, 12);
+
+    expect(state.cloudFamilyId, fid2);
+    expect(state.spaceSettings(AppSpace.family).name, 'Nhà Ngoại');
+    expect(find.byType(SettingsScreen), findsOneWidget);
+  });
+
+  testWidgets(
+      'N-07 & Minor #1: switchFamily khi gắn FamilyHubApp giữ cache media của nhà cũ và unmount dừng personalSync',
+      (t) async {
+    final backend = MemoryBackend();
+    final appStore = MemoryKeyValueStore();
+    final syncStore = MemoryKeyValueStore();
+    final cache = MemoryMediaLocalCache();
+    final storage = MemoryStorageBackend();
+    final auth = FakeAuthService(
+      fakeGoogleEmail: 'hung@example.com',
+      fakeGoogleName: 'Nguyễn Hùng',
+    );
+    final state = FamilyHubState(storage: appStore);
+    late CloudServices cloud;
+    late AuthUser user;
+    late String fid1;
+    late String fid2;
+    late String stagedRef1;
+    await _awaitInTest(t, () async {
+      cloud = await buildCloudServicesWith(
+        state: state,
+        appStore: appStore,
+        syncStore: syncStore,
+        auth: auth,
+        storageBackend: storage,
+        mediaCache: cache,
+        remoteFactory: (id) => MemoryRemoteStore.client(backend, id),
+      );
+      user = await auth.signInWithGoogle();
+      state.completeOnboardingCreateNew(
+        fullName: 'Nguyễn Hùng',
+        familyName: 'Nhà Nội',
+      );
+      fid1 = await cloud.family.createFamily(user);
+      final png =
+          Uint8List.fromList(img.encodePng(img.Image(width: 64, height: 64)));
+      stagedRef1 = await cloud.media!.stageImage(
+        rawBytes: png,
+        spaceScope: 'family',
+        spaceId: fid1,
+        category: 'avatars',
+        recordId: state.myPersonId,
+        fieldName: 'avatarPath',
+      );
+      state
+          .updateUserProfile(state.userProfile.copyWith(avatarPath: stagedRef1));
+      await cloud.sync.flush();
+      fid2 = await cloud.family.createAdditionalFamily(user, name: 'Nhà Ngoại');
+      await cloud.family.switchFamily(user, fid1);
+      await cloud.family.settleSwitch();
+    }());
+    addTearDown(() async {
+      await _awaitInTest(
+          t, cloud.personalSync?.stop() ?? Future<void>.value());
+      await _awaitInTest(t, cloud.clanSync?.stop() ?? Future<void>.value());
+      await _awaitInTest(t, cloud.sync.stop());
+      state.dispose();
+    });
+
+    await t.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(FamilyHubApp(initialState: state, cloud: cloud));
+    await _pumpFrames(t, 8);
+
+    final cachePath1 = stagedRef1.substring('storage:'.length);
+    expect(await _awaitInTest(t, cache.readBytes(cachePath1)), isNotNull);
+
+    await _awaitInTest(t, () async {
+      await cloud.family.switchFamily(user, fid2);
+      await cloud.family.settleSwitch();
+    }());
+    await _pumpFrames(t, 4);
+
+    expect(state.cloudFamilyId, fid2);
+    expect(
+      await _awaitInTest(t, cache.readBytes(cachePath1)),
+      isNotNull,
+      reason:
+          'AppRoot không được xoá cache media của fid1 khi chuyển sang fid2',
+    );
+
+    // Unmount FamilyHubApp -> AppRoot.dispose() phải dừng cả personalSync.
+    await t.pumpWidget(const SizedBox.shrink());
+    await _pumpFrames(t, 4);
+    expect(cloud.personalSync?.status.value, SyncStatus.off);
   });
 }

@@ -2080,7 +2080,8 @@ void main() {
       await _await(t, b.cloud.family.leaveFamily());
       await _pumpSettle(t);
 
-      expect(a.state.authAccount.cloudLevel, 'admin');
+      // Sau N-06: applyCloudMembers đồng bộ ngay cloudLevel của chính mình từ server.
+      expect(a.state.authAccount.cloudLevel, 'member');
       await pumpLeavePage(t, a, AppSpace.family);
       expect(find.widgetWithText(OutlinedButton, 'Rời nhà'), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, 'Xoá nhà'), findsNothing);
@@ -2094,7 +2095,7 @@ void main() {
       await _pumpSettle(t, until: () => !a.state.isCloudBound);
       expect(a.state.isCloudBound, isFalse);
 
-      // (b) B có cloudLevel == 'member' cũ, được nâng lên 'admin' trên server và thành người cuối.
+      // (b) B có cloudLevel == 'member', được nâng lên 'admin' trên server và thành người cuối.
       final c = _Device('C', backend, storage, clock);
       final d = _Device('D', backend, storage, clock);
       await _await(t, c.init(fullName: 'C', familyName: 'Nhà Nâng Quyền'));
@@ -2119,7 +2120,7 @@ void main() {
       await _await(t, c.cloud.family.leaveFamily());
       await _pumpSettle(t);
 
-      expect(d.state.authAccount.cloudLevel, 'member');
+      expect(d.state.authAccount.cloudLevel, 'admin');
       expect(find.widgetWithText(OutlinedButton, 'Xoá nhà'), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, 'Rời nhà'), findsNothing);
 

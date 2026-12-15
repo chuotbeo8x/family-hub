@@ -1002,4 +1002,69 @@ void main() {
     expect(s.allPersons.map((p) => p.id).toSet(),
         personsBefore.map((p) => p['id'] as String).toSet());
   });
+
+  test(
+      'M-07: mở lại app sau khi thêm cha (addParentOf) và con theo mẹ (motherId) cho người đã bị xoá ở máy khác không làm sống lại người đã xoá',
+      () async {
+    seedSharedTree();
+    a.state.genealogy.addMember(_member(
+      'p_mom',
+      'Bà Mẹ Sẽ Xoá',
+      branch: 'Chi 1',
+      generation: 2,
+      gender: 'female',
+      parentId: 'p_root',
+    ));
+    await a.engine.flush();
+    await _settle();
+    expect(b.state.genealogy.findMember('p_mom'), isNotNull);
+
+    await b.engine.stop();
+    b.state.genealogy.addParentOf(
+      b.state.genealogy.findMember('p_x')!,
+      name: 'Cụ Cha Thêm Offline',
+      birthYear: 1920,
+    );
+    b.state.genealogy.addChildOf(
+      b.state.genealogy.findMember('p_root')!,
+      id: 'p_child_mom',
+      name: 'Con Gắn Mẹ Bị Xoá',
+      gender: 'male',
+      motherId: 'p_mom',
+    );
+    await b.state.flushPersistence();
+    b.state.dispose();
+
+    // A xoá p_x và p_mom trên server trong lúc B tắt app.
+    a.state.genealogy.removeMember('p_x');
+    a.state.genealogy.removeMember('p_mom');
+    await a.engine.flush();
+    await _settle();
+
+    await b.reopen();
+    await b.start();
+    await _settle();
+
+    expect(b.state.genealogy.findMember('p_x'), isNull);
+    expect(b.state.genealogy.findMember('p_mom'), isNull);
+    expect(
+      await a.remote.getDoc('clans/$_clanId/clanPersons', 'p_x'),
+      isNull,
+    );
+    expect(
+      await a.remote.getDoc('clans/$_clanId/clanPersons', 'p_mom'),
+      isNull,
+    );
+    final childOnB = b.state.genealogy.findMember('p_child_mom')!;
+    expect(childOnB.motherId, isNull);
+    final serverEdges = await a.remote.fetchAll('clans/$_clanId/clanEdges');
+    expect(
+      serverEdges.values.any((e) =>
+          e['from'] == 'p_x' ||
+          e['to'] == 'p_x' ||
+          e['from'] == 'p_mom' ||
+          e['to'] == 'p_mom'),
+      isFalse,
+    );
+  });
 }

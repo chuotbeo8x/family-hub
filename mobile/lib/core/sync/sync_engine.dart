@@ -1495,6 +1495,7 @@ class SyncEngine {
     }
     Map<String, dynamic>? saved;
     final remoteAll = <String, Map<String, Map<String, dynamic>>>{};
+    final remoteAtAll = <String, Map<String, Object?>>{};
     final legacyDms = <String, Map<String, dynamic>>{};
     final myFamilyPid = _space.selfPersonId();
     final delta = _delta;
@@ -1574,11 +1575,17 @@ class SyncEngine {
             }
           }
         }
-        remoteAll[r.jsonKey] = {
-          for (final e in docs.entries)
-            if (_remoteInScope(_space.scope, r, _strip(e.value)))
-              e.key: _strip(e.value),
-        };
+        final routeRemote = <String, Map<String, dynamic>>{};
+        final routeAt = <String, Object?>{};
+        for (final e in docs.entries) {
+          final stripped = _strip(e.value);
+          if (_remoteInScope(_space.scope, r, stripped)) {
+            routeRemote[e.key] = stripped;
+            routeAt[e.key] = e.value['_at'];
+          }
+        }
+        remoteAll[r.jsonKey] = routeRemote;
+        remoteAtAll[r.jsonKey] = routeAt;
       }
       if (logOk) {
         newMarks = _SyncMarks(
@@ -1677,47 +1684,147 @@ class SyncEngine {
       }
     }
 
+    final settledByRoute = <String, Set<String>>{};
+    final unsettledByRoute = <String, Set<String>>{};
+    final deletedRemotePersonIds = <String>{};
+
     // Lần đầu trên máy này: server thắng với bản ghi có ở cả hai.
-    // Mở lại app: bản ghi chưa sửa trên máy (bằng shadow) lấy theo server,
-    // bản ghi đã sửa mà chưa gửi giữ của máy.
-    Object? resolve(SyncRoute r, Object? l, Object? s, Object? rem,
-        {required bool hasRemote}) {
+    // Mở lại app: bản ghi chưa sửa trên máy (bằng shadow) lấy theo server;
+    // bản ghi đã sửa mà chưa gửi trộn 3 chiều theo trường, hoặc giữ lại hỏi
+    // người dùng nếu máy khác đã xoá trên server.
+    Object? resolve(
+      SyncRoute r,
+      Object? l,
+      Object? s,
+      Object? rem, {
+      required bool hasRemote,
+      String? docId,
+      Object? remoteAt,
+    }) {
       if (!hasShadow) return hasRemote ? rem : l;
-      if (_deepEq(l, s)) return hasRemote ? rem : null;
+      if (_deepEq(l, s)) {
+        if (hasRemote && docId != null) {
+          _releaseHeldDelete(r.jsonKey, docId);
+          settledByRoute.putIfAbsent(r.jsonKey, () => <String>{}).add(docId);
+        }
+        return hasRemote ? rem : null;
+      }
       // Máy này không được gửi collection này (ví dụ cài đặt nhà khi không
       // phải quản trị): phần sửa trên máy không bao giờ lên server, nên
       // server thắng; giữ bản trên máy thì sẽ mãi lệch với server.
-      if (!_writable(r.collection)) return hasRemote ? rem : l;
-      if (hasRemote &&
-          r.counterFields.isNotEmpty &&
-          l is Map<String, dynamic> &&
-          s is Map<String, dynamic> &&
-          rem is Map<String, dynamic>) {
-        return _withCounters(r, base: l, local: l, shadow: s, remote: rem);
+      if (!_writable(r.collection)) {
+        if (hasRemote && docId != null) {
+          settledByRoute.putIfAbsent(r.jsonKey, () => <String>{}).add(docId);
+        }
+        return hasRemote ? rem : l;
       }
-      return l;
+      if (!hasRemote) {
+        if (l != null && s != null && docId != null && !r.upsertOnly) {
+          _holdDelete(r, docId, l);
+        }
+        return l;
+      }
+      if (docId != null) {
+        _releaseHeldDelete(r.jsonKey, docId);
+      }
+      if (l == null) return null;
+      if (s == null || rem == null) return l;
+
+      Object? base = l;
+      if (docId != null && !_deepEq(rem, s)) {
+        final m = syncMergeEdited(
+          local: l,
+          shadow: _baseFor(r, docId, s),
+          remote: rem,
+          remoteNewer: syncRemoteIsNewer(
+            remoteAt,
+            _editAt['$_base/${r.collection}|$docId'],
+          ),
+          skipFields: r.counterFields.toSet(),
+        );
+        if (m.localLost) {
+          _addConflict(SyncConflict(
+            kind: SyncConflictKind.editedElsewhere,
+            routeKey: r.jsonKey,
+            id: docId,
+            label: syncItemLabel(rem),
+          ));
+        }
+        base = m.value;
+      }
+      final resolved = r.counterFields.isNotEmpty &&
+              base is Map<String, dynamic> &&
+              l is Map<String, dynamic> &&
+              s is Map<String, dynamic> &&
+              rem is Map<String, dynamic>
+          ? _withCounters(r, base: base, local: l, shadow: s, remote: rem)
+          : base;
+      if (docId != null) {
+        if (_deepEq(resolved, rem)) {
+          settledByRoute.putIfAbsent(r.jsonKey, () => <String>{}).add(docId);
+        } else {
+          unsettledByRoute.putIfAbsent(r.jsonKey, () => <String>{}).add(docId);
+        }
+      }
+      return resolved;
     }
 
-    bool onlyLocalSpouseBacklink(
+    bool onlyLocalRelationBacklink(
       Object? localItem,
       Map<String, dynamic>? shadowItem,
       Map<String, Map<String, dynamic>> shadowById,
       Map<String, Map<String, dynamic>> remote,
     ) {
       if (localItem is! Map || shadowItem == null) return false;
-      final spId = localItem['spouseId']?.toString();
-      if (spId == null || spId.isEmpty) return false;
-      if (spId == shadowItem['spouseId']?.toString()) return false;
-      if (shadowById.containsKey(spId) || remote.containsKey(spId)) {
-        return false;
-      }
+      bool isLocalOnlyTarget(String? id) =>
+          id != null &&
+          id.isNotEmpty &&
+          !shadowById.containsKey(id) &&
+          !remote.containsKey(id);
+
       final restored = Map<String, dynamic>.from(localItem);
-      if (shadowItem.containsKey('spouseId')) {
-        restored['spouseId'] = shadowItem['spouseId'];
-      } else {
-        restored.remove('spouseId');
+      var reverted = false;
+
+      for (final field in const ['spouseId', 'parentId', 'motherId']) {
+        final val = localItem[field]?.toString();
+        if (val != shadowItem[field]?.toString() && isLocalOnlyTarget(val)) {
+          if (shadowItem.containsKey(field)) {
+            restored[field] = shadowItem[field];
+          } else {
+            restored.remove(field);
+          }
+          reverted = true;
+        }
       }
-      return _deepEq(restored, shadowItem);
+
+      final localChildren = localItem['childrenIds'];
+      final shadowChildren = shadowItem['childrenIds'];
+      if (localChildren is List) {
+        final shadowSet = <String>{
+          if (shadowChildren is List)
+            for (final c in shadowChildren) c.toString(),
+        };
+        final cleaned = <dynamic>[];
+        var childrenChanged = false;
+        for (final c in localChildren) {
+          final cid = c.toString();
+          if (!shadowSet.contains(cid) && isLocalOnlyTarget(cid)) {
+            childrenChanged = true;
+            continue;
+          }
+          cleaned.add(c);
+        }
+        if (childrenChanged) {
+          if (!shadowItem.containsKey('childrenIds') && cleaned.isEmpty) {
+            restored.remove('childrenIds');
+          } else {
+            restored['childrenIds'] = cleaned;
+          }
+          reverted = true;
+        }
+      }
+
+      return reverted && _deepEq(restored, shadowItem);
     }
 
     for (final r in _space.routes) {
@@ -1728,6 +1835,7 @@ class SyncEngine {
         continue;
       }
       final remote = remoteAll[r.jsonKey] ?? const {};
+      final remoteAt = remoteAtAll[r.jsonKey] ?? const {};
       final lv = _deepCopy(local[r.jsonKey]);
       final sv = prev[r.jsonKey];
       switch (r.shape) {
@@ -1751,16 +1859,33 @@ class SyncEngine {
               out.add(item);
               continue;
             }
-            final deletedWithOnlySpouseBacklink = r.jsonKey == 'clanPersons' &&
+            if (r.jsonKey == 'clanEdges' &&
+                hasShadow &&
+                !remote.containsKey(id) &&
+                !shadowById.containsKey(id) &&
+                deletedRemotePersonIds.isNotEmpty &&
+                item is Map &&
+                (deletedRemotePersonIds.contains(item['from']?.toString()) ||
+                    deletedRemotePersonIds.contains(item['to']?.toString()))) {
+              continue;
+            }
+            final deletedWithOnlyRelationBacklink = r.jsonKey == 'clanPersons' &&
                 hasShadow &&
                 !remote.containsKey(id) &&
                 shadowById.containsKey(id) &&
-                onlyLocalSpouseBacklink(
+                onlyLocalRelationBacklink(
                     item, shadowById[id], shadowById, remote);
-            final v = deletedWithOnlySpouseBacklink
+            final v = deletedWithOnlyRelationBacklink
                 ? null
-                : resolve(r, item, shadowById[id], remote[id],
-                    hasRemote: remote.containsKey(id));
+                : resolve(
+                    r,
+                    item,
+                    shadowById[id],
+                    remote[id],
+                    hasRemote: remote.containsKey(id),
+                    docId: id,
+                    remoteAt: remoteAt[id],
+                  );
             // Chỉ thêm và sửa: bản đã bị xoá ở nơi khác vẫn giữ trên máy.
             if (v != null) {
               out.add(v);
@@ -1775,6 +1900,45 @@ class SyncEngine {
                 e.value,
           ];
           out.insertAll(0, fresh);
+          if (r.jsonKey == 'clanPersons' && hasShadow) {
+            final outIds = <String>{
+              for (final item in out)
+                if (_idOf(r, item) case final id?) id,
+            };
+            for (final id in shadowById.keys) {
+              if (!remote.containsKey(id) && !outIds.contains(id)) {
+                deletedRemotePersonIds.add(id);
+              }
+            }
+            if (deletedRemotePersonIds.isNotEmpty) {
+              for (var i = 0; i < out.length; i++) {
+                final entry = out[i];
+                if (entry is! Map) continue;
+                final eid = _idOf(r, entry);
+                if (eid != null && remote.containsKey(eid)) continue;
+                final copy = Map<String, dynamic>.from(entry);
+                var dirty = false;
+                for (final f in const ['spouseId', 'parentId', 'motherId']) {
+                  final v = copy[f]?.toString();
+                  if (v != null && deletedRemotePersonIds.contains(v)) {
+                    copy.remove(f);
+                    dirty = true;
+                  }
+                }
+                final ch = copy['childrenIds'];
+                if (ch is List &&
+                    ch.any(
+                        (c) => deletedRemotePersonIds.contains(c.toString()))) {
+                  copy['childrenIds'] = [
+                    for (final c in ch)
+                      if (!deletedRemotePersonIds.contains(c.toString())) c,
+                  ];
+                  dirty = true;
+                }
+                if (dirty) out[i] = copy;
+              }
+            }
+          }
           if (r.jsonKey == _space.selfDocKey &&
               preferredSelfName != null &&
               myPid.isNotEmpty) {
@@ -1807,8 +1971,14 @@ class SyncEngine {
             }
             final has = remote.containsKey(e.key);
             final v = resolve(
-                r, e.value, sm[e.key], has ? _unwrap(remote[e.key]!) : null,
-                hasRemote: has);
+              r,
+              e.value,
+              sm[e.key],
+              has ? _unwrap(remote[e.key]!) : null,
+              hasRemote: has,
+              docId: e.key,
+              remoteAt: remoteAt[e.key],
+            );
             if (v != null) {
               out[e.key] = v;
             } else if (r.upsertOnly) {
@@ -1830,7 +2000,15 @@ class SyncEngine {
           final rem = _unwrap(doc);
           final l = _singleValue(_space.scope, r, lv);
           final s = _singleValue(_space.scope, r, sv);
-          final v = resolve(r, l, s, rem, hasRemote: true);
+          final v = resolve(
+            r,
+            l,
+            s,
+            rem,
+            hasRemote: true,
+            docId: _singleDocId,
+            remoteAt: remoteAt[_singleDocId],
+          );
           if (r.spaceSubKey) {
             final subKey = _space.scope.name;
             shadow[r.jsonKey] = {subKey: _deepCopy(rem)};
@@ -1863,6 +2041,18 @@ class SyncEngine {
           shadow,
           preserveLocalSelfAvatar: preserveLocalSelfAvatar,
         );
+      }
+    }
+    for (final e in settledByRoute.entries) {
+      if (_routeFor(e.key) case final r?) {
+        _recordBaseline(r, e.value);
+      }
+    }
+    for (final e in unsettledByRoute.entries) {
+      if (_routeFor(e.key) case final r?) {
+        for (final id in e.value) {
+          _baseline.remove('$_base/${r.collection}|$id');
+        }
       }
     }
     if (preferredSelfName != null) {

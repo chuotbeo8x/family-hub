@@ -19,6 +19,7 @@ import 'package:family_hub/core/widgets/hub_remote_image.dart';
 import 'package:family_hub/features/appliances/presentation/appliance_screens.dart';
 import 'package:family_hub/features/care/presentation/care_screens.dart';
 import 'package:family_hub/features/clan_fund/presentation/clan_fund_screen.dart';
+import 'package:family_hub/features/genealogy/data/genealogy_state.dart';
 import 'package:family_hub/features/genealogy/presentation/genealogy_dual_view.dart';
 import 'package:family_hub/features/members/presentation/member_profile_screen.dart';
 import 'package:family_hub/features/notebook/presentation/heritage_module_view.dart';
@@ -1974,6 +1975,94 @@ void main() {
           ),
         );
         expect(viewerState.userProfile.avatarPath, isNull);
+      },
+    );
+
+    testWidgets(
+      'N-01: sửa gia phả không làm mất avatarPath của thành viên và không đẩy null lên members',
+      (t) async {
+        final clock = _Clock();
+        final backend = MemoryBackend(clock: clock.call);
+        final cache = MemoryMediaLocalCache();
+        final auth = FakeAuthService();
+        final storage = MemoryStorageBackend();
+        final state = FamilyHubState(storage: MemoryKeyValueStore())
+          ..completeOnboardingCreateNew(
+            fullName: 'Nguyễn An',
+            familyName: 'Nhà An',
+          )
+          ..createClan(name: 'Họ Nguyễn');
+
+        final cloud = await _awaitFuture(
+          t,
+          _makeCloud(
+            state: state,
+            appStore: MemoryKeyValueStore(),
+            syncStore: MemoryKeyValueStore(),
+            auth: auth,
+            backend: backend,
+            storage: storage,
+            cache: cache,
+            deviceId: 'DEV_N01',
+            clock: clock,
+          ),
+        );
+        addTearDown(() async {
+          await _awaitFuture(t, cloud.sync.stop());
+          await _awaitFuture(t, cloud.clanSync?.stop() ?? Future.value());
+          await _awaitFuture(t, cloud.personalSync?.stop() ?? Future.value());
+          state.dispose();
+        });
+
+        final user = await _awaitFuture(t, auth.signInWithGoogle());
+        final fid = await _awaitFuture(t, cloud.family.createFamily(user));
+        final pid = state.myPersonId;
+        final stagedRef = await _awaitFuture(
+          t,
+          cloud.media!.stageImage(
+            rawBytes: _makePng(width: 400, height: 400),
+            spaceScope: 'family',
+            spaceId: fid,
+            category: 'avatars',
+            recordId: pid,
+            fieldName: 'avatarPath',
+          ),
+        );
+        state.updateUserProfile(
+          state.userProfile.copyWith(avatarPath: stagedRef),
+        );
+        await _awaitFuture(t, cloud.sync.flush());
+        await _settle(t);
+
+        expect(state.personForId(pid)?.avatarPath, stagedRef);
+        final reader = MemoryRemoteStore.client(backend, 'READER_N01');
+        final beforeMember = await _awaitFuture(
+          t,
+          reader.getDoc('families/$fid/members', user.uid),
+        );
+        expect(beforeMember?['avatarPath'], stagedRef);
+
+        // Chỉnh sửa gia phả kích hoạt _rebuildPersonRegistry()
+        state.genealogy.addMember(
+          const ClanMember(
+            id: 'gp_n01_extra',
+            name: 'Cụ Tổ Bổ Sung',
+            relation: 'Cụ',
+            branch: 'Chi 1',
+            generation: 1,
+            side: 'PATERNAL',
+          ),
+        );
+        await _settle(t);
+        await _awaitFuture(t, cloud.sync.flush());
+        await _settle(t);
+
+        expect(state.personForId(pid)?.avatarPath, stagedRef);
+        final afterMember = await _awaitFuture(
+          t,
+          reader.getDoc('families/$fid/members', user.uid),
+        );
+        expect(afterMember?['avatarPath'], stagedRef);
       },
     );
   });

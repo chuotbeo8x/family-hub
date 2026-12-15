@@ -315,6 +315,9 @@ extension FamilyHubIdentity on FamilyHubState {
         claimedByAccountId: isSelf
             ? _authAccount.id
             : (gm.isAlive ? existing?.claimedByAccountId : null),
+        avatarPath: existing != null
+            ? existing.avatarPath
+            : (isSelf ? _userProfile.avatarPath : null),
       );
     }
 
@@ -350,6 +353,9 @@ extension FamilyHubIdentity on FamilyHubState {
               : (existing?.lifecycleStatus ?? PersonLifecycleStatus.managed),
           claimedByAccountId:
               isSelf ? _authAccount.id : existing?.claimedByAccountId,
+          avatarPath: existing != null
+              ? existing.avatarPath
+              : (m.avatarPath ?? (isSelf ? _userProfile.avatarPath : null)),
         );
       }
     }
@@ -372,6 +378,7 @@ extension FamilyHubIdentity on FamilyHubState {
         isAlive: true,
         lifecycleStatus: PersonLifecycleStatus.claimed,
         claimedByAccountId: _authAccount.id,
+        avatarPath: _userProfile.avatarPath,
       );
     }
   }

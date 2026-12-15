@@ -589,10 +589,14 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     _lastBoundFamilyId = nextFid;
     _lastBoundClanId = nextCid;
     if (media == null) return;
-    if (prevFid != null && prevFid.isNotEmpty && nextFid != prevFid) {
+    if (prevFid != null &&
+        prevFid.isNotEmpty &&
+        (nextFid == null || nextFid.isEmpty)) {
       unawaited(media.clearLocalCacheForSpace('family', prevFid));
     }
-    if (prevCid != null && prevCid.isNotEmpty && nextCid != prevCid) {
+    if (prevCid != null &&
+        prevCid.isNotEmpty &&
+        (nextCid == null || nextCid.isEmpty)) {
       unawaited(media.clearLocalCacheForSpace('clan', prevCid));
     }
     final boundNewSpace =
@@ -689,6 +693,8 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     if (clanSync != null) unawaited(clanSync.stop());
     final vaultSync = widget.cloud?.vaultSync;
     if (vaultSync != null) unawaited(vaultSync.stop());
+    final personalSync = widget.cloud?.personalSync;
+    if (personalSync != null) unawaited(personalSync.stop());
     final push = widget.cloud?.push;
     if (push != null) unawaited(push.dispose());
     if (widget.initialState == null) {

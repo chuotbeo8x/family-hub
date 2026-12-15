@@ -190,4 +190,62 @@ void main() {
     expect(b.hasExpense('e1'), isFalse);
     expect(b.engine.conflicts.value, isEmpty);
   });
+
+  test(
+      'N-08 (reopen _pull): hai máy sửa hai ô khác nhau lúc B đóng app, mở lại vẫn trộn giữ cả hai',
+      () async {
+    await b.engine.stop();
+    b.state.updateExpense(b.expense('e1').copyWith(note: 'Mở lại sửa ghi chú'));
+    await b.state.flushPersistence();
+
+    a.state.updateExpense(a.expense('e1').copyWith(amount: 650000));
+    await a.engine.flush();
+    await _settle();
+
+    b.state.dispose();
+    b.state = FamilyHubState(storage: b.store);
+    await b.state.loadFromStorage();
+    b.remote = MemoryRemoteStore.client(backend, 'B');
+    b.engine =
+        SyncEngine(state: b.state, remote: b.remote, local: b.store, deviceId: 'B');
+    await b.engine.start(familyId: _family);
+    await _settle();
+
+    for (final d in [a, b]) {
+      expect(d.expense('e1').amount, 650000, reason: d.id);
+      expect(d.expense('e1').note, 'Mở lại sửa ghi chú', reason: d.id);
+    }
+  });
+
+  test(
+      'N-08 (reopen _pull): A xoá mục lúc B đóng app sau khi B sửa dở -> mở lại giữ mục và hỏi deletedElsewhere, không tự tạo lại trên server',
+      () async {
+    await b.engine.stop();
+    b.state.updateExpense(b.expense('e1').copyWith(note: 'Đang sửa lúc đóng app'));
+    await b.state.flushPersistence();
+
+    a.state.removeExpense('e1');
+    await a.engine.flush();
+    await _settle();
+
+    b.state.dispose();
+    b.state = FamilyHubState(storage: b.store);
+    await b.state.loadFromStorage();
+    b.remote = MemoryRemoteStore.client(backend, 'B');
+    b.engine =
+        SyncEngine(state: b.state, remote: b.remote, local: b.store, deviceId: 'B');
+    await b.engine.start(familyId: _family);
+    await _settle();
+
+    expect(b.hasExpense('e1'), isTrue);
+    expect(a.hasExpense('e1'), isFalse);
+    final c = b.engine.conflicts.value.single;
+    expect(c.kind, SyncConflictKind.deletedElsewhere);
+
+    b.engine.dropDeleted(c);
+    await b.engine.flush();
+    await _settle();
+    expect(b.hasExpense('e1'), isFalse);
+    expect(a.hasExpense('e1'), isFalse);
+  });
 }

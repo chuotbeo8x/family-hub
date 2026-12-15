@@ -661,6 +661,27 @@ extension FamilyHubCloudSpaces on FamilyHubState {
   ///
   /// Máy quản trị lưu và gửi lên; máy khác chỉ hiện trên máy.
   void applyCloudMembers(List<CloudMemberInfo> members) {
+    var authChanged = false;
+    final myUid = _authAccount.cloudUid;
+    if (isCloudBound && myUid != null && myUid.isNotEmpty) {
+      final selfCm = members.where((m) => m.uid == myUid).firstOrNull;
+      if (selfCm != null) {
+        final nextLevel = selfCm.level == 'admin' || selfCm.level == 'senior'
+            ? selfCm.level
+            : 'member';
+        final nextPid = selfCm.personId.isNotEmpty ? selfCm.personId : null;
+        final pidChanged = nextPid != null &&
+            nextPid != (_authAccount.cloudPersonId ?? '');
+        if (_authAccount.cloudLevel != nextLevel || pidChanged) {
+          _authAccount = _authAccount.copyWith(
+            cloudLevel: nextLevel,
+            cloudPersonId: nextPid,
+          );
+          authChanged = true;
+        }
+      }
+    }
+
     final current = spaceSettings(AppSpace.family);
     final onServer = {for (final m in members) 'cm_${m.uid}'};
     var changed = false;
@@ -695,7 +716,7 @@ extension FamilyHubCloudSpaces on FamilyHubState {
       } else {
         var m = next[i];
         var itemChanged = false;
-        if (m.id.startsWith('cm_') && m.accessLevel != level) {
+        if (m.accessLevel != level || m.role != role) {
           m = m.copyWith(accessLevel: level, role: role);
           itemChanged = true;
         }
@@ -725,8 +746,10 @@ extension FamilyHubCloudSpaces on FamilyHubState {
         avatarUpdates.add((personId: cm.personId, avatarPath: safeAvatar));
       }
     }
-    if (!changed && seniorPersonRenames.isEmpty && avatarUpdates.isEmpty)
-      return;
+    if (!authChanged &&
+        !changed &&
+        seniorPersonRenames.isEmpty &&
+        avatarUpdates.isEmpty) return;
     if (changed) {
       _spaceSettings[AppSpace.family] = current.copyWith(members: next);
     }
@@ -852,23 +875,21 @@ extension FamilyHubCloudSpaces on FamilyHubState {
       } else {
         var m = next[idx];
         var itemChanged = false;
-        if (m.id.startsWith('cm_')) {
-          if (m.personId != cm.personId) {
-            m = m.copyWith(personId: cm.personId);
-            itemChanged = true;
-          }
-          if (m.accessLevel != level || m.role != role) {
-            m = m.copyWith(accessLevel: level, role: role);
-            itemChanged = true;
-          }
-          if (!FamilyHubState._sameStringList(m.duties, duties)) {
-            m = m.copyWith(duties: duties);
-            itemChanged = true;
-          }
-          if (m.branchKey != cm.branchKey) {
-            m = m.copyWith(branchKey: cm.branchKey);
-            itemChanged = true;
-          }
+        if (m.personId != cm.personId) {
+          m = m.copyWith(personId: cm.personId);
+          itemChanged = true;
+        }
+        if (m.accessLevel != level || m.role != role) {
+          m = m.copyWith(accessLevel: level, role: role);
+          itemChanged = true;
+        }
+        if (!FamilyHubState._sameStringList(m.duties, duties)) {
+          m = m.copyWith(duties: duties);
+          itemChanged = true;
+        }
+        if (m.branchKey != cm.branchKey) {
+          m = m.copyWith(branchKey: cm.branchKey);
+          itemChanged = true;
         }
         if (cm.name.isNotEmpty && m.name != cm.name) {
           m = m.copyWith(name: cm.name);
