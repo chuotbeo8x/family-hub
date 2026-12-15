@@ -121,10 +121,13 @@ extension FamilyHubIdentity on FamilyHubState {
     if (type == AppSpace.clan) _clanEnabled = true;
     final defaults = SpaceSettings.createDefaults()[type]!;
     final selfPersonId = myPersonId;
+    final selfName = _userProfile.fullName.trim().isNotEmpty
+        ? _userProfile.fullName.trim()
+        : _authAccount.displayName.trim();
     final selfMember = SpaceMember(
       id: _newUniqueId('mem_self', defaults.members.map((m) => m.id)),
       personId: selfPersonId,
-      name: _userProfile.fullName,
+      name: selfName,
       relation: 'Bản thân',
       note: type == AppSpace.clan ? clanBranch : 'Quản trị',
       role: type == AppSpace.clan ? 'Người khởi tạo' : 'Quản trị',
@@ -151,6 +154,14 @@ extension FamilyHubIdentity on FamilyHubState {
     _activeSpaceInstanceIds[type] = instance.id;
     _spaceSettings[type] = instance.settings;
     _activeSpace = type;
+    if (type == AppSpace.clan) {
+      _addClanMemberRecordToGenealogy(
+        selfMember,
+        quiet: true,
+        forceSelf: true,
+        overrideBranch: clanBranch,
+      );
+    }
     _rebuildPersonRegistry(preserveExisting: true);
     _commit();
     return instance;

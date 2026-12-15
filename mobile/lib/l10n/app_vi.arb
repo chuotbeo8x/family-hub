@@ -3523,6 +3523,24 @@
   "@genealogyAddMemberTitle": {
     "description": "Form title for adding a person to the tree"
   },
+  "genealogySyncClanMembersAction": "{count, plural, other{Đưa {count} thành viên dòng họ lên cây}}",
+  "@genealogySyncClanMembersAction": {
+    "description": "Button on an empty genealogy tree to add existing clan members",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genealogySyncedClanMembers": "{count, plural, other{Đã đưa {count} thành viên lên cây gia phả.}}",
+  "@genealogySyncedClanMembers": {
+    "description": "Snackbar shown after syncing clan members onto the genealogy tree",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "genealogyEditMemberTitle": "Sửa hồ sơ trên gia phả",
   "@genealogyEditMemberTitle": {
     "description": "Form title for editing a person on the tree"
@@ -5927,6 +5945,19 @@
   "settingsAddMember": "Thêm thành viên",
   "@settingsAddMember": {
     "description": "Sheet title"
+  },
+  "settingsMissingOnTreeNotice": "{count, plural, other{Có {count} thành viên dòng họ chưa có trên cây gia phả.}}",
+  "@settingsMissingOnTreeNotice": {
+    "description": "Notice shown in clan settings when clan members are missing from the genealogy tree",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAddToTreeAction": "Đưa lên cây gia phả",
+  "@settingsAddToTreeAction": {
+    "description": "Action button to add missing clan members onto the genealogy tree"
   },
   "settingsEditMember": "Sửa thành viên",
   "@settingsEditMember": {

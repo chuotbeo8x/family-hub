@@ -315,6 +315,202 @@ extension FamilyHubSettings on FamilyHubState {
     _commit();
   }
 
+  bool _addClanMemberRecordToGenealogy(
+    SpaceMember member, {
+    bool quiet = false,
+    bool forceSelf = false,
+    String? overrideBranch,
+  }) {
+    final pid = member.effectivePersonId;
+    if (pid.isEmpty || genealogy.findMember(pid) != null) return false;
+    final person = _persons[pid];
+    final name = [
+      member.name.trim(),
+      if (person != null) person.fullName.trim(),
+      if (forceSelf) _userProfile.fullName.trim(),
+      if (forceSelf) _authAccount.displayName.trim(),
+    ].firstWhere((s) => s.isNotEmpty, orElse: () => '');
+    if (name.isEmpty) return false;
+
+    final isSelf = forceSelf ||
+        (myPersonId.isNotEmpty && pid == myPersonId) ||
+        (myClanPersonId.isNotEmpty && pid == myClanPersonId);
+    final clanCfg = spaceSettings(AppSpace.clan);
+    final isMaternalClan = clanCfg.clanSide.trim().toLowerCase() == 'ngoai';
+    final side = isSelf ? 'SELF' : (isMaternalClan ? 'MATERNAL' : 'PATERNAL');
+
+    final noteBranch = RegExp(r'Chi\s*\d+', caseSensitive: false)
+            .firstMatch(member.note)
+            ?.group(0)
+            ?.trim() ??
+        '';
+    final branch = [
+      overrideBranch?.trim() ?? '',
+      member.branchKey.trim(),
+      noteBranch,
+      myClanBranch.trim(),
+      clanCfg.clanBranch.trim(),
+      'Chi chính', // l10n-ignore: saved value
+    ].firstWhere((s) => s.isNotEmpty);
+
+    final egoGen = genealogy.egoMember?.generation;
+    final generation = (egoGen != null && egoGen > 1) ? egoGen : 2;
+    final relation = member.relation.trim().isNotEmpty
+        ? member.relation.trim()
+        : (isSelf ? 'Bản thân' : 'Thành viên'); // l10n-ignore: saved value
+
+    final knownGender =
+        isSelf ? (_userProfile.gender ?? person?.gender) : person?.gender;
+    final gender = switch (knownGender) {
+      PersonGender.male => 'male',
+      PersonGender.female => 'female',
+      _ => ClanMember.guessGender(name, relation),
+    };
+
+    final birthDate = [
+      member.birthDate?.trim() ?? '',
+      person?.birthDate?.trim() ?? '',
+      if (isSelf) _userProfile.birthDate.trim(),
+    ].firstWhere((s) => s.isNotEmpty, orElse: () => '');
+    final resolvedBirthDate = birthDate.isEmpty ? null : birthDate;
+    final birthYear = person?.birthYear ??
+        (resolvedBirthDate != null ? birthYearOf(resolvedBirthDate) : null);
+
+    final phone = [
+      member.phone.trim(),
+      person?.phone.trim() ?? '',
+      if (isSelf) _userProfile.phone.trim(),
+    ].firstWhere((s) => s.isNotEmpty, orElse: () => '');
+
+    final province = [
+      member.province.trim(),
+      person?.province.trim() ?? '',
+      if (isSelf) _userProfile.province.trim(),
+    ].firstWhere((s) => s.isNotEmpty, orElse: () => '');
+
+    final rawAvatar =
+        member.avatarPath ?? (isSelf ? _userProfile.avatarPath : null);
+    final portraitPath = (rawAvatar != null &&
+            rawAvatar.trim().isNotEmpty &&
+            !FamilyHubState._isFamilyStorageRef(rawAvatar))
+        ? rawAvatar.trim()
+        : null;
+
+    final clanMember = ClanMember(
+      id: pid,
+      name: name,
+      relation: relation,
+      branch: branch,
+      generation: generation,
+      birthYear: birthYear,
+      birthDate: resolvedBirthDate,
+      isAlive: person?.isAlive ?? true,
+      phone: phone,
+      province: province,
+      side: side,
+      gender: gender,
+      portraitPath: portraitPath,
+    );
+
+    _suppressGenealogyListener = true;
+    try {
+      if (quiet) {
+        genealogy.addMembersQuiet([clanMember]);
+      } else {
+        genealogy.addMember(clanMember);
+      }
+      if (isSelf &&
+          (genealogy.egoMemberId.isEmpty ||
+              genealogy.findMember(genealogy.egoMemberId) == null)) {
+        genealogy.setEgoMember(pid);
+      }
+    } finally {
+      _suppressGenealogyListener = false;
+    }
+    if (isSelf && _userProfile.linkedGenealogyMemberId.isEmpty) {
+      _userProfile = _userProfile.copyWith(linkedGenealogyMemberId: pid);
+    }
+    return true;
+  }
+
+  List<SpaceMember> get clanMembersMissingFromGenealogy {
+    final seen = <String>{};
+    final out = <SpaceMember>[];
+    for (final m in spaceSettings(AppSpace.clan).members) {
+      final pid = m.effectivePersonId;
+      if (pid.isEmpty || !seen.add(pid)) continue;
+      if (genealogy.findMember(pid) != null) continue;
+      final person = _persons[pid];
+      final resolvedName = m.name.trim().isNotEmpty
+          ? m.name.trim()
+          : (person?.fullName.trim() ?? '');
+      if (resolvedName.isEmpty) continue;
+      out.add(m);
+    }
+    return out;
+  }
+
+  bool get isSelfMissingFromGenealogy {
+    final selfPid = myClanPersonId.isNotEmpty ? myClanPersonId : myPersonId;
+    final selfName = _userProfile.fullName.trim().isNotEmpty
+        ? _userProfile.fullName.trim()
+        : _authAccount.displayName.trim();
+    return hasClan &&
+        selfPid.isNotEmpty &&
+        selfName.isNotEmpty &&
+        genealogy.findMember(selfPid) == null;
+  }
+
+  int get missingClanTreeMembersCount {
+    final pids = {
+      for (final m in clanMembersMissingFromGenealogy) m.effectivePersonId,
+    };
+    if (isSelfMissingFromGenealogy) {
+      final selfPid = myClanPersonId.isNotEmpty ? myClanPersonId : myPersonId;
+      pids.add(selfPid);
+    }
+    return pids.length;
+  }
+
+  int syncMissingClanMembersToGenealogy() {
+    if (!canEditGenealogy) return 0;
+    var added = 0;
+    for (final m in clanMembersMissingFromGenealogy) {
+      if (_addClanMemberRecordToGenealogy(m)) {
+        added++;
+      }
+    }
+    if (isSelfMissingFromGenealogy) {
+      final selfPid = myClanPersonId.isNotEmpty ? myClanPersonId : myPersonId;
+      final selfName = _userProfile.fullName.trim().isNotEmpty
+          ? _userProfile.fullName.trim()
+          : _authAccount.displayName.trim();
+      final level = currentAccessLevel(AppSpace.clan);
+      final selfMember = SpaceMember(
+        id: selfPid,
+        personId: selfPid,
+        name: selfName,
+        relation: 'Bản thân', // l10n-ignore: saved value
+        role: level.labelFor(AppSpace.clan),
+        accessLevel: level,
+        phone: _userProfile.phone,
+        province: _userProfile.province,
+        birthDate: _userProfile.birthDate.trim().isEmpty
+            ? null
+            : _userProfile.birthDate.trim(),
+        avatarPath: _userProfile.avatarPath,
+      );
+      if (_addClanMemberRecordToGenealogy(selfMember, forceSelf: true)) {
+        added++;
+      }
+    }
+    if (added > 0) {
+      _rebuildPersonRegistry(preserveExisting: true);
+      _commit();
+    }
+    return added;
+  }
+
   void addSpaceMember(AppSpace space, SpaceMember member) {
     final pid = member.effectivePersonId;
     final linkedMember =
@@ -335,6 +531,9 @@ extension FamilyHubSettings on FamilyHubState {
         isAlive: true,
         lifecycleStatus: PersonLifecycleStatus.managed,
       );
+    }
+    if (space == AppSpace.clan && canEditGenealogy) {
+      _addClanMemberRecordToGenealogy(linkedMember);
     }
     _commit();
   }
