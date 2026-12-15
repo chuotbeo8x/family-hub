@@ -615,7 +615,7 @@ extension FamilyHubInvites on FamilyHubState {
         newHeadName = m.name;
         return m.copyWith(
           accessLevel: SpaceAccessLevel.admin,
-          role: 'Quản trị',
+          role: space == AppSpace.clan ? 'Quản trị' : 'Quản trị',
         );
       }
       if (m.id == fromMemberId && !isCloudForSpace) {
