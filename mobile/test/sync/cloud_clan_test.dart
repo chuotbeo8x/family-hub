@@ -696,8 +696,9 @@ void main() {
       expect(res, JoinResult.joined);
       expect(b.state.cloudFamilyId, bFamilyId);
       expect(b.state.myPersonId, bFamilyPersonId);
-      expect(b.state.genealogy.egoMemberId, 'pX');
-      expect(b.state.userProfile.linkedGenealogyMemberId, 'pX');
+      // N-04: Mã chung khớp pX cần quản trị duyệt nên chưa nối trước khi duyệt.
+      expect(b.state.genealogy.egoMemberId, isNot('pX'));
+      expect(b.state.userProfile.linkedGenealogyMemberId, isNot('pX'));
 
       final matched = b.state.genealogy.findMember('pX')!;
       expect(matched.name, 'Lê Văn X (Tên Trên Cây)');
@@ -722,6 +723,14 @@ void main() {
       expect(clanClaims.single.status, ClaimRequestStatus.pending);
       final serverClaims = await a.remote.fetchAll('clans/$cid/claimRequests');
       expect(serverClaims.keys, contains(clanClaims.single.id));
+
+      // Khi quản trị duyệt và gắn personId thì B mới chính thức gắn pX.
+      a.state.approveClaimRequest(clanClaims.single.id);
+      await a.clanCloud.setMemberPersonId('uid_B', 'pX');
+      await _settle();
+      expect(b.state.myClanPersonId, 'pX');
+      expect(b.state.genealogy.egoMemberId, 'pX');
+      expect(b.state.userProfile.linkedGenealogyMemberId, 'pX');
     });
 
     test('mã đích danh targetPersonId: myClanPersonId == targetPersonId, không tạo claim',
@@ -906,6 +915,14 @@ void main() {
         now: clock.call,
       );
       expect(await failingCloud.joinClanWithCode(c.user, codeA), JoinResult.joined);
+      await _settle();
+      // N-04: fallback về _state.genealogy.members vẫn nhận ra p_clan_match và tạo claim chờ duyệt.
+      expect(c.state.genealogy.egoMemberId, isNot('p_clan_match'));
+      final fallbackClaim = c.state.claimRequests
+          .singleWhere((r) => r.spaceType == AppSpace.clan);
+      expect(fallbackClaim.targetPersonId, 'p_clan_match');
+      a.state.approveClaimRequest(fallbackClaim.id);
+      await a.clanCloud.setMemberPersonId(c.user.uid, 'p_clan_match');
       await _settle();
       expect(c.state.genealogy.egoMemberId, 'p_clan_match');
       await failingEngine.stop();
@@ -1995,6 +2012,39 @@ void main() {
       expect(a.clanCloud.activeInvite, isNull);
       expect(a.clanSync.status.value, SyncStatus.off);
       expect(await a.store.readJson('sync_shadow_$cid'), isNull);
+    });
+
+    test(
+        'N-04: rejectClaimRequest dọn claimedByAccountId, linkedGenealogyMemberId và egoMemberId',
+        () {
+      b.state.createClan(name: 'Họ Phạm');
+      b.state.genealogy.addMember(const ClanMember(
+        id: 'p_claim_clean',
+        name: 'Phạm Hoàng',
+        relation: 'Cháu',
+        branch: 'Chi 1',
+        generation: 3,
+      ));
+      b.state.syncPersonFields(
+        personId: 'p_claim_clean',
+        fullName: 'Phạm Hoàng',
+        lifecycleStatus: PersonLifecycleStatus.claimed,
+        claimedByAccountId: b.state.authAccount.id,
+      );
+      b.state.linkMyGenealogyMember('p_claim_clean');
+      final req = b.state.submitClanClaimRequest(
+        targetPersonId: 'p_claim_clean',
+        targetPersonName: 'Phạm Hoàng',
+        requesterAccountId: b.state.authAccount.id,
+        requesterName: 'Phạm Hoàng',
+      );
+      b.state.rejectClaimRequest(req.id);
+
+      final person = b.state.personForId('p_claim_clean')!;
+      expect(person.lifecycleStatus, PersonLifecycleStatus.managed);
+      expect(person.claimedByAccountId, isNull);
+      expect(b.state.userProfile.linkedGenealogyMemberId, isEmpty);
+      expect(b.state.genealogy.egoMemberId, isEmpty);
     });
   });
 }

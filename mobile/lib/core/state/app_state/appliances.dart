@@ -82,6 +82,27 @@ extension FamilyHubAppliances on FamilyHubState {
     if (r == null) return;
     _applianceRepairs.remove(r);
     if (r.expenseId != null) _expenses.removeWhere((e) => e.id == r.expenseId);
+    if (r.isCare) {
+      for (var k = 0; k < _applianceRepairs.length; k++) {
+        final o = _applianceRepairs[k];
+        if (o.applianceId == r.applianceId &&
+            o.isCare &&
+            o.prevValue == r.date) {
+          _applianceRepairs[k] = ApplianceRepair(
+            id: o.id,
+            applianceId: o.applianceId,
+            date: o.date,
+            issue: o.issue,
+            repairer: o.repairer,
+            cost: o.cost,
+            note: o.note,
+            isCare: o.isCare,
+            expenseId: o.expenseId,
+            prevValue: r.prevValue,
+          );
+        }
+      }
+    }
     final i = _appliances.indexWhere((x) => x.id == r.applianceId);
     if (r.isCare && i != -1 && _appliances[i].lastCareDate == r.date) {
       DateTime? best = parseDdMmYyyy(r.prevValue);

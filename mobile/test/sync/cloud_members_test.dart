@@ -422,4 +422,44 @@ void main() {
     final legacy = b.family.firstWhere((m) => m.id == 'mem_legacy_local');
     expect(legacy.accessLevel, SpaceAccessLevel.admin);
   });
+
+  test(
+      'M-06: CloudFamilyService.setMemberLevel nâng quyền trên server và transferSpaceAdmin khi gắn server không tự hạ mình cục bộ',
+      () async {
+    final fid = await aCreatesBJoins();
+    await expectLater(
+      b.cloud.setMemberLevel('uid_A', 'admin'),
+      throwsStateError,
+    );
+    await expectLater(
+      a.cloud.setMemberLevel('uid_A', 'member'),
+      throwsArgumentError,
+    );
+
+    await a.cloud.setMemberLevel('uid_B', 'admin');
+    await _settle();
+
+    final serverB = await a.remote.getDoc('families/$fid/members', 'uid_B');
+    expect(serverB?['level'], 'admin');
+    expect(b.state.authAccount.cloudLevel, 'admin');
+
+    // Trong chế độ cloud: transferSpaceAdmin giữ nguyên quyền admin cục bộ của người chuyển.
+    final fromAdmin =
+        a.family.firstWhere((m) => m.accessLevel == SpaceAccessLevel.admin);
+    final toMember = a.family.firstWhere((m) => m.id != fromAdmin.id);
+    final ok = a.state.transferSpaceAdmin(
+      space: AppSpace.family,
+      fromMemberId: fromAdmin.id,
+      toMemberId: toMember.id,
+    );
+    expect(ok, isTrue);
+    expect(
+      a.family.firstWhere((m) => m.id == fromAdmin.id).accessLevel,
+      SpaceAccessLevel.admin,
+    );
+    expect(
+      a.family.firstWhere((m) => m.id == toMember.id).accessLevel,
+      SpaceAccessLevel.admin,
+    );
+  });
 }

@@ -1553,4 +1553,223 @@ void main() {
     expect(d.state.cloudClanId, isNull);
     expect(d.state.hasClan, isFalse);
   });
+
+  testWidgets(
+      'N-03: showCreateInviteSheet ở Dòng họ cloud tạo mã 6 ký tự (bỏ Ban quản trị, ẩn bản thân) và showRedeemInviteSheet nhận cả mã Nhà lẫn mã Họ',
+      (t) async {
+    final clock = _Clock();
+    final backend = MemoryBackend(clock: clock.call);
+    final aAuth = FakeAuthService(fakeGoogleEmail: 'a_n03@example.com');
+    final a = _Device(backend, 'A_N03', clock, auth: aAuth)
+      ..withLocalBook(fullName: 'Quản Trị Họ');
+    final ua = await _await(t, a.auth.signInWithGoogle());
+    final famId = await _await(t, a.family.createFamily(ua));
+    final famCode = await _await(t, a.family.createInviteCode());
+    a.state.createClan(name: 'Họ Trần');
+    final clanId = await _await(t, a.clan.createClan(ua));
+    addTearDown(() => _stop(t, a));
+
+    await t.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+
+    await t.pumpWidget(
+      CloudScope(
+        services: a.services,
+        child: FamilyHubScope(
+          state: a.state,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => FilledButton(
+                  onPressed: () => showCreateInviteSheet(
+                    ctx,
+                    a.state,
+                    space: AppSpace.clan,
+                  ),
+                  child: const Text('Mở tạo mã họ'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(t);
+    await _tapText(t, 'Mở tạo mã họ');
+
+    // Cloud clan chỉ có Thành viên họ và Chỉ xem (không có Ban quản trị).
+    expect(find.text('Ban quản trị'), findsNothing);
+    expect(find.text('Chỉ xem'), findsOneWidget);
+    await _tapText(t, 'Chỉ xem');
+    await _tapText(t, 'Tạo mã mời');
+
+    final clanCode = t
+        .widget<SelectableText>(find.byKey(const ValueKey('cloud_invite_code')))
+        .data!;
+    final clanInvDoc =
+        await _await(t, a.remote.getDoc('clanInvites', clanCode));
+    expect(clanInvDoc?['clanId'], clanId);
+    expect(clanInvDoc?['presetLevel'], 'viewer');
+    expect(clanInvDoc?['maxUses'], 30);
+
+    // Máy B chưa gắn gì: dùng showRedeemInviteSheet (không clanOnly) nhập cả mã Nhà rồi mã Họ.
+    final bAuth = FakeAuthService(fakeGoogleEmail: 'b_n03@example.com');
+    await _await(
+      t,
+      bAuth.registerWithEmail('pad_n03@example.com', 'secret123',
+          displayName: 'Pad'),
+    );
+    await _await(t, bAuth.signOut());
+    final ubN03 = await _await(
+      t,
+      bAuth.registerWithEmail('b_n03@example.com', 'secret123',
+          displayName: 'Người B'),
+    );
+    expect(ubN03.uid, isNot(ua.uid));
+    final b = _Device(backend, 'B_N03', clock, auth: bAuth)
+      ..withLocalBook(fullName: 'Người B');
+    addTearDown(() => _stop(t, b));
+
+    await t.pumpWidget(
+      CloudScope(
+        services: b.services,
+        child: FamilyHubScope(
+          state: b.state,
+          child: MaterialApp(
+            key: const ValueKey('b_redeem_app'),
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => FilledButton(
+                  onPressed: () => showRedeemInviteSheet(ctx, b.state),
+                  child: const Text('Mở nhập mã'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(t);
+
+    // 1. Nhập mã Gia đình
+    await _tapText(t, 'Mở nhập mã');
+    await t.enterText(find.widgetWithText(TextField, 'Mã mời'), famCode);
+    await _tapText(t, 'Vào nhóm');
+    expect(b.state.isCloudBound, isTrue);
+    expect(b.state.cloudFamilyId, famId);
+
+    // 2. Nhập mã Dòng họ trên cùng showRedeemInviteSheet (tự fallback/đọc clan)
+    await _tapText(t, 'Mở nhập mã');
+    await t.enterText(find.widgetWithText(TextField, 'Mã mời'), clanCode);
+    await _tapText(t, 'Vào nhóm');
+    expect(b.state.isClanCloudBound, isTrue);
+    expect(b.state.cloudClanId, clanId);
+    expect(b.state.authAccount.cloudClanLevel, 'viewer');
+  });
+
+  testWidgets(
+      'M-06: showClaimAndMergeSheet chuyển quyền Quản trị trên cloud lọc cm_* và gọi setMemberLevel(..., admin)',
+      (t) async {
+    final clock = _Clock();
+    final backend = MemoryBackend(clock: clock.call);
+    final aAuth = FakeAuthService(fakeGoogleEmail: 'a_m06@example.com');
+    final a = _Device(backend, 'A_M06', clock, auth: aAuth)
+      ..withLocalBook(fullName: 'Trưởng Họ A');
+    final ua = await _await(t, a.auth.signInWithGoogle());
+    final famId = await _await(t, a.family.createFamily(ua));
+    final famCode = await _await(t, a.family.createInviteCode());
+    a.state.createClan(name: 'Họ Ngô');
+    final clanId = await _await(t, a.clan.createClan(ua));
+    final clanCode = await _await(t, a.clan.createClanInvite());
+    addTearDown(() => _stop(t, a));
+
+    final bAuth = FakeAuthService(fakeGoogleEmail: 'b_m06@example.com');
+    await _await(
+      t,
+      bAuth.registerWithEmail('pad_m06@example.com', 'secret123',
+          displayName: 'Pad'),
+    );
+    await _await(t, bAuth.signOut());
+    final ub = await _await(
+      t,
+      bAuth.registerWithEmail('b_m06@example.com', 'secret123',
+          displayName: 'Bình Kế Nhiệm'),
+    );
+    expect(ub.uid, isNot(ua.uid));
+    final b = _Device(backend, 'B_M06', clock, auth: bAuth)
+      ..withLocalBook(fullName: 'Bình Kế Nhiệm');
+    await _await(t, b.family.joinWithCode(ub, famCode));
+    await _await(t, b.clan.joinClanWithCode(ub, clanCode));
+    addTearDown(() => _stop(t, b));
+
+    // Thêm thành viên cục bộ giả (không có cm_) -> phải bị lọc khỏi danh sách chuyển quyền cloud.
+    a.state.addSpaceMember(
+      AppSpace.clan,
+      const SpaceMember(
+        id: 'mem_local_only',
+        name: 'Người Cục Bộ',
+        relation: 'Cháu',
+        role: 'Thành viên họ',
+      ),
+    );
+    await _settle(t);
+
+    await t.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+
+    await t.pumpWidget(
+      CloudScope(
+        services: a.services,
+        child: FamilyHubScope(
+          state: a.state,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  Builder(
+                    builder: (ctx) => FilledButton(
+                      onPressed: () =>
+                          showClaimAndMergeSheet(ctx, a.state, AppSpace.clan),
+                      child: const Text('Chuyển họ'),
+                    ),
+                  ),
+                  Builder(
+                    builder: (ctx) => FilledButton(
+                      onPressed: () =>
+                          showClaimAndMergeSheet(ctx, a.state, AppSpace.family),
+                      child: const Text('Chuyển nhà'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(t);
+
+    // 1. Dòng họ cloud
+    await _tapText(t, 'Chuyển họ');
+    await _tapText(t, 'Chọn thành viên tin cậy');
+    expect(find.text('Người Cục Bộ'), findsNothing);
+    await _tapText(t, 'Bình Kế Nhiệm');
+    await _tapText(t, 'Chuyển quyền trưởng họ');
+    await _tapText(t, 'Xác nhận chuyển');
+    final serverClanB =
+        await _await(t, a.remote.getDoc('clans/$clanId/members', ub.uid));
+    expect(serverClanB?['level'], 'admin');
+    await t.binding.handlePopRoute();
+    await _settle(t);
+
+    // 2. Gia đình cloud
+    await _tapText(t, 'Chuyển nhà');
+    await _tapText(t, 'Chọn thành viên tin cậy');
+    await _tapText(t, 'Bình Kế Nhiệm');
+    await _tapText(t, 'Chuyển quyền quản trị');
+    await _tapText(t, 'Xác nhận chuyển');
+    final serverFamB =
+        await _await(t, a.remote.getDoc('families/$famId/members', ub.uid));
+    expect(serverFamB?['level'], 'admin');
+  });
 }

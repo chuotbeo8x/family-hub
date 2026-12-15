@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:family_hub/core/auth/auth_service.dart';
@@ -2063,6 +2064,86 @@ void main() {
           reader.getDoc('families/$fid/members', user.uid),
         );
         expect(afterMember?['avatarPath'], stagedRef);
+      },
+    );
+
+    testWidgets(
+      'N-05: promoteLocalMediaForBoundSpaces nâng cấp ScholarshipAward.photoPath còn trỏ /media/scholarship/sub_ sang aw_*',
+      (t) async {
+        final clock = _Clock();
+        final backend = MemoryBackend(clock: clock.call);
+        final cache = MemoryMediaLocalCache();
+        final auth = FakeAuthService();
+        final storage = MemoryStorageBackend();
+        final state = FamilyHubState(storage: MemoryKeyValueStore())
+          ..completeOnboardingCreateNew(
+            fullName: 'Quản Trị',
+            familyName: 'Nhà Họ',
+          )
+          ..createClan(name: 'Họ Phạm');
+
+        final cloud = await _awaitFuture(
+          t,
+          _makeCloud(
+            state: state,
+            appStore: MemoryKeyValueStore(),
+            syncStore: MemoryKeyValueStore(),
+            auth: auth,
+            backend: backend,
+            storage: storage,
+            cache: cache,
+            deviceId: 'DEV_N05',
+            clock: clock,
+          ),
+        );
+        addTearDown(() async {
+          await _awaitFuture(t, cloud.sync.stop());
+          await _awaitFuture(t, cloud.clanSync?.stop() ?? Future.value());
+          await _awaitFuture(t, cloud.personalSync?.stop() ?? Future.value());
+          state.dispose();
+        });
+
+        final user = await _awaitFuture(t, auth.signInWithGoogle());
+        final cid = await _awaitFuture(t, cloud.clan!.createClan(user));
+        final subRef = await _awaitFuture(
+          t,
+          cloud.media!.stageImage(
+            rawBytes: _makePng(width: 240, height: 240, r: 90),
+            spaceScope: 'clan',
+            spaceId: cid,
+            category: 'scholarship',
+            recordId: 'sub_uid_1',
+            fieldName: 'photoPath',
+          ),
+        );
+        final backup =
+            jsonDecode(state.exportBackupJson()) as Map<String, dynamic>;
+        backup['scholarshipAwards'] = [
+          ScholarshipAward(
+            id: 'aw_sub_uid_1',
+            studentName: 'Bé An',
+            achievement: 'Giải Nhất',
+            schoolYear: '2026-2027',
+            rewardAmount: 500000,
+            claimed: false,
+            spaceOwner: AppSpace.clan,
+            roundId: 'r_2026',
+            category: 'hoc_sinh_gioi',
+            photoPath: subRef,
+          ).toJson(),
+        ];
+        state.importBackupJson(jsonEncode(backup));
+        expect(state.scholarshipAwards.single.photoPath, subRef);
+
+        await _awaitFuture(
+          t,
+          state.promoteLocalMediaForBoundSpaces(cloud.media!),
+        );
+        final promoted = state.scholarshipAwards.single.photoPath!;
+        expect(
+          extractStoragePath(promoted),
+          startsWith('clans/$cid/media/scholarship/aw_sub_uid_1/'),
+        );
       },
     );
   });

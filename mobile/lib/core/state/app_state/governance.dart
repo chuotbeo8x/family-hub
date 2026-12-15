@@ -203,10 +203,13 @@ extension FamilyHubGovernance on FamilyHubState {
   bool canReviewTreeChange(TreeChangeRequest r) =>
       canEditTreePerson(r.personId);
 
-  /// Claims of a family profile go to the family admins; clan ones to
-  /// whoever edits that person's branch.
+  /// Claims of a family profile go to the family admins; local clan ones to
+  /// whoever edits that person's branch; cloud clan ones require admin so
+  /// server-side `setMemberPersonId` can be committed.
   bool canReviewClaim(ProfileClaimRequest r) => r.spaceType == AppSpace.clan
-      ? canEditTreePerson(r.targetPersonId)
+      ? (isClanCloudBound
+          ? canAssignRoles(AppSpace.clan)
+          : canEditTreePerson(r.targetPersonId))
       : canManageMembers(r.spaceType);
 
   bool canManageMembers([AppSpace? space]) {

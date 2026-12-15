@@ -434,10 +434,12 @@ class CloudClanService {
           fallbackName: memberName,
         );
         if (matchedId != null) {
-          _state.linkMyGenealogyMember(matchedId);
-          if (targetPersonId == null &&
+          final needsApproval = targetPersonId == null &&
               matchedId != personId &&
-              presetLevel != 'viewer') {
+              presetLevel != 'viewer';
+          if (!needsApproval) {
+            _state.linkMyGenealogyMember(matchedId);
+          } else {
             final alreadyPending = _state.claimRequests.any((r) =>
                 r.spaceType == AppSpace.clan &&
                 r.status == ClaimRequestStatus.pending &&

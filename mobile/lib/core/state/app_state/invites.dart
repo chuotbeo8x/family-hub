@@ -403,9 +403,42 @@ extension FamilyHubInvites on FamilyHubState {
   void rejectClaimRequest(String requestId) {
     final idx = _claimRequests.indexWhere((c) => c.id == requestId);
     if (idx == -1) return;
-    if (!canReviewClaim(_claimRequests[idx])) return;
-    _claimRequests[idx] =
-        _claimRequests[idx].copyWith(status: ClaimRequestStatus.rejected);
+    final req = _claimRequests[idx];
+    if (!canReviewClaim(req)) return;
+    _claimRequests[idx] = req.copyWith(status: ClaimRequestStatus.rejected);
+    final targetPerson = _persons[req.targetPersonId];
+    if (targetPerson != null &&
+        targetPerson.claimedByAccountId == req.requesterAccountId) {
+      _persons[req.targetPersonId] = targetPerson.copyWith(
+        lifecycleStatus: targetPerson.isAlive
+            ? PersonLifecycleStatus.managed
+            : PersonLifecycleStatus.deceased,
+        clearClaimedAccount: true,
+      );
+    }
+    final myAccountIds = <String>{
+      _authAccount.id,
+      if ((_authAccount.cloudUid ?? '').isNotEmpty) _authAccount.cloudUid!,
+    };
+    if (myAccountIds.contains(req.requesterAccountId)) {
+      final fallbackPid = _authAccount.cloudClanPersonId ?? '';
+      if (_userProfile.linkedGenealogyMemberId == req.targetPersonId) {
+        _userProfile = _userProfile.copyWith(
+          linkedGenealogyMemberId: fallbackPid,
+        );
+      }
+      if (genealogy.egoMemberId == req.targetPersonId) {
+        _suppressGenealogyListener = true;
+        try {
+          genealogy.loadFromJson({
+            ...genealogy.toJson(),
+            'egoMemberId': fallbackPid,
+          });
+        } finally {
+          _suppressGenealogyListener = false;
+        }
+      }
+    }
     _commit();
   }
 
@@ -466,15 +499,17 @@ extension FamilyHubInvites on FamilyHubState {
     // 2. Rewrite Genealogy nodes & edges cleanly without self-loops
     final gmPrimary = genealogy.findMember(primaryPersonId);
     final gmDup = genealogy.findMember(duplicatePersonId);
-    if (gmPrimary != null && gmDup != null) {
+    if (gmDup != null) {
       final combinedChildren = <String>{
-        ...gmPrimary.childrenIds,
+        if (gmPrimary != null) ...gmPrimary.childrenIds,
         ...gmDup.childrenIds,
       }
         ..remove(primaryPersonId)
         ..remove(duplicatePersonId);
-      final rewrittenMembers =
-          genealogy.members.where((m) => m.id != duplicatePersonId).map((m) {
+      final baseMembers = genealogy.members
+          .where((m) => m.id != duplicatePersonId)
+          .toList();
+      final rewrittenMembers = baseMembers.map((m) {
         if (m.id == primaryPersonId) {
           return m.copyWith(
             phone: m.phone.isNotEmpty ? m.phone : gmDup.phone,
@@ -484,6 +519,8 @@ extension FamilyHubInvites on FamilyHubState {
                 m.burialPlace.isNotEmpty ? m.burialPlace : gmDup.burialPlace,
             parentId: m.parentId ??
                 (gmDup.parentId == primaryPersonId ? null : gmDup.parentId),
+            motherId: m.motherId ??
+                (gmDup.motherId == primaryPersonId ? null : gmDup.motherId),
             spouseId: m.spouseId ??
                 (gmDup.spouseId == primaryPersonId ? null : gmDup.spouseId),
             childrenIds: combinedChildren.toList(),
@@ -492,6 +529,8 @@ extension FamilyHubInvites on FamilyHubState {
         return m.copyWith(
           parentId:
               m.parentId == duplicatePersonId ? primaryPersonId : m.parentId,
+          motherId:
+              m.motherId == duplicatePersonId ? primaryPersonId : m.motherId,
           spouseId:
               m.spouseId == duplicatePersonId ? primaryPersonId : m.spouseId,
           childrenIds: m.childrenIds
@@ -500,6 +539,18 @@ extension FamilyHubInvites on FamilyHubState {
               .toList(),
         );
       }).toList();
+      if (gmPrimary == null) {
+        final rawDup = gmDup.toJson()
+          ..['id'] = primaryPersonId
+          ..['name'] = merged.fullName;
+        if (merged.phone.isNotEmpty) rawDup['phone'] = merged.phone;
+        if (merged.province.isNotEmpty) rawDup['province'] = merged.province;
+        if (gmDup.parentId == primaryPersonId) rawDup.remove('parentId');
+        if (gmDup.motherId == primaryPersonId) rawDup.remove('motherId');
+        if (gmDup.spouseId == primaryPersonId) rawDup.remove('spouseId');
+        rawDup['childrenIds'] = combinedChildren.toList();
+        rewrittenMembers.add(ClanMember.fromJson(rawDup));
+      }
 
       final seenEdgeKeys = <String>{};
       final rewrittenEdges = <RelationEdge>[];
@@ -512,6 +563,8 @@ extension FamilyHubInvites on FamilyHubState {
           rewrittenEdges.add(RelationEdge(from: from, to: to, type: e.type));
         }
       }
+      final existingHistory =
+          genealogy.history.reversed.map((h) => h.toJson()).toList();
       _suppressGenealogyListener = true;
       genealogy.loadFromJson({
         'egoMemberId': genealogy.egoMemberId == duplicatePersonId
@@ -519,6 +572,7 @@ extension FamilyHubInvites on FamilyHubState {
             : genealogy.egoMemberId,
         'members': rewrittenMembers.map((e) => e.toJson()).toList(),
         'edges': rewrittenEdges.map((e) => e.toJson()).toList(),
+        if (existingHistory.isNotEmpty) 'history': existingHistory,
       });
       _suppressGenealogyListener = false;
     }
@@ -551,16 +605,20 @@ extension FamilyHubInvites on FamilyHubState {
     final hasFrom = current.members.any((m) => m.id == fromMemberId);
     if (!hasTo || !hasFrom) return false;
 
+    final isCloudForSpace = space == AppSpace.family
+        ? isCloudBound
+        : (space == AppSpace.clan ? isClanCloudBound : false);
+
     String? newHeadName;
     final nextMembers = current.members.map((m) {
       if (m.id == toMemberId) {
         newHeadName = m.name;
         return m.copyWith(
           accessLevel: SpaceAccessLevel.admin,
-          role: space == AppSpace.clan ? 'Quản trị' : 'Quản trị',
+          role: 'Quản trị',
         );
       }
-      if (m.id == fromMemberId) {
+      if (m.id == fromMemberId && !isCloudForSpace) {
         return m.copyWith(
           accessLevel: space == AppSpace.clan
               ? SpaceAccessLevel.manager

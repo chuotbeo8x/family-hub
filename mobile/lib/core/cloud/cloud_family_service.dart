@@ -776,6 +776,29 @@ class CloudFamilyService {
     } catch (_) {}
   }
 
+  /// Đổi cấp quyền trong nhà cho thành viên [uid] (chỉ `admin`, không tự hạ
+  /// quyền chính mình).
+  Future<void> setMemberLevel(String uid, String level) async {
+    final fid = _state.cloudFamilyId;
+    final myUid = _state.authAccount.cloudUid;
+    if (fid == null || fid.isEmpty || myUid == null || myUid.isEmpty) {
+      throw StateError('Chưa ở trong nhà nào'); // l10n-ignore: developer message
+    }
+    if (_state.authAccount.cloudLevel != 'admin') {
+      throw StateError('Chỉ quản trị mới đổi được quyền thành viên'); // l10n-ignore: developer message
+    }
+    final cleanUid = uid.trim();
+    if (cleanUid.isEmpty || cleanUid.contains('/') || cleanUid == myUid) {
+      throw ArgumentError.value(uid, 'uid', 'Mã thành viên không hợp lệ'); // l10n-ignore: developer message
+    }
+    if (level != 'admin' && level != 'member' && level != 'senior') {
+      throw ArgumentError.value(level, 'level', 'Cấp quyền không hợp lệ'); // l10n-ignore: developer message
+    }
+    await _remote.apply([
+      UpsertOp(_members(fid), cleanUid, {'level': level}, merge: true),
+    ], deviceId: _sync.deviceId);
+  }
+
   /// Tạo mã mời vào nhà đang ở. Chỉ quản trị của nhà mới tạo được.
   Future<String> createInviteCode({
     Duration ttl = const Duration(days: 7),
