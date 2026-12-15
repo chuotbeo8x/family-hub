@@ -372,4 +372,54 @@ void main() {
     expect(a.state.removeSpaceMember(AppSpace.family, m.id), isFalse);
     expect(a.memberOf(bPerson), isNotNull);
   });
+
+  test(
+      'N-06: applyCloudMembers cập nhật cloudLevel/cloudPersonId của mình và quyền cho member không mang prefix cm_',
+      () async {
+    final bPerson = b.state.currentActorPersonId;
+    final fid = await aCreatesBJoins();
+    expect(b.state.authAccount.cloudLevel, 'member');
+    expect(b.state.canManageSpace(AppSpace.family), isFalse);
+
+    b.state.addSpaceMember(
+      AppSpace.family,
+      const SpaceMember(
+        id: 'mem_legacy_local',
+        personId: 'p_legacy',
+        name: 'Thành viên Cũ',
+        relation: 'Em',
+        role: 'Thành viên',
+        accessLevel: SpaceAccessLevel.member,
+      ),
+    );
+
+    await a.remote.apply([
+      UpsertOp('families/$fid/members', 'uid_B', const {'level': 'admin'},
+          merge: true),
+    ], deviceId: 'server');
+    await _settle();
+
+    expect(a.memberOf(bPerson)?.accessLevel, SpaceAccessLevel.admin);
+    expect(b.state.authAccount.cloudLevel, 'admin');
+    expect(b.state.canManageSpace(AppSpace.family), isTrue);
+
+    b.state.applyCloudMembers([
+      CloudMemberInfo(
+        uid: 'uid_B',
+        personId: 'p_rebound_b',
+        name: 'Người B',
+        level: 'admin',
+      ),
+      const CloudMemberInfo(
+        uid: 'uid_legacy',
+        personId: 'p_legacy',
+        name: 'Thành viên Cũ',
+        level: 'admin',
+      ),
+    ]);
+
+    expect(b.state.authAccount.cloudPersonId, 'p_rebound_b');
+    final legacy = b.family.firstWhere((m) => m.id == 'mem_legacy_local');
+    expect(legacy.accessLevel, SpaceAccessLevel.admin);
+  });
 }

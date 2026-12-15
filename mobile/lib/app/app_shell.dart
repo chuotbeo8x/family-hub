@@ -213,6 +213,37 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
             ? '${cfg.name} (${cfg.clanBranch})'
             : cfg.name;
 
+    Future<bool> switchToInstance() async {
+      final cloud = CloudScope.maybeOf(parentContext);
+      final user = cloud?.auth.currentUser;
+      if (space == AppSpace.family &&
+          cloud != null &&
+          user != null &&
+          state.isCloudBound &&
+          !state.isExploreMode &&
+          instance.id != state.cloudFamilyId) {
+        try {
+          // Đổi màn ngay; phần với máy chủ chạy nền, có thanh mảnh trên
+          // cùng nội dung (SpaceSwitchingBar).
+          await cloud.family.switchFamily(user, instance.id);
+          return true;
+        } catch (e) {
+          if (parentContext.mounted) {
+            showHubSnackBar(
+              parentContext,
+              parentContext.l10n.spaceSwitchFailed(
+                  cloudErrorMessage(e, parentContext.l10n)),
+              icon: Icons.info_outline_rounded,
+              accentColor: AppTheme.primaryAmber,
+            );
+          }
+          return false;
+        }
+      }
+      state.selectSpaceInstance(instance.id);
+      return true;
+    }
+
     return SoftSurfaceCard(
       padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.sm, HubSpacing.xs, HubSpacing.sm),
       color: selected
@@ -225,32 +256,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
       onTap: () async {
         HubHaptics.selection();
         Navigator.pop(ctx);
-        final cloud = CloudScope.maybeOf(parentContext);
-        final user = cloud?.auth.currentUser;
-        if (space == AppSpace.family &&
-            cloud != null &&
-            user != null &&
-            state.isCloudBound &&
-            !state.isExploreMode &&
-            instance.id != state.cloudFamilyId) {
-          try {
-            // Đổi màn ngay; phần với máy chủ chạy nền, có thanh mảnh trên
-            // cùng nội dung (SpaceSwitchingBar).
-            await cloud.family.switchFamily(user, instance.id);
-          } catch (e) {
-            if (parentContext.mounted) {
-              showHubSnackBar(
-                parentContext,
-                parentContext.l10n.spaceSwitchFailed(
-                    cloudErrorMessage(e, parentContext.l10n)),
-                icon: Icons.info_outline_rounded,
-                accentColor: AppTheme.primaryAmber,
-              );
-            }
-          }
-          return;
-        }
-        state.selectSpaceInstance(instance.id);
+        await switchToInstance();
       },
       child: Row(
         children: [
@@ -287,10 +293,13 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
             tooltip: ctx.l10n.spaceSettingsFor(space.shortLabel),
             icon: Icon(Icons.settings_outlined,
                 size: 20, color: AppTheme.muted(ctx)),
-            onPressed: () {
-              state.selectSpaceInstance(instance.id);
+            onPressed: () async {
+              HubHaptics.selection();
               Navigator.pop(ctx);
-              _openSettings(parentContext, 2, space: space);
+              final switched = await switchToInstance();
+              if (switched && parentContext.mounted) {
+                _openSettings(parentContext, 2, space: space);
+              }
             },
           ),
         ],
