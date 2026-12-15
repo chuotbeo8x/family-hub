@@ -32,6 +32,12 @@ class PatrilinealTreeWidget extends StatelessWidget {
   /// tooltip with the full name on hover. Phones keep the 192px cards.
   final bool wideCards;
 
+  /// Clan side ('noi' | 'ngoai' | ...). When 'ngoai', tree nodes are MATERNAL + SELF.
+  final String clanSide;
+
+  /// Action widget shown below the empty-tree message when no tree nodes exist.
+  final Widget? emptyAction;
+
   /// Wide card widths with headroom for real names (a four-word name like
   /// "Nguyễn Thị Phương Thảo" fits on one line at both text sizes, even
   /// with the selected border).
@@ -51,6 +57,8 @@ class PatrilinealTreeWidget extends StatelessWidget {
     this.collapsedIds = const {},
     this.onToggleCollapse,
     this.wideCards = false,
+    this.clanSide = '',
+    this.emptyAction,
   });
 
   /// Everyone below [id] in the tree.
@@ -73,8 +81,10 @@ class PatrilinealTreeWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final primarySide =
+        clanSide.trim().toLowerCase() == 'ngoai' ? 'MATERNAL' : 'PATERNAL';
     final patrilineal = members
-        .where((m) => m.side == 'PATERNAL' || m.side == 'SELF')
+        .where((m) => m.side == primarySide || m.side == 'SELF')
         .toList();
 
     if (patrilineal.isEmpty) {
@@ -93,6 +103,10 @@ class PatrilinealTreeWidget extends StatelessWidget {
               context.l10n.genealogyTreeEmpty,
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
+            if (emptyAction != null) ...[
+              const SizedBox(height: HubSpacing.md),
+              emptyAction!,
+            ],
           ],
         ),
       );

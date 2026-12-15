@@ -237,9 +237,14 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     }
   }
 
+  String _clanSide(BuildContext context) =>
+      FamilyHubScope.maybeOf(context)?.spaceSettings(AppSpace.clan).clanSide ??
+      '';
+
   void _showStats(GenealogyState state) {
     final l10n = context.l10n;
-    final st = state.stats();
+    final clanSide = _clanSide(context);
+    final st = state.stats(clanSide: clanSide);
     final branches = st.byBranch.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     showHubDetailSheet(
       context,
@@ -252,7 +257,10 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
         HubDetailLine(Icons.local_fire_department_outlined, l10n.commonPassedAway, l10n.commonPeopleCount(st.dead)),
         HubDetailLine(Icons.man_rounded, l10n.genealogyDinh, l10n.genealogyDinhValue(st.dinh)),
         for (final b in branches)
-          HubDetailLine(Icons.account_tree_outlined, b.key, '${l10n.commonPeopleCount(b.value)} · ${l10n.genealogyDinhCount(state.dinhCount(branch: b.key))}'),
+          HubDetailLine(
+              Icons.account_tree_outlined,
+              b.key,
+              '${l10n.commonPeopleCount(b.value)} · ${l10n.genealogyDinhCount(state.dinhCount(branch: b.key, clanSide: clanSide))}'),
       ],
     );
   }
@@ -1064,11 +1072,13 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     }
 
     Future<void> openAddPerson() async {
+      final clanSide = _clanSide(context);
       final kind = await showHubActionSheet<String>(
         context: ctx,
         title: context.l10n.genealogyAddNextTo(member.name),
         actions: [
-          if (member.side != 'MATERNAL')
+          if (GenealogyState.isPrimaryTreeSide(member.side, clanSide) ||
+              member.side == 'SPOUSE')
             HubSheetAction('child', context.l10n.genealogyAddChild, Icons.child_care_rounded),
           HubSheetAction('spouse', member.isFemale ? context.l10n.genealogyAddHusband : context.l10n.genealogyAddWife,
               Icons.favorite_border_rounded),
@@ -1183,12 +1193,17 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
   /// Quick add next to a person: a child (father, generation and branch
   /// set), a wife/husband, or a father above.
   void _showQuickAdd(GenealogyState state, ClanMember from, String kind) {
+    final clanSide = _clanSide(context);
     final nameCtrl = TextEditingController();
     final yearCtrl = TextEditingController();
     var gender = '';
     var alive = kind != 'parent';
-    final wives = state.spousesOf(from.id);
-    String? motherId = wives.length == 1 ? wives.first.id : null;
+    final wives = from.side == 'SPOUSE'
+        ? const <ClanMember>[]
+        : state.spousesOf(from.id);
+    String? motherId = from.side == 'SPOUSE'
+        ? (from.isFemale ? from.id : null)
+        : (wives.length == 1 ? wives.first.id : null);
     final title = switch (kind) {
       'child' => context.l10n.genealogyAddChildOf(from.name),
       'spouse' => from.isFemale ? context.l10n.genealogyAddHusbandOf(from.name) : context.l10n.genealogyAddWifeOf(from.name),
@@ -1206,7 +1221,13 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
         }
         final lines = nameCtrl.text.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
         if (kind == 'child' && lines.length > 1) {
-          final added = state.addChildrenFromLines(from, lines, motherId: motherId, defaultGender: gender);
+          final added = state.addChildrenFromLines(
+            from,
+            lines,
+            motherId: motherId,
+            defaultGender: gender,
+            clanSide: clanSide,
+          );
           showHubSnackBar(pageCtx, context.l10n.genealogyAddedChildren(added));
           return added > 0;
         }
@@ -1216,8 +1237,15 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
         }
         final year = int.tryParse(yearCtrl.text.trim());
         final r = switch (kind) {
-          'child' => state.addChildOf(from,
-              name: nameCtrl.text, gender: gender, motherId: motherId, birthYear: year, isAlive: alive),
+          'child' => state.addChildOf(
+              from,
+              name: nameCtrl.text,
+              gender: gender,
+              motherId: motherId,
+              birthYear: year,
+              isAlive: alive,
+              clanSide: clanSide,
+            ),
           'spouse' => state.addSpouseOf(from, name: nameCtrl.text, birthYear: year, isAlive: alive),
           _ => state.addParentOf(from, name: nameCtrl.text, birthYear: year, isAlive: alive),
         };
@@ -1356,7 +1384,9 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     String? burialPhotoPath = existing?.burialPhotoPath;
     bool fetchingBurialGps = false;
 
-    final candidateParents = state.patrilinealMembers
+    final clanSide = _clanSide(context);
+    final candidateParents = state
+        .treeMembersForSide(clanSide)
         .where((m) => existing == null || m.id != existing.id)
         .toList();
     bool adopted = existing != null && state.isAdopted(existing.id);
@@ -1374,7 +1404,8 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
         ? existing.spouseId
         : null;
 
-    String selectedSide = existing?.side ?? 'PATERNAL';
+    String selectedSide =
+        existing?.side ?? GenealogyState.primarySideFor(clanSide);
     bool isAlive = existing?.isAlive ?? true;
     String? duplicateWarning;
 
@@ -1453,7 +1484,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             phone: phoneCtrl.text.trim(),
             shareContactWithClan: shareContact,
             biography: bioCtrl.text.trim(),
-            parentId: (selectedSide == 'PATERNAL' || selectedSide == 'SELF')
+            parentId: GenealogyState.isPrimaryTreeSide(selectedSide, clanSide)
                 ? selectedParentId
                 : null,
             spouseId: selectedSpouseId,
@@ -1739,7 +1770,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 if (v != null) setFormState(() => selectedSide = v);
               },
             ),
-            if ((selectedSide == 'PATERNAL' || selectedSide == 'SELF') &&
+            if (GenealogyState.isPrimaryTreeSide(selectedSide, clanSide) &&
                 candidateParents.isNotEmpty) ...[
               const SizedBox(height: HubSpacing.sm),
               HubSelectField<String>(
@@ -2055,8 +2086,10 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 .where(_passesLifeFilter)
                 .toList()
             : null;
+        final appState = FamilyHubScope.maybeOf(context);
+        final clanSide = _clanSide(context);
         final highlightIds = matched?.map((m) => m.id).toSet();
-        _collapsed ??= state.defaultCollapsed();
+        _collapsed ??= state.defaultCollapsed(clanSide: clanSide);
         // Found people stay visible: their branches open.
         final shownCollapsed = {..._collapsed!};
         for (final m in matched ?? const <ClanMember>[]) {
@@ -2068,6 +2101,13 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
         final selectedMember = _selectedMemberId == null
             ? null
             : state.findMember(_selectedMemberId!);
+        final syncableAppState = (appState != null &&
+                !appState.isExploreMode &&
+                identical(appState.genealogy, state))
+            ? appState
+            : null;
+        final missingCount =
+            syncableAppState?.missingClanTreeMembersCount ?? 0;
 
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -2075,8 +2115,59 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 ? constraints.maxWidth
                 : HubLayoutScope.availableWidthOf(context);
             final isWide = availableWidth >= HubBreakpoints.expanded;
-            final canEdit =
-                FamilyHubScope.maybeOf(context)?.canEditGenealogy ?? true;
+            final canEdit = appState?.canEditGenealogy ?? true;
+
+            Widget? emptyTreeAction;
+            if (canEdit) {
+              if (missingCount > 0 && syncableAppState != null) {
+                emptyTreeAction = Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FilledButton.icon(
+                      icon: const Icon(Icons.sync_rounded, size: 18),
+                      label: Text(
+                        context.l10n.genealogySyncClanMembersAction(
+                          missingCount,
+                        ),
+                      ),
+                      onPressed: () async {
+                        if (await _clanTreeFull()) return;
+                        if (!context.mounted) return;
+                        final added = syncableAppState
+                            .syncMissingClanMembersToGenealogy();
+                        setState(() => _collapsed = null);
+                        if (added > 0) {
+                          showHubSnackBar(
+                            context,
+                            context.l10n.genealogySyncedClanMembers(added),
+                          );
+                        }
+                      },
+                    ),
+                    const SizedBox(height: HubSpacing.xs),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                      label: Text(context.l10n.genealogyAddMemberTitle),
+                      onPressed: () async {
+                        if (await _clanTreeFull()) return;
+                        if (!context.mounted) return;
+                        _showMemberEditorDialog(state);
+                      },
+                    ),
+                  ],
+                );
+              } else {
+                emptyTreeAction = FilledButton.icon(
+                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                  label: Text(context.l10n.genealogyAddMemberTitle),
+                  onPressed: () async {
+                    if (await _clanTreeFull()) return;
+                    if (!context.mounted) return;
+                    _showMemberEditorDialog(state);
+                  },
+                );
+              }
+            }
 
             final segmentedBar = HubSegmentedBar<GenealogyViewMode>(
               value: _mode,
@@ -2397,6 +2488,8 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                 child: _mode == GenealogyViewMode.patrilineal
                                     ? PatrilinealTreeWidget(
                                         members: state.members,
+                                        clanSide: clanSide,
+                                        emptyAction: emptyTreeAction,
                                         marriagesOf: state.marriagesOf,
                                         isAdopted: state.isAdopted,
                                         hideDivorced:

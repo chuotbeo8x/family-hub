@@ -1698,6 +1698,28 @@ class SyncEngine {
       return l;
     }
 
+    bool onlyLocalSpouseBacklink(
+      Object? localItem,
+      Map<String, dynamic>? shadowItem,
+      Map<String, Map<String, dynamic>> shadowById,
+      Map<String, Map<String, dynamic>> remote,
+    ) {
+      if (localItem is! Map || shadowItem == null) return false;
+      final spId = localItem['spouseId']?.toString();
+      if (spId == null || spId.isEmpty) return false;
+      if (spId == shadowItem['spouseId']?.toString()) return false;
+      if (shadowById.containsKey(spId) || remote.containsKey(spId)) {
+        return false;
+      }
+      final restored = Map<String, dynamic>.from(localItem);
+      if (shadowItem.containsKey('spouseId')) {
+        restored['spouseId'] = shadowItem['spouseId'];
+      } else {
+        restored.remove('spouseId');
+      }
+      return _deepEq(restored, shadowItem);
+    }
+
     for (final r in _space.routes) {
       if (_isSkippedRoute(r)) {
         if (prev.containsKey(r.jsonKey)) {
@@ -1729,8 +1751,16 @@ class SyncEngine {
               out.add(item);
               continue;
             }
-            final v = resolve(r, item, shadowById[id], remote[id],
-                hasRemote: remote.containsKey(id));
+            final deletedWithOnlySpouseBacklink = r.jsonKey == 'clanPersons' &&
+                hasShadow &&
+                !remote.containsKey(id) &&
+                shadowById.containsKey(id) &&
+                onlyLocalSpouseBacklink(
+                    item, shadowById[id], shadowById, remote);
+            final v = deletedWithOnlySpouseBacklink
+                ? null
+                : resolve(r, item, shadowById[id], remote[id],
+                    hasRemote: remote.containsKey(id));
             // Chỉ thêm và sửa: bản đã bị xoá ở nơi khác vẫn giữ trên máy.
             if (v != null) {
               out.add(v);

@@ -746,8 +746,16 @@ class GenealogyState extends ChangeNotifier {
 
   ClanMember? get egoMember => findMember(_egoMemberId) ?? _members.firstOrNull;
 
-  List<ClanMember> get patrilinealMembers =>
-      _members.where((m) => m.side == 'PATERNAL' || m.side == 'SELF').toList();
+  static String primarySideFor([String clanSide = '']) =>
+      clanSide.trim().toLowerCase() == 'ngoai' ? 'MATERNAL' : 'PATERNAL';
+
+  static bool isPrimaryTreeSide(String memberSide, [String clanSide = '']) =>
+      memberSide == primarySideFor(clanSide) || memberSide == 'SELF';
+
+  List<ClanMember> treeMembersForSide([String clanSide = '']) =>
+      _members.where((m) => isPrimaryTreeSide(m.side, clanSide)).toList();
+
+  List<ClanMember> get patrilinealMembers => treeMembersForSide();
 
   /// The "all branches" entry of [availableBranches] and the default of
   /// [searchMembers]. Empty, so it can never clash with a real branch name;
@@ -1046,11 +1054,12 @@ class GenealogyState extends ChangeNotifier {
   /// current spouse of both; divorced / widowed keeps the record only.
   void setMarriage(String a, String b, String status) {
     if (a == b || findMember(a) == null || findMember(b) == null) return;
+    final normalizedStatus = status == 'married' ? '' : status;
     final idx = _edges.indexWhere((e) => e.type == 'SPOUSE' && e.links(a, b));
     if (idx == -1) {
-      _edges.add(RelationEdge(from: a, to: b, type: 'SPOUSE', status: status));
+      _edges.add(RelationEdge(from: a, to: b, type: 'SPOUSE', status: normalizedStatus));
     } else {
-      _edges[idx] = _edges[idx].copyWith(status: status);
+      _edges[idx] = _edges[idx].copyWith(status: normalizedStatus);
     }
     void setSpouse(String who, String? spouse) {
       final i = _members.indexWhere((m) => m.id == who);
@@ -1060,7 +1069,7 @@ class GenealogyState extends ChangeNotifier {
           : _members[i].copyWith(spouseId: spouse);
     }
 
-    if (status.isEmpty) {
+    if (normalizedStatus.isEmpty) {
       setSpouse(a, b);
       setSpouse(b, a);
     } else {
@@ -1171,20 +1180,53 @@ class GenealogyState extends ChangeNotifier {
     int? birthYear,
     bool isAlive = true,
     String? id,
+    String clanSide = '',
   }) {
+    var effectiveParent = parent;
+    var resolvedMotherId = motherId;
+    if (parent.side == 'SPOUSE') {
+      ClanMember? fallbackSpouse;
+      ClanMember? sideMatch;
+      for (final m in marriagesOf(parent.id)) {
+        if (m.person.side == 'SPOUSE') continue;
+        fallbackSpouse ??= m.person;
+        if (isPrimaryTreeSide(m.person.side, clanSide)) {
+          sideMatch = m.person;
+          break;
+        }
+      }
+      if (sideMatch == null && fallbackSpouse == null) {
+        for (final m in _members) {
+          if (m.spouseId == parent.id && m.side != 'SPOUSE') {
+            fallbackSpouse = m;
+            break;
+          }
+        }
+      }
+      if (sideMatch != null) {
+        effectiveParent = sideMatch;
+      } else if (fallbackSpouse != null) {
+        effectiveParent = fallbackSpouse;
+      }
+      resolvedMotherId ??= parent.isFemale ? parent.id : null;
+    }
+    final resolvedSide =
+        effectiveParent.side == 'SELF' || effectiveParent.side == 'SPOUSE'
+            ? primarySideFor(clanSide)
+            : effectiveParent.side;
     return addMember(ClanMember(
       id: id ?? _nextMemberId(),
       name: name.trim(),
       relation: gender == 'female' ? 'Con gái' : 'Con trai',
-      branch: parent.branch,
-      generation: parent.generation + 1,
+      branch: effectiveParent.branch,
+      generation: effectiveParent.generation + 1,
       birthYear: birthYear,
       isAlive: isAlive,
-      parentId: parent.id,
-      motherId: motherId,
+      parentId: effectiveParent.id,
+      motherId: resolvedMotherId,
       gender: gender,
-      birthOrder: nextBirthOrder(parent.id),
-      side: parent.side == 'SELF' ? 'PATERNAL' : parent.side,
+      birthOrder: nextBirthOrder(effectiveParent.id),
+      side: resolvedSide,
     ));
   }
 
@@ -1202,7 +1244,7 @@ class GenealogyState extends ChangeNotifier {
       gender: person.isFemale ? 'male' : 'female',
       side: 'SPOUSE',
     ));
-    if (r.valid) setMarriage(person.id, id, 'married');
+    if (r.valid) setMarriage(person.id, id, '');
     return r;
   }
 
@@ -1246,8 +1288,8 @@ class GenealogyState extends ChangeNotifier {
 
   /// Big trees open folded: the top generations and my own line stay open,
   /// other branches from my father's generation down start closed.
-  Set<String> defaultCollapsed({int openUpTo = 40}) {
-    final tree = _members.where((m) => m.side == 'PATERNAL' || m.side == 'SELF').toList();
+  Set<String> defaultCollapsed({int openUpTo = 40, String clanSide = ''}) {
+    final tree = treeMembersForSide(clanSide);
     if (tree.length <= openUpTo) return {};
     final ego = findMember(_egoMemberId);
     final egoGen = ego?.generation ?? 3;
@@ -1261,7 +1303,13 @@ class GenealogyState extends ChangeNotifier {
 
   /// Several children at once, one per line: "Tên, 1975, nữ" (year and
   /// gender optional, in any order; "đã mất" marks the dead).
-  int addChildrenFromLines(ClanMember parent, List<String> lines, {String? motherId, String defaultGender = ''}) {
+  int addChildrenFromLines(
+    ClanMember parent,
+    List<String> lines, {
+    String? motherId,
+    String defaultGender = '',
+    String clanSide = '',
+  }) {
     var n = 0;
     for (final line in lines) {
       final parts = line.split(RegExp(r'[,;]')).map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
@@ -1287,7 +1335,7 @@ class GenealogyState extends ChangeNotifier {
       if (g.isEmpty) g = 'male';
       final r = addChildOf(parent,
           name: name, gender: g, motherId: motherId, birthYear: year, isAlive: alive,
-          id: _nextMemberId());
+          id: _nextMemberId(), clanSide: clanSide);
       if (r.valid) n++;
     }
     return n;
@@ -1296,8 +1344,8 @@ class GenealogyState extends ChangeNotifier {
   /// Order of a printed gia phả: each person, their wives / husbands, then
   /// their children eldest first, generation by generation down each line.
   /// Anyone left over (bên ngoại…) comes last.
-  List<ClanMember> bookOrder() {
-    final tree = _members.where((m) => m.side == 'PATERNAL' || m.side == 'SELF').toList();
+  List<ClanMember> bookOrder([String clanSide = '']) {
+    final tree = treeMembersForSide(clanSide);
     final ids = {for (final m in tree) m.id};
     final roots = sortSiblings(tree.where((m) => m.parentId == null || !ids.contains(m.parentId)).toList())
       ..sort((a, b) => a.generation.compareTo(b.generation));
@@ -1332,17 +1380,27 @@ class GenealogyState extends ChangeNotifier {
   }
 
   /// Đinh: living men of the patrilineal tree (optionally of one branch).
-  int dinhCount({String? branch}) => _members
+  int dinhCount({String? branch, String clanSide = ''}) => _members
       .where((m) =>
-          (m.side == 'PATERNAL' || m.side == 'SELF') &&
+          isPrimaryTreeSide(m.side, clanSide) &&
           m.isAlive &&
           m.isMale &&
           (branch == null || m.branch == branch))
       .length;
 
   /// Head counts for the clan overview.
-  ({int total, int alive, int dead, int dinh, int generations, Map<String, int> byBranch}) stats() {
-    final tree = _members.where((m) => m.side == 'PATERNAL' || m.side == 'SELF' || m.side == 'SPOUSE').toList();
+  ({int total, int alive, int dead, int dinh, int generations, Map<String, int> byBranch}) stats({
+    String clanSide = '',
+  }) {
+    final primary = treeMembersForSide(clanSide);
+    final primaryIds = {for (final m in primary) m.id};
+    final tree = _members.where((m) {
+      if (isPrimaryTreeSide(m.side, clanSide)) return true;
+      if (m.side != 'SPOUSE') return false;
+      if (primarySideFor(clanSide) == 'PATERNAL') return true;
+      return (m.spouseId != null && primaryIds.contains(m.spouseId)) ||
+          marriagesOf(m.id).any((x) => primaryIds.contains(x.person.id));
+    }).toList();
     final byBranch = <String, int>{};
     var maxGen = 0;
     for (final m in tree) {
@@ -1354,7 +1412,7 @@ class GenealogyState extends ChangeNotifier {
       total: tree.length,
       alive: alive,
       dead: tree.length - alive,
-      dinh: dinhCount(),
+      dinh: dinhCount(clanSide: clanSide),
       generations: maxGen,
       byBranch: byBranch,
     );

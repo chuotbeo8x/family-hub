@@ -22,6 +22,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
+import '../../../core/widgets/usage_limit_sheet.dart';
 import '../../genealogy/data/genealogy_state.dart' show clanTraditionalTitles, clanTraditionalTitleLabel;
 import '../../genealogy/presentation/branch_merge_screen.dart' show RecentMergesSection;
 import '../../hub/presentation/clan_start.dart';
@@ -1964,6 +1965,66 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (_editingSpace == AppSpace.clan) ...[
             ClanDutiesSection(state: state),
             const SizedBox(height: HubSpacing.md),
+            if (!state.isExploreMode &&
+                state.canEditGenealogy &&
+                state.missingClanTreeMembersCount > 0) ...[
+              SoftSurfaceCard(
+                padding: const EdgeInsets.all(HubSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.account_tree_outlined,
+                          color: AppTheme.primaryAmberDark,
+                          size: 20,
+                        ),
+                        const SizedBox(width: HubSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            context.l10n.settingsMissingOnTreeNotice(
+                              state.missingClanTreeMembersCount,
+                            ),
+                            style: const TextStyle(
+                              fontSize: HubFontSize.small,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: HubSpacing.sm),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton.icon(
+                        icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                        label: Text(context.l10n.settingsAddToTreeAction),
+                        onPressed: () async {
+                          final cid = state.cloudClanId;
+                          if (cid != null &&
+                              await stopIfOverLimit(
+                                context,
+                                (l) => l.checkClanPerson(cid),
+                              )) {
+                            return;
+                          }
+                          if (!context.mounted) return;
+                          final added = state.syncMissingClanMembersToGenealogy();
+                          if (added > 0) {
+                            showHubSnackBar(
+                              context,
+                              context.l10n.genealogySyncedClanMembers(added),
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: HubSpacing.md),
+            ],
           ],
         ],
 
@@ -3561,8 +3622,10 @@ void showSpaceMemberEditor(
         }
       }
       if (space == AppSpace.clan && canAssign) {
-        final pid = linkedPersonId ?? existing?.effectivePersonId;
-        if (pid != null) state.setTraditionalTitle(pid, clanTitle);
+        final pid = linkedPersonId ?? existing?.effectivePersonId ?? newMemberId;
+        if (existing != null || clanTitle.isNotEmpty) {
+          state.setTraditionalTitle(pid, clanTitle);
+        }
       }
       return true;
     },
