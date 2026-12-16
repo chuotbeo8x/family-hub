@@ -1615,7 +1615,8 @@ void main() {
     await t.binding.setSurfaceSize(const Size(800, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
 
-    // 1. Manager (không phải admin) duyệt ở InboxHubScreen -> không gọi setMemberPersonId.
+    // 1. Manager (không phải admin) khi họ đã gắn server không có quyền duyệt claim
+    //    (chỉ admin mới đổi được personId qua setMemberPersonId).
     await t.pumpWidget(
       CloudScope(
         services: mgr.services,
@@ -1630,15 +1631,16 @@ void main() {
     );
     await _pumpSettle(t);
 
-    expect(find.text('Duyệt'), findsOneWidget);
-    await t.tap(find.text('Duyệt'));
+    expect(find.text('Duyệt'), findsNothing);
+    expect(mgr.state.canReviewClaim(claim), isFalse);
+    mgr.state.approveClaimRequest(claim.id);
     await _pumpSettle(t);
     await _awaitFuture(t, mgr.clanSync.flush());
     await _pumpSettle(t);
 
     expect(
       mgr.state.claimRequests.firstWhere((c) => c.id == claim.id).status,
-      ClaimRequestStatus.approved,
+      ClaimRequestStatus.pending,
     );
     final memberBeforeAdmin = await _awaitFuture(
       t,
@@ -1647,12 +1649,6 @@ void main() {
     expect(memberBeforeAdmin!['personId'], isNot('p_claim_target'));
 
     // 2. Admin duyệt qua showClaimAndMergeSheet -> gọi setMemberPersonId.
-    final claim2 = a.state.submitClanClaimRequest(
-      targetPersonId: 'p_claim_target',
-      targetPersonName: 'Phạm Văn Đích',
-      requesterAccountId: 'uid_B',
-      requesterName: 'Phạm Đích',
-    );
     await t.pumpWidget(
       CloudScope(
         services: a.services,
@@ -1683,7 +1679,7 @@ void main() {
     await _pumpSettle(t);
 
     expect(
-      a.state.claimRequests.firstWhere((c) => c.id == claim2.id).status,
+      a.state.claimRequests.firstWhere((c) => c.id == claim.id).status,
       ClaimRequestStatus.approved,
     );
     final memberAfterAdmin = await _awaitFuture(

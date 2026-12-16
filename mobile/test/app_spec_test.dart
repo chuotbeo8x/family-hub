@@ -1583,5 +1583,52 @@ void main() {
       // greeting already show the season).
       expect(find.text('Tết Cổ Truyền'), findsNothing);
     });
+
+    test(
+      'N-05: mergeDuplicatePersons gộp cả khi gmPrimary == null, cập nhật motherId và giữ nguyên genealogy.history',
+      () {
+        final state = FamilyHubState()
+          ..completeOnboardingCreateNew(
+            fullName: 'Người Quản Trị',
+            familyName: 'Nhà Họ',
+          );
+        state.genealogy.addMember(const ClanMember(
+          id: 'gm_dup_mother',
+          name: 'Bà Lan Trùng',
+          relation: 'Mẹ',
+          branch: 'Chi 1',
+          generation: 2,
+          side: 'PATERNAL',
+          gender: 'female',
+        ));
+        state.genealogy.addMember(const ClanMember(
+          id: 'gm_child',
+          name: 'Con Gái',
+          relation: 'Cháu',
+          branch: 'Chi 1',
+          generation: 3,
+          side: 'PATERNAL',
+          motherId: 'gm_dup_mother',
+        ));
+        state.syncPersonFields(personId: 'p_primary_offtree', fullName: 'Bà Lan Chính');
+        state.syncPersonFields(personId: 'gm_dup_mother', fullName: 'Bà Lan Trùng');
+        final historyBefore = state.genealogy.history.length;
+        expect(historyBefore, greaterThan(0));
+        expect(state.genealogy.findMember('p_primary_offtree'), isNull);
+
+        final merged = state.mergeDuplicatePersons(
+          primaryPersonId: 'p_primary_offtree',
+          duplicatePersonId: 'gm_dup_mother',
+        );
+        expect(merged, isTrue);
+        expect(state.genealogy.findMember('gm_dup_mother'), isNull);
+        expect(state.genealogy.findMember('p_primary_offtree'), isNotNull);
+        expect(
+          state.genealogy.findMember('gm_child')?.motherId,
+          'p_primary_offtree',
+        );
+        expect(state.genealogy.history.length, historyBefore);
+      },
+    );
   });
 }

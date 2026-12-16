@@ -622,7 +622,11 @@ extension FamilyHubMediaPromote on FamilyHubState {
       if (canReviewScholarship) {
         for (final a in List<ScholarshipAward>.from(_scholarshipAwards)) {
           final pth = a.photoPath;
-          if (pth == null || !isLocalCacheRef(pth)) continue;
+          if (pth == null ||
+              (!isLocalCacheRef(pth) &&
+                  !pth.contains('/media/scholarship/sub_'))) {
+            continue;
+          }
           try {
             final ref = await media.copyOrReuploadRef(
               pth,

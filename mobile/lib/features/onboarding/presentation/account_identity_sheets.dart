@@ -256,20 +256,27 @@ Future<void> showCreateInviteSheet(
   final cloud = CloudScope.maybeOf(context);
   final useCloudFamily =
       space == AppSpace.family && state.isCloudBound && cloud != null;
+  final useCloudClan =
+      space == AppSpace.clan && state.isClanCloudBound && cloud?.clan != null;
+  final useCloud = useCloudFamily || useCloudClan;
 
   var isSenior = seniorPairing && space != AppSpace.clan;
   String? selectedPersonId = directMember?.effectivePersonId;
-  SpaceAccessLevel presetLevel = SpaceAccessLevel.member;
+  SpaceAccessLevel presetLevel = (useCloudClan &&
+          directMember?.accessLevel == SpaceAccessLevel.viewer)
+      ? SpaceAccessLevel.viewer
+      : SpaceAccessLevel.member;
   SpaceInvite? generated;
   String? generatedCloudCode;
   String? generatedTargetName;
   bool generatedCloudSenior = false;
   bool generatedCloudDirect = false;
+  int generatedCloudMaxUses = 10;
   bool createBusy = false;
   String? createError;
 
   // Auto-generate immediately if directMember was provided in local-only mode.
-  if (directMember != null && !useCloudFamily) {
+  if (directMember != null && !useCloud) {
     generated = state.createSpaceInvite(
       space: space,
       targetPersonId: directMember.effectivePersonId,
@@ -280,9 +287,12 @@ Future<void> showCreateInviteSheet(
   }
 
   final members = state.spaceSettings(space).members;
+  final selfPid = state.actorPersonIdFor(space);
   final inviteablePersons = members
       .where((m) {
-        if (useCloudFamily && m.effectivePersonId == state.myPersonId) {
+        if (useCloud &&
+            selfPid.isNotEmpty &&
+            m.effectivePersonId == selfPid) {
           return false;
         }
         final p = state.personForId(m.effectivePersonId);
@@ -296,12 +306,12 @@ Future<void> showCreateInviteSheet(
     backgroundColor: AppTheme.cardColor(context),
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSheetState) {
-        final accent = useCloudFamily
+        final accent = useCloud
             ? AppTheme.primaryEmerald
             : (isSenior
                 ? AppTheme.primaryAmber
                 : state.spaceSettings(space).accentColor);
-        final activeInvites = useCloudFamily
+        final activeInvites = useCloud
             ? const <SpaceInvite>[]
             : state.spaceInvites
                 .where((i) => i.spaceType == space && i.isValidAt(hubNow()))
@@ -341,11 +351,12 @@ Future<void> showCreateInviteSheet(
                       ctx, (l) => l.checkInvite(LimitSpace.family, fid))) {
                 return;
               }
+              final uses = (isSenior || hasTargetPerson) ? 1 : 10;
               final code = await cloud.family.createInviteCode(
                 ttl: isSenior
                     ? const Duration(minutes: 30)
                     : const Duration(days: 7),
-                maxUses: (isSenior || hasTargetPerson) ? 1 : 10,
+                maxUses: uses,
                 presetLevel: isSenior ? 'senior' : 'member',
                 targetPersonId: hasTargetPerson ? cleanTargetId : null,
                 targetName: targetName,
@@ -357,6 +368,54 @@ Future<void> showCreateInviteSheet(
                 generatedTargetName = targetName;
                 generatedCloudSenior = isSenior;
                 generatedCloudDirect = hasTargetPerson;
+                generatedCloudMaxUses = uses;
+              });
+            } catch (e) {
+              if (ctx.mounted) {
+                setSheetState(() => createError = cloudErrorMessage(e));
+              }
+            } finally {
+              if (ctx.mounted) {
+                setSheetState(() => createBusy = false);
+              }
+            }
+            return;
+          }
+
+          if (useCloudClan) {
+            if (createBusy) return;
+            setSheetState(() {
+              createBusy = true;
+              createError = null;
+            });
+            try {
+              final cleanTargetId = selectedPersonId?.trim();
+              final hasTargetPerson =
+                  cleanTargetId != null && cleanTargetId.isNotEmpty;
+              final targetName =
+                  hasTargetPerson ? resolveSelectedName(cleanTargetId) : null;
+              final cid = state.cloudClanId;
+              if (cid != null &&
+                  await stopIfOverLimit(
+                      ctx, (l) => l.checkInvite(LimitSpace.clan, cid))) {
+                return;
+              }
+              final uses = hasTargetPerson ? 1 : 30;
+              final level =
+                  presetLevel == SpaceAccessLevel.viewer ? 'viewer' : 'member';
+              final code = await cloud!.clan!.createClanInvite(
+                maxUses: uses,
+                presetLevel: level,
+                targetPersonId: hasTargetPerson ? cleanTargetId : null,
+              );
+              if (!ctx.mounted) return;
+              HubHaptics.medium();
+              setSheetState(() {
+                generatedCloudCode = code;
+                generatedTargetName = targetName;
+                generatedCloudSenior = false;
+                generatedCloudDirect = hasTargetPerson;
+                generatedCloudMaxUses = uses;
               });
             } catch (e) {
               if (ctx.mounted) {
@@ -392,11 +451,11 @@ Future<void> showCreateInviteSheet(
         }
 
         final displayCode =
-            useCloudFamily ? generatedCloudCode : generated?.code;
+            useCloud ? generatedCloudCode : generated?.code;
         final displaySenior =
-            useCloudFamily ? generatedCloudSenior : (generated?.isSeniorPairing ?? false);
+            useCloud ? generatedCloudSenior : (generated?.isSeniorPairing ?? false);
         final displayTargetName =
-            useCloudFamily ? generatedTargetName : generated?.targetPersonName;
+            useCloud ? generatedTargetName : generated?.targetPersonName;
         final spaceTitle = state.spaceTitleFor(space);
 
         return _buildAdaptiveSheetBody(
@@ -485,16 +544,20 @@ Future<void> showCreateInviteSheet(
                       const SizedBox(height: HubSpacing.sm),
                     HubChoiceChips<SpaceAccessLevel>(
                       label: ctx.l10n.inviteRoleOnJoin,
-                      value: presetLevel,
+                      value: (useCloudClan &&
+                              presetLevel == SpaceAccessLevel.manager)
+                          ? SpaceAccessLevel.member
+                          : presetLevel,
                       options: [
                         HubSelectOption(
                           value: SpaceAccessLevel.member,
                           label: SpaceAccessLevel.member.shortLabelFor(space),
                         ),
-                        HubSelectOption(
-                          value: SpaceAccessLevel.manager,
-                          label: SpaceAccessLevel.manager.shortLabelFor(space),
-                        ),
+                        if (!useCloudClan)
+                          HubSelectOption(
+                            value: SpaceAccessLevel.manager,
+                            label: SpaceAccessLevel.manager.shortLabelFor(space),
+                          ),
                         HubSelectOption(
                           value: SpaceAccessLevel.viewer,
                           label: SpaceAccessLevel.viewer.shortLabelFor(space),
@@ -528,7 +591,7 @@ Future<void> showCreateInviteSheet(
                     ],
                   ),
                 ],
-                if (directMember == null || useCloudFamily) ...[
+                if (directMember == null || useCloud) ...[
                   const SizedBox(height: HubSpacing.sm),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
@@ -568,7 +631,7 @@ Future<void> showCreateInviteSheet(
                         const SizedBox(height: HubSpacing.sm),
                         SelectableText(
                           displayCode,
-                          key: useCloudFamily
+                          key: useCloud
                               ? const ValueKey('cloud_invite_code')
                               : null,
                           style: TextStyle(
@@ -583,15 +646,15 @@ Future<void> showCreateInviteSheet(
                           displaySenior
                               ? ctx.l10n.invitePairFor(displayTargetName ?? ctx.l10n.adminLevelSenior)
                               : (displayTargetName != null ||
-                                      (useCloudFamily && generatedCloudDirect) ||
-                                      (!useCloudFamily &&
+                                      (useCloud && generatedCloudDirect) ||
+                                      (!useCloud &&
                                           generated?.targetPersonId != null &&
                                           generated!
                                               .targetPersonId!.isNotEmpty))
                                   ? (displayTargetName != null
                                       ? ctx.l10n.inviteDirectOnceNamed(displayTargetName)
                                       : ctx.l10n.inviteDirectOnce)
-                                  : ctx.l10n.inviteGroupLine(useCloudFamily ? 10 : generated!.maxUses),
+                                  : ctx.l10n.inviteGroupLine(useCloud ? generatedCloudMaxUses : generated!.maxUses),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: HubFontSize.caption,
@@ -1047,7 +1110,7 @@ Future<bool> showRedeemInviteSheet(
                           }
                           if (!seniorModeOnly &&
                               !isLocalPrefix &&
-                              cloud?.clan != null) {
+                              cloud != null) {
                             if (normalizedCode.isEmpty) {
                               setSheetState(
                                 () => cloudError = ctx.l10n.clanEnterCode,
@@ -1059,7 +1122,7 @@ Future<bool> showRedeemInviteSheet(
                               cloudError = null;
                             });
                             try {
-                              AuthUser? user = cloud!.auth.currentUser;
+                              AuthUser? user = cloud.auth.currentUser;
                               if (user == null || state.cloudSessionExpired) {
                                 if (state.cloudSessionExpired ||
                                     state.isAnyCloudBound) {
@@ -1079,39 +1142,156 @@ Future<bool> showRedeemInviteSheet(
                                   state.setCloudSessionExpired(false);
                                 }
                               }
-                              final result = await cloud.clan!.joinClanWithCode(
-                                user,
-                                normalizedCode,
-                                displayName: nameCtrl.text.trim().isNotEmpty
-                                    ? nameCtrl.text.trim()
-                                    : null,
-                              );
-                              if (!ctx.mounted) return;
-                              if (result == JoinResult.joined ||
-                                  (result == JoinResult.alreadyMember &&
-                                      state.isClanCloudBound)) {
-                                succeeded = true;
-                                HubHaptics.medium();
-                                Navigator.of(ctx).pop();
-                                unawaited(
-                                  requestNotificationPermissionAfterCloudJoin(
-                                    cloud,
-                                    state,
-                                  ),
-                                );
-                                if (context.mounted) {
-                                  showHubSnackBar(
-                                    context,
-                                    clanJoinResultMessage(result),
-                                    icon: Icons.verified_user_rounded,
-                                    accentColor: AppTheme.primaryEmerald,
+                              final displayName = nameCtrl.text.trim().isNotEmpty
+                                  ? nameCtrl.text.trim()
+                                  : null;
+
+                              Future<
+                                  ({
+                                    bool done,
+                                    JoinResult result,
+                                    String? error,
+                                  })> tryClan() async {
+                                final clan = cloud.clan;
+                                if (clan == null) {
+                                  return (
+                                    done: false,
+                                    result: JoinResult.notFound,
+                                    error: ctx.l10n.commonNotDoneTryLater,
                                   );
                                 }
-                                return;
+                                final result = await clan.joinClanWithCode(
+                                  user!,
+                                  normalizedCode,
+                                  displayName: displayName,
+                                );
+                                if (!ctx.mounted) {
+                                  return (
+                                    done: true,
+                                    result: result,
+                                    error: null,
+                                  );
+                                }
+                                if (result == JoinResult.joined ||
+                                    (result == JoinResult.alreadyMember &&
+                                        state.isClanCloudBound)) {
+                                  succeeded = true;
+                                  HubHaptics.medium();
+                                  Navigator.of(ctx).pop();
+                                  unawaited(
+                                    requestNotificationPermissionAfterCloudJoin(
+                                      cloud,
+                                      state,
+                                    ),
+                                  );
+                                  if (context.mounted) {
+                                    showHubSnackBar(
+                                      context,
+                                      clanJoinResultMessage(
+                                          result, context.l10n),
+                                      icon: Icons.verified_user_rounded,
+                                      accentColor: AppTheme.primaryEmerald,
+                                    );
+                                  }
+                                  return (
+                                    done: true,
+                                    result: result,
+                                    error: null,
+                                  );
+                                }
+                                return (
+                                  done: false,
+                                  result: result,
+                                  error: clanJoinResultMessage(
+                                      result, ctx.l10n),
+                                );
                               }
-                              setSheetState(
-                                () => cloudError = clanJoinResultMessage(result),
-                              );
+
+                              Future<
+                                  ({
+                                    bool done,
+                                    JoinResult result,
+                                    String? error,
+                                  })> tryFamily() async {
+                                final outcome =
+                                    await cloud.family.joinWithCodeDetails(
+                                  user!,
+                                  normalizedCode,
+                                  displayName: displayName,
+                                );
+                                if (!ctx.mounted) {
+                                  return (
+                                    done: true,
+                                    result: outcome.result,
+                                    error: null,
+                                  );
+                                }
+                                if (outcome.result == JoinResult.joined ||
+                                    (outcome.result ==
+                                            JoinResult.alreadyMember &&
+                                        state.isCloudBound)) {
+                                  succeeded = true;
+                                  HubHaptics.medium();
+                                  Navigator.of(ctx).pop();
+                                  unawaited(
+                                    requestNotificationPermissionAfterCloudJoin(
+                                      cloud,
+                                      state,
+                                    ),
+                                  );
+                                  if (context.mounted) {
+                                    showHubSnackBar(
+                                      context,
+                                      joinResultMessage(
+                                          outcome.result, context.l10n),
+                                      icon: Icons.verified_user_rounded,
+                                      accentColor: AppTheme.primaryEmerald,
+                                    );
+                                  }
+                                  return (
+                                    done: true,
+                                    result: outcome.result,
+                                    error: null,
+                                  );
+                                }
+                                return (
+                                  done: false,
+                                  result: outcome.result,
+                                  error: joinResultMessage(
+                                      outcome.result, ctx.l10n),
+                                );
+                              }
+
+                              ({
+                                bool done,
+                                JoinResult result,
+                                String? error,
+                              }) attempt;
+                              if (clanOnly) {
+                                attempt = await tryClan();
+                              } else {
+                                final clanFirst = cloud.clan != null &&
+                                    ((state.activeSpace == AppSpace.clan &&
+                                            !state.isClanCloudBound) ||
+                                        (state.isCloudBound &&
+                                            !state.isClanCloudBound));
+                                if (clanFirst) {
+                                  attempt = await tryClan();
+                                  if (!attempt.done &&
+                                      attempt.result == JoinResult.notFound) {
+                                    attempt = await tryFamily();
+                                  }
+                                } else {
+                                  attempt = await tryFamily();
+                                  if (!attempt.done &&
+                                      attempt.result == JoinResult.notFound &&
+                                      cloud.clan != null) {
+                                    attempt = await tryClan();
+                                  }
+                                }
+                              }
+                              if (attempt.done || !ctx.mounted) return;
+                              setSheetState(() => cloudError = attempt.error);
                             } catch (e) {
                               if (ctx.mounted) {
                                 setSheetState(
@@ -1183,11 +1363,16 @@ Future<void> showClaimAndMergeSheet(
         final pendingClaims = state.reviewableClaimRequests;
         final persons = state.allPersons;
         final members = state.spaceSettings(space).members;
+        final isCloudForSpace = space == AppSpace.family
+            ? state.isCloudBound
+            : (space == AppSpace.clan ? state.isClanCloudBound : false);
         final currentAdmins = members
             .where((m) => m.accessLevel == SpaceAccessLevel.admin)
             .toList();
         final transferCandidates = members
-            .where((m) => m.accessLevel != SpaceAccessLevel.admin)
+            .where((m) =>
+                m.accessLevel != SpaceAccessLevel.admin &&
+                (!isCloudForSpace || m.id.startsWith('cm_')))
             .toList();
 
         return _buildAdaptiveSheetBody(
@@ -1456,11 +1641,52 @@ Future<void> showClaimAndMergeSheet(
                                       : ctx.l10n.transferConfirmFamily,
                               confirmLabel: ctx.l10n.transferConfirm,
                             );
-                            if (!ok) return;
+                            if (!ok || !ctx.mounted) return;
+                            final toMember = transferCandidates
+                                .where((m) => m.id == transferToMemberId)
+                                .firstOrNull;
+                            if (toMember == null) return;
+                            if (isCloudForSpace) {
+                              final cloud = (ctx.mounted
+                                      ? CloudScope.maybeOf(ctx)
+                                      : null) ??
+                                  (context.mounted
+                                      ? CloudScope.maybeOf(context)
+                                      : null);
+                              if (cloud != null &&
+                                  toMember.id.startsWith('cm_')) {
+                                final targetUid = toMember.id.substring(3);
+                                try {
+                                  if (space == AppSpace.clan) {
+                                    if (cloud.clan != null) {
+                                      await cloud.clan!.setMemberLevel(
+                                        targetUid,
+                                        'admin',
+                                        branchKey: toMember.branchKey,
+                                      );
+                                    }
+                                  } else if (space == AppSpace.family) {
+                                    await cloud.family
+                                        .setMemberLevel(targetUid, 'admin');
+                                  }
+                                } catch (e) {
+                                  if (ctx.mounted) {
+                                    showHubSnackBar(
+                                      ctx,
+                                      cloudErrorMessage(e),
+                                      icon: Icons.error_outline_rounded,
+                                      accentColor: AppTheme.loveRose,
+                                    );
+                                  }
+                                  return;
+                                }
+                              }
+                            }
+                            if (!ctx.mounted) return;
                             final done = state.transferSpaceAdmin(
                               space: space,
                               fromMemberId: currentAdmins.first.id,
-                              toMemberId: transferToMemberId!,
+                              toMemberId: toMember.id,
                             );
                             if (done && ctx.mounted) {
                               HubHaptics.medium();
