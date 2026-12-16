@@ -507,7 +507,7 @@ class _WebQrLoginPanelState extends State<WebQrLoginPanel> {
       if (!mounted || gen != _sessionGen) return;
       switch (claim.status) {
         case WebLoginStatus.pending:
-          if (DateTime.now().isAfter(s.expiresAt)) await _expired(gen);
+          if (DateTime.now().isAfter(s.expiresAt)) await _expired(gen); // invariant-ignore: server-issued QR expiry uses wall clock
         case WebLoginStatus.approved:
           final token = claim.token;
           if (token == null) {

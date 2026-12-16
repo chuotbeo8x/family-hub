@@ -57,6 +57,10 @@ jobs:
             dart run tool/check_l10n.dart
           fi
 
+      # Kiểm tra bất biến chéo app <-> máy chủ (giờ hệ thống, giới hạn, route/luật, Két, thông báo, sao lưu).
+      - name: Kiểm tra bất biến hệ thống
+        run: dart run tool/check_invariants.dart
+
       # Lỗi (error) và cảnh báo (warning) làm hỏng CI. Gợi ý (info), ví dụ thư
       # viện sắp bỏ, hiện có hơn trăm chỗ nên chỉ hiện ra, không chặn.
       - name: Kiểm tra code (flutter analyze)

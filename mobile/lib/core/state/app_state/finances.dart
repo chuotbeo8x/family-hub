@@ -219,7 +219,13 @@ extension FamilyHubFinances on FamilyHubState {
     if (bill.spaceOwner == AppSpace.clan || !canEditFinance(bill.spaceOwner)) {
       return;
     }
-    _recurringBills.add(bill);
+    final next = bill.id.trim().isEmpty
+        ? RecurringBill.fromJson({
+            ...bill.toJson(),
+            'id': _newUniqueId('bill', _recurringBills.map((b) => b.id)),
+          })
+        : bill;
+    _recurringBills.add(next);
     _commit();
   }
 

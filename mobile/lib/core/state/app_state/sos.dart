@@ -112,7 +112,13 @@ extension FamilyHubSos on FamilyHubState {
 
   void addSeniorContact(SeniorContact c) {
     if (!canEditHealth(AppSpace.family)) return;
-    _seniorContacts.add(c);
+    final next = c.id.trim().isEmpty
+        ? SeniorContact.fromJson({
+            ...c.toJson(),
+            'id': _newUniqueId('sc', _seniorContacts.map((x) => x.id)),
+          })
+        : c;
+    _seniorContacts.add(next);
     _commit();
   }
 
