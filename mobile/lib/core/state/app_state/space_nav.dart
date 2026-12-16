@@ -20,10 +20,10 @@ extension FamilyHubSpaceNav on FamilyHubState {
     return cfg.name;
   }
 
-  String get spaceTitle => spaceTitleFor(_activeSpace);
+  String get spaceTitle => spaceTitleFor(activeSpace);
 
   String get spaceHubNavLabel {
-    switch (_activeSpace) {
+    switch (activeSpace) {
       case AppSpace.personal:
         return appL10n.commonPersonal;
       case AppSpace.family:
@@ -34,6 +34,7 @@ extension FamilyHubSpaceNav on FamilyHubState {
   }
 
   void setSpace(AppSpace space) {
+    if (space == AppSpace.clan && !_clanEnabled) return;
     _activeSpace = space;
     _commit();
   }

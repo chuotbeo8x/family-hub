@@ -42,6 +42,7 @@ String exportBranch(
   required String senderId,
   required String senderName,
   String clanName = '',
+  bool Function(ClanMember member)? includePhone,
 }) {
   final ids = <String>{rootId};
   final queue = [rootId];
@@ -58,6 +59,7 @@ String exportBranch(
       for (final mar in g.marriagesOf(id)) mar.person.id,
   };
   ids.addAll(spouses);
+  final allowPhone = includePhone ?? (ClanMember m) => m.shareContactWithClan;
   final data = {
     'rootId': rootId,
     'senderId': senderId,
@@ -65,7 +67,23 @@ String exportBranch(
     'clanName': clanName,
     'members': [
       for (final m in g.members)
-        if (ids.contains(m.id)) m.toJson(),
+        if (ids.contains(m.id))
+          () {
+            final j = m.toJson();
+            if (!allowPhone(m)) {
+              j['phone'] = '';
+              j.remove('shareContactWithClan');
+            }
+            final portrait = j['portraitPath']?.toString() ?? '';
+            if (portrait.startsWith('storage:') || portrait.startsWith('media:')) {
+              j.remove('portraitPath');
+            }
+            final burialPhoto = j['burialPhotoPath']?.toString() ?? '';
+            if (burialPhoto.startsWith('storage:') || burialPhoto.startsWith('media:')) {
+              j.remove('burialPhotoPath');
+            }
+            return j;
+          }(),
     ],
   };
   return _codePrefix + base64Url.encode(utf8.encode(jsonEncode(data)));
@@ -161,9 +179,18 @@ MergePlan planMerge(
   GenealogyState g,
   String anchorMine,
 ) {
+  final anchor = p.find(anchorIn);
+  if (anchor == null) {
+    return MergePlan(
+      package: p,
+      anchorIn: anchorIn,
+      anchorMine: anchorMine,
+      items: const [],
+      skipped: p.members.length,
+    );
+  }
   final items = <MergeItem>[];
   final mapped = <String, String>{anchorIn: anchorMine};
-  final anchor = p.find(anchorIn)!;
   items.add(MergeItem(
       incoming: anchor, kind: MergeKind.merge, match: g.findMember(anchorMine)));
 
@@ -173,7 +200,7 @@ MergePlan planMerge(
     final parentIn = queue.removeAt(0);
     final parentMine = mapped[parentIn];
     for (final c in p.members.where((m) => m.parentId == parentIn)) {
-      inBranch.add(c.id);
+      if (!inBranch.add(c.id)) continue;
       queue.add(c.id);
       ClanMember? sibling;
       if (parentMine != null) {
@@ -249,8 +276,9 @@ ClanMember mergeFields(ClanMember mine, ClanMember inc) {
   final birthDate = pick<String?>(mine.birthDate, inc.birthDate, emptyStr, t.genealogyChangeBirthDate);
   final phone = pick<String>(mine.phone, inc.phone, emptyStr, t.genealogyChangePhone);
   final province = pick<String>(mine.province, inc.province, emptyStr, t.genealogyChangeResidence);
-  final burialPlace =
-      pick<String>(mine.burialPlace, inc.burialPlace, emptyStr, t.genealogyChangeResting);
+  final burialPlace = !mine.isAlive
+      ? pick<String>(mine.burialPlace, inc.burialPlace, emptyStr, t.genealogyChangeResting)
+      : mine.burialPlace;
   var bio = emptyStr(mine.biography) ? inc.biography : mine.biography;
   if (!emptyStr(mine.biography) &&
       !emptyStr(inc.biography) &&
@@ -267,16 +295,22 @@ ClanMember mergeFields(ClanMember mine, ClanMember inc) {
     phone: phone,
     province: province,
     burialPlace: burialPlace,
-    burialNote: emptyStr(mine.burialNote) ? inc.burialNote : null,
-    burialLat: mine.burialLat ?? inc.burialLat,
-    burialLng: mine.burialLng ?? inc.burialLng,
+    burialNote: !mine.isAlive && emptyStr(mine.burialNote) ? inc.burialNote : null,
+    burialLat: !mine.isAlive ? (mine.burialLat ?? inc.burialLat) : mine.burialLat,
+    burialLng: !mine.isAlive ? (mine.burialLng ?? inc.burialLng) : mine.burialLng,
     biography: bio,
-    deathLunarDay: mine.deathLunarDay ?? inc.deathLunarDay,
-    deathLunarMonth: mine.deathLunarMonth ?? inc.deathLunarMonth,
-    deathAnniversaryLunar:
-        mine.deathAnniversaryLunar ?? inc.deathAnniversaryLunar,
+    deathLunarDay: !mine.isAlive ? (mine.deathLunarDay ?? inc.deathLunarDay) : mine.deathLunarDay,
+    deathLunarMonth: !mine.isAlive ? (mine.deathLunarMonth ?? inc.deathLunarMonth) : mine.deathLunarMonth,
+    deathLunarLeap: !mine.isAlive ? (mine.deathLunarLeap || inc.deathLunarLeap) : mine.deathLunarLeap,
+    deathYear: !mine.isAlive ? (mine.deathYear ?? inc.deathYear) : mine.deathYear,
+    deathAnniversaryLunar: !mine.isAlive
+        ? (mine.deathAnniversaryLunar ?? inc.deathAnniversaryLunar)
+        : mine.deathAnniversaryLunar,
   );
 }
+
+bool _isForeignStorageRef(String? ref) =>
+    ref != null && (ref.startsWith('storage:') || ref.startsWith('media:'));
 
 /// Applies [plan] to [g]. [sameAsMatch] holds the answer for each conflict
 /// (incoming id → true = same person, merge). Returns the incoming → my-tree
@@ -295,6 +329,7 @@ Map<String, String>? applyMerge(
   final stamp = hubNow().microsecondsSinceEpoch;
   var seq = 0;
   final spouseItems = <MergeItem>[];
+  final pendingMothers = <String, String>{};
   for (final item in plan.items) {
     final inc = item.incoming;
     if (inc.id == plan.anchorIn) {
@@ -321,12 +356,24 @@ Map<String, String>? applyMerge(
     } else {
       final newId = 'mg_${stamp}_${seq++}';
       final parent = g.findMember(parentMine);
-      g.addMember(inc.copyWith(
-        clearSpouse: true,
-        parentId: parentMine,
-        childrenIds: const [],
-        branch: inc.branch.isEmpty ? parent?.branch : inc.branch,
-      ).cloneWithId(newId));
+      final rawMom = inc.motherId;
+      final remappedMom = rawMom != null ? mapped[rawMom] : null;
+      if (rawMom != null && rawMom.isNotEmpty && remappedMom == null) {
+        pendingMothers[newId] = rawMom;
+      }
+      g.addMember(inc
+          .copyWith(
+            clearSpouse: true,
+            parentId: parentMine,
+            motherId: remappedMom,
+            clearMother: remappedMom == null,
+            generation: (parent?.generation ?? (inc.generation - 1)) + 1,
+            childrenIds: const [],
+            branch: inc.branch.isEmpty ? parent?.branch : inc.branch,
+            clearPortrait: _isForeignStorageRef(inc.portraitPath),
+            clearBurialPhoto: _isForeignStorageRef(inc.burialPhotoPath),
+          )
+          .cloneWithId(newId));
       mapped[inc.id] = newId;
     }
   }
@@ -334,16 +381,39 @@ Map<String, String>? applyMerge(
     final inc = item.incoming;
     final partner = mapped[inc.spouseId];
     if (partner == null) continue;
-    if (item.kind == MergeKind.merge && item.match != null) {
-      g.updateMember(mergeFields(item.match!, inc));
-      mapped[inc.id] = item.match!.id;
+    final partnerSpouseMatch = (item.kind == MergeKind.merge &&
+            item.match != null &&
+            g.marriagesOf(partner).any((m) => m.person.id == item.match!.id))
+        ? item.match
+        : null;
+    if (partnerSpouseMatch != null) {
+      g.updateMember(mergeFields(partnerSpouseMatch, inc));
+      mapped[inc.id] = partnerSpouseMatch.id;
     } else {
       final newId = 'mg_${stamp}_${seq++}';
+      final partnerGen = g.findMember(partner)?.generation;
       g.addMember(inc
-          .copyWith(clearSpouse: true, clearParent: true, childrenIds: const [])
+          .copyWith(
+            clearSpouse: true,
+            clearParent: true,
+            clearMother: true,
+            generation: partnerGen ?? inc.generation,
+            childrenIds: const [],
+            clearPortrait: _isForeignStorageRef(inc.portraitPath),
+            clearBurialPhoto: _isForeignStorageRef(inc.burialPhotoPath),
+          )
           .cloneWithId(newId));
       g.setMarriage(partner, newId, '');
       mapped[inc.id] = newId;
+    }
+  }
+  for (final e in pendingMothers.entries) {
+    final remappedMom = mapped[e.value];
+    if (remappedMom != null && g.findMember(remappedMom) != null) {
+      final child = g.findMember(e.key);
+      if (child != null) {
+        g.updateMember(child.copyWith(motherId: remappedMom));
+      }
     }
   }
   return mapped;

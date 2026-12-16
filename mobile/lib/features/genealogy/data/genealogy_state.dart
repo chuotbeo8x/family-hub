@@ -836,6 +836,12 @@ class GenealogyState extends ChangeNotifier {
   }
 
   GraphValidationResult addMember(ClanMember member) {
+    if (member.spouseId != null && member.spouseId == member.id) {
+      return const GraphValidationResult(
+        valid: false,
+        error: 'CYCLIC_RELATIONSHIP_ERROR',
+      );
+    }
     if (member.parentId != null && member.parentId!.isNotEmpty) {
       final edge = RelationEdge(
         from: member.parentId!,
@@ -844,22 +850,32 @@ class GenealogyState extends ChangeNotifier {
       );
       final check = validateNoCycle(edge);
       if (!check.valid) return check;
-      _edges.add(edge);
+      if (!_edges.any((e) =>
+          e.type == 'PARENT_CHILD' &&
+          e.from == edge.from &&
+          e.to == edge.to)) {
+        _edges.add(edge);
+      }
 
       final pIdx = _members.indexWhere((m) => m.id == member.parentId);
       if (pIdx != -1) {
         final parent = _members[pIdx];
-        _members[pIdx] = parent.copyWith(
-          childrenIds: [...parent.childrenIds, member.id],
-        );
+        if (!parent.childrenIds.contains(member.id)) {
+          _members[pIdx] = parent.copyWith(
+            childrenIds: [...parent.childrenIds, member.id],
+          );
+        }
       }
     }
     if (member.spouseId != null && member.spouseId!.isNotEmpty) {
-      _edges.add(RelationEdge(
-        from: member.spouseId!,
-        to: member.id,
-        type: 'SPOUSE',
-      ));
+      if (!_edges.any((e) =>
+          e.type == 'SPOUSE' && e.links(member.spouseId!, member.id))) {
+        _edges.add(RelationEdge(
+          from: member.spouseId!,
+          to: member.id,
+          type: 'SPOUSE',
+        ));
+      }
       final sIdx = _members.indexWhere((m) => m.id == member.spouseId);
       if (sIdx != -1) {
         _members[sIdx] = _members[sIdx].copyWith(spouseId: member.id);
@@ -872,6 +888,12 @@ class GenealogyState extends ChangeNotifier {
   }
 
   GraphValidationResult updateMember(ClanMember updated) {
+    if (updated.spouseId != null && updated.spouseId == updated.id) {
+      return const GraphValidationResult(
+        valid: false,
+        error: 'CYCLIC_RELATIONSHIP_ERROR',
+      );
+    }
     final idx = _members.indexWhere((m) => m.id == updated.id);
     if (idx == -1) {
       return const GraphValidationResult(valid: false, error: 'MEMBER_NOT_FOUND');
@@ -888,9 +910,12 @@ class GenealogyState extends ChangeNotifier {
         ));
         if (!check.valid) return check;
       }
-      // Remove old parent edge
+      // Remove only the previous parent edge (preserve mother edge if any).
       _edges.removeWhere(
-        (e) => e.type == 'PARENT_CHILD' && e.to == updated.id,
+        (e) =>
+            e.type == 'PARENT_CHILD' &&
+            e.to == updated.id &&
+            (old.parentId == null || e.from == old.parentId),
       );
       if (old.parentId != null) {
         final oldPIdx = _members.indexWhere((m) => m.id == old.parentId);
@@ -904,11 +929,16 @@ class GenealogyState extends ChangeNotifier {
         }
       }
       if (updated.parentId != null && updated.parentId!.isNotEmpty) {
-        _edges.add(RelationEdge(
-          from: updated.parentId!,
-          to: updated.id,
-          type: 'PARENT_CHILD',
-        ));
+        if (!_edges.any((e) =>
+            e.type == 'PARENT_CHILD' &&
+            e.from == updated.parentId &&
+            e.to == updated.id)) {
+          _edges.add(RelationEdge(
+            from: updated.parentId!,
+            to: updated.id,
+            type: 'PARENT_CHILD',
+          ));
+        }
         final newPIdx = _members.indexWhere((m) => m.id == updated.parentId);
         if (newPIdx != -1 &&
             !_members[newPIdx].childrenIds.contains(updated.id)) {
@@ -931,16 +961,21 @@ class GenealogyState extends ChangeNotifier {
       }
       if (old.spouseId != null) {
         final oldS = _members.indexWhere((m) => m.id == old.spouseId);
-        if (oldS != -1) {
+        if (oldS != -1 && _members[oldS].spouseId == updated.id) {
           _members[oldS] = _members[oldS].copyWith(clearSpouse: true);
         }
       }
       if (updated.spouseId != null && updated.spouseId!.isNotEmpty) {
-        _edges.add(RelationEdge(
-          from: updated.id,
-          to: updated.spouseId!,
-          type: 'SPOUSE',
-        ));
+        if (!_edges.any((e) =>
+            e.type == 'SPOUSE' &&
+            e.status.isEmpty &&
+            e.links(updated.id, updated.spouseId!))) {
+          _edges.add(RelationEdge(
+            from: updated.id,
+            to: updated.spouseId!,
+            type: 'SPOUSE',
+          ));
+        }
         final newS = _members.indexWhere((m) => m.id == updated.spouseId);
         if (newS != -1) {
           _members[newS] = _members[newS].copyWith(spouseId: updated.id);
@@ -960,12 +995,20 @@ class GenealogyState extends ChangeNotifier {
         RelationEdge(from: parentId, to: childId, type: 'PARENT_CHILD');
     final check = validateNoCycle(edge);
     if (!check.valid) return check;
-    _edges.add(edge);
+    if (!_edges.any(
+        (e) => e.type == 'PARENT_CHILD' && e.from == parentId && e.to == childId)) {
+      _edges.add(edge);
+    }
     final pIdx = _members.indexWhere((m) => m.id == parentId);
     if (pIdx != -1 && !_members[pIdx].childrenIds.contains(childId)) {
       _members[pIdx] = _members[pIdx].copyWith(
         childrenIds: [..._members[pIdx].childrenIds, childId],
       );
+    }
+    final cIdx = _members.indexWhere((m) => m.id == childId);
+    if (cIdx != -1 &&
+        (_members[cIdx].parentId == null || _members[cIdx].parentId!.isEmpty)) {
+      _members[cIdx] = _members[cIdx].copyWith(parentId: parentId);
     }
     notifyListeners();
     return const GraphValidationResult(valid: true);

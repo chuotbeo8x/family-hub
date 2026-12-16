@@ -163,7 +163,7 @@ SelfClaimOutcome submitSelfClaim(FamilyHubState state, String personId) {
   if (personId == state.myClanPersonId) return SelfClaimOutcome.same;
   final target = state.genealogy.findMember(personId);
   final uid = state.authAccount.cloudUid;
-  if (target == null || uid == null || uid.isEmpty) {
+  if (target == null || !target.isAlive || uid == null || uid.isEmpty) {
     return SelfClaimOutcome.invalid;
   }
   final owner = clanAccountForPerson(state, personId);
@@ -261,6 +261,8 @@ Future<bool> linkClanAccountToPerson(
 }) async {
   final clan = CloudScope.maybeOf(context)?.clan;
   if (clan == null) return false;
+  final target = state.genealogy.findMember(personId);
+  if (target != null && !target.isAlive) return false;
   final owner = clanAccountForPerson(state, personId);
   if (owner != null && owner.id != 'cm_$uid') {
     showHubSnackBar(context, context.l10n.genealogyThisPersonTaken);

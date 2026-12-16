@@ -485,7 +485,9 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
         id: created!.id,
         name: created!.name,
         relation: created!.relationSummary,
-        phone: created!.phone,
+        phone: widget.state.canSeeContactOf(created!.effectivePersonId)
+            ? created!.phone
+            : '',
         groupLabel: targetSpace == AppSpace.clan
             ? 'Ban quản trị & Thành viên họ' // l10n-ignore: group key shared with app_state
             : 'Thành viên trong nhà', // l10n-ignore: group key shared with app_state
@@ -506,7 +508,8 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
         ? all
         : all
             .where((c) => matchesVietnameseQuery(
-                '${c.name} ${c.relation} ${c.phone}', _query))
+                '${c.name} ${c.relation} ${widget.state.maskPhone(c.phone)}',
+                _query))
             .toList();
 
     final groups = <String, List<MemberCandidate>>{};

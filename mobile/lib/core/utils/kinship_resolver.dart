@@ -27,15 +27,31 @@ class RelativeKinshipResolver {
     // Build adjacency helpers from both edges and member fields for resilience
     final parentsOf = <String, Set<String>>{};
     final childrenOf = <String, Set<String>>{};
-    final spouseOf = <String, String>{};
+    final activeSpousesOf = <String, List<String>>{};
+    final divorcedPairs = <String>{};
+
+    String pairKey(String a, String b) =>
+        a.compareTo(b) <= 0 ? '$a|$b' : '$b|$a';
+
+    void addActiveSpouse(String a, String b) {
+      if (a.isEmpty || b.isEmpty || a == b) return;
+      if (divorcedPairs.contains(pairKey(a, b))) return;
+      final listA = activeSpousesOf.putIfAbsent(a, () => <String>[]);
+      if (!listA.contains(b)) listA.add(b);
+      final listB = activeSpousesOf.putIfAbsent(b, () => <String>[]);
+      if (!listB.contains(a)) listB.add(a);
+    }
 
     for (final e in edges) {
       if (e.type == 'PARENT_CHILD') {
         childrenOf.putIfAbsent(e.from, () => <String>{}).add(e.to);
         parentsOf.putIfAbsent(e.to, () => <String>{}).add(e.from);
       } else if (e.type == 'SPOUSE') {
-        spouseOf[e.from] = e.to;
-        spouseOf[e.to] = e.from;
+        if (e.status == 'divorced') {
+          divorcedPairs.add(pairKey(e.from, e.to));
+        } else if (e.status.isEmpty) {
+          addActiveSpouse(e.from, e.to);
+        }
       }
     }
     for (final m in members) {
@@ -43,9 +59,12 @@ class RelativeKinshipResolver {
         parentsOf.putIfAbsent(m.id, () => <String>{}).add(m.parentId!);
         childrenOf.putIfAbsent(m.parentId!, () => <String>{}).add(m.id);
       }
+      if (m.motherId != null && m.motherId!.isNotEmpty) {
+        parentsOf.putIfAbsent(m.id, () => <String>{}).add(m.motherId!);
+        childrenOf.putIfAbsent(m.motherId!, () => <String>{}).add(m.id);
+      }
       if (m.spouseId != null && m.spouseId!.isNotEmpty) {
-        spouseOf[m.id] = m.spouseId!;
-        spouseOf[m.spouseId!] = m.id;
+        addActiveSpouse(m.id, m.spouseId!);
       }
       for (final cid in m.childrenIds) {
         childrenOf.putIfAbsent(m.id, () => <String>{}).add(cid);
@@ -53,23 +72,26 @@ class RelativeKinshipResolver {
       }
     }
 
-    // Co-parent inference: if A is spouse of B, children of A are also children of B
-    final coParentChildren = <String, Set<String>>{};
-    for (final entry in spouseOf.entries) {
+    // Co-parent inference: only when a person has a single active spouse and
+    // the child doesn't already record both parents (e.g. explicit motherId).
+    final coParentAdds = <String, Set<String>>{};
+    for (final entry in activeSpousesOf.entries) {
       final a = entry.key;
-      final b = entry.value;
-      final combined = <String>{
-        ...?childrenOf[a],
-        ...?childrenOf[b],
-      };
-      coParentChildren[a] = combined;
-      for (final child in combined) {
-        parentsOf.putIfAbsent(child, () => <String>{}).add(a);
-        parentsOf.putIfAbsent(child, () => <String>{}).add(b);
+      if (entry.value.length != 1) continue;
+      final b = entry.value.single;
+      for (final childId in childrenOf[a] ?? const <String>{}) {
+        final knownParents = parentsOf[childId] ?? const <String>{};
+        if (knownParents.length <= 1) {
+          coParentAdds.putIfAbsent(b, () => <String>{}).add(childId);
+        }
       }
     }
-    for (final entry in coParentChildren.entries) {
-      childrenOf[entry.key] = entry.value;
+    for (final entry in coParentAdds.entries) {
+      final coParent = entry.key;
+      childrenOf.putIfAbsent(coParent, () => <String>{}).addAll(entry.value);
+      for (final childId in entry.value) {
+        parentsOf.putIfAbsent(childId, () => <String>{}).add(coParent);
+      }
     }
 
     PersonGender genderOf(String id) {
@@ -77,7 +99,33 @@ class RelativeKinshipResolver {
       if (p != null && p.gender != PersonGender.other) return p.gender;
       final m = memberMap[id];
       if (m == null) return PersonGender.other;
-      final text = '${m.name} ${m.relation}'.toLowerCase();
+      if (m.gender == 'male') return PersonGender.male;
+      if (m.gender == 'female') return PersonGender.female;
+      final text = ' ${m.name} ${m.relation} '.toLowerCase();
+      if (text.contains('bố vợ') || // l10n-ignore: relation token
+          text.contains('cha vợ') || // l10n-ignore: relation token
+          text.contains('bố chồng') || // l10n-ignore: relation token
+          text.contains('cha chồng') || // l10n-ignore: relation token
+          text.contains('anh vợ') || // l10n-ignore: relation token
+          text.contains('anh chồng') || // l10n-ignore: relation token
+          text.contains('em rể') || // l10n-ignore: relation token
+          text.contains('con rể') || // l10n-ignore: relation token
+          text.contains('chú rể') || // l10n-ignore: relation token
+          text.contains('ông ngoại') || // l10n-ignore: relation token
+          text.contains('ông nội')) { // l10n-ignore: relation token
+        return PersonGender.male;
+      }
+      if (text.contains('mẹ vợ') || // l10n-ignore: relation token
+          text.contains('mẹ chồng') || // l10n-ignore: relation token
+          text.contains('chị vợ') || // l10n-ignore: relation token
+          text.contains('chị dâu') || // l10n-ignore: relation token
+          text.contains('em dâu') || // l10n-ignore: relation token
+          text.contains('con dâu') || // l10n-ignore: relation token
+          text.contains('cô dâu') || // l10n-ignore: relation token
+          text.contains('bà ngoại') || // l10n-ignore: relation token
+          text.contains('bà nội')) { // l10n-ignore: relation token
+        return PersonGender.female;
+      }
       if (text.contains('thị ') ||
           text.contains('bà ') ||
           text.contains('mẹ') ||
@@ -104,11 +152,26 @@ class RelativeKinshipResolver {
       return PersonGender.other;
     }
 
+    bool isOlderThan(ClanMember a, ClanMember b, {bool fallbackGen = false}) {
+      if (a.birthYear != null &&
+          b.birthYear != null &&
+          a.birthYear != b.birthYear) {
+        return a.birthYear! < b.birthYear!;
+      }
+      if (a.birthOrder != null &&
+          b.birthOrder != null &&
+          a.birthOrder != b.birthOrder) {
+        return a.birthOrder! < b.birthOrder!;
+      }
+      return fallbackGen ? a.generation < b.generation : false;
+    }
+
     final tGender = genderOf(targetId);
     final egoGender = genderOf(egoId);
+    final egoSpouses = activeSpousesOf[egoId] ?? const <String>[];
 
     // 1. Direct spouse
-    if (spouseOf[egoId] == targetId) {
+    if (egoSpouses.contains(targetId)) {
       if (tGender == PersonGender.female) return 'Vợ';
       if (tGender == PersonGender.male) return 'Chồng';
       return 'Vợ / Chồng';
@@ -131,8 +194,7 @@ class RelativeKinshipResolver {
     }
 
     // 4. Parents-in-law (parents of ego's spouse)
-    final egoSpouse = spouseOf[egoId];
-    if (egoSpouse != null) {
+    for (final egoSpouse in egoSpouses) {
       final spouseParents = parentsOf[egoSpouse] ?? const <String>{};
       if (spouseParents.contains(targetId)) {
         final suffix = egoGender == PersonGender.female ? 'chồng' : 'vợ';
@@ -144,7 +206,7 @@ class RelativeKinshipResolver {
 
     // 5. Child-in-law (spouse of ego's child)
     for (final childId in egoChildren) {
-      if (spouseOf[childId] == targetId) {
+      if ((activeSpousesOf[childId] ?? const <String>[]).contains(targetId)) {
         if (tGender == PersonGender.female) return 'Con dâu';
         if (tGender == PersonGender.male) return 'Con rể';
         return 'Con dâu / rể';
@@ -154,9 +216,7 @@ class RelativeKinshipResolver {
     // 6. Siblings (share at least one parent)
     for (final pId in egoParents) {
       if ((childrenOf[pId] ?? const <String>{}).contains(targetId)) {
-        final older = (target.birthYear != null && ego.birthYear != null)
-            ? target.birthYear! < ego.birthYear!
-            : target.generation < ego.generation;
+        final older = isOlderThan(target, ego, fallbackGen: true);
         if (older) {
           return tGender == PersonGender.female ? 'Chị gái' : 'Anh trai';
         }
@@ -184,10 +244,8 @@ class RelativeKinshipResolver {
         if ((childrenOf[gpId] ?? const <String>{}).contains(targetId) &&
             targetId != pId) {
           final parentObj = memberMap[pId];
-          final olderThanParent =
-              target.birthYear != null && parentObj?.birthYear != null
-                  ? target.birthYear! < parentObj!.birthYear!
-                  : false;
+          final olderThanParent = parentObj != null &&
+              isOlderThan(target, parentObj);
           if (sideLabel == 'nội') {
             if (olderThanParent) return 'Bác';
             return tGender == PersonGender.female ? 'Cô' : 'Chú';
@@ -199,9 +257,7 @@ class RelativeKinshipResolver {
         for (final auntUncle in (childrenOf[gpId] ?? const <String>{})) {
           if (auntUncle == pId) continue;
           if ((childrenOf[auntUncle] ?? const <String>{}).contains(targetId)) {
-            final older = (target.birthYear != null && ego.birthYear != null)
-                ? target.birthYear! < ego.birthYear!
-                : false;
+            final older = isOlderThan(target, ego);
             if (older) {
               return tGender == PersonGender.female ? 'Chị họ' : 'Anh họ';
             }
@@ -229,6 +285,11 @@ class RelativeKinshipResolver {
     }
     if (genDiff == -1) {
       return 'Cháu (Đời ${target.generation})';
+    }
+    if (genDiff <= -2) {
+      return genDiff == -2
+          ? 'Cháu (Đời ${target.generation})' // l10n-ignore: kinship label
+          : 'Chắt (Đời ${target.generation})'; // l10n-ignore: kinship label
     }
     return fallbackRelation;
   }

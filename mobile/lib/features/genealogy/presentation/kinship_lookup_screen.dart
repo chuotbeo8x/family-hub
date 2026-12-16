@@ -23,29 +23,53 @@ Future<void> openKinshipLookup(BuildContext context, {String? otherId}) {
 ({List<ClanMember> up, ClanMember ancestor, List<ClanMember> down})?
     commonAncestorPath(GenealogyState g, String a, String b) {
   final byId = {for (final m in g.members) m.id: m};
-  List<String> chain(String id) {
-    final out = <String>[];
-    String? cur = id;
-    while (cur != null && byId.containsKey(cur) && !out.contains(cur)) {
-      out.add(cur);
-      cur = byId[cur]!.parentId;
+  if (!byId.containsKey(a) || !byId.containsKey(b)) return null;
+
+  Map<String, List<String>> bfsAncestors(String start) {
+    final paths = <String, List<String>>{
+      start: [start],
+    };
+    final queue = <String>[start];
+    for (var head = 0; head < queue.length; head++) {
+      final cur = queue[head];
+      final m = byId[cur];
+      if (m == null) continue;
+      final curPath = paths[cur]!;
+      for (final nextId in [m.parentId, m.motherId]) {
+        if (nextId == null ||
+            nextId.isEmpty ||
+            !byId.containsKey(nextId) ||
+            paths.containsKey(nextId)) {
+          continue;
+        }
+        paths[nextId] = [...curPath, nextId];
+        queue.add(nextId);
+      }
     }
-    return out;
+    return paths;
   }
 
-  final ca = chain(a);
-  final cb = chain(b);
-  for (var j = 0; j < cb.length; j++) {
-    final i = ca.indexOf(cb[j]);
-    if (i != -1) {
-      return (
-        up: [for (final id in ca.sublist(0, i)) byId[id]!],
-        ancestor: byId[ca[i]]!,
-        down: [for (final id in cb.sublist(0, j).reversed) byId[id]!],
-      );
+  final ca = bfsAncestors(a);
+  final cb = bfsAncestors(b);
+  String? bestAnc;
+  var bestDist = 1 << 30;
+  for (final entry in ca.entries) {
+    final pb = cb[entry.key];
+    if (pb == null) continue;
+    final dist = (entry.value.length - 1) + (pb.length - 1);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestAnc = entry.key;
     }
   }
-  return null;
+  if (bestAnc == null) return null;
+  final pa = ca[bestAnc]!;
+  final pb = cb[bestAnc]!;
+  return (
+    up: [for (final id in pa.sublist(0, pa.length - 1)) byId[id]!],
+    ancestor: byId[bestAnc]!,
+    down: [for (final id in pb.sublist(0, pb.length - 1).reversed) byId[id]!],
+  );
 }
 
 /// What [from] calls [to] ('Bác', 'Em họ'…).
@@ -75,7 +99,10 @@ class _KinshipLookupScreenState extends State<KinshipLookupScreen> {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final g = state.genealogy;
-    _a ??= g.egoMember?.id;
+    _a ??= (state.myClanPersonId.isNotEmpty &&
+            g.findMember(state.myClanPersonId) != null)
+        ? state.myClanPersonId
+        : g.egoMember?.id;
     final options = [
       for (final m in g.members)
         HubSelectOption<String>(

@@ -2499,7 +2499,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   int _accountEpoch = 0;
 
   void syncFromFirebaseUser(AuthUser? user) {
-    if (user == null) return;
+    if (user == null || isExploreMode) return;
     if (isAnyCloudBound &&
         _authAccount.cloudUid != null &&
         _authAccount.cloudUid!.isNotEmpty &&
@@ -3654,11 +3654,34 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// ("dd/mm/yyyy"), else from the year alone. Null when unknown or the
   /// date is in the future.
   static int? ageOn(String? birthDate, int? birthYear, DateTime now) {
-    final parts = (birthDate ?? '').split('/');
-    final d = parts.length == 3 ? int.tryParse(parts[0]) : null;
-    final m = parts.length == 3 ? int.tryParse(parts[1]) : null;
-    final y = parts.length == 3 ? int.tryParse(parts[2]) : birthYear;
-    final year = y ?? birthYear;
+    final trimmed = (birthDate ?? '').trim();
+    int? d;
+    int? m;
+    int? y;
+    final slashMatch =
+        RegExp(r'^(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{4})$').firstMatch(trimmed);
+    final isoMatch =
+        RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})').firstMatch(trimmed);
+    if (slashMatch != null) {
+      d = int.tryParse(slashMatch.group(1)!);
+      m = int.tryParse(slashMatch.group(2)!);
+      y = int.tryParse(slashMatch.group(3)!);
+    } else if (isoMatch != null) {
+      y = int.tryParse(isoMatch.group(1)!);
+      m = int.tryParse(isoMatch.group(2)!);
+      d = int.tryParse(isoMatch.group(3)!);
+    } else {
+      y = birthYearOf(trimmed);
+    }
+    final validDm =
+        d != null && m != null && d >= 1 && d <= 31 && m >= 1 && m <= 12;
+    if (!validDm) {
+      d = null;
+      m = null;
+    }
+    final validBirthYear =
+        birthYear != null && birthYear > 0 ? birthYear : null;
+    final year = y ?? validBirthYear;
     if (year == null) return null;
     var age = now.year - year;
     if (d != null &&

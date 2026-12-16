@@ -187,7 +187,15 @@ void main() {
 
     await t.tap(find.text('Dòng họ'));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Ai làm được gì'));
+    await t.scrollUntilVisible(
+      find.text('Ai làm được gì'),
+      250,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
     await t.pumpAndSettle();
     await t.tap(find.text('Ai làm được gì'));
     await t.pumpAndSettle();

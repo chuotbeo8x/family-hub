@@ -18276,8 +18276,26 @@
   "@markerLunarFirstSub": {
     "description": "Calendar day marker note"
   },
+  "markerLunarFirstLeapTitle": "Mùng 1 Tháng {month} nhuận Âm lịch",
+  "@markerLunarFirstLeapTitle": {
+    "description": "Calendar day marker title",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      }
+    }
+  },
   "markerLunarFullTitle": "Ngày Rằm Tháng {month} Âm lịch",
   "@markerLunarFullTitle": {
+    "description": "Calendar day marker title",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "markerLunarFullLeapTitle": "Ngày Rằm Tháng {month} nhuận Âm lịch",
+  "@markerLunarFullLeapTitle": {
     "description": "Calendar day marker title",
     "placeholders": {
       "month": {
