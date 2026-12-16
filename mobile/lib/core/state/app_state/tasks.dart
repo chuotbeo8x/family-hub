@@ -101,6 +101,7 @@ extension FamilyHubTasks on FamilyHubState {
   }
 
   void addTask(HouseholdTask task) {
+    if (!canAddTaskIn(task.spaceOwner)) return;
     final nextId = task.id.isEmpty
         ? _newUniqueId('task', _tasks.map((x) => x.id))
         : task.id;
@@ -129,6 +130,7 @@ extension FamilyHubTasks on FamilyHubState {
     final idx = _tasks.indexWhere((t) => t.id == updated.id);
     if (idx != -1) {
       final before = _tasks[idx];
+      if (!canEditTask(before) || !canAddTaskIn(updated.spaceOwner)) return;
       final now = hubNow();
       final today = dateOnly(now);
       final newDue = parseDdMmYyyy(updated.dueDate);
@@ -149,8 +151,11 @@ extension FamilyHubTasks on FamilyHubState {
       final patternChanged =
           !sameInts(updated.repeatWeekdays, before.repeatWeekdays) ||
           !sameInts(updated.lunarDays, before.lunarDays);
-      final shouldResetCompletion = (recurrenceChanged &&
-              (!before.isCompletedAt(now) || movedToFuture)) ||
+      final completedInNewSchedule = isOneTime
+          ? before.isCompletedAt(now)
+          : (before.lastCompletedAt != null && updated.isCompletedAt(now));
+      final shouldResetCompletion =
+          (recurrenceChanged && (!completedInNewSchedule || movedToFuture)) ||
           (dueChanged && movedToFuture) ||
           (patternChanged && !updated.occursOnDate(today, newDue));
       final normalized = shouldResetCompletion
@@ -178,7 +183,9 @@ extension FamilyHubTasks on FamilyHubState {
     final me = actorPersonIdFor(t.spaceOwner);
     final ids = newIds
         .where((id) =>
-            id != me && id != (actingMemberForSpace(t.spaceOwner)?.id ?? ''))
+            id != me &&
+            id != (actingMemberForSpace(t.spaceOwner)?.id ?? '') &&
+            !(_actingMemberId == null && id == 'self'))
         .toList();
     if (ids.isEmpty) return;
     final names = resolveMemberNames(ids, '');
@@ -288,7 +295,13 @@ extension FamilyHubTasks on FamilyHubState {
   }
 
   void removeTask(String id) {
-    _tasks.removeWhere((t) => t.id == id);
+    final idx = _tasks.indexWhere((t) => t.id == id);
+    if (idx == -1 ||
+        !canEditTask(_tasks[idx]) ||
+        !canDeleteRecords(_tasks[idx].spaceOwner)) {
+      return;
+    }
+    _tasks.removeAt(idx);
     if (!isExploreMode) {
       unawaited(
         alarmService

@@ -1052,6 +1052,8 @@ void main() {
       final clanCode = await a.clanCloud.createClanInvite();
       await b.clanCloud.joinClanWithCode(b.user, clanCode);
       await _settle();
+      await a.clanCloud.setMemberLevel('uid_B', 'manager');
+      await _settle();
 
       final bSelfId = b.state.myPersonId;
       b.state.genealogy.addMember(
@@ -1169,6 +1171,8 @@ void main() {
       final cid = await a.clanCloud.createClan(a.user);
       final clanCode = await a.clanCloud.createClanInvite();
       await b.clanCloud.joinClanWithCode(b.user, clanCode);
+      await _settle();
+      await a.clanCloud.setMemberLevel('uid_B', 'manager');
       await _settle();
 
       b.state.addShoppingText('Thịt bò');

@@ -590,16 +590,22 @@ class _TasksModuleViewState extends State<TasksModuleView> {
           spacing: HubSpacing.xs,
           runSpacing: HubSpacing.xs,
           children: [
-            OutlinedButton.icon(
-              icon: const Icon(Icons.group_add_rounded, size: 18),
-              label: hubButtonLabel(context.l10n.commonInviteJoin),
-              onPressed: () => startInvitation(
-                context,
-                space: task.spaceOwner == AppSpace.clan ? AppSpace.clan : AppSpace.family,
-                title: task.title,
-                date: parseDdMmYyyy(task.dueDate),
+            if (state.canInviteIn(task.spaceOwner == AppSpace.clan
+                    ? AppSpace.clan
+                    : AppSpace.family) &&
+                (task.spaceOwner != AppSpace.clan || state.hasClan))
+              OutlinedButton.icon(
+                icon: const Icon(Icons.group_add_rounded, size: 18),
+                label: hubButtonLabel(context.l10n.commonInviteJoin),
+                onPressed: () => startInvitation(
+                  context,
+                  space: task.spaceOwner == AppSpace.clan
+                      ? AppSpace.clan
+                      : AppSpace.family,
+                  title: task.title,
+                  date: parseDdMmYyyy(task.dueDate),
+                ),
               ),
-            ),
             if (canEdit)
               OutlinedButton.icon(
                 icon: const Icon(Icons.edit_outlined, size: 18),
@@ -1016,8 +1022,17 @@ class PlansModuleView extends StatefulWidget {
   }) {
     final targetSpace = existing?.spaceOwner ?? state.activeSpace;
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
-    List<String> leaderIds = existing?.leaderId != null ? [existing!.leaderId!] : <String>[];
-    String leaderText = existing == null ? '' : state.resolveMemberName(existing.leaderId, existing.leader);
+    List<String> leaderIds = existing == null
+        ? <String>[]
+        : HubMemberPicker.resolveInitialIds(
+            state,
+            targetSpace,
+            existingIds: existing.leaderId != null ? [existing.leaderId!] : const [],
+            legacyName: existing.leader,
+          );
+    String leaderText = existing == null
+        ? ''
+        : state.resolveMemberName(existing.leaderId, existing.leader);
     final budgetCtrl = TextEditingController(
       text: existing != null && existing.budgetVnd > 0 ? '${existing.budgetVnd}' : '',
     );
@@ -1053,7 +1068,9 @@ class PlansModuleView extends StatefulWidget {
           return false;
         }
         final leaderId = leaderIds.isNotEmpty ? leaderIds.first : null;
-        final leader = leaderId != null ? state.resolveMemberName(leaderId, leaderText) : '';
+        final leader = leaderId != null
+            ? state.resolveMemberName(leaderId, leaderText)
+            : leaderText.trim();
         if (existing == null) {
           state.addPlan(FamilyPlan(
             id: state.newUniqueId('plan', state.plans.map((p) => p.id)),
@@ -1073,7 +1090,7 @@ class PlansModuleView extends StatefulWidget {
             endDate: endDate,
             leader: leader,
             leaderId: leaderId,
-            clearLeader: leaderId == null,
+            clearLeader: leaderId == null && leader.isEmpty,
             budgetVnd: parseMoney(budgetCtrl.text),
             spentVnd: parseMoney(spentCtrl.text),
             note: noteCtrl.text.trim(),
@@ -1470,8 +1487,18 @@ class _PlanCard extends StatelessWidget {
 void _openStepForm(BuildContext context, FamilyHubState state, FamilyPlan plan, {PlanStep? existing}) {
   final titleCtrl = TextEditingController(text: existing?.title ?? '');
   final noteCtrl = TextEditingController(text: existing?.note ?? '');
-  List<String> ids = existing?.assigneeId != null ? [existing!.assigneeId!] : <String>[];
-  String text = existing == null ? '' : state.resolveMemberName(existing.assigneeId, existing.assignee);
+  List<String> ids = existing == null
+      ? <String>[]
+      : HubMemberPicker.resolveInitialIds(
+          state,
+          plan.spaceOwner,
+          existingIds:
+              existing.assigneeId != null ? [existing.assigneeId!] : const [],
+          legacyName: existing.assignee,
+        );
+  String text = existing == null
+      ? ''
+      : state.resolveMemberName(existing.assigneeId, existing.assignee);
   String due = existing?.dueDate ?? '';
   openFullScreenForm(
     context: context,
@@ -1479,7 +1506,9 @@ void _openStepForm(BuildContext context, FamilyHubState state, FamilyPlan plan, 
     saveLabel: context.l10n.commonSave,
     accentColor: AppTheme.accentViolet,
     deleteLabel: context.l10n.notebookDeleteThisTask,
-    onDelete: existing == null || !state.canEditPlan(plan)
+    onDelete: (existing == null ||
+            !state.canEditPlan(plan) ||
+            !state.canDeleteRecords(plan.spaceOwner))
         ? null
         : () => state.removePlanStep(plan.id, existing.id),
     onSave: (pageCtx, _) {
@@ -1488,7 +1517,8 @@ void _openStepForm(BuildContext context, FamilyHubState state, FamilyPlan plan, 
         return false;
       }
       final id = ids.isNotEmpty ? ids.first : null;
-      final name = id != null ? state.resolveMemberName(id, text) : '';
+      final name =
+          id != null ? state.resolveMemberName(id, text) : text.trim();
       if (existing == null) {
         state.addPlanStep(
           plan.id,
@@ -1508,7 +1538,7 @@ void _openStepForm(BuildContext context, FamilyHubState state, FamilyPlan plan, 
             title: titleCtrl.text.trim(),
             assignee: name,
             assigneeId: id,
-            clearAssignee: id == null,
+            clearAssignee: id == null && name.isEmpty,
             dueDate: due,
             note: noteCtrl.text.trim(),
           ),
@@ -1740,7 +1770,7 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
       primaryIcon: step.done ? Icons.undo_rounded : Icons.check_circle_rounded,
       onPrimary: canEdit ? () => state.togglePlanStep(plan.id, step.id) : null,
       onEdit: canEdit ? () => _openStepForm(context, state, plan, existing: step) : null,
-      onDelete: canEdit
+      onDelete: (canEdit && state.canDeleteRecords(plan.spaceOwner))
           ? () => deleteWithUndo(
                 context,
                 state: state,
@@ -1767,7 +1797,14 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
         final pct = (plan.progress * 100).round();
         final leader = state.resolveMemberName(plan.leaderId, plan.leader);
         final canEdit = state.canEditPlan(plan);
-        final canSpend = canEdit && (plan.spaceOwner != AppSpace.clan || state.canManageFund);
+        final canSpend = canEdit &&
+            (plan.spaceOwner == AppSpace.clan
+                ? state.canManageFund
+                : state.canEditFinance(plan.spaceOwner));
+        final inviteSpace =
+            plan.spaceOwner == AppSpace.clan ? AppSpace.clan : AppSpace.family;
+        final canInvite = state.canInviteIn(inviteSpace) &&
+            (inviteSpace != AppSpace.clan || state.hasClan);
         final isSorting = widget.embeddedInSplit ? _localSorting : widget.sorting;
 
         return ListView(
@@ -1868,18 +1905,19 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
                           label: hubButtonLabel(context.l10n.notebookRecordSpend),
                           onPressed: () => _openPlanExpenseForm(context, state, plan),
                         ),
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.group_add_rounded, size: 18),
-                        label: hubButtonLabel(context.l10n.invitationStart),
-                        onPressed: () => startInvitation(
-                          context,
-                          space: plan.spaceOwner == AppSpace.clan ? AppSpace.clan : AppSpace.family,
-                          title: plan.title,
-                          date: parseDdMmYyyy(plan.endDate) ??
-                              parseDdMmYyyy(plan.startDate),
-                          note: plan.note,
+                      if (canInvite)
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.group_add_rounded, size: 18),
+                          label: hubButtonLabel(context.l10n.invitationStart),
+                          onPressed: () => startInvitation(
+                            context,
+                            space: inviteSpace,
+                            title: plan.title,
+                            date: parseDdMmYyyy(plan.endDate) ??
+                                parseDdMmYyyy(plan.startDate),
+                            note: plan.note,
+                          ),
                         ),
-                      ),
                       if (canEdit)
                         OutlinedButton.icon(
                           icon: Icon(plan.closed ? Icons.replay_rounded : Icons.flag_circle_outlined, size: 18),

@@ -221,7 +221,7 @@ class HouseholdTask {
       if (days.contains(l.day)) return true;
       if (days.contains(30) && l.day == 29) {
         final next = VietnameseLunarCalendar.solarToLunar(
-            SolarDate.fromDateTime(date.add(const Duration(days: 1))));
+            SolarDate.fromDateTime(DateTime(date.year, date.month, date.day + 1)));
         return next.day == 1;
       }
       return false;

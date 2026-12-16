@@ -92,9 +92,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       setState(() {
-        if (intent.spaceFilter != null) {
-          _spaceFilter = intent.spaceFilter;
-        }
+        _spaceFilter = intent.spaceFilter;
+        _typeFilter = null;
+        _sideFilter = null;
         if (intent.focusDate != null) {
           final dt = intent.focusDate!;
           _selectedDate = dateOnly(dt);
@@ -130,13 +130,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   DateTime _startOfWeek(DateTime d) {
     final diff = d.weekday - DateTime.monday;
-    return dateOnly(d).subtract(Duration(days: diff));
+    return DateTime(d.year, d.month, d.day - diff);
   }
 
   void _shiftWeek(int deltaWeeks) {
     HubHaptics.selection();
     setState(() {
-      _selectedDate = _selectedDate.add(Duration(days: deltaWeeks * 7));
+      _selectedDate = DateTime(
+        _selectedDate.year,
+        _selectedDate.month,
+        _selectedDate.day + deltaWeeks * 7,
+      );
       _focusedMonth = DateTime(_selectedDate.year, _selectedDate.month, 1);
     });
   }
@@ -165,6 +169,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
     });
   }
 
+  bool _sideOk(UnifiedCalendarItem i) =>
+      _sideFilter == null ||
+      _typeFilter != CalendarSourceType.anniversary ||
+      i.familySide == _sideFilter;
 
   @override
   Widget build(BuildContext context) {
@@ -179,38 +187,67 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final selectedSolarTerm = VietnameseLunarCalendar.getSolarTerm(selectedSolar);
 
     final weekStart = _startOfWeek(_selectedDate);
-    final weekEnd = weekStart.add(const Duration(days: 6));
+    final weekEnd = DateTime(weekStart.year, weekStart.month, weekStart.day + 6);
 
-    bool sideOk(UnifiedCalendarItem i) =>
-        _sideFilter == null ||
-        _typeFilter != CalendarSourceType.anniversary ||
-        i.familySide == _sideFilter;
     final dayItems = state
         .unifiedEventsForDate(
           _selectedDate,
           spaceFilter: _spaceFilter,
           typeFilter: _typeFilter,
         )
-        .where(sideOk)
+        .where(_sideOk)
         .toList();
     final dayOpen = _openDay == _selectedDate;
-    // A task that repeats every day would fill the week summary with the same
-    // line seven times: list each repeating task once (its first day).
-    final seenTasks = <String>{};
-    final weekItems = state
+    final now = hubNow();
+    final today = dateOnly(now);
+    final rawWeekItems = state
         .unifiedEventsInRange(
           weekStart,
           weekEnd,
           spaceFilter: _spaceFilter,
           typeFilter: _typeFilter,
         )
-        .where((i) =>
-            i.sourceType != CalendarSourceType.task || seenTasks.add(i.title))
-        .where(sideOk)
+        .where(_sideOk)
         .toList();
+    final repeatingTaskIds = {
+      for (final t in state.tasks)
+        if (t.recurrence != 'Một lần') t.id, // l10n-ignore: saved value
+    };
+    final preferredRepeatDay = <String, DateTime>{};
+    for (final i in rawWeekItems) {
+      if (i.sourceType != CalendarSourceType.task ||
+          !repeatingTaskIds.contains(i.sourceId)) {
+        continue;
+      }
+      final prev = preferredRepeatDay[i.sourceId];
+      if (prev == null) {
+        preferredRepeatDay[i.sourceId] = i.date;
+      } else if (isSameDay(i.date, today)) {
+        preferredRepeatDay[i.sourceId] = i.date;
+      } else if (!isSameDay(prev, today) &&
+          prev.isBefore(today) &&
+          !i.date.isBefore(today)) {
+        preferredRepeatDay[i.sourceId] = i.date;
+      }
+    }
+    final weekItems = [
+      for (final i in rawWeekItems)
+        if (i.sourceType != CalendarSourceType.task ||
+            !repeatingTaskIds.contains(i.sourceId) ||
+            isSameDay(i.date, preferredRepeatDay[i.sourceId]!))
+          i,
+    ];
 
-    final overdue = state.overdueCalendarItems(spaceFilter: _spaceFilter);
-    final nextAnniv = state.getNextAnniversary(hubNow());
+    final overdue = state.overdueCalendarItems(
+      spaceFilter: _spaceFilter,
+      typeFilter: _typeFilter,
+    );
+    final nextAnniv = state.getNextAnniversary(now);
+    final allowedEventSpaces = AppSpace.values
+        .where((sp) =>
+            state.canAddCustomEventIn(sp) &&
+            (sp != AppSpace.clan || state.hasClan))
+        .toList();
 
     UnifiedCalendarItem? activeDetail;
     if (_selectedItemId != null) {
@@ -233,7 +270,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
               break;
             }
           }
-          activeDetail ??= fb;
         }
       }
     }
@@ -247,7 +283,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
         return Scaffold(
           backgroundColor: Colors.transparent,
-          floatingActionButton: !isSplit
+          floatingActionButton: (!isSplit && allowedEventSpaces.isNotEmpty)
               ? FloatingActionButton.extended(
                   heroTag: 'calendar_add_event',
                   icon: const Icon(Icons.add_rounded),
@@ -302,15 +338,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           selectedLunar: selectedLunar,
                           selectedSolarTerm: selectedSolarTerm,
                         ),
-                        const SizedBox(height: HubSpacing.sm),
-                        FilledButton.icon(
-                          icon: const Icon(Icons.add_rounded, size: 18),
-                          label: Text(context.l10n.calendarAddEvent),
-                          onPressed: () {
-                            HubHaptics.light();
-                            _showAddOrEditEventDialog(context, state);
-                          },
-                        ),
+                        if (allowedEventSpaces.isNotEmpty) ...[
+                          const SizedBox(height: HubSpacing.sm),
+                          FilledButton.icon(
+                            icon: const Icon(Icons.add_rounded, size: 18),
+                            label: Text(context.l10n.calendarAddEvent),
+                            onPressed: () {
+                              HubHaptics.light();
+                              _showAddOrEditEventDialog(context, state);
+                            },
+                          ),
+                        ],
                         const SizedBox(height: HubSpacing.sm),
                         _buildTypeFilterChips(isSplit: true),
                         if (nextAnniv != null &&
@@ -964,16 +1002,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
     return Row(
       children: List.generate(7, (idx) {
-        final day = weekStart.add(Duration(days: idx));
+        final day = DateTime(weekStart.year, weekStart.month, weekStart.day + idx);
         final solar = SolarDate(day: day.day, month: day.month, year: day.year);
         final lunar = VietnameseLunarCalendar.solarToLunar(solar);
         final selected = isSameDay(day, _selectedDate);
         final isToday = isSameDay(day, today);
-        final items = state.unifiedEventsForDate(
-          day,
-          spaceFilter: _spaceFilter,
-          typeFilter: _typeFilter,
-        );
+        final items = state
+            .unifiedEventsForDate(
+              day,
+              spaceFilter: _spaceFilter,
+              typeFilter: _typeFilter,
+            )
+            .where(_sideOk)
+            .toList();
         final dotSpaces = items.map((e) => e.space).toSet().take(3).toList();
 
         return Expanded(
@@ -1067,11 +1108,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
               final lunar = VietnameseLunarCalendar.solarToLunar(solar);
               final selected = isSameDay(day, _selectedDate);
               final isToday = isSameDay(day, today);
-              final items = state.unifiedEventsForDate(
-                day,
-                spaceFilter: _spaceFilter,
-                typeFilter: _typeFilter,
-              );
+              final items = state
+                  .unifiedEventsForDate(
+                    day,
+                    spaceFilter: _spaceFilter,
+                    typeFilter: _typeFilter,
+                  )
+                  .where(_sideOk)
+                  .toList();
               final dotSpaces =
                   items.map((e) => e.space).toSet().take(3).toList();
 
@@ -1397,18 +1441,42 @@ class _CalendarScreenState extends State<CalendarScreen> {
     FamilyHubState state, {
     CustomCalendarEvent? existing,
   }) {
+    if (existing != null && !state.canEditCustomEvent(existing)) return;
+    final allowedSpaces = AppSpace.values
+        .where((sp) =>
+            state.canAddCustomEventIn(sp) &&
+            (sp != AppSpace.clan || state.hasClan))
+        .toList();
+    if (existing != null && !allowedSpaces.contains(existing.spaceOwner)) {
+      allowedSpaces.add(existing.spaceOwner);
+    }
+    if (allowedSpaces.isEmpty) return;
+
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
     HubDatePick pick = existing != null && existing.lunarDay != null
-        ? HubDatePick(
-            byLunar: true,
-            solar: existing.solarDate,
-            lunar: VietnameseLunarCalendar.solarToLunar(existing.solarDate),
-          )
+        ? () {
+            final baseLunar =
+                VietnameseLunarCalendar.solarToLunar(existing.solarDate);
+            return HubDatePick(
+              byLunar: true,
+              solar: existing.solarDate,
+              lunar: LunarDate(
+                day: existing.lunarDay!,
+                month: existing.lunarMonth ?? baseLunar.month,
+                year: baseLunar.year,
+                leap: existing.lunarLeap,
+              ),
+            );
+          }()
         : HubDatePick.fromSolar(
             existing?.solarDate ?? SolarDate.fromDateTime(_selectedDate));
-    AppSpace chosenSpace =
-        existing?.spaceOwner ?? _spaceFilter ?? state.activeSpace;
+    AppSpace chosenSpace = existing?.spaceOwner ??
+        ((_spaceFilter != null && allowedSpaces.contains(_spaceFilter!))
+            ? _spaceFilter!
+            : (allowedSpaces.contains(state.activeSpace)
+                ? state.activeSpace
+                : allowedSpaces.first));
     bool isAnniv = existing?.isClanAnniversary ?? false;
     bool repeatYearly = existing?.repeatYearlyLunar ?? false;
     bool repeatSolar = existing?.repeatYearlySolar ?? false;
@@ -1425,8 +1493,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
     openFullScreenForm(
       context: context,
       title: existing == null ? context.l10n.calendarAddEvent : context.l10n.calendarEditEvent,
-      deleteLabel: existing != null ? context.l10n.calendarDeleteThisEvent : null,
-      onDelete: existing != null
+      deleteLabel: (existing != null && state.canDeleteCustomEvent(existing))
+          ? context.l10n.calendarDeleteThisEvent
+          : null,
+      onDelete: (existing != null && state.canDeleteCustomEvent(existing))
           ? () => state.removeCustomEvent(existing.id)
           : null,
       onSave: (pageCtx, _) {
@@ -1440,16 +1510,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
         final yearlySolar = !pick.byLunar && repeatSolar;
         final annivFlag = isAnniv && chosenSpace != AppSpace.personal;
         final pickedDate = solar.toDateTime();
-        final end = parseDdMmYyyy(endDate);
-        if (end != null && end.isBefore(pickedDate)) {
+        final effectiveEnd =
+            (yearly || yearlySolar) ? null : parseDdMmYyyy(endDate);
+        if (effectiveEnd != null && effectiveEnd.isBefore(pickedDate)) {
           showHubSnackBar(pageCtx, pageCtx.l10n.calendarEndDateBeforeStart);
           return false;
         }
-        if (startTime.isNotEmpty && endTime.isNotEmpty && endTime.compareTo(startTime) <= 0 && end == null) {
+        if (startTime.isNotEmpty &&
+            endTime.isNotEmpty &&
+            endTime.compareTo(startTime) <= 0 &&
+            (effectiveEnd == null || isSameDay(effectiveEnd, pickedDate))) {
           showHubSnackBar(pageCtx, pageCtx.l10n.calendarEndTimeBeforeStart);
           return false;
         }
-        final endSolar = end == null || yearly || yearlySolar ? null : SolarDate.fromDateTime(end);
+        final endSolar =
+            effectiveEnd == null ? null : SolarDate.fromDateTime(effectiveEnd);
         final names = attendeeText.split(',').map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
         if (existing == null) {
           state.addCustomEvent(CustomCalendarEvent(
@@ -1522,7 +1597,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               HubChoiceChips<AppSpace>(
                 label: context.l10n.calendarBelongsToSpace,
                 value: chosenSpace,
-                options: AppSpace.values
+                options: allowedSpaces
                     .map((sp) => HubSelectOption(
                           value: sp,
                           label: sp.shortLabel,
@@ -1572,7 +1647,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   value: repeatSolar,
                   onChanged: (v) => setFormState(() => repeatSolar = v),
                 ),
-              if (!(pick.byLunar && repeatYearly) && !repeatSolar) ...[
+              if (!(pick.byLunar ? repeatYearly : repeatSolar)) ...[
                 const SizedBox(height: HubSpacing.xs),
                 HubDatePickerField(
                   label: context.l10n.calendarEndDateLabel,

@@ -1026,10 +1026,13 @@ class _TodayScreenState extends State<TodayScreen> {
         : state.careForSpace(_spaceFilter);
     final filteredMeds = state.dosesToday(space: _spaceFilter);
     final todayAll = state.todayUnifiedItems(spaceFilter: _spaceFilter);
-    // Tasks have their own "Việc hôm nay" section, so the schedule list
-    // shows everything else (events, bills, anniversaries, health…).
-    final todaySchedule =
-        todayAll.where((i) => i.sourceType != CalendarSourceType.task).toList();
+    // Tasks and plan steps have their own sections on Today, so the
+    // schedule list shows everything else (events, bills, anniversaries…).
+    final todaySchedule = todayAll
+        .where((i) =>
+            i.sourceType != CalendarSourceType.task &&
+            !i.id.startsWith('u_pstep_'))
+        .toList();
     // Overdue one-time tasks first, then by time.
     final rawTodayTasks = state.todayTasks(spaceFilter: _spaceFilter)
       ..sort((a, b) {
@@ -1056,7 +1059,7 @@ class _TodayScreenState extends State<TodayScreen> {
     final pendingCare = filteredCare.where((c) => !c.contacted).length;
     final pendingCount = (totalMeds - takenMeds) +
         pendingCare +
-        todayAll.where(isActionableCalendarItem).length;
+        todayAll.where((i) => isActionableCalendarItem(i) && !i.isCompleted).length;
 
     final careCards = filteredCare.take(5).toList();
     if (_carePageIdx >= careCards.length && careCards.isNotEmpty) {
@@ -1545,10 +1548,18 @@ class _TodayScreenState extends State<TodayScreen> {
                       onPressed: () =>
                           state.toggleMedicineTaken(int.parse(u.id)),
                     ),
-                  'task' => HubRowAction(
+                  'task' => () {
+                    final task =
+                        state.tasks.where((t) => t.id == u.id).firstOrNull;
+                    if (task == null ||
+                        !state.canCompleteTask(task, now: now)) {
+                      return const Icon(Icons.chevron_right_rounded);
+                    }
+                    return HubRowAction(
                       label: context.l10n.commonDone,
                       onPressed: () => state.toggleTaskCompleted(u.id),
-                    ),
+                    );
+                  }(),
                   'bill' => HubRowAction(
                       label: context.l10n.commonPaid,
                       onPressed: () => state.toggleRecurringBillPaid(u.id),
@@ -1954,10 +1965,11 @@ class _TodayScreenState extends State<TodayScreen> {
                                           if (late)
                                             TextSpan(
                                               text: () {
+                                                final parsedDue =
+                                                    parseDdMmYyyy(task.dueDate);
                                                 final shortDate =
-                                                    task.dueDate.length >= 5
-                                                        ? task.dueDate
-                                                            .substring(0, 5)
+                                                    parsedDue != null
+                                                        ? formatDdMm(parsedDue)
                                                         : task.dueDate;
                                                 final hasTime = task.dueTime !=
                                                         null &&
@@ -2129,6 +2141,10 @@ class _TodayScreenState extends State<TodayScreen> {
                           due.isBefore(dateOnly(now));
                       final who = state.resolveMemberName(
                           step.assigneeId, step.assignee);
+                      final stepDue = parseDdMmYyyy(step.dueDate);
+                      final stepDueLabel = stepDue != null
+                          ? formatDdMm(stepDue)
+                          : step.dueDate;
                       return HubListRow(
                         icon: Icons.checklist_rounded,
                         iconColor: AppTheme.accentViolet,
@@ -2137,7 +2153,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           plan.title,
                           if (who.isNotEmpty) who,
                           late
-                              ? context.l10n.todayOverdue(step.dueDate.substring(0, 5))
+                              ? context.l10n.todayOverdue(stepDueLabel)
                               : context.l10n.commonToday,
                         ].join(' · '),
                         trailing: Row(
@@ -2171,6 +2187,7 @@ class _TodayScreenState extends State<TodayScreen> {
               title: context.l10n.todayNext7Days('${upcomingSchedule.length}'),
               actionLabel: context.l10n.commonViewAll,
               onAction: () => state.openCalendarWithIntent(
+                focusDate: now,
                 scrollToWeekSummary: true,
                 spaceFilter: _spaceFilter,
               ),

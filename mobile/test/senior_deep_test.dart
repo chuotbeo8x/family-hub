@@ -15,12 +15,14 @@ void main() {
     final me = s.actingDisplayName;
     final now = DateTime.now();
     final today = SolarDate.fromDateTime(now);
+    s.setActingMember(null);
     s.addCustomEvent(CustomCalendarEvent(
         id: 'e1', title: 'Đi chùa', solarDate: today, lunarLabel: '', startTime: '07:30', attendeeNames: [me]));
     s.addCustomEvent(CustomCalendarEvent(
         id: 'e2', title: 'Việc của người khác', solarDate: today, lunarLabel: '', attendeeNames: const ['Ai đó']));
     s.saveMedicalVisit(MedicalVisit(
         id: 'v1', personName: me, date: '01/11/2026', nextVisit: formatDdMmYyyy(now), place: 'BV Bạch Mai'));
+    s.setActingMember('fm5');
     final agenda = s.seniorAgendaToday(now);
     final titles = agenda.map((a) => a.title).toList();
     expect(titles, contains('Đi chùa'));

@@ -456,7 +456,7 @@ class VietnameseLunarCalendar {
   static bool isLunarNewYearsEve(DateTime date) {
     final todayLunar = solarToLunar(SolarDate.fromDateTime(date));
     if (todayLunar.month != 12) return false;
-    final tomorrow = date.add(const Duration(days: 1));
+    final tomorrow = DateTime(date.year, date.month, date.day + 1);
     final nextLunar = solarToLunar(SolarDate.fromDateTime(tomorrow));
     return nextLunar.month == 1 && nextLunar.day == 1;
   }

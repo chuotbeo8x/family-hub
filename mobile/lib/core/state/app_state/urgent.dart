@@ -23,15 +23,14 @@ extension FamilyHubUrgent on FamilyHubState {
     }
     for (final task in overdueTasks(now: t)) {
       if (!inSpace(task.spaceOwner)) continue;
+      final due = parseDdMmYyyy(task.dueDate);
+      final dueLabel = due != null ? formatDdMm(due) : task.dueDate;
       out.add((
         kind: 'task',
         id: task.id,
         title: task.title,
         detail: appL10n.urgentOverdueOn(
-            task.dueDate.length >= 5
-                ? task.dueDate.substring(0, 5)
-                : task.dueDate,
-            resolveMemberNames(task.assigneeIds, task.assignee))
+            dueLabel, resolveMemberNames(task.assigneeIds, task.assignee))
       ));
     }
     final today = dateOnly(t);
@@ -43,7 +42,7 @@ extension FamilyHubUrgent on FamilyHubState {
         kind: 'pstep',
         id: plan.id,
         title: step.title,
-        detail: appL10n.urgentOverdueOn(step.dueDate.substring(0, 5), plan.title)
+        detail: appL10n.urgentOverdueOn(formatDdMm(d), plan.title)
       ));
     }
     for (final b in billsDue(now: t, days: -1)) {
