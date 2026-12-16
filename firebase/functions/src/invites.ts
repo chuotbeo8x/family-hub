@@ -7,9 +7,9 @@ import { inUserLang, userError } from './user_errors';
 
 import { assertRoomForMember } from './limits';
 import {
-  assertUnderRateLimit,
   callerRateKey,
-  recordRateHit,
+  releaseRateSlot,
+  takeRateSlot,
   type RateWindow,
   uidRateKey,
 } from './rate_limit';
@@ -87,20 +87,20 @@ export function redeemRateKey(rawRequest: unknown): string {
   return callerRateKey('seniorRedeem', rawRequest);
 }
 
-async function assertSeniorRedeemAllowed(
+async function takeSeniorRedeemSlot(
   db: Firestore,
   key: string,
   nowMs: number,
 ): Promise<void> {
-  await assertUnderRateLimit(db, key, SENIOR_REDEEM_LIMIT, nowMs);
+  await takeRateSlot(db, key, SENIOR_REDEEM_LIMIT, nowMs);
 }
 
-async function recordSeniorRedeemFail(
+async function releaseSeniorRedeemSlot(
   db: Firestore,
   key: string,
   nowMs: number,
 ): Promise<void> {
-  await recordRateHit(db, key, SENIOR_REDEEM_LIMIT, nowMs);
+  await releaseRateSlot(db, key, SENIOR_REDEEM_LIMIT, nowMs);
 }
 
 /**
@@ -124,29 +124,9 @@ export function inviteCodeRateKeys(uid: string, rawRequest: unknown): string[] {
   ].filter((key) => key.length > 0);
 }
 
-async function assertInviteCodeAllowed(
-  db: Firestore,
-  keys: string[],
-  nowMs: number,
-): Promise<void> {
-  for (const key of keys) {
-    await assertUnderRateLimit(db, key, INVITE_CODE_LIMIT, nowMs);
-  }
-}
-
-async function recordInviteCodeFail(
-  db: Firestore,
-  keys: string[],
-  nowMs: number,
-): Promise<void> {
-  for (const key of keys) {
-    await recordRateHit(db, key, INVITE_CODE_LIMIT, nowMs);
-  }
-}
-
 /**
- * Chạy [run] trong giới hạn nhập sai mã mời nhà/họ: hết lượt thì báo lỗi
- * trước khi đọc mã; mã không có thì đếm thêm một lần sai.
+ * Chạy [run] trong giới hạn nhập sai mã mời nhà/họ: lấy slot ngay khi vào
+ * để tránh gọi song song vượt giới hạn; trả slot nếu không phải mã sai.
  */
 async function limitInviteCodeTries<R extends { status: string }>(
   uid: string,
@@ -155,12 +135,37 @@ async function limitInviteCodeTries<R extends { status: string }>(
 ): Promise<R> {
   const db = getFirestore();
   const keys = inviteCodeRateKeys(uid, rawRequest);
-  await assertInviteCodeAllowed(db, keys, Date.now());
-  const result = await run();
-  if (result.status === 'notFound') {
-    await recordInviteCodeFail(db, keys, Date.now());
+  const nowMs = Date.now();
+  const taken: string[] = [];
+  try {
+    for (const key of keys) {
+      await takeRateSlot(db, key, INVITE_CODE_LIMIT, nowMs);
+      taken.push(key);
+    }
+  } catch (err) {
+    for (const key of taken) {
+      await releaseRateSlot(db, key, INVITE_CODE_LIMIT, nowMs).catch(() => {});
+    }
+    throw err;
   }
-  return result;
+  try {
+    const result = await run();
+    if (result.status !== 'notFound') {
+      const releaseMs = Date.now();
+      for (const key of taken) {
+        await releaseRateSlot(db, key, INVITE_CODE_LIMIT, releaseMs);
+      }
+    }
+    return result;
+  } catch (err) {
+    const releaseMs = Date.now();
+    for (const key of taken) {
+      await releaseRateSlot(db, key, INVITE_CODE_LIMIT, releaseMs).catch(
+        () => {},
+      );
+    }
+    throw err;
+  }
 }
 
 function normalizeFamilyLevel(raw: unknown): 'admin' | 'member' | 'senior' {
@@ -410,11 +415,23 @@ export const redeemFamilyInvite = onCall<
       ]);
 
       const existingFamilyId = cleanString(userSnap.data()?.familyId);
-      if (isValidDocId(existingFamilyId) && existingFamilyId !== familyId) {
-        const otherMemberSnap = await tx.get(
-          db.doc(`families/${existingFamilyId}/members/${uid}`),
+      const rawFamilyIds = Array.isArray(userSnap.data()?.familyIds)
+        ? (userSnap.data()!.familyIds as unknown[])
+        : [];
+      const otherFamilyIds = Array.from(
+        new Set(
+          [existingFamilyId, ...rawFamilyIds.map((v) => cleanString(v))].filter(
+            (id) => isValidDocId(id) && id !== familyId,
+          ),
+        ),
+      );
+      if (otherFamilyIds.length > 0) {
+        const otherMemberSnaps = await Promise.all(
+          otherFamilyIds.map((otherFid) =>
+            tx.get(db.doc(`families/${otherFid}/members/${uid}`)),
+          ),
         );
-        if (otherMemberSnap.exists) {
+        if (otherMemberSnaps.some((snap) => snap.exists)) {
           throw userError('failed-precondition', 'inviteInOtherFamily');
         }
       }
@@ -705,11 +722,10 @@ export const redeemSeniorInvite = onCall<
   const rateKey = redeemRateKey(request.rawRequest);
   // Hàm này gọi được khi chưa đăng nhập, nên giới hạn số lần nhập sai để
   // không ai dò được mã 6 ký tự (B-002).
-  await assertSeniorRedeemAllowed(db, rateKey, Date.now());
+  await takeSeniorRedeemSlot(db, rateKey, Date.now());
 
   const code = normalizeCode(request.data?.code);
   if (!isValidDocId(code)) {
-    await recordSeniorRedeemFail(db, rateKey, Date.now());
     return { status: 'notFound' };
   }
 
@@ -810,9 +826,10 @@ export const redeemSeniorInvite = onCall<
   );
 
   if (txResult.status !== 'joined' || !txResult.seniorUid) {
-    await recordSeniorRedeemFail(db, rateKey, Date.now());
     return txResult;
   }
+
+  await releaseSeniorRedeemSlot(db, rateKey, Date.now());
 
   const customToken = await getAuth().createCustomToken(txResult.seniorUid, {
     familyId: txResult.familyId,
