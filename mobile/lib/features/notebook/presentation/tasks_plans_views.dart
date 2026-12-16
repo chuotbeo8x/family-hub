@@ -97,6 +97,9 @@ void openTaskForm(
         return false;
       }
       final time = (recurrence == 'Theo giờ' || dueTime.isEmpty) ? null : dueTime; // l10n-ignore: saved value
+      final savedDueDate = (recurrence == 'Một lần' && dueDate.isEmpty && time != null) // l10n-ignore: saved value
+          ? formatDdMmYyyy(hubNow())
+          : dueDate;
       final remindBefore = time == null || remind < 0 ? null : remind;
       final assignee = assigneeIds.isNotEmpty
           ? state.resolveMemberNames(assigneeIds, assigneeText)
@@ -109,7 +112,7 @@ void openTaskForm(
           title: titleCtrl.text.trim(),
           assignee: assignee,
           assigneeIds: assigneeIds,
-          dueDate: dueDate,
+          dueDate: savedDueDate,
           dueTime: time,
           recurrence: recurrence,
           repeatWeekdays: wd,
@@ -127,7 +130,7 @@ void openTaskForm(
           title: titleCtrl.text.trim(),
           assignee: assignee,
           assigneeIds: assigneeIds,
-          dueDate: dueDate,
+          dueDate: savedDueDate,
           dueTime: time,
           clearDueTime: time == null,
           recurrence: recurrence,
@@ -289,7 +292,18 @@ void openTaskForm(
                 value: dueTime,
                 allowClear: true,
                 showQuickPresets: false,
-                onChanged: (v) => setFormState(() => dueTime = v),
+                onChanged: (v) => setFormState(() {
+                  final wasEmpty = dueTime.isEmpty;
+                  dueTime = v;
+                  if (v.isNotEmpty) {
+                    if (recurrence == 'Một lần' && dueDate.isEmpty) { // l10n-ignore: saved value
+                      dueDate = formatDdMmYyyy(hubNow());
+                    }
+                    if (existing == null && wasEmpty && remind < 0) {
+                      remind = 0;
+                    }
+                  }
+                }),
               ),
               if (dueTime.isNotEmpty) ...[
                 const SizedBox(height: HubSpacing.sm),
@@ -833,7 +847,12 @@ class _TaskCard extends StatelessWidget {
         color: selected ? AppTheme.tintSurface(context, AppTheme.accentTeal) : null,
         border: selected
             ? Border.all(color: AppTheme.accentTeal.withValues(alpha: 0.75), width: 1.5)
-            : null,
+            : (late
+                ? Border.all(
+                    color: HubColors.danger(context).fg.withValues(alpha: 0.35),
+                    width: 1,
+                  )
+                : null),
         onTap: onTapOverride ?? () => showTaskDetail(context, state, task),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -851,15 +870,29 @@ class _TaskCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      task.title,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: HubFontSize.body,
-                        height: 1.35,
-                        decoration: doneNow ? TextDecoration.lineThrough : null,
-                        color: doneNow ? AppTheme.muted(context) : AppTheme.ink(context),
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            task.title,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: HubFontSize.body,
+                              height: 1.35,
+                              decoration: doneNow ? TextDecoration.lineThrough : null,
+                              color: doneNow ? AppTheme.muted(context) : AppTheme.ink(context),
+                            ),
+                          ),
+                        ),
+                        if (late) ...[
+                          const SizedBox(width: HubSpacing.xs),
+                          StatusPill.role(
+                            label: l10n.commonOverdue,
+                            role: HubColors.danger(context),
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: HubSpacing.xxs),
                     Text.rich(
@@ -1890,15 +1923,29 @@ class _PlanDetailBodyState extends State<PlanDetailBody> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      step.title,
-                      style: TextStyle(
-                        fontSize: HubFontSize.body,
-                        fontWeight: FontWeight.w700,
-                        height: 1.35,
-                        decoration: step.done ? TextDecoration.lineThrough : null,
-                        color: step.done ? AppTheme.muted(context) : AppTheme.ink(context),
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            step.title,
+                            style: TextStyle(
+                              fontSize: HubFontSize.body,
+                              fontWeight: FontWeight.w700,
+                              height: 1.35,
+                              decoration: step.done ? TextDecoration.lineThrough : null,
+                              color: step.done ? AppTheme.muted(context) : AppTheme.ink(context),
+                            ),
+                          ),
+                        ),
+                        if (late) ...[
+                          const SizedBox(width: HubSpacing.xs),
+                          StatusPill.role(
+                            label: context.l10n.commonOverdue,
+                            role: HubColors.danger(context),
+                          ),
+                        ],
+                      ],
                     ),
                     if (info.isNotEmpty) ...[
                       const SizedBox(height: HubSpacing.xxs),

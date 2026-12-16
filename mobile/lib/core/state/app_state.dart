@@ -153,6 +153,8 @@ class FamilyHubState extends ChangeNotifier {
   bool get isHydrated => _hydrated;
 
   bool _notificationPermissionRequested = false;
+  bool? _lastNotifPermissionGranted;
+  String? _lastAlarmRefreshDayKey;
   void Function()? onNotificationPermissionGranted;
   VoidCallback? onAppSettingsChanged;
   CloudMediaService? mediaService;
@@ -209,6 +211,16 @@ class FamilyHubState extends ChangeNotifier {
   }
 
   void invalidateLanguageCaches() {
+    _invalidateComputedCaches();
+    _inboxCacheRevision = -1;
+    _inboxCacheTimeKey = null;
+    _cachedInboxNotifications = null;
+    notifyListeners();
+  }
+
+  /// Cập nhật giao diện phụ thuộc đồng hồ (việc quá hạn, lịch hôm nay,
+  /// hộp thư nhắc) mà không ghi ổ đĩa hay đẩy đồng bộ.
+  void refreshClockDependentViews() {
     _invalidateComputedCaches();
     _inboxCacheRevision = -1;
     _inboxCacheTimeKey = null;
@@ -1984,11 +1996,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     } finally {
       _hydrated = true;
       if (!isExploreMode) {
-        if (!migrationDone) {
-          await _rescheduleAllRealAlarms();
-        } else {
-          await _scheduleInitialAlarms();
-        }
+        await _rescheduleAllRealAlarms();
       }
       _invalidateComputedCaches();
       notifyListeners();
@@ -2043,6 +2051,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   static const String _alarmTimeZoneKey = 'alarm_time_zone';
+  static String _dayKeyOf(DateTime d) => '${d.year}-${d.month}-${d.day}';
 
   /// Đặt lại mọi nhắc trên máy, ví dụ sau khi đổi ngôn ngữ (chữ nhắc đổi
   /// theo) hoặc múi giờ (DEC-041).
@@ -2051,10 +2060,37 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     await _rescheduleAllRealAlarms();
   }
 
+  /// Kiểm tra khi quay lại app: nếu người dùng vừa bật quyền thông báo trong
+  /// Cài đặt hệ thống hoặc đã sang ngày mới thì đặt lại các nhắc trên máy.
+  Future<void> refreshDeviceAlarmsOnResume() async {
+    if (!_hydrated || isExploreMode || needsOnboarding) return;
+    var hasPerm = false;
+    try {
+      hasPerm = await alarmService.hasNotificationPermission();
+    } catch (_) {
+      hasPerm = false;
+    }
+    final prevPerm = _lastNotifPermissionGranted;
+    _lastNotifPermissionGranted = hasPerm;
+    final todayKey = _dayKeyOf(hubNow());
+    final permissionNewlyGranted = prevPerm == false && hasPerm;
+    final dayChanged =
+        _lastAlarmRefreshDayKey != null && _lastAlarmRefreshDayKey != todayKey;
+    if (permissionNewlyGranted || dayChanged) {
+      await refreshDeviceAlarms();
+    }
+  }
+
   /// Máy đổi múi giờ từ lần đặt nhắc trước (ví dụ bay ra nước ngoài): đặt lại
   /// các nhắc để kêu theo giờ nơi đang ở. Gọi khi mở app và khi quay lại app.
   Future<void> syncAlarmTimeZone() async {
     if (!_hydrated || isExploreMode) return;
+    if (_lastNotifPermissionGranted == null) {
+      try {
+        _lastNotifPermissionGranted =
+            await alarmService.hasNotificationPermission();
+      } catch (_) {}
+    }
     final name = await alarmService.refreshTimeZone();
     if (name == null) return;
     Map<String, dynamic>? saved;
@@ -2070,6 +2106,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   Future<void> _rescheduleAllRealAlarms() async {
     if (isExploreMode) return;
+    _lastAlarmRefreshDayKey = _dayKeyOf(hubNow());
     await _scheduleInitialAlarms();
     for (final t in List<HouseholdTask>.from(_tasks)) {
       await _scheduleTaskReminder(t);
@@ -2091,13 +2128,21 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (isExploreMode) return false;
     try {
       if (await alarmService.hasNotificationPermission()) {
+        final newlyGranted = _lastNotifPermissionGranted == false;
         _notificationPermissionRequested = true;
+        _lastNotifPermissionGranted = true;
+        if (newlyGranted) {
+          unawaited(refreshDeviceAlarms());
+          onNotificationPermissionGranted?.call();
+        }
         return true;
       }
       if (!force && _notificationPermissionRequested) return false;
       _notificationPermissionRequested = true;
       final granted = await alarmService.requestNotificationPermission();
+      _lastNotifPermissionGranted = granted;
       if (granted) {
+        unawaited(refreshDeviceAlarms());
         onNotificationPermissionGranted?.call();
       }
       return granted;
@@ -2124,6 +2169,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _backendUrl = 'http://10.0.2.2:3000';
     _actingMemberId = null;
     _notificationPermissionRequested = false;
+    _lastNotifPermissionGranted = null;
+    _lastAlarmRefreshDayKey = null;
     _securityUnlockedUntil = null;
     _pendingCalendarIntent = null;
     _pendingNotebookModule = null;

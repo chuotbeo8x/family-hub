@@ -48,6 +48,28 @@ class _FamilyHubAppState extends State<FamilyHubApp>
   String? _lastBoundFamilyId;
   String? _lastBoundClanId;
   String? _vaultSyncResumingUid;
+  Timer? _clockTickTimer;
+  String _lastClockMinuteKey = '';
+
+  String _minuteKeyOf(DateTime d) =>
+      '${d.year}-${d.month}-${d.day}-${d.hour}-${d.minute}';
+
+  void _startClockTicker() {
+    _clockTickTimer?.cancel();
+    _lastClockMinuteKey = _minuteKeyOf(hubNow());
+    _clockTickTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _onClockTick(),
+    );
+  }
+
+  void _onClockTick() {
+    if (!mounted) return;
+    final key = _minuteKeyOf(hubNow());
+    if (key == _lastClockMinuteKey) return;
+    _lastClockMinuteKey = key;
+    _state.refreshClockDependentViews();
+  }
 
   @override
   void initState() {
@@ -59,6 +81,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     _state.addListener(_onStateChangedForMedia);
     _state.onAppSettingsChanged = _onStateChangedForPush;
     appLanguage.addListener(_onLanguageChanged);
+    _startClockTicker();
     unawaited(
       _state.alarmService
           .initialize(onNotificationTap: _handleLocalNotificationTap)
@@ -649,6 +672,10 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     // Back in the foreground: refresh location & weather if older than 30
     // minutes (no background tracking, to save battery).
     if (state == AppLifecycleState.resumed) {
+      _lastClockMinuteKey = _minuteKeyOf(hubNow());
+      _state.refreshClockDependentViews();
+      _startClockTicker();
+      unawaited(_state.refreshDeviceAlarmsOnResume());
       unawaited(_state.syncAlarmTimeZone());
       unawaited(_state.refreshLocationIfStale());
       unawaited(_syncPushIfReady(widget.cloud, force: true));
@@ -659,15 +686,20 @@ class _FamilyHubAppState extends State<FamilyHubApp>
         unawaited(cloud!.vaultSync!.syncIfReady(uid: vaultUid));
       }
     }
-    if ((state == AppLifecycleState.paused ||
-            state == AppLifecycleState.hidden) &&
-        _state.appSettings.autoLockMinutes == 0) {
-      _state.lockSecurityNow();
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _clockTickTimer?.cancel();
+      _clockTickTimer = null;
+      if (_state.appSettings.autoLockMinutes == 0) {
+        _state.lockSecurityNow();
+      }
     }
   }
 
   @override
   void dispose() {
+    _clockTickTimer?.cancel();
+    _clockTickTimer = null;
     appLanguage.removeListener(_onLanguageChanged);
     _authSub?.cancel();
     _authSub = null;

@@ -1,6 +1,7 @@
 /// Cài đặt thông báo & chuông nhắc cục bộ trên Android / iOS.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
@@ -13,6 +14,8 @@ import 'local_alarm_service.dart';
 /// Real Android/iOS Local Notification & Alarm scheduler using flutter_local_notifications
 /// with 3 dedicated channels: Emergency (MAX), Reminders (HIGH), Messages (HIGH).
 class NativeLocalAlarmService implements LocalAlarmService {
+  static const String defaultAndroidNotificationIcon = 'ic_stat_giaky';
+
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   final Map<int, ScheduledAlarm> _tracked = {};
@@ -91,23 +94,30 @@ class NativeLocalAlarmService implements LocalAlarmService {
     try {
       tz_data.initializeTimeZones();
       _applyDeviceTimeZone();
-      const androidInit =
-          AndroidInitializationSettings('@drawable/ic_stat_giaky');
       const iosInit = DarwinInitializationSettings(
         requestAlertPermission: false,
         requestBadgePermission: false,
         requestSoundPermission: false,
       );
-      const initSettings = InitializationSettings(
-        android: androidInit,
-        iOS: iosInit,
-      );
-      await _plugin.initialize(
-        settings: initSettings,
-        onDidReceiveNotificationResponse: (response) {
-          _onNotificationTap?.call(response.payload);
-        },
-      );
+      Future<void> initWithIcon(String androidIcon) {
+        return _plugin.initialize(
+          settings: InitializationSettings(
+            android: AndroidInitializationSettings(androidIcon),
+            iOS: iosInit,
+          ),
+          onDidReceiveNotificationResponse: (response) {
+            _onNotificationTap?.call(response.payload);
+          },
+        );
+      }
+
+      try {
+        await initWithIcon(defaultAndroidNotificationIcon);
+      } catch (e) {
+        debugPrint(
+            'NativeLocalAlarmService icon init failed ($defaultAndroidNotificationIcon): $e');
+        await initWithIcon('@mipmap/ic_launcher');
+      }
       final android = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       if (android != null) {
@@ -116,8 +126,9 @@ class NativeLocalAlarmService implements LocalAlarmService {
         await android.createNotificationChannel(_messageChannel);
       }
       _initialized = true;
-    } catch (_) {
+    } catch (e) {
       // Gracefully fall back to tracked map in headless environments
+      debugPrint('NativeLocalAlarmService initialize skipped: $e');
     }
   }
 
@@ -194,6 +205,18 @@ class NativeLocalAlarmService implements LocalAlarmService {
     }
   }
 
+  Future<AndroidScheduleMode> _androidScheduleMode() async {
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (android != null &&
+          await android.canScheduleExactNotifications() == true) {
+        return AndroidScheduleMode.exactAllowWhileIdle;
+      }
+    } catch (_) {}
+    return AndroidScheduleMode.inexactAllowWhileIdle;
+  }
+
   @override
   Future<void> scheduleMedicineReminder({
     required int id,
@@ -238,6 +261,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
               target.day + (weekly ? 7 : 1), time.hour, time.minute);
         }
       }
+      final mode = await _androidScheduleMode();
       await _plugin.zonedSchedule(
         id: id,
         title: title,
@@ -245,7 +269,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
         scheduledDate: target,
         notificationDetails:
             NotificationDetails(android: _reminderDetails),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: mode,
         matchDateTimeComponents: weekly
             ? DateTimeComponents.dayOfWeekAndTime
             : DateTimeComponents.time,
@@ -277,6 +301,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
       await initialize();
       final target = tz.TZDateTime.from(time, tz.local);
       if (target.isBefore(tz.TZDateTime.now(tz.local))) return;
+      final mode = await _androidScheduleMode();
       await _plugin.zonedSchedule(
         id: id,
         title: title,
@@ -285,7 +310,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
         notificationDetails: NotificationDetails(
           android: isEmergency ? _emergencyDetails : _reminderDetails,
         ),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: mode,
         payload: payload,
       );
     } catch (_) {}
