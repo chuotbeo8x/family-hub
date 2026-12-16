@@ -145,4 +145,27 @@ describe('deleteMyAccount: xoá tài khoản của chính mình', () => {
     await expect(run('u1').call()).resolves.toMatchObject({ leftFamilyId: 'f1' });
     expect((await db.doc('families/f1/members/a2').get()).exists).toBe(true);
   });
+
+  test('M-01: lỗi xoá Auth dừng trước khi xoá dữ liệu users/{uid} và xoá thành công dọn luôn adminUsers/{uid}', async () => {
+    await db.doc('users/u_fail').set({ familyId: '' });
+    await db.doc('users/u_fail/vaultDocs/v1').set({ title: 'k' });
+    await db.doc('adminUsers/u_fail').set({ email: 'u_fail@example.com' });
+
+    const failingAuth: AuthUserDeleter = {
+      async deleteUser(): Promise<void> {
+        throw new Error('auth delete failed');
+      },
+    };
+    await expect(run('u_fail', new FakeStorage(), failingAuth).call()).rejects.toThrow(
+      'auth delete failed',
+    );
+    expect((await db.doc('users/u_fail').get()).exists).toBe(true);
+    expect((await db.doc('users/u_fail/vaultDocs/v1').get()).exists).toBe(true);
+    expect((await db.doc('adminUsers/u_fail').get()).exists).toBe(true);
+
+    const ok = run('u_fail');
+    await expect(ok.call()).resolves.toEqual({ status: 'deleted' });
+    expect((await db.doc('users/u_fail').get()).exists).toBe(false);
+    expect((await db.doc('adminUsers/u_fail').get()).exists).toBe(false);
+  });
 });

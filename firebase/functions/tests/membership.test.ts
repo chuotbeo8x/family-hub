@@ -1156,4 +1156,41 @@ describe('Cloud Functions membership.ts', () => {
       expect((await db.doc('clans/C_TYPE').get()).exists).toBe(true);
     });
   });
+
+  describe('Nhóm 8: Dọn dẹp spacePlans và spaceUsage khi xoá không gian (M-02)', () => {
+    test('deleteFamily và deleteClan xoá luôn spacePlans/{kind}_{id} và spaceUsage/{kind}_{id}', async () => {
+      const storageDeleter = new FakeStoragePrefixDeleter();
+      await seedFamily('F_DEL_PLAN', 'Nhà Xoá Sạch', [
+        { uid: 'u_f_only', level: 'admin' },
+      ]);
+      await db.doc('spacePlans/families_F_DEL_PLAN').set({ tier: 'pro' });
+      await db.doc('spaceUsage/families_F_DEL_PLAN').set({ storageBytes: 1234 });
+
+      await seedClan('C_DEL_PLAN', 'Họ Xoá Sạch', [
+        { uid: 'u_c_only', level: 'admin' },
+      ]);
+      await db.doc('spacePlans/clans_C_DEL_PLAN').set({ tier: 'pro' });
+      await db.doc('spaceUsage/clans_C_DEL_PLAN').set({ storageBytes: 5678 });
+
+      const fRes = await handleDeleteFamily({
+        db,
+        storageDeleter,
+        uid: 'u_f_only',
+        data: { familyId: 'F_DEL_PLAN', confirmName: 'Nhà Xoá Sạch' },
+      });
+      expect(fRes).toEqual({ status: 'deleted', familyId: 'F_DEL_PLAN' });
+      expect((await db.doc('spacePlans/families_F_DEL_PLAN').get()).exists).toBe(false);
+      expect((await db.doc('spaceUsage/families_F_DEL_PLAN').get()).exists).toBe(false);
+
+      const cRes = await handleDeleteClan({
+        db,
+        storageDeleter,
+        uid: 'u_c_only',
+        data: { clanId: 'C_DEL_PLAN', confirmName: 'Họ Xoá Sạch' },
+      });
+      expect(cRes).toEqual({ status: 'deleted', clanId: 'C_DEL_PLAN' });
+      expect((await db.doc('spacePlans/clans_C_DEL_PLAN').get()).exists).toBe(false);
+      expect((await db.doc('spaceUsage/clans_C_DEL_PLAN').get()).exists).toBe(false);
+    });
+  });
 });

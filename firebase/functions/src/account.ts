@@ -126,12 +126,13 @@ export async function handleDeleteMyAccount(params: {
     result.leftClanId = clanId;
   }
 
+  await params.authDeleter.deleteUser(uid);
   await params.db.recursiveDelete(userRef);
   await params.storageDeleter.deletePrefix(`users/${uid}/`);
-  // Số đếm (nhà/họ đã tạo, Két) và gói của riêng tài khoản này cũng xoá luôn.
+  // Số đếm (nhà/họ đã tạo, Két), gói và chỉ mục quản trị của tài khoản này cũng xoá luôn.
   await params.db.doc(USER_USAGE_DOC(uid)).delete();
   await params.db.doc(USER_PLAN_DOC(uid)).delete();
-  await params.authDeleter.deleteUser(uid);
+  await params.db.doc(`adminUsers/${uid}`).delete();
   return result;
 }
 

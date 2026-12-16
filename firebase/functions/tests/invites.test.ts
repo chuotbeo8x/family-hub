@@ -831,4 +831,118 @@ describe('Cloud Functions invites.ts', () => {
     );
     expect(res).toMatchObject({ status: 'joined', personId: 'p_moi', targetPersonId: null });
   });
+
+  test('redeemRateKey và inviteCodeRateKeys bỏ qua IP giả mạo ở đầu x-forwarded-for và bỏ qua IP nội bộ từ phải sang trái (N-09)', () => {
+    const spoofed = {
+      headers: { 'x-forwarded-for': '198.51.100.9, 203.0.113.7, 10.0.0.1' },
+    };
+    expect(redeemRateKey(spoofed)).toBe(
+      redeemRateKey({ ip: '203.0.113.7', headers: {} }),
+    );
+    expect(redeemRateKey(spoofed)).not.toBe(
+      redeemRateKey({ ip: '198.51.100.9', headers: {} }),
+    );
+    expect(inviteCodeRateKeys('u_spoof', spoofed)).toEqual(
+      inviteCodeRateKeys('u_spoof', { ip: '203.0.113.7', headers: {} }),
+    );
+  });
+
+  test(
+    'giới hạn nhập sai cấp atomic chống gọi song song cho mã senior (N-09)',
+    async () => {
+      const now = Date.now();
+      await db.doc('families/F1').set({ name: 'Nhà Nội', createdBy: 'u_admin' });
+      await db.doc('invites/SENOK2').set({
+        familyId: 'F1',
+        createdBy: 'u_admin',
+        expiresAt: new Date(now + 30 * 60 * 1000).toISOString(),
+        expiresAtMs: now + 30 * 60 * 1000,
+        maxUses: 1,
+        uses: 0,
+        presetLevel: 'senior',
+      });
+
+      // Dùng đúng mã senior ở lần đầu phải trả slot sạch sẽ.
+      const seniorIp = '203.0.113.77';
+      const firstOk = await callRedeemSenior({
+        ...makeRequest({ code: 'SENOK2' }),
+        rawRequest: { ip: '203.0.113.88', headers: {} } as never,
+      });
+      expect(firstOk.status).toBe('joined');
+      const cleanKey = redeemRateKey({ ip: '203.0.113.88', headers: {} });
+      expect((await db.doc(`rateLimits/${cleanKey}`).get()).exists).toBe(false);
+
+      // Bắn đồng thời vượt SENIOR_REDEEM_MAX_FAILS từ cùng IP: tổng số lần qua không bao giờ vượt giới hạn.
+      const seniorBurst = await Promise.allSettled(
+        Array.from({ length: SENIOR_REDEEM_MAX_FAILS + 3 }, (_, i) =>
+          callRedeemSenior({
+            ...makeRequest({ code: `BAD${i}` }),
+            rawRequest: { ip: seniorIp, headers: {} } as never,
+          }),
+        ),
+      );
+      const seniorNotFound = seniorBurst.filter(
+        (r) => r.status === 'fulfilled' && r.value.status === 'notFound',
+      );
+      const seniorRejected = seniorBurst.filter((r) => r.status === 'rejected');
+      expect(seniorNotFound.length).toBeLessThanOrEqual(SENIOR_REDEEM_MAX_FAILS);
+      expect(seniorNotFound.length).toBeGreaterThanOrEqual(1);
+      expect(seniorRejected.length).toBeGreaterThanOrEqual(3);
+    },
+    20000,
+  );
+
+  test(
+    'giới hạn nhập sai cấp atomic chống gọi song song cho mã mời nhà/họ (N-09)',
+    async () => {
+      // Bắn đồng thời vượt INVITE_CODE_MAX_FAILS cho preview/redeem: không bao giờ vượt giới hạn.
+      const inviteBurst = await Promise.allSettled(
+        Array.from({ length: INVITE_CODE_MAX_FAILS + 3 }, (_, i) =>
+          callPreviewFamily({
+            ...makeRequest({ code: `XBAD${i}` }, 'u_par_guess'),
+            rawRequest: { ip: '198.51.100.77', headers: {} } as never,
+          }),
+        ),
+      );
+      const inviteNotFound = inviteBurst.filter(
+        (r) => r.status === 'fulfilled' && r.value.status === 'notFound',
+      );
+      const inviteRejected = inviteBurst.filter((r) => r.status === 'rejected');
+      expect(inviteNotFound.length).toBeLessThanOrEqual(INVITE_CODE_MAX_FAILS);
+      expect(inviteNotFound.length).toBeGreaterThanOrEqual(1);
+      expect(inviteRejected.length).toBeGreaterThanOrEqual(3);
+    },
+    20000,
+  );
+
+  test('redeemFamilyInvite kiểm tra toàn bộ user.familyIds khi primary familyId rỗng hoặc khác', async () => {
+    const now = Date.now();
+    await db.doc('families/F_ACTIVE').set({ name: 'Nhà Đang Ở', createdBy: 'u_a' });
+    await db.doc('families/F_ACTIVE/members/u_multi').set({
+      personId: 'p_multi',
+      name: 'Thành viên đa nhà',
+      level: 'member',
+      joinedAt: new Date(now).toISOString(),
+    });
+    await db.doc('users/u_multi').set({
+      familyId: 'F_STALE',
+      familyIds: ['F_STALE', 'F_ACTIVE'],
+    });
+
+    await db.doc('families/F_NEW').set({ name: 'Nhà Mới', createdBy: 'u_b' });
+    await db.doc('invites/NEWF1').set({
+      familyId: 'F_NEW',
+      createdBy: 'u_b',
+      expiresAt: new Date(now + DAY).toISOString(),
+      expiresAtMs: now + DAY,
+      maxUses: 5,
+      uses: 0,
+    });
+
+    await expect(
+      callRedeemFamily(makeRequest({ code: 'NEWF1', displayName: 'Thử' }, 'u_multi')),
+    ).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect((await db.doc('invites/NEWF1').get()).data()?.uses).toBe(0);
+    expect((await db.doc('families/F_NEW/members/u_multi').get()).exists).toBe(false);
+  });
 });

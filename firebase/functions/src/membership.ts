@@ -10,6 +10,7 @@ import {
 import { getStorage } from 'firebase-admin/storage';
 import { onCall } from 'firebase-functions/v2/https';
 import type { MessageKey } from './messages';
+import { PLAN_DOC, SPACE_USAGE_DOC } from './limits';
 import { inUserLang, userError } from './user_errors';
 
 const REGION = 'asia-southeast1';
@@ -669,6 +670,12 @@ async function handleDeleteSpace(params: {
   await params.storageDeleter.deletePrefix(
     `${params.meta.rootCollection}/${txResult.spaceId}/`,
   );
+  await params.db
+    .doc(PLAN_DOC(params.meta.rootCollection, txResult.spaceId))
+    .delete();
+  await params.db
+    .doc(SPACE_USAGE_DOC(params.meta.rootCollection, txResult.spaceId))
+    .delete();
 
   return { spaceId: txResult.spaceId };
 }
