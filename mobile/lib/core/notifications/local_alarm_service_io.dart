@@ -227,7 +227,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
             ) ??
             false;
       }
-      return true;
+      return false;
     } catch (_) {
       return false;
     }
@@ -350,33 +350,69 @@ class NativeLocalAlarmService implements LocalAlarmService {
     bool isEmergency = false,
     String? payload,
   }) async {
-    _tracked[id] = ScheduledAlarm(
-      id: id,
-      title: title,
-      body: body,
-      scheduledTime: time,
-      isRepeating: false,
-      channelId: isEmergency ? 'family_hub_emergency' : 'family_hub_reminders',
-      payload: payload,
-    );
     try {
       await initialize();
-      final target = tz.TZDateTime.from(time, tz.local);
-      if (target.isBefore(tz.TZDateTime.now(tz.local))) return;
-      final mode = await _androidScheduleMode();
-      await _plugin.zonedSchedule(
-        id: id,
-        title: title,
-        body: body,
-        scheduledDate: target,
-        notificationDetails: NotificationDetails(
-          android: isEmergency ? _emergencyDetails : _reminderDetails,
-          iOS: isEmergency ? _emergencyIosDetails : _reminderIosDetails,
-        ),
-        androidScheduleMode: mode,
-        payload: payload,
-      );
-    } catch (_) {}
+      if (_initialized) {
+        final target = tz.TZDateTime.from(time, tz.local);
+        if (target.isBefore(tz.TZDateTime.now(tz.local))) {
+          _tracked.remove(id);
+          return;
+        }
+        _tracked[id] = ScheduledAlarm(
+          id: id,
+          title: title,
+          body: body,
+          scheduledTime: time,
+          isRepeating: false,
+          channelId:
+              isEmergency ? 'family_hub_emergency' : 'family_hub_reminders',
+          payload: payload,
+        );
+        final mode = await _androidScheduleMode();
+        await _plugin.zonedSchedule(
+          id: id,
+          title: title,
+          body: body,
+          scheduledDate: target,
+          notificationDetails: NotificationDetails(
+            android: isEmergency ? _emergencyDetails : _reminderDetails,
+            iOS: isEmergency ? _emergencyIosDetails : _reminderIosDetails,
+          ),
+          androidScheduleMode: mode,
+          payload: payload,
+        );
+      } else {
+        if (time.isBefore(DateTime.now())) {
+          _tracked.remove(id);
+          return;
+        }
+        _tracked[id] = ScheduledAlarm(
+          id: id,
+          title: title,
+          body: body,
+          scheduledTime: time,
+          isRepeating: false,
+          channelId:
+              isEmergency ? 'family_hub_emergency' : 'family_hub_reminders',
+          payload: payload,
+        );
+      }
+    } catch (_) {
+      if (time.isBefore(DateTime.now())) {
+        _tracked.remove(id);
+      } else {
+        _tracked[id] = ScheduledAlarm(
+          id: id,
+          title: title,
+          body: body,
+          scheduledTime: time,
+          isRepeating: false,
+          channelId:
+              isEmergency ? 'family_hub_emergency' : 'family_hub_reminders',
+          payload: payload,
+        );
+      }
+    }
   }
 
   @override
@@ -413,6 +449,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
   Future<void> cancelReminder(int id) async {
     _tracked.remove(id);
     try {
+      await initialize();
       await _plugin.cancel(id: id);
     } catch (_) {}
   }

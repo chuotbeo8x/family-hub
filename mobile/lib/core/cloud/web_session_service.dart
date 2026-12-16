@@ -252,6 +252,10 @@ class WebSessionService {
   Timer? _touchTimer;
   bool _kicked = false;
   Future<void>? _attaching;
+  int _attachEpoch = 0;
+  String? _attachingUid;
+  bool _signingOutAll = false;
+  void Function(WebSessionKick)? _onKicked;
 
   /// Mã dòng của chính máy web này (null trên điện thoại hoặc chưa gắn).
   String? get currentSessionId => _currentId;
@@ -268,11 +272,13 @@ class WebSessionService {
   Stream<List<WebSession>> watchSessions(String uid) {
     final path = pathFor(uid);
     final docs = <String, Map<String, dynamic>>{};
+    final deletedIds = <String>{};
+    var cancelled = false;
     StreamSubscription<List<RemoteChange>>? sub;
     late final StreamController<List<WebSession>> out;
 
     void emit() {
-      if (out.isClosed) return;
+      if (cancelled || out.isClosed) return;
       final now = _clock();
       final list = [
         for (final e in docs.entries) WebSession.fromMap(e.key, e.value),
@@ -291,33 +297,40 @@ class WebSessionService {
       onListen: () {
         sub = remote.watch(path).listen(
           (changes) {
+            if (cancelled || out.isClosed) return;
             for (final c in changes) {
               final data = c.data;
               if (data == null) {
                 docs.remove(c.id);
+                deletedIds.add(c.id);
               } else {
+                deletedIds.remove(c.id);
                 docs[c.id] = data;
               }
             }
             emit();
           },
           onError: (Object e) {
-            if (!out.isClosed) out.addError(e);
+            if (!cancelled && !out.isClosed) out.addError(e);
           },
         );
         unawaited(() async {
           try {
             final all = await remote.fetchAll(path);
+            if (cancelled || out.isClosed) return;
             for (final e in all.entries) {
-              docs.putIfAbsent(e.key, () => e.value);
+              if (!deletedIds.contains(e.key)) {
+                docs.putIfAbsent(e.key, () => e.value);
+              }
             }
             emit();
           } catch (e) {
-            if (!out.isClosed) out.addError(e);
+            if (!cancelled && !out.isClosed) out.addError(e);
           }
         }());
       },
       onCancel: () async {
+        cancelled = true;
         await sub?.cancel();
       },
     );
@@ -332,12 +345,20 @@ class WebSessionService {
 
   /// Đăng xuất tất cả máy web; trả vé để máy đang dùng đăng nhập lại.
   Future<String> signOutAll() async {
-    await _stopWatching();
-    // Dòng của máy này (nếu là web) cũng bị xoá: không coi là bị đẩy ra.
-    _currentId = null;
-    _uid = null;
-    await store.deleteKey(_storeKey);
-    return api.signOutAll();
+    _signingOutAll = true;
+    try {
+      final token = await api.signOutAll();
+      _attachEpoch++;
+      await _stopWatching();
+      _currentId = null;
+      _uid = null;
+      _onKicked = null;
+      // Dòng của máy này (nếu là web) cũng bị xoá: không coi là bị đẩy ra.
+      await store.deleteKey(_storeKey);
+      return token;
+    } finally {
+      _signingOutAll = false;
+    }
   }
 
   // ----------------------------------------------------- bản web tự gắn
@@ -350,8 +371,16 @@ class WebSessionService {
   }) {
     if (!_isWeb) return Future<void>.value();
     final running = _attaching;
-    if (running != null) return running;
-    final f = _attach(user, onKicked).whenComplete(() => _attaching = null);
+    if (running != null && _attachingUid == user.uid) return running;
+    final epoch = ++_attachEpoch;
+    _attachingUid = user.uid;
+    late final Future<void> f;
+    f = _attach(user, onKicked, epoch).whenComplete(() {
+      if (identical(_attaching, f)) {
+        _attaching = null;
+        _attachingUid = null;
+      }
+    });
     _attaching = f;
     return f;
   }
@@ -359,9 +388,15 @@ class WebSessionService {
   Future<void> _attach(
     AuthUser user,
     void Function(WebSessionKick reason) onKicked,
+    int epoch,
   ) async {
-    if (_uid == user.uid && _currentId != null && !_kicked) return;
+    if (epoch != _attachEpoch) return;
+    if (_uid == user.uid && _currentId != null && !_kicked) {
+      _onKicked = onKicked;
+      return;
+    }
     await _stopWatching();
+    if (epoch != _attachEpoch) return;
     _kicked = false;
     final fresh = _nextMethod;
     _nextMethod = null;
@@ -369,6 +404,7 @@ class WebSessionService {
     String? id;
     DateTime? lastSeen;
     final saved = await store.readJson(_storeKey);
+    if (epoch != _attachEpoch) return;
     final Object? savedId =
         (saved != null && saved['uid'] == user.uid) ? saved['id'] : null;
     if (fresh == null && savedId is String && savedId.isNotEmpty) {
@@ -385,6 +421,7 @@ class WebSessionService {
       } catch (_) {
         // Mất mạng: tạm tin dòng còn đó; lúc có mạng sẽ thấy nếu bị xoá.
       }
+      if (epoch != _attachEpoch) return;
       if (reached) {
         if (doc == null) {
           await _forget();
@@ -396,6 +433,7 @@ class WebSessionService {
           try {
             await signOutSession(user.uid, id);
           } catch (_) {}
+          if (epoch != _attachEpoch) return;
           await _forget();
           _kick(onKicked, WebSessionKick.idle);
           return;
@@ -410,20 +448,37 @@ class WebSessionService {
         // Chưa ghi được: lần mở sau thử lại. Máy vẫn dùng bình thường.
         return;
       }
+      if (epoch != _attachEpoch) {
+        try {
+          await signOutSession(user.uid, id);
+        } catch (_) {}
+        return;
+      }
       lastSeen = _clock();
       await store.writeJson(_storeKey, {'uid': user.uid, 'id': id});
+      if (epoch != _attachEpoch) {
+        await store.deleteKey(_storeKey);
+        try {
+          await signOutSession(user.uid, id);
+        } catch (_) {}
+        return;
+      }
     }
 
     _uid = user.uid;
     _currentId = id;
     _lastTouch = lastSeen;
+    _onKicked = onKicked;
     final myId = id;
     _watch = remote.watch(pathFor(user.uid)).listen(
       (changes) {
+        if (_signingOutAll || epoch != _attachEpoch) return;
         for (final c in changes) {
           if (c.id == myId && c.data == null && _currentId == myId) {
             unawaited(_forget().then((_) {
-              _kick(onKicked, WebSessionKick.remote);
+              if (!_signingOutAll && epoch + 1 >= _attachEpoch) {
+                _kick(onKicked, WebSessionKick.remote);
+              }
             }));
             return;
           }
@@ -432,6 +487,7 @@ class WebSessionService {
       onError: (Object _) {},
     );
     await _touchIfDue();
+    if (epoch != _attachEpoch || _kicked) return;
     _touchTimer = Timer.periodic(touchEvery, (_) => unawaited(_touchIfDue()));
   }
 
@@ -452,6 +508,20 @@ class WebSessionService {
     if (uid == null || id == null || _kicked) return;
     final now = _clock();
     final last = _lastTouch;
+    if (last != null && now.difference(last) > idleLimit) {
+      final epoch = _attachEpoch;
+      final onKicked = _onKicked;
+      await _forget();
+      if (_attachEpoch != epoch + 1) return;
+      try {
+        await signOutSession(uid, id);
+      } catch (_) {}
+      if (_attachEpoch != epoch + 1) return;
+      if (onKicked != null) {
+        _kick(onKicked, WebSessionKick.idle);
+      }
+      return;
+    }
     if (last != null && now.difference(last) < touchEvery) return;
     try {
       await remote.apply(
@@ -465,6 +535,8 @@ class WebSessionService {
   /// Ngừng theo dõi (ví dụ tài khoản hết phiên). Giữ mã dòng trên máy để
   /// lần mở sau kiểm lại.
   Future<void> detach() async {
+    _attachEpoch++;
+    _onKicked = null;
     await _stopWatching();
     _uid = null;
     _currentId = null;
@@ -473,9 +545,11 @@ class WebSessionService {
   /// Đăng xuất thường trên web: xoá dòng của máy này. Làm hết sức, lỗi
   /// không chặn việc đăng xuất.
   Future<void> endCurrent() async {
+    _attachEpoch++;
     final uid = _uid;
     final id = _currentId;
     final kicked = _kicked;
+    _onKicked = null;
     await _stopWatching();
     _uid = null;
     _currentId = null;
@@ -488,6 +562,8 @@ class WebSessionService {
   }
 
   Future<void> _forget() async {
+    _attachEpoch++;
+    _onKicked = null;
     await _stopWatching();
     _uid = null;
     _currentId = null;

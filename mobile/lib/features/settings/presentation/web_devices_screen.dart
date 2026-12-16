@@ -62,11 +62,28 @@ class WebDevicesScreen extends StatefulWidget {
 }
 
 class _WebDevicesScreenState extends State<WebDevicesScreen> {
-  late final WebSessionService _service = widget.cloud.webSessions!;
-  late final Stream<List<WebSession>> _sessions =
-      _service.watchSessions(widget.uid);
+  late WebSessionService _service;
+  late Stream<List<WebSession>> _sessions;
   List<WebSession>? _last;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _service = widget.cloud.webSessions!;
+    _sessions = _service.watchSessions(widget.uid);
+  }
+
+  @override
+  void didUpdateWidget(covariant WebDevicesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextService = widget.cloud.webSessions!;
+    if (oldWidget.uid != widget.uid || !identical(nextService, _service)) {
+      _service = nextService;
+      _last = null;
+      _sessions = _service.watchSessions(widget.uid);
+    }
+  }
 
   DateTime _now() => (widget.clock ?? DateTime.now)();
 
@@ -87,7 +104,12 @@ class _WebDevicesScreenState extends State<WebDevicesScreen> {
     final isHere = widget.isWeb && s.id == _service.currentSessionId;
     if (isHere && widget.onSignedOutHere != null) {
       // Như bấm Đăng xuất thường trên web.
-      await widget.onSignedOutHere!();
+      setState(() => _busy = true);
+      try {
+        await widget.onSignedOutHere!();
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
       return;
     }
     setState(() => _busy = true);
@@ -123,7 +145,10 @@ class _WebDevicesScreenState extends State<WebDevicesScreen> {
       // ngay bằng vé máy chủ vừa trả, người dùng không thấy bị thoát.
       try {
         await widget.cloud.auth.signInWithCustomToken(token);
-      } catch (_) {}
+      } catch (e) {
+        _snack(cloudErrorMessage(e));
+        return;
+      }
       _snack(doneText);
     } on WebSessionFailure catch (e) {
       _snack(e.message);

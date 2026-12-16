@@ -455,7 +455,7 @@ class PushTokenService {
 
   /// Đồng bộ lại token & tuỳ chọn lên server chỉ khi máy ĐÃ có quyền từ trước.
   /// Tuyệt đối không hỏi xin quyền và không ghi ở bản Dùng thử.
-  Future<void> syncIfPermitted({
+  Future<bool> syncIfPermitted({
     required String? uid,
     required AppSettings settings,
   }) async {
@@ -463,24 +463,24 @@ class PushTokenService {
         uid == null ||
         uid.isEmpty ||
         _isExploreMode?.call() == true) {
-      return;
+      return false;
     }
     final opEpoch = _epoch;
     final bool permitted;
     try {
       permitted = await _adapter.hasPermission();
     } catch (_) {
-      return;
+      return false;
     }
     if (_disposed ||
         opEpoch != _epoch ||
         !permitted ||
         _isExploreMode?.call() == true) {
-      return;
+      return false;
     }
     _lastUid = uid;
     _lastSettings = settings;
-    await _writeDeviceDoc(
+    return _writeDeviceDoc(
       uid: uid,
       settings: settings,
       expectedEpoch: opEpoch,
@@ -509,11 +509,18 @@ class PushTokenService {
       return;
     }
     final opEpoch = _epoch;
-    final uid = _lastUid ?? _currentUid?.call();
+    final String? uid;
+    if (_currentUid != null) {
+      final live = _currentUid();
+      if (live == null || live.isEmpty) return;
+      uid = live;
+    } else {
+      uid = _lastUid;
+    }
     if (uid == null || uid.isEmpty) return;
-    final settings = _lastSettings ?? _currentSettings?.call();
+    final settings = _currentSettings?.call() ?? _lastSettings;
     if (settings == null) return;
-    if (_lastUid == null) {
+    if (_lastUid != uid) {
       try {
         if (!(await _adapter.hasPermission())) return;
       } catch (_) {
@@ -524,9 +531,10 @@ class PushTokenService {
           _isExploreMode?.call() == true) {
         return;
       }
+      if (_currentUid != null && _currentUid() != uid) return;
       _lastUid = uid;
-      _lastSettings = settings;
     }
+    _lastSettings = settings;
     await _writeDeviceDoc(
       uid: uid,
       settings: settings,
@@ -535,7 +543,7 @@ class PushTokenService {
     );
   }
 
-  Future<void> _writeDeviceDoc({
+  Future<bool> _writeDeviceDoc({
     required String uid,
     required AppSettings settings,
     String? tokenOverride,
@@ -546,16 +554,16 @@ class PushTokenService {
         opEpoch != _epoch ||
         uid.isEmpty ||
         _isExploreMode?.call() == true) {
-      return;
+      return false;
     }
     try {
       final token = tokenOverride ?? await _adapter.getToken();
       if (_disposed ||
           opEpoch != _epoch ||
           _isExploreMode?.call() == true) {
-        return;
+        return false;
       }
-      if (token == null || token.isEmpty) return;
+      if (token == null || token.isEmpty) return false;
       final prefs = DeviceNotificationPrefs.fromAppSettings(settings);
       final data = <String, dynamic>{
         'fcmToken': token,
@@ -563,13 +571,15 @@ class PushTokenService {
         ...prefs.toMap(),
         'updatedAtIso': _now().toUtc().toIso8601String(),
       };
-      if (_disposed || opEpoch != _epoch) return;
+      if (_disposed || opEpoch != _epoch) return false;
       await _remote.apply(
         [UpsertOp(_devicesCollection(uid), deviceId, data)],
         deviceId: deviceId,
       );
+      return true;
     } catch (_) {
       // Bỏ qua lỗi mạng/token tạm thời để không làm gián đoạn trải nghiệm.
+      return false;
     }
   }
 

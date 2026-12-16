@@ -266,6 +266,26 @@ class NotificationDeepLinkRouter {
     );
   }
 
+  static bool matchesBoundSpaces(
+    FamilyHubState state,
+    NotificationDeepLink link,
+  ) {
+    if (link.type.trim().toLowerCase() == 'sos') return true;
+    if (link.familyId.isNotEmpty &&
+        state.isCloudBound &&
+        (state.cloudFamilyId ?? '').isNotEmpty &&
+        link.familyId != state.cloudFamilyId) {
+      return false;
+    }
+    if (link.clanId.isNotEmpty &&
+        state.isClanCloudBound &&
+        (state.cloudClanId ?? '').isNotEmpty &&
+        link.clanId != state.cloudClanId) {
+      return false;
+    }
+    return true;
+  }
+
   static Future<bool> open(
     BuildContext context,
     FamilyHubState state,
@@ -276,6 +296,7 @@ class NotificationDeepLinkRouter {
     final type = link.type.trim().toLowerCase();
     if (type.isEmpty) return false;
     if (state.isExploreMode && type != 'vault') return false;
+    if (!matchesBoundSpaces(state, link)) return false;
 
     final nav = _resolveNavigator(context);
     final routeCtx = nav?.overlay?.context ?? context;
@@ -343,15 +364,21 @@ class NotificationDeepLinkRouter {
 
       case 'message':
         final rawTarget = link.targetId.trim();
-        final key = rawTarget.isNotEmpty
+        var key = rawTarget.isNotEmpty
             ? rawTarget
             : (link.appSpace == AppSpace.clan
                 ? MessageChannelType.clanBroadcast.name
                 : MessageChannelType.familyChat.name);
+        if (!state.hasClan &&
+            (key == MessageChannelType.clanBroadcast.name ||
+                (rawTarget.isEmpty && link.appSpace == AppSpace.clan))) {
+          key = MessageChannelType.familyChat.name;
+        }
         unawaited(openConversation(routeCtx, key));
         return true;
 
       case 'scholarship':
+        if (!state.hasClan) return false;
         // Ban khuyến học vừa mở đợt: mở Khuyến học của dòng họ.
         nav?.popUntil((route) => route.isFirst);
         state.openNotebookModule('scholarship', space: AppSpace.clan);
@@ -467,10 +494,13 @@ class NotificationDeepLinkRouter {
         return true;
 
       case 'vault':
+        final targetSpace = link.space.trim().isEmpty
+            ? AppSpace.personal
+            : _resolveAvailableSpace(state, link.appSpace);
         nav?.popUntil((route) => route.isFirst);
         if (state.isSeniorMode) {
-          if (state.activeSpace != AppSpace.personal) {
-            state.setSpace(AppSpace.personal);
+          if (state.activeSpace != targetSpace) {
+            state.setSpace(targetSpace);
           }
           unawaited(
             _pushPage(
@@ -483,7 +513,7 @@ class NotificationDeepLinkRouter {
             ),
           );
         } else {
-          state.openNotebookModule('vault', space: AppSpace.personal);
+          state.openNotebookModule('vault', space: targetSpace);
         }
         return true;
 
