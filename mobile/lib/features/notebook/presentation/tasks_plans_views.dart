@@ -20,6 +20,14 @@ String _shortDate(String ddmmyyyy) {
   return formatDdMm(d);
 }
 
+String _taskLockedHint(BuildContext context, HouseholdTask task, DateTime now) {
+  final next = task.nextOccurrence(now, parseDdMmYyyy(task.dueDate));
+  if (next != null) {
+    return context.l10n.taskLockedUntilDueDate(_shortDate(formatDdMmYyyy(next)));
+  }
+  return context.l10n.taskLockedUntilDueHint;
+}
+
 List<HubSelectOption<int>> _lunarOptions(AppLocalizations t) => [
       HubSelectOption(value: 1, label: t.notebookLunarFirst),
       HubSelectOption(value: 8, label: t.notebookLunarDay(8)),
@@ -389,7 +397,8 @@ class _TasksModuleViewState extends State<TasksModuleView> {
         : (state.spaceMemberForPerson(firstAssigneeId)?.effectivePersonId ??
             state.personIdForName(assignees));
     final canEdit = state.canEditTask(task);
-    final canComplete = state.canCompleteTask(task);
+    final canComplete = state.canCompleteTask(task, now: now);
+    final lockedUntilDue = state.isTaskLockedUntilDueDate(task, now: now);
     final canDelete = canEdit && state.canDeleteRecords(task.spaceOwner);
     final statusRole = doneNow
         ? HubColors.success(context)
@@ -552,6 +561,28 @@ class _TasksModuleViewState extends State<TasksModuleView> {
             expand: true,
             size: HubButtonSize.lg,
             onPressed: () => state.toggleTaskCompleted(task.id),
+          ),
+          HubGap.sm,
+        ] else if (lockedUntilDue && state.hasTaskCompletionPermission(task)) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(HubSpacing.sm),
+            decoration: BoxDecoration(
+              color: AppTheme.subtleBg(context),
+              borderRadius: HubRadius.smAll,
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.lock_outline_rounded, size: 18, color: AppTheme.muted(context)),
+                const SizedBox(width: HubSpacing.xs),
+                Expanded(
+                  child: Text(
+                    _taskLockedHint(context, task, now),
+                    style: HubText.bodySmall(context).copyWith(color: AppTheme.muted(context)),
+                  ),
+                ),
+              ],
+            ),
           ),
           HubGap.sm,
         ],
@@ -820,8 +851,10 @@ class _TaskCard extends StatelessWidget {
     }
     final lastDone =
         task.history.isNotEmpty && doneNow ? ' · ${l10n.notebookDoneByName(task.history.first.byName)}' : '';
-    final canTick = state.canCompleteTask(task);
+    final lockedUntilDue = state.isTaskLockedUntilDueDate(task, now: now);
+    final canTick = state.canCompleteTask(task, now: now);
     final canDelete = state.canEditTask(task) && state.canDeleteRecords(task.spaceOwner);
+    final lockedHint = _taskLockedHint(context, task, now);
     return Padding(
       padding: const EdgeInsets.only(bottom: HubSpacing.sm),
       child: HubSwipeRow(
@@ -857,12 +890,36 @@ class _TaskCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Checkbox(
-              visualDensity: VisualDensity.compact,
-              activeColor: AppTheme.accentTeal,
-              value: doneNow,
-              onChanged: canTick ? (_) => state.toggleTaskCompleted(task.id) : null,
-            ),
+            if (lockedUntilDue && !doneNow)
+              Tooltip(
+                message: lockedHint,
+                child: InkWell(
+                  borderRadius: HubRadius.smAll,
+                  onTap: () => showHubSnackBar(
+                    context,
+                    lockedHint,
+                    icon: Icons.lock_outline_rounded,
+                  ),
+                  child: SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Center(
+                      child: Icon(
+                        Icons.lock_outline_rounded,
+                        size: 18,
+                        color: AppTheme.muted(context),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            else
+              Checkbox(
+                visualDensity: VisualDensity.compact,
+                activeColor: AppTheme.accentTeal,
+                value: doneNow,
+                onChanged: canTick ? (_) => state.toggleTaskCompleted(task.id) : null,
+              ),
             const SizedBox(width: HubSpacing.xxs),
             Expanded(
               child: Padding(

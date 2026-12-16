@@ -121,6 +121,9 @@ void showTaskDetail(
     return '${formatDdMm(d)} ${formatHhMm(d.hour, d.minute)}';
   }
   final canEdit = state.canEditTask(task);
+  final canComplete = state.canCompleteTask(task, now: now);
+  final lockedUntilDue = state.isTaskLockedUntilDueDate(task, now: now);
+  final nextDue = task.nextOccurrence(now, parseDdMmYyyy(task.dueDate));
   showHubDetailSheet(
     context,
     icon: Icons.task_alt_rounded,
@@ -151,15 +154,25 @@ void showTaskDetail(
       if (task.remindBefore != null && task.dueTime != null)
         HubDetailLine(Icons.notifications_active_outlined, context.l10n.commonRemind,
             task.remindBefore == 0 ? context.l10n.commonOnTime : context.l10n.commonRemindBeforeDuration(remindLabel(task.remindBefore!, context.l10n))),
+      if (!canComplete &&
+          lockedUntilDue &&
+          state.hasTaskCompletionPermission(task))
+        HubDetailLine(
+          Icons.lock_outline_rounded,
+          context.l10n.taskGroupUpcoming,
+          nextDue != null
+              ? context.l10n.taskLockedUntilDueDate(formatDdMm(nextDue))
+              : context.l10n.taskLockedUntilDueHint,
+        ),
       if (task.createdByName.isNotEmpty)
         HubDetailLine(Icons.assignment_ind_outlined, context.l10n.notebookAssigner, task.createdByName),
       for (final h in task.history.take(5))
         HubDetailLine(Icons.check_rounded, context.l10n.applianceDidIt, '${h.byName} · ${when(h.atIso)}'),
     ],
     note: task.note,
-    primaryLabel: !state.canCompleteTask(task) ? null : (doneNow ? context.l10n.calendarMarkNotDone : context.l10n.commonMarkDone),
+    primaryLabel: !canComplete ? null : (doneNow ? context.l10n.calendarMarkNotDone : context.l10n.commonMarkDone),
     primaryIcon: doneNow ? Icons.undo_rounded : Icons.check_circle_rounded,
-    onPrimary: state.canCompleteTask(task) ? () => state.toggleTaskCompleted(task.id) : null,
+    onPrimary: canComplete ? () => state.toggleTaskCompleted(task.id) : null,
     secondaryLabel: context.l10n.commonInviteJoin,
     secondaryIcon: Icons.group_add_rounded,
     onSecondary: () => startInvitation(

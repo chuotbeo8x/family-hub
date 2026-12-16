@@ -12,6 +12,7 @@ import 'package:family_hub/core/utils/lunar_calendar.dart';
 import 'package:family_hub/core/widgets/hub_components.dart';
 import 'package:family_hub/core/widgets/hub_date_time_picker.dart';
 import 'package:family_hub/features/calendar/presentation/calendar_item_detail_sheet.dart';
+import 'package:family_hub/features/inbox/presentation/inbox_hub_screen.dart';
 import 'package:family_hub/features/notebook/presentation/tasks_plans_views.dart';
 import 'package:family_hub/features/today/presentation/today_screen.dart';
 import 'package:flutter/material.dart';
@@ -434,6 +435,179 @@ void main() {
             a.scheduledTime == DateTime(2026, 12, 11, 8, 0)),
         isTrue,
       );
+    });
+  });
+
+  group('Future task completion lock regression', () {
+    testWidgets('UnifiedCalendarItemDetailBody hides CTA and shows unlock date for future occurrence', (t) async {
+      hubNowOverride = () => DateTime(2026, 12, 11, 9, 0);
+      final state = FamilyHubState(
+        storage: MemoryKeyValueStore(),
+        alarmService: MockLocalAlarmService(),
+      )..setSpace(AppSpace.family);
+      addTearDown(state.dispose);
+
+      state.addTask(HouseholdTask(
+        id: 'daily_future_cal',
+        title: 'Tưới cây ban công',
+        assignee: '',
+        dueDate: '11/12/2026',
+        recurrence: 'Hằng ngày',
+      ));
+      state.toggleTaskCompleted('daily_future_cal');
+
+      final tomorrow = DateTime(2026, 12, 12);
+      final calItem = state
+          .unifiedEventsForDate(tomorrow)
+          .firstWhere((e) => e.sourceId == 'daily_future_cal');
+      expect(calItem.isCompleted, isFalse);
+
+      await t.pumpWidget(
+        FamilyHubScope(
+          state: state,
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: UnifiedCalendarItemDetailBody(
+                  item: calItem,
+                  state: state,
+                  embedded: true,
+                  onClose: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      expect(find.text(appL10n.calendarMarkDone), findsNothing);
+      expect(find.text(appL10n.calendarMarkNotDone), findsNothing);
+      expect(find.text(appL10n.taskLockedUntilDueDate(formatDdMm(tomorrow))), findsOneWidget);
+      expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
+    });
+
+    testWidgets('TasksModuleView locks future task until due day and unlocks when clock advances', (t) async {
+      hubNowOverride = () => DateTime(2026, 12, 11, 9, 0);
+      t.view.physicalSize = const Size(390, 844);
+      t.view.devicePixelRatio = 1.0;
+      addTearDown(t.view.reset);
+
+      final state = FamilyHubState(
+        storage: MemoryKeyValueStore(),
+        alarmService: MockLocalAlarmService(),
+      )..setSpace(AppSpace.family);
+      addTearDown(state.dispose);
+
+      state.addTask(HouseholdTask(
+        id: 'fut_ui_task',
+        title: 'Nộp hồ sơ thuế',
+        assignee: '',
+        dueDate: '12/12/2026',
+        dueTime: '14:00',
+      ));
+
+      await t.pumpWidget(
+        FamilyHubScope(
+          state: state,
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(body: TasksModuleView(state: state)),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      expect(find.text('Nộp hồ sơ thuế'), findsOneWidget);
+      expect(find.byType(Checkbox), findsNothing);
+      final lockIcon = find.byIcon(Icons.lock_outline_rounded);
+      expect(lockIcon, findsOneWidget);
+
+      await t.tap(lockIcon);
+      await t.pumpAndSettle();
+      expect(
+        find.text(appL10n.taskLockedUntilDueDate('12/12')),
+        findsOneWidget,
+      );
+      expect(state.tasks.single.completed, isFalse);
+
+      // Let the lock SnackBar finish auto-dismissing, then advance clock to due date 12/12/2026.
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+      hubNowOverride = () => DateTime(2026, 12, 12, 8, 0);
+      state.refreshClockDependentViews();
+      await t.pumpAndSettle();
+
+      expect(find.byIcon(Icons.lock_outline_rounded), findsNothing);
+      final cb = find.byType(Checkbox);
+      expect(cb, findsOneWidget);
+      await t.tap(cb);
+      await t.pumpAndSettle();
+      expect(state.tasks.single.completed, isTrue);
+    });
+
+    testWidgets('InboxHubScreen hides quick-complete action for locked future task notification and unlocks on due date', (t) async {
+      hubNowOverride = () => DateTime(2026, 12, 11, 9, 0);
+      t.view.physicalSize = const Size(390, 844);
+      t.view.devicePixelRatio = 1.0;
+      addTearDown(t.view.reset);
+
+      final state = FamilyHubState(
+        storage: MemoryKeyValueStore(),
+        alarmService: MockLocalAlarmService(),
+      )..setSpace(AppSpace.family);
+      addTearDown(state.dispose);
+
+      final futTask = HouseholdTask(
+        id: 'inbox_fut',
+        title: 'Đóng học phí kỳ 2',
+        assignee: '',
+        dueDate: '12/12/2026',
+      );
+      state.addTask(futTask);
+      expect(state.hasTaskCompletionPermission(futTask), isTrue);
+
+      await state.dispatchLocalNotification(
+        notification: HubNotification(
+          id: 'notif_fut_task',
+          space: AppSpace.family,
+          priority: NotificationPriority.p1Action,
+          category: NotificationCategory.task,
+          title: 'Nhắc việc: Đóng học phí kỳ 2',
+          body: 'Hạn 12/12',
+          createdAtIso: hubNow().toIso8601String(),
+          timeLabel: 'Ngày mai',
+          actionType: NotificationActionType.completeTask,
+          actionTargetId: 'inbox_fut',
+          actionLabel: appL10n.commonDone,
+        ),
+      );
+
+      await t.pumpWidget(
+        FamilyHubScope(
+          state: state,
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const InboxHubScreen(),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      expect(find.text('Nhắc việc: Đóng học phí kỳ 2'), findsOneWidget);
+      expect(find.text(appL10n.commonDone), findsNothing);
+
+      // Clock reaches due date 12/12/2026 -> quick action becomes visible and completes the task.
+      hubNowOverride = () => DateTime(2026, 12, 12, 8, 0);
+      state.refreshClockDependentViews();
+      await t.pumpAndSettle();
+
+      final doneBtn = find.text(appL10n.commonDone);
+      expect(doneBtn, findsWidgets);
+      await t.tap(doneBtn.first);
+      await t.pumpAndSettle();
+      expect(state.tasks.firstWhere((x) => x.id == 'inbox_fut').completed, isTrue);
     });
   });
 }

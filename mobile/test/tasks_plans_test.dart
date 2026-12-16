@@ -252,4 +252,103 @@ void main() {
     expect(p.steps.single.dueDate, '05/12/2026');
     expect(p.steps.single.note, 'ghi chú');
   });
+
+  group('Task completion lock until due date', () {
+    test('one-time task locks before due date, unlocks on due day before dueTime, and leaves overdue/nodue unlocked', () {
+      final s = FamilyHubState.sample();
+      addTearDown(s.dispose);
+      final beforeDue = DateTime(2026, 12, 11, 9, 0);
+      final onDueDayEarly = DateTime(2026, 12, 12, 7, 0);
+      final tomorrow = DateTime(2026, 12, 12);
+      final yesterday = DateTime(2026, 12, 10);
+
+      s.addTask(task('fut', due: dmy(tomorrow), time: '18:00'));
+      s.addTask(task('late', due: dmy(yesterday), time: '09:00'));
+      s.addTask(task('nodue'));
+
+      final fut = s.tasks.firstWhere((x) => x.id == 'fut');
+      final late = s.tasks.firstWhere((x) => x.id == 'late');
+      final nodue = s.tasks.firstWhere((x) => x.id == 'nodue');
+
+      expect(s.isTaskLockedUntilDueDate(fut, now: beforeDue), isTrue);
+      expect(s.canCompleteTask(fut, now: beforeDue), isFalse);
+      s.toggleTaskCompleted('fut', now: beforeDue);
+      expect(s.tasks.firstWhere((x) => x.id == 'fut').completed, isFalse);
+      expect(s.tasks.firstWhere((x) => x.id == 'fut').history, isEmpty);
+
+      // Overdue and no-due tasks stay unlocked.
+      expect(s.isTaskLockedUntilDueDate(late, now: beforeDue), isFalse);
+      expect(s.canCompleteTask(late, now: beforeDue), isTrue);
+      s.toggleTaskCompleted('late', now: beforeDue);
+      expect(s.tasks.firstWhere((x) => x.id == 'late').completed, isTrue);
+      s.toggleTaskCompleted('late', now: beforeDue);
+      expect(s.tasks.firstWhere((x) => x.id == 'late').completed, isFalse);
+
+      expect(s.isTaskLockedUntilDueDate(nodue, now: beforeDue), isFalse);
+      expect(s.canCompleteTask(nodue, now: beforeDue), isTrue);
+      s.toggleTaskCompleted('nodue', now: beforeDue);
+      expect(s.tasks.firstWhere((x) => x.id == 'nodue').completed, isTrue);
+
+      // Reaching due day (even before 18:00) unlocks completion and undo.
+      expect(s.isTaskLockedUntilDueDate(fut, now: onDueDayEarly), isFalse);
+      expect(s.canCompleteTask(fut, now: onDueDayEarly), isTrue);
+      s.toggleTaskCompleted('fut', now: onDueDayEarly);
+      expect(s.tasks.firstWhere((x) => x.id == 'fut').completed, isTrue);
+      expect(s.tasks.firstWhere((x) => x.id == 'fut').history, hasLength(1));
+      s.toggleTaskCompleted('fut', now: onDueDayEarly);
+      expect(s.tasks.firstWhere((x) => x.id == 'fut').completed, isFalse);
+    });
+
+    test('recurring tasks enforce occurrence-day lock and calendar future-date lock', () {
+      final s = FamilyHubState.sample();
+      addTearDown(s.dispose);
+      final monday = DateTime(2026, 12, 7, 9, 0);
+      final tuesday = DateTime(2026, 12, 8, 9, 0);
+      final wednesday = DateTime(2026, 12, 9, 9, 0);
+      final thursday = DateTime(2026, 12, 10, 9, 0);
+
+      s.addTask(HouseholdTask(
+        id: 'wday',
+        title: 'Đổ rác thứ 2-4-6',
+        assignee: '',
+        dueDate: dmy(monday),
+        recurrence: 'Theo thứ',
+        repeatWeekdays: const [DateTime.monday, DateTime.wednesday, DateTime.friday],
+      ));
+      s.addTask(task('mon', due: '20/12/2026', rec: 'Hằng tháng'));
+      s.addTask(task('daily', due: dmy(tuesday), rec: 'Hằng ngày'));
+
+      final wday = s.tasks.firstWhere((x) => x.id == 'wday');
+      expect(s.isTaskLockedUntilDueDate(wday, now: tuesday), isTrue);
+      expect(s.canCompleteTask(wday, now: tuesday), isFalse);
+      s.toggleTaskCompleted('wday', now: tuesday);
+      expect(s.tasks.firstWhere((x) => x.id == 'wday').isCompletedAt(tuesday), isFalse);
+
+      expect(s.isTaskLockedUntilDueDate(wday, now: wednesday), isFalse);
+      expect(s.canCompleteTask(wday, now: wednesday), isTrue);
+      s.toggleTaskCompleted('wday', now: wednesday);
+      expect(s.tasks.firstWhere((x) => x.id == 'wday').isCompletedAt(wednesday), isTrue);
+
+      // Monthly task with future start date 20/12/2026 must not occur on 20/11/2026 or unlock on 09/12/2026.
+      final mon = s.tasks.firstWhere((x) => x.id == 'mon');
+      final monDue = DateTime(2026, 12, 20);
+      expect(mon.occursOnDate(DateTime(2026, 11, 20), monDue), isFalse);
+      expect(mon.occursOnDate(DateTime(2026, 12, 9), monDue), isFalse);
+      expect(s.isTaskLockedUntilDueDate(mon, now: wednesday), isTrue);
+      expect(s.canCompleteTask(mon, now: wednesday), isFalse);
+      expect(mon.occursOnDate(DateTime(2026, 12, 20), monDue), isTrue);
+      expect(s.isTaskLockedUntilDueDate(mon, now: DateTime(2026, 12, 20, 8, 0)), isFalse);
+      expect(s.canCompleteTask(mon, now: DateTime(2026, 12, 20, 8, 0)), isTrue);
+
+      // Daily task completed on Wednesday shows incomplete on Thursday's calendar and locks toggling for Thursday.
+      s.toggleTaskCompleted('daily', now: wednesday);
+      final daily = s.tasks.firstWhere((x) => x.id == 'daily');
+      expect(daily.isCompletedAt(wednesday), isTrue);
+      expect(s.canCompleteTask(daily, now: wednesday, onDate: thursday), isFalse);
+      final thuItem = s
+          .unifiedEventsForDate(thursday)
+          .firstWhere((e) => e.sourceId == 'daily');
+      expect(thuItem.isCompleted, isFalse);
+    });
+  });
 }

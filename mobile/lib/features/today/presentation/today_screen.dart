@@ -1872,7 +1872,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                   visualDensity: VisualDensity.compact,
                                   activeColor: AppTheme.accentTeal,
                                   value: doneNow,
-                                  onChanged: !state.canCompleteTask(task)
+                                  onChanged: !state.canCompleteTask(task, now: now)
                                       ? null
                                       : (_) {
                                           HubHaptics.light();
