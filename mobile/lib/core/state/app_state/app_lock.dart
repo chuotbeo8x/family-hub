@@ -9,7 +9,8 @@ extension FamilyHubAppLock on FamilyHubState {
     return hubNow().isBefore(until);
   }
 
-  bool get needsInitialPinSetup => !_appSettings.vaultPinInitialized;
+  bool get needsInitialPinSetup =>
+      !_appSettings.vaultPinInitialized || _appSettings.vaultPin.isEmpty;
 
   /// Thời gian còn phải chờ trước khi được nhập PIN ứng dụng lại.
   Duration get appPinLockRemaining =>
@@ -45,8 +46,10 @@ extension FamilyHubAppLock on FamilyHubState {
     return false;
   }
 
-  void updateAppPin(String newRawPin) {
-    final hashed = cryptoService.hashPin(newRawPin);
+  bool updateAppPin(String newRawPin) {
+    final clean = newRawPin.trim();
+    if (!RegExp(r'^\d{4,6}$').hasMatch(clean)) return false;
+    final hashed = cryptoService.hashPin(clean);
     _appSettings = _appSettings.copyWith(
       vaultPin: hashed,
       vaultPinInitialized: true,
@@ -54,6 +57,7 @@ extension FamilyHubAppLock on FamilyHubState {
       pinLockedUntil: '',
     );
     _commit();
+    return true;
   }
 
   void setBackendUrl(String url) {

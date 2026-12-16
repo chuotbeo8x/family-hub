@@ -1421,7 +1421,10 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         state.canManageVaultBreakGlass(AppSpace.family) &&
         state.emergencyGrant.isValidAt(hubNow());
     final activeInvites = state.spaceInvites
-        .where((i) => i.isValidAt(hubNow()))
+        .where(
+          (i) =>
+              i.isValidAt(hubNow()) && state.canManageMembers(i.spaceType),
+        )
         .toList();
 
     final myInvitations = state.invitationsForMe();

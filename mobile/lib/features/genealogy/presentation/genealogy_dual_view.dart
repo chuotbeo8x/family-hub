@@ -342,11 +342,15 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
           showHubSnackBar(pageCtx, pageCtx.l10n.genealogyChangeRequestNeedNote);
           return false;
         }
-        appState.requestTreeChange(
+        final req = appState.requestTreeChange(
           personId: member.id,
           kind: kind,
           note: noteCtrl.text,
         );
+        if (req == null) {
+          showHubSnackBar(pageCtx, pageCtx.l10n.commonNoPermission);
+          return false;
+        }
         showHubSnackBar(context, context.l10n.genealogyChangeRequestSent,
             icon: Icons.check_rounded);
         return true;

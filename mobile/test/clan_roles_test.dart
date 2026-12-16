@@ -56,8 +56,8 @@ void main() {
 
   test('branch editor reviews tree changes of own branch only', () {
     final s = FamilyHubState.sample();
-    final a = s.requestTreeChange(personId: 'm8', kind: 'edit', note: 'Sửa năm sinh');
-    final b = s.requestTreeChange(personId: 'm2', kind: 'edit', note: 'Sửa tên');
+    final a = s.requestTreeChange(personId: 'm8', kind: 'edit', note: 'Sửa năm sinh')!;
+    final b = s.requestTreeChange(personId: 'm2', kind: 'edit', note: 'Sửa tên')!;
     s.setActingMember('cm2');
     final ids = s.reviewableTreeChanges.map((r) => r.id).toList();
     expect(ids, contains(a.id));

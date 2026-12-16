@@ -63,6 +63,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late int _selectedTab;
   late AppSpace _editingSpace;
   bool _spaceInitialized = false;
+  late final TextEditingController _urlCtrl = TextEditingController();
+  bool _urlInitialized = false;
   bool _checkingServer = false;
   String? _serverStatus;
 
@@ -76,12 +78,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final state = FamilyHubScope.of(context);
     if (!_spaceInitialized) {
       _spaceInitialized = true;
       if (widget.initialSpace == null) {
-        _editingSpace = FamilyHubScope.of(context).activeSpace;
+        _editingSpace = state.activeSpace;
       }
     }
+    if (!_urlInitialized) {
+      _urlInitialized = true;
+      _urlCtrl.text = state.backendUrl;
+    }
+  }
+
+  @override
+  void dispose() {
+    _urlCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _updateNotificationSetting(
@@ -465,7 +478,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // =========================================================================
   Widget _buildAppSettingsTab(BuildContext context, FamilyHubState state) {
     final cfg = state.appSettings;
-    final urlCtrl = TextEditingController(text: state.backendUrl);
 
     return ListView(
       padding: hubPagePadding(context, top: 8, bottom: 32),
@@ -1164,7 +1176,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     // Server address and check: developer tools, debug only.
                     if (kDebugMode) ...[
                     TextField(
-                      controller: urlCtrl,
+                      controller: _urlCtrl,
                       decoration: InputDecoration(
                         labelText: context.l10n.settingsBackendUrl,
                       ),
@@ -1186,7 +1198,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         onPressed: _checkingServer
                             ? null
                             : () async {
-                                state.setBackendUrl(urlCtrl.text);
+                                state.setBackendUrl(_urlCtrl.text);
                                 setState(() {
                                   _checkingServer = true;
                                   _serverStatus = null;
@@ -3014,11 +3026,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           bloodType: bloodCtrl.text.trim(),
           medicalNotes: medicalCtrl.text.trim(),
           // Kept in step for older screens that show one contact.
-          emergencyContactName:
-              contacts.isNotEmpty ? contacts.first.name : p.emergencyContactName,
-          emergencyContactPhone: contacts.isNotEmpty
-              ? contacts.first.phone
-              : p.emergencyContactPhone,
+          emergencyContactName: contacts.isNotEmpty ? contacts.first.name : '',
+          emergencyContactPhone:
+              contacts.isNotEmpty ? contacts.first.phone : '',
           breakGlassDelegateName: canManageBreakGlass
               ? delegateName.trim()
               : p.breakGlassDelegateName,
@@ -3424,6 +3434,10 @@ void showSpaceMemberEditor(
   AppSpace space, {
   SpaceMember? existing,
 }) {
+  if (existing == null && !state.canManageMembers(space)) {
+    showHubSnackBar(context, context.l10n.commonNoPermission);
+    return;
+  }
   final existingPerson =
       existing == null ? null : state.personForId(existing.effectivePersonId);
   String? linkedPersonId = existing?.personId;
@@ -3497,7 +3511,8 @@ void showSpaceMemberEditor(
   final linkablePersons = state.allPersons
       .where((p) => p.isAlive && !existingSpacePids.contains(p.id))
       .toList();
-  final newMemberId = existing?.id ?? 'mem_${hubNow().millisecondsSinceEpoch}';
+  final newMemberId = existing?.id ??
+      state.newUniqueId('mem', state.spaceSettings(space).members.map((m) => m.id));
   String? avatarPath = space == AppSpace.clan
       ? (existing == null
           ? null
@@ -3598,7 +3613,7 @@ void showSpaceMemberEditor(
         }
       }
       if (existing == null) {
-        state.addSpaceMember(
+        final added = state.addSpaceMember(
           space,
           SpaceMember(
             id: newMemberId,
@@ -3615,8 +3630,12 @@ void showSpaceMemberEditor(
             avatarPath: avatarPath,
           ),
         );
+        if (!added) {
+          showHubSnackBar(pageCtx, pageCtx.l10n.commonNoPermission);
+          return false;
+        }
       } else if (!isCloudClanMember) {
-        state.updateSpaceMember(
+        final saved = state.updateSpaceMember(
           space,
           existing.copyWith(
             personId: linkedPersonId ?? existing.personId,
@@ -3634,6 +3653,10 @@ void showSpaceMemberEditor(
             clearAvatar: canEditAvatar && avatarPath == null,
           ),
         );
+        if (!saved) {
+          showHubSnackBar(pageCtx, pageCtx.l10n.commonNoPermission);
+          return false;
+        }
       } else {
         final localChanged = nextName != existing.name ||
             resolvedRelation != existing.relation ||
@@ -3645,24 +3668,31 @@ void showSpaceMemberEditor(
             (!levelChanged && resolvedRole != existing.role) ||
             (linkedPersonId != null && linkedPersonId != existing.personId);
         if (localChanged) {
-          state.updateSpaceMember(
+          final latest = state
+                  .spaceSettings(space)
+                  .members
+                  .where((m) => m.id == existing.id)
+                  .firstOrNull ??
+              existing;
+          final saved = state.updateSpaceMember(
             space,
-            existing.copyWith(
-              personId: linkedPersonId ?? existing.personId,
+            latest.copyWith(
               name: nextName,
               relation: resolvedRelation,
               note: nextNote,
-              role: levelChanged ? existing.role : resolvedRole,
-              accessLevel: existing.accessLevel,
-              duties: existing.duties,
+              role: levelChanged ? latest.role : resolvedRole,
               phone: nextPhone,
               province: province,
               birthDate: bDate,
               clearBirthDate: bDate == null,
-              avatarPath: canEditAvatar ? avatarPath : existing.avatarPath,
+              avatarPath: canEditAvatar ? avatarPath : latest.avatarPath,
               clearAvatar: canEditAvatar && avatarPath == null,
             ),
           );
+          if (!saved) {
+            showHubSnackBar(pageCtx, pageCtx.l10n.commonNoPermission);
+            return false;
+          }
         }
       }
       if (space == AppSpace.clan && canAssign) {

@@ -1421,7 +1421,7 @@ void main() {
       // Tự sửa & đề nghị sửa cây dùng pC dù đang ở tab Gia đình.
       expect(state.canSelfEditTreePerson('pC'), isTrue);
       expect(state.canSelfEditTreePerson('pF'), isFalse);
-      final tcr = state.requestTreeChange(personId: 'pC', kind: 'edit');
+      final tcr = state.requestTreeChange(personId: 'pC', kind: 'edit')!;
       expect(tcr.requesterId, 'pC');
 
       // Khuyến học dùng pC.
@@ -1489,7 +1489,7 @@ void main() {
         eventDate: DateTime(2026, 12, 20),
         space: AppSpace.clan,
         inviteeIds: ['p_other'],
-      );
+      )!;
       expect(clanInv.hostPersonId, 'pC');
       expect(state.isInvitationHost(clanInv), isTrue);
 
@@ -1568,7 +1568,7 @@ void main() {
         eventDate: DateTime(2026, 12, 22),
         space: AppSpace.family,
         inviteeIds: ['p_fam_other'],
-      );
+      )!;
       expect(famInv.hostPersonId, 'pF');
       expect(state.actorPersonIdFor(AppSpace.family), 'pF');
       expect(state.actorPersonIdFor(AppSpace.clan), 'pC');

@@ -1533,7 +1533,7 @@ void main() {
         personId: 'p_chi2_dup',
         kind: 'remove',
         note: 'Trùng hồ sơ chi 2',
-      );
+      )!;
       await a.clanSync.flush();
       await _settle();
 

@@ -252,6 +252,12 @@ class SyncSpaceConfig {
 
   static ItemWriteCheck _familyItemWriteCheck(FamilyHubState state) =>
       (collection, before, after) {
+        if (collection == 'familyMessages' &&
+            before != null &&
+            after == null &&
+            state.authAccount.cloudLevel == 'senior') {
+          return false;
+        }
         if (collection != 'directMessages') return true;
         final pid = state.myPersonId;
         if (pid.isEmpty) return false;

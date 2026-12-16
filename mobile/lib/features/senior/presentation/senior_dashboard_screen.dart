@@ -205,7 +205,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             relation.trim().isEmpty ? 'Người thân' : relation.trim(); // l10n-ignore: saved value
         if (existing == null) {
           state.addSeniorContact(SeniorContact(
-            id: 'sc_${hubNow().millisecondsSinceEpoch}',
+            id: state.newUniqueId('sc', state.seniorContacts.map((c) => c.id)),
             name: nameCtrl.text.trim(),
             relation: resolvedRel,
             phone: phoneCtrl.text.trim(),
@@ -1090,7 +1090,7 @@ class _PendingCard extends StatelessWidget {
 
   void _answer(BuildContext context, RsvpStatus status) {
     final state = FamilyHubScope.of(context);
-    state.submitEventRsvp(
+    final ok = state.submitEventRsvp(
       eventId: invitation.id,
       eventTitle: invitation.title,
       space: invitation.space,
@@ -1098,6 +1098,17 @@ class _PendingCard extends StatelessWidget {
       adultsCount: 1,
       childrenCount: 0,
     );
+    if (!ok) {
+      showHubSnackBar(
+        context,
+        invitation.locked
+            ? context.l10n.invitationLockedByHost
+            : (invitation.isPastDeadline(hubNow())
+                ? context.l10n.invitationExpiredContact
+                : context.l10n.commonNoPermission),
+      );
+      return;
+    }
     HubHaptics.medium();
     showHubSnackBar(context, context.l10n.seniorRsvpSent,
         icon: Icons.check_circle_rounded);

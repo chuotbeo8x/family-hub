@@ -571,8 +571,13 @@ extension FamilyHubInbox on FamilyHubState {
   int unreadMessagesCount([MessageChannelType? channel]) {
     return _familyMessages.where((m) {
       if (channel != null && m.channel != channel) return false;
+      if (m.channel == MessageChannelType.clanBroadcast && !hasClan) {
+        return false;
+      }
       if (!_visibleToActor(m)) return false;
-      return !m.isReadBy(actorPersonIdFor(m.channel.space));
+      final actor = actorPersonIdFor(m.channel.space);
+      if (actor.isEmpty) return false;
+      return !m.isReadBy(actor);
     }).length;
   }
 

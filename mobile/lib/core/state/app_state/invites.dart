@@ -16,7 +16,7 @@ extension FamilyHubInvites on FamilyHubState {
     }
   }
 
-  SpaceInvite createSpaceInvite({
+  SpaceInvite? createSpaceInvite({
     required AppSpace space,
     String? targetPersonId,
     String? targetPersonName,
@@ -25,6 +25,14 @@ extension FamilyHubInvites on FamilyHubState {
     int validDays = 7,
     int? maxUses,
   }) {
+    if (!canManageMembers(space)) return null;
+    final effectiveLevel =
+        isSeniorPairing ? SpaceAccessLevel.viewer : presetAccessLevel;
+    if ((effectiveLevel == SpaceAccessLevel.admin ||
+            effectiveLevel == SpaceAccessLevel.manager) &&
+        !canAssignRoles(space)) {
+      return null;
+    }
     final now = hubNow();
     final prefix =
         isSeniorPairing ? 'SR' : (space == AppSpace.clan ? 'CL' : 'FH');
@@ -37,8 +45,7 @@ extension FamilyHubInvites on FamilyHubState {
       code: code,
       targetPersonId: targetPersonId,
       targetPersonName: targetPersonName,
-      presetAccessLevel:
-          isSeniorPairing ? SpaceAccessLevel.viewer : presetAccessLevel,
+      presetAccessLevel: effectiveLevel,
       isSeniorPairing: isSeniorPairing,
       createdByName: actingDisplayName,
       createdAtIso: now.toIso8601String(),
@@ -64,6 +71,7 @@ extension FamilyHubInvites on FamilyHubState {
   void revokeSpaceInvite(String inviteId) {
     final idx = _spaceInvites.indexWhere((i) => i.id == inviteId);
     if (idx == -1) return;
+    if (!canManageMembers(_spaceInvites[idx].spaceType)) return;
     _spaceInvites[idx] = _spaceInvites[idx].copyWith(revoked: true);
     _commit();
   }
@@ -315,7 +323,7 @@ extension FamilyHubInvites on FamilyHubState {
           .members
           .any((m) => m.effectivePersonId == mine);
       if (!already) {
-        addSpaceMember(
+        _addSpaceMemberInternal(
           invite.spaceType,
           SpaceMember(
             id: _newUniqueId(
@@ -351,7 +359,7 @@ extension FamilyHubInvites on FamilyHubState {
       lifecycleStatus: PersonLifecycleStatus.claimed,
       claimedByAccountId: _authAccount.id,
     );
-    addSpaceMember(
+    _addSpaceMemberInternal(
       invite.spaceType,
       SpaceMember(
         id: _newUniqueId(
@@ -448,6 +456,14 @@ extension FamilyHubInvites on FamilyHubState {
     required String primaryPersonId,
     required String duplicatePersonId,
   }) {
+    if (!canManageMembers(AppSpace.family) && !canManageMembers(AppSpace.clan)) {
+      return false;
+    }
+    if ((genealogy.findMember(primaryPersonId) != null ||
+            genealogy.findMember(duplicatePersonId) != null) &&
+        !(canEditWholeTree || !hasClan)) {
+      return false;
+    }
     if (primaryPersonId == duplicatePersonId) return false;
     final primary = _persons[primaryPersonId];
     final dup = _persons[duplicatePersonId];
@@ -599,11 +615,18 @@ extension FamilyHubInvites on FamilyHubState {
     required String fromMemberId,
     required String toMemberId,
   }) {
+    if (!canAssignRoles(space)) return false;
     if (fromMemberId == toMemberId) return false;
     final current = spaceSettings(space);
-    final hasTo = current.members.any((m) => m.id == toMemberId);
-    final hasFrom = current.members.any((m) => m.id == fromMemberId);
-    if (!hasTo || !hasFrom) return false;
+    final toMember =
+        current.members.where((m) => m.id == toMemberId).firstOrNull;
+    final fromMember =
+        current.members.where((m) => m.id == fromMemberId).firstOrNull;
+    if (toMember == null ||
+        fromMember == null ||
+        fromMember.accessLevel != SpaceAccessLevel.admin) {
+      return false;
+    }
 
     final isCloudForSpace = space == AppSpace.family
         ? isCloudBound

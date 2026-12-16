@@ -4,7 +4,9 @@ part of '../app_state.dart';
 extension FamilyHubMessaging on FamilyHubState {
   // ---- Structured 3-Channel Messaging ----
   List<FamilyMessage> messagesForChannel(MessageChannelType channel) {
-    final list = _familyMessages.where((m) => m.channel == channel).toList();
+    final list = _familyMessages
+        .where((m) => m.channel == channel && _visibleToActor(m))
+        .toList();
     list.sort((a, b) {
       if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
       return b.createdAtIso.compareTo(a.createdAtIso);
@@ -16,7 +18,45 @@ extension FamilyHubMessaging on FamilyHubState {
     if (channel == MessageChannelType.clanBroadcast) {
       return canManageMembers(AppSpace.clan);
     }
-    return true;
+    return actorPersonIdFor(channel.space).isNotEmpty;
+  }
+
+  bool canViewMessage(FamilyMessage m) => _visibleToActor(m);
+
+  bool canReplyToMessage(FamilyMessage root) {
+    if (!_visibleToActor(root)) return false;
+    if (root.channel == MessageChannelType.clanBroadcast) {
+      if (currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.viewer) {
+        return false;
+      }
+      if (actorPersonIdFor(AppSpace.clan).isEmpty) return false;
+      return !isClanCloudBound || canManageMembers(AppSpace.clan);
+    }
+    return actorPersonIdFor(root.channel.space).isNotEmpty;
+  }
+
+  bool canReactToMessage(FamilyMessage m) {
+    if (!_visibleToActor(m)) return false;
+    if (m.channel == MessageChannelType.clanBroadcast) {
+      if (currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.viewer) {
+        return false;
+      }
+      if (actorPersonIdFor(AppSpace.clan).isEmpty) return false;
+      return !isClanCloudBound || canManageMembers(AppSpace.clan);
+    }
+    return actorPersonIdFor(m.channel.space).isNotEmpty;
+  }
+
+  bool canPinMessage(FamilyMessage m) {
+    if (!_visibleToActor(m) || m.isThreadReply) return false;
+    if (m.channel == MessageChannelType.clanBroadcast) {
+      return canManageMembers(AppSpace.clan);
+    }
+    if (m.channel == MessageChannelType.direct) {
+      return actorPersonIdFor(AppSpace.family).isNotEmpty;
+    }
+    return !isSeniorAccount &&
+        currentAccessLevel(AppSpace.family) != SpaceAccessLevel.viewer;
   }
 
   // ---- Conversations & threads ----
@@ -208,16 +248,20 @@ extension FamilyHubMessaging on FamilyHubState {
 
   /// Thread starters of a conversation, oldest first (chat order).
   List<FamilyMessage> threadRoots(String key) {
-    final list =
-        _messagesInConversation(key).where((m) => !m.isThreadReply).toList();
+    final list = _messagesInConversation(key)
+        .where((m) => !m.isThreadReply || messageById(m.threadRootId!) == null)
+        .toList();
     list.sort((a, b) => a.createdAtIso.compareTo(b.createdAtIso));
     return list;
   }
 
   /// Replies in the thread started by [rootId], oldest first.
   List<FamilyMessage> threadReplies(String rootId) {
-    final list =
-        _familyMessages.where((m) => m.threadRootId == rootId).toList();
+    final root = messageById(rootId);
+    if (root != null && !_visibleToActor(root)) return const [];
+    final list = _familyMessages
+        .where((m) => m.threadRootId == rootId && _visibleToActor(m))
+        .toList();
     list.sort((a, b) => a.createdAtIso.compareTo(b.createdAtIso));
     return list;
   }
@@ -227,14 +271,17 @@ extension FamilyHubMessaging on FamilyHubState {
 
   int unreadInConversation(String key) {
     final actor = actorPersonIdFor(channelForConversation(key).space);
+    if (actor.isEmpty) return 0;
     return _messagesInConversation(key).where((m) => !m.isReadBy(actor)).length;
   }
 
   int unreadInThread(String rootId) {
     final root = messageById(rootId);
+    if (root != null && !_visibleToActor(root)) return 0;
     final actor = root != null
         ? actorPersonIdFor(root.channel.space)
         : currentActorPersonId;
+    if (actor.isEmpty) return 0;
     return threadReplies(rootId).where((m) => !m.isReadBy(actor)).length;
   }
 
@@ -305,12 +352,14 @@ extension FamilyHubMessaging on FamilyHubState {
     return out;
   }
 
-  /// Only clan admins start posts on the clan board; anyone may reply.
+  /// Only clan admins start posts on the clan board; non-viewers may reply
+  /// locally (cloud clan board follows `clanPermissions`).
   bool canStartThreadIn(String key) =>
       canPostToChannel(channelForConversation(key));
 
   void markConversationRead(String key) {
     final actor = actorPersonIdFor(channelForConversation(key).space);
+    if (actor.isEmpty) return;
     var changed = false;
     for (var i = 0; i < _familyMessages.length; i++) {
       final m = _familyMessages[i];
@@ -329,13 +378,17 @@ extension FamilyHubMessaging on FamilyHubState {
 
   void markThreadRead(String rootId) {
     final root = messageById(rootId);
+    if (root != null && !_visibleToActor(root)) return;
     final actor = root != null
         ? actorPersonIdFor(root.channel.space)
         : currentActorPersonId;
+    if (actor.isEmpty) return;
     var changed = false;
     for (var i = 0; i < _familyMessages.length; i++) {
       final m = _familyMessages[i];
-      if ((m.id == rootId || m.threadRootId == rootId) && !m.isReadBy(actor)) {
+      if ((m.id == rootId || m.threadRootId == rootId) &&
+          _visibleToActor(m) &&
+          !m.isReadBy(actor)) {
         _familyMessages[i] =
             m.copyWith(readByPersonIds: [...m.readByPersonIds, actor]);
         changed = true;
@@ -376,10 +429,11 @@ extension FamilyHubMessaging on FamilyHubState {
   }) {
     final clean = content.trim();
     if (clean.isEmpty) return null;
+    final actorId = actorPersonIdFor(channel.space);
+    if (actorId.isEmpty) return null;
     final now = hubNow();
     final hh = now.hour.toString().padLeft(2, '0');
     final mm = now.minute.toString().padLeft(2, '0');
-    final actorId = actorPersonIdFor(channel.space);
     final actorName = actingDisplayName;
 
     // Smart Expense Hint detection for Family Chat!
@@ -387,24 +441,61 @@ extension FamilyHubMessaging on FamilyHubState {
         ? FamilyHubState.parseQuickExpense(clean)
         : null;
 
-    // Replies always attach to the thread's first message.
-    String? rootId = threadRootId;
+    // Replies always attach to an existing visible thread starter.
+    String? rootId = threadRootId?.trim();
+    if (rootId != null && rootId.isEmpty) rootId = null;
     if (rootId == null && replyToMessageId != null) {
       final target = messageById(replyToMessageId);
-      rootId = target?.threadRootId ?? target?.id;
+      if (target == null ||
+          target.channel != channel ||
+          !_visibleToActor(target)) {
+        return null;
+      }
+      rootId = target.threadRootId ?? target.id;
     } else if (rootId != null) {
       rootId = messageById(rootId)?.threadRootId ?? rootId;
     }
-    final participants =
-        channel == MessageChannelType.direct && directPeerId != null
-            ? ([actorId, directPeerId]..sort())
-            : const <String>[];
-    if (channel == MessageChannelType.direct &&
-        (participants.isEmpty || directPeerId == actorId)) {
+    FamilyMessage? rootMsg;
+    if (rootId != null) {
+      rootMsg = messageById(rootId);
+      if (rootMsg == null ||
+          rootMsg.channel != channel ||
+          !_visibleToActor(rootMsg) ||
+          !canReplyToMessage(rootMsg)) {
+        return null;
+      }
+    } else if (!canPostToChannel(channel)) {
       return null;
     }
-    // Only the clan board admins start posts there; anyone may reply.
-    if (rootId == null && !canPostToChannel(channel)) return null;
+
+    final peer = directPeerId?.trim();
+    final participants =
+        channel == MessageChannelType.direct && peer != null && peer.isNotEmpty
+            ? ([actorId, peer]..sort())
+            : const <String>[];
+    if (channel == MessageChannelType.direct) {
+      if (peer == null ||
+          peer.isEmpty ||
+          peer == actorId ||
+          participants.isEmpty) {
+        return null;
+      }
+      if (rootMsg != null &&
+          (!rootMsg.participantIds.contains(actorId) ||
+              !rootMsg.participantIds.contains(peer))) {
+        return null;
+      }
+    }
+    final canPinNow = rootId == null &&
+        pinImmediately &&
+        switch (channel) {
+          MessageChannelType.clanBroadcast => canManageMembers(AppSpace.clan),
+          MessageChannelType.direct => true,
+          MessageChannelType.familyChat ||
+          MessageChannelType.seniorMailbox =>
+            !isSeniorAccount &&
+                currentAccessLevel(AppSpace.family) != SpaceAccessLevel.viewer,
+        };
 
     final msg = FamilyMessage(
       id: _newUniqueId('fmsg', _familyMessages.map((m) => m.id)),
@@ -422,7 +513,7 @@ extension FamilyHubMessaging on FamilyHubState {
       content: clean,
       createdAtIso: now.toIso8601String(),
       timeLabel: appL10n.notifTimeToday('$hh:$mm'),
-      isPinned: pinImmediately,
+      isPinned: canPinNow,
       readByPersonIds: [actorId],
       replyToMessageId: replyToMessageId,
       replyPreviewText: replyPreviewText,
@@ -451,10 +542,13 @@ extension FamilyHubMessaging on FamilyHubState {
 
   /// One-tap reply from Senior Mode without typing on tiny keyboards.
   void sendSeniorQuickReply(String replyText) {
+    final clean = replyText.trim();
+    if (clean.isEmpty) return;
+    final actorId = actorPersonIdFor(AppSpace.family);
+    if (actorId.isEmpty) return;
     final now = hubNow();
     final hh = now.hour.toString().padLeft(2, '0');
     final mm = now.minute.toString().padLeft(2, '0');
-    final actorId = actorPersonIdFor(AppSpace.family);
     final famMember = actingMemberForSpace(AppSpace.family);
     final senderName = famMember != null && famMember.name.trim().isNotEmpty
         ? famMember.name.trim()
@@ -465,7 +559,7 @@ extension FamilyHubMessaging on FamilyHubState {
       senderPersonId: actorId,
       senderName: senderName,
       recipientName: appL10n.msgRecipientDescendants,
-      content: replyText,
+      content: clean,
       createdAtIso: now.toIso8601String(),
       timeLabel: appL10n.notifTimeToday('$hh:$mm'),
       readByPersonIds: [actorId],
@@ -477,19 +571,20 @@ extension FamilyHubMessaging on FamilyHubState {
         id: msg.id,
         sender: senderName,
         recipient: msg.recipientName,
-        message: replyText,
+        message: clean,
         timestampLabel: msg.timeLabel,
       ),
     );
     _savedNotifications.insert(
       0,
       HubNotification(
-        id: 'notif_senior_reply_${now.microsecondsSinceEpoch}',
+        id: _newUniqueId(
+            'notif_senior_reply', _savedNotifications.map((n) => n.id)),
         space: AppSpace.family,
         priority: NotificationPriority.p3Social,
         category: NotificationCategory.message,
         title: appL10n.notifQuickReplyFrom(senderName),
-        body: replyText,
+        body: clean,
         createdAtIso: now.toIso8601String(),
         timeLabel: appL10n.notifTimeToday('$hh:$mm'),
         actionType: NotificationActionType.openMessages,
@@ -502,10 +597,11 @@ extension FamilyHubMessaging on FamilyHubState {
 
   void markChannelMessagesRead(MessageChannelType channel) {
     final actor = actorPersonIdFor(channel.space);
+    if (actor.isEmpty) return;
     var changed = false;
     for (var i = 0; i < _familyMessages.length; i++) {
       final m = _familyMessages[i];
-      if (m.channel == channel && !m.isReadBy(actor)) {
+      if (m.channel == channel && _visibleToActor(m) && !m.isReadBy(actor)) {
         _familyMessages[i] =
             m.copyWith(readByPersonIds: [...m.readByPersonIds, actor]);
         changed = true;
@@ -517,16 +613,20 @@ extension FamilyHubMessaging on FamilyHubState {
   void togglePinFamilyMessage(String messageId) {
     final idx = _familyMessages.indexWhere((m) => m.id == messageId);
     if (idx == -1) return;
+    if (!canPinMessage(_familyMessages[idx])) return;
     _familyMessages[idx] =
         _familyMessages[idx].copyWith(isPinned: !_familyMessages[idx].isPinned);
     _commit();
   }
 
   void toggleReactionOnMessage(String messageId, String emoji) {
+    if (emoji.trim().isEmpty) return;
     final idx = _familyMessages.indexWhere((m) => m.id == messageId);
     if (idx == -1) return;
     final msg = _familyMessages[idx];
+    if (!canReactToMessage(msg)) return;
     final actor = actorPersonIdFor(msg.channel.space);
+    if (actor.isEmpty) return;
     final nextMap = <String, List<String>>{
       for (final e in msg.reactions.entries) e.key: List<String>.from(e.value),
     };
@@ -541,21 +641,37 @@ extension FamilyHubMessaging on FamilyHubState {
     _commit();
   }
 
-  /// Your own messages; on the clan board the admins may also remove any.
-  bool canDeleteMessage(FamilyMessage m) =>
-      m.senderPersonId == actorPersonIdFor(m.channel.space) ||
-      (m.channel == MessageChannelType.clanBroadcast &&
-          canManageMembers(AppSpace.clan));
+  /// Your own visible messages (except senior cannot delete public
+  /// `familyMessages`); on the clan board admins/managers may remove any.
+  bool canDeleteMessage(FamilyMessage m) {
+    if (!_visibleToActor(m)) return false;
+    if (isSeniorAccount && m.channel != MessageChannelType.direct) {
+      return false;
+    }
+    final actor = actorPersonIdFor(m.channel.space);
+    return (actor.isNotEmpty && m.senderPersonId == actor) ||
+        (m.channel == MessageChannelType.clanBroadcast &&
+            canManageMembers(AppSpace.clan));
+  }
 
   /// Deletes a message (only if [canDeleteMessage]); a thread's first
-  /// message takes its replies with it.
+  /// message takes its replies with it on public channels, or only deletable
+  /// replies in direct chats so peer messages remain intact.
   bool deleteFamilyMessage(String messageId) {
     final m = messageById(messageId);
-    if (m != null && !canDeleteMessage(m)) return false;
+    if (m == null || !canDeleteMessage(m)) return false;
     final loveId =
         messageId.startsWith('msg_') ? messageId.substring(4) : messageId;
-    _familyMessages
-        .removeWhere((x) => x.id == messageId || x.threadRootId == messageId);
+    if (m.channel == MessageChannelType.direct) {
+      _familyMessages.removeWhere(
+        (x) =>
+            x.id == messageId ||
+            (x.threadRootId == messageId && canDeleteMessage(x)),
+      );
+    } else {
+      _familyMessages.removeWhere(
+          (x) => x.id == messageId || x.threadRootId == messageId);
+    }
     _loveMessages.removeWhere((x) => x.id == messageId || x.id == loveId);
     _commit();
     return true;
@@ -565,6 +681,9 @@ extension FamilyHubMessaging on FamilyHubState {
     final idx = _familyMessages.indexWhere((m) => m.id == messageId);
     if (idx == -1) return false;
     final msg = _familyMessages[idx];
+    if (!_visibleToActor(msg) || !canEditFinance(msg.channel.space)) {
+      return false;
+    }
     if (msg.convertedToExpense || msg.detectedExpenseAmount == null) {
       return false;
     }
@@ -588,6 +707,11 @@ extension FamilyHubMessaging on FamilyHubState {
     final idx = _familyMessages.indexWhere((m) => m.id == messageId);
     if (idx == -1) return false;
     final msg = _familyMessages[idx];
+    if (!_visibleToActor(msg) ||
+        isSeniorAccount ||
+        !canAddTaskIn(msg.channel.space)) {
+      return false;
+    }
     if (msg.convertedToTask) return false;
     addTask(HouseholdTask(
       id: _newUniqueId('task_msg', _tasks.map((t) => t.id)),

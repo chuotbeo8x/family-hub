@@ -378,6 +378,8 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
   Future<void> _addQuickMember() async {
     final targetSpace =
         widget.space == AppSpace.clan ? AppSpace.clan : AppSpace.family;
+    if (!widget.state.canManageMembers(targetSpace)) return;
+    final canAssign = widget.state.canAssignRoles(targetSpace);
     final nameCtrl = TextEditingController();
     final noteCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
@@ -396,19 +398,27 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
           showHubSnackBar(pageCtx, pageCtx.l10n.genealogyEnterMemberName);
           return false;
         }
+        final resolvedLevel =
+            canAssign ? accessLevel : SpaceAccessLevel.member;
         final resolvedRelation =
             relation.trim().isEmpty ? 'Thành viên' : relation.trim(); // l10n-ignore: saved value
         final newMember = SpaceMember(
-          id: 'sm_${DateTime.now().millisecondsSinceEpoch}',
+          id: widget.state.newUniqueId(
+            'sm',
+            widget.state.spaceSettings(targetSpace).members.map((m) => m.id),
+          ),
           name: nameCtrl.text.trim(),
           relation: resolvedRelation,
           note: noteCtrl.text.trim(),
-          role: accessLevel.shortLabelFor(targetSpace),
-          accessLevel: accessLevel,
+          role: resolvedLevel.shortLabelFor(targetSpace),
+          accessLevel: resolvedLevel,
           phone: phoneCtrl.text.trim(),
           province: province,
         );
-        widget.state.addSpaceMember(targetSpace, newMember);
+        if (!widget.state.addSpaceMember(targetSpace, newMember)) {
+          showHubSnackBar(pageCtx, pageCtx.l10n.commonNoPermission);
+          return false;
+        }
         created = newMember;
         return true;
       },
@@ -433,23 +443,25 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
                 labelText: pageCtx.l10n.settingsHomeNameOptional,
               ),
             ),
-            const SizedBox(height: HubSpacing.sm),
-            HubSelectField<SpaceAccessLevel>(
-              label: pageCtx.l10n.settingsAccessLevels,
-              value: accessLevel,
-              options: SpaceAccessLevelX.optionsFor(targetSpace)
-                  .map((lvl) => HubSelectOption<SpaceAccessLevel>(
-                        value: lvl,
-                        label: lvl.labelFor(targetSpace),
-                        subtitle: lvl.descriptionFor(targetSpace),
-                        icon: lvl.icon,
-                        color: lvl.color,
-                      ))
-                  .toList(),
-              onChanged: (v) {
-                if (v != null) setFormState(() => accessLevel = v);
-              },
-            ),
+            if (canAssign) ...[
+              const SizedBox(height: HubSpacing.sm),
+              HubSelectField<SpaceAccessLevel>(
+                label: pageCtx.l10n.settingsAccessLevels,
+                value: accessLevel,
+                options: SpaceAccessLevelX.optionsFor(targetSpace)
+                    .map((lvl) => HubSelectOption<SpaceAccessLevel>(
+                          value: lvl,
+                          label: lvl.labelFor(targetSpace),
+                          subtitle: lvl.descriptionFor(targetSpace),
+                          icon: lvl.icon,
+                          color: lvl.color,
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setFormState(() => accessLevel = v);
+                },
+              ),
+            ],
             const SizedBox(height: HubSpacing.sm),
             HubProvincePicker(
               value: province,
@@ -503,6 +515,9 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
     }
 
     final isDialog = context.hubUsesDialogOverlay;
+    final targetSpace =
+        widget.space == AppSpace.clan ? AppSpace.clan : AppSpace.family;
+    final canAddQuickMember = widget.state.canManageMembers(targetSpace);
 
     Widget buildHeader() => Padding(
           padding: EdgeInsets.fromLTRB(
@@ -595,15 +610,17 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
             ),
           ),
         ),
-      const SizedBox(height: HubSpacing.xs),
-      OutlinedButton.icon(
-        onPressed: _addQuickMember,
-        icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-        label: Text(context.l10n.memberPickAddNew),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(double.infinity, 48),
+      if (canAddQuickMember) ...[
+        const SizedBox(height: HubSpacing.xs),
+        OutlinedButton.icon(
+          onPressed: _addQuickMember,
+          icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+          label: Text(context.l10n.memberPickAddNew),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(double.infinity, 48),
+          ),
         ),
-      ),
+      ],
     ];
 
     if (isDialog) {
@@ -951,7 +968,7 @@ Future<bool> _showCreateAppPinDialog(
             onPressed: () {
               final p1 = pinCtrl.text.trim();
               final p2 = confirmCtrl.text.trim();
-              if (p1.length < 4 || p1.length > 6) {
+              if (!RegExp(r'^\d{4,6}$').hasMatch(p1)) {
                 setDialogState(
                     () => errorText = ctx.l10n.pinLengthError);
                 return;

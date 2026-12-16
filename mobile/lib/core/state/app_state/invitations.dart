@@ -37,10 +37,14 @@ extension FamilyHubInvitations on FamilyHubState {
     return item.id;
   }
 
-  /// Clan invitations come from the clan board admins; anyone may invite
-  /// the family.
-  bool canInviteIn(AppSpace space) =>
-      space == AppSpace.clan ? canManageMembers(AppSpace.clan) : true;
+  /// Clan invitations come from clan board admins/managers; family members
+  /// (except seniors and viewers) may invite the family.
+  bool canInviteIn(AppSpace space) => switch (space) {
+        AppSpace.clan => canManageMembers(AppSpace.clan),
+        AppSpace.family => !isSeniorAccount &&
+            currentAccessLevel(AppSpace.family) != SpaceAccessLevel.viewer,
+        AppSpace.personal => false,
+      };
 
   /// People who can be invited from [space] (everyone but the host).
   List<SpaceMember> inviteCandidates(AppSpace space) {
@@ -52,11 +56,34 @@ extension FamilyHubInvitations on FamilyHubState {
     ];
   }
 
-  bool isInvitationHost(EventInvitation inv) =>
-      inv.hostPersonId == actorPersonIdFor(inv.space);
+  bool _isCloudUnclaimedActor(AppSpace space) {
+    final cloudBound = space == AppSpace.clan ? isClanCloudBound : isCloudBound;
+    return cloudBound && actorPersonIdFor(space).isEmpty;
+  }
 
-  bool canAnswerInvitation(EventInvitation inv, [DateTime? now]) =>
-      !inv.locked && !inv.cancelled && !inv.isPastDeadline(now ?? hubNow());
+  bool isInvitationHost(EventInvitation inv) {
+    final actorId = actorPersonIdFor(inv.space);
+    if (actorId.isEmpty) {
+      return !_isCloudUnclaimedActor(inv.space) && inv.hostPersonId.isEmpty;
+    }
+    return inv.hostPersonId == actorId;
+  }
+
+  bool canManageInvitation(EventInvitation inv) =>
+      (isInvitationHost(inv) && canInviteIn(inv.space)) ||
+      canManageMembers(inv.space);
+
+  bool canAnswerInvitation(EventInvitation inv, [DateTime? now]) {
+    if (inv.locked || inv.cancelled || inv.isPastDeadline(now ?? hubNow())) {
+      return false;
+    }
+    if (_isCloudUnclaimedActor(inv.space)) return false;
+    if (inv.space == AppSpace.clan &&
+        currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.viewer) {
+      return false;
+    }
+    return true;
+  }
 
   /// Invitations I host or am invited to, soonest first.
   List<EventInvitation> invitationsForMe() {
@@ -86,7 +113,7 @@ extension FamilyHubInvitations on FamilyHubState {
 
   /// Sends the invitation: saves it, posts it in the family chat or clan
   /// board (questions go in that message's thread) and notifies.
-  EventInvitation createInvitation({
+  EventInvitation? createInvitation({
     required String eventKey,
     required String title,
     required DateTime eventDate,
@@ -97,26 +124,37 @@ extension FamilyHubInvitations on FamilyHubState {
     InvitationKind? kind,
     String note = '',
   }) {
+    if (!canInviteIn(space)) return null;
+    final cleanTitle = title.trim();
+    if (cleanTitle.isEmpty) return null;
+    final actorId = actorPersonIdFor(space);
+    if (_isCloudUnclaimedActor(space)) return null;
+    final cleanInvitees = inviteeIds
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty && e != actorId)
+        .toSet()
+        .toList();
+    final effectiveSeats = seatsPerTable < 1 ? 6 : seatsPerTable;
+
     final now = hubNow();
     final id = _newUniqueId('inv', _invitations.map((i) => i.id));
     final dateLabel = FamilyHubState.invitationDateLabel(eventDate);
     final deadlineIso = deadline == null
         ? null
-        : dateOnly(deadline)
-            .toIso8601String();
+        : dateOnly(deadline).toIso8601String();
     var inv = EventInvitation(
       id: id,
       eventKey: eventKey,
-      title: title.trim(),
+      title: cleanTitle,
       eventDateIso: eventDate.toIso8601String(),
       dateLabel: dateLabel,
       space: space,
-      hostPersonId: actorPersonIdFor(space),
+      hostPersonId: actorId,
       hostName: actingDisplayName,
-      inviteeIds: inviteeIds,
+      inviteeIds: cleanInvitees,
       deadlineIso: deadlineIso,
-      seatsPerTable: seatsPerTable,
-      kind: kind ?? invitationKindFor(title),
+      seatsPerTable: effectiveSeats,
+      kind: kind ?? invitationKindFor(cleanTitle),
       note: note.trim(),
       createdAtIso: now.toIso8601String(),
     );
@@ -161,24 +199,31 @@ extension FamilyHubInvitations on FamilyHubState {
     return inv;
   }
 
-  void updateInvitation(EventInvitation updated) {
+  bool updateInvitation(EventInvitation updated) {
     final idx = _invitations.indexWhere((i) => i.id == updated.id);
-    if (idx == -1) return;
+    if (idx == -1) return false;
+    final current = _invitations[idx];
+    if (!canManageInvitation(current)) return false;
+    if (updated.space != current.space) return false;
+    if (updated.title.trim().isEmpty) return false;
     _invitations[idx] = updated;
     _commit();
+    return true;
   }
 
-  void setInvitationLocked(String id, bool locked) {
+  bool setInvitationLocked(String id, bool locked) {
     final inv = invitationById(id);
-    if (inv == null) return;
-    updateInvitation(inv.copyWith(locked: locked));
+    if (inv == null || !canManageInvitation(inv)) return false;
+    return updateInvitation(inv.copyWith(locked: locked));
   }
 
   /// Cancels and tells everyone in the invitation's thread; the "Trả lời"
   /// notification goes away.
-  void cancelInvitation(String id, {String reason = ''}) {
+  bool cancelInvitation(String id, {String reason = ''}) {
     final inv = invitationById(id);
-    if (inv == null || inv.cancelled) return;
+    if (inv == null || inv.cancelled || !canManageInvitation(inv)) {
+      return false;
+    }
     _savedNotifications.removeWhere((n) => n.id == 'notif_inv_$id');
     final why = reason.trim().isEmpty ? '' : ' ${reason.trim()}';
     final text = '${appL10n.invitationCancelPost(inv.title, inv.dateLabel)}$why';
@@ -198,17 +243,18 @@ extension FamilyHubInvitations on FamilyHubState {
         content: text,
       );
     }
-    updateInvitation(inv.copyWith(cancelled: true));
+    return updateInvitation(inv.copyWith(cancelled: true));
   }
 
   /// Changing the date or the deadline posts a note in the invitation's
   /// thread so people who already answered see it.
-  void updateInvitationWithNotice(EventInvitation updated) {
+  bool updateInvitationWithNotice(EventInvitation updated) {
     final old = invitationById(updated.id);
-    updateInvitation(updated);
-    if (old == null ||
-        old.messageId == null ||
-        messageById(old.messageId!) == null) return;
+    if (old == null || !canManageInvitation(old)) return false;
+    if (!updateInvitation(updated)) return false;
+    if (old.messageId == null || messageById(old.messageId!) == null) {
+      return true;
+    }
     final changes = <String>[
       if (old.deadlineLabel != updated.deadlineLabel)
         updated.deadlineLabel.isEmpty
@@ -216,7 +262,7 @@ extension FamilyHubInvitations on FamilyHubState {
             : appL10n.invitationChangeDeadline(updated.deadlineLabel),
       if (old.note != updated.note && updated.note.isNotEmpty) updated.note,
     ];
-    if (changes.isEmpty) return;
+    if (changes.isEmpty) return true;
     sendFamilyMessage(
       channel: old.space == AppSpace.clan
           ? MessageChannelType.clanBroadcast
@@ -224,12 +270,18 @@ extension FamilyHubInvitations on FamilyHubState {
       content: appL10n.invitationUpdatePost(updated.title, changes.join('; ')),
       threadRootId: old.messageId,
     );
+    return true;
   }
 
   /// Private nudge to someone who has not answered yet.
   FamilyMessage? remindInvitee(EventInvitation inv, String personId) {
+    if (!canManageInvitation(inv) || inv.locked || inv.cancelled) {
+      return null;
+    }
+    final cleanPeer = personId.trim();
+    if (cleanPeer.isEmpty) return null;
     return sendToConversation(
-      directKeyWith(personId),
+      directKeyWith(cleanPeer),
       content: inv.deadlineLabel.isEmpty
           ? appL10n.invitationRemindPost(inv.title, inv.dateLabel)
           : appL10n.invitationRemindPostDeadline(
@@ -261,7 +313,7 @@ extension FamilyHubInvitations on FamilyHubState {
     return null;
   }
 
-  void submitEventRsvp({
+  bool submitEventRsvp({
     required String eventId,
     required String eventTitle,
     required AppSpace space,
@@ -271,8 +323,15 @@ extension FamilyHubInvitations on FamilyHubState {
     String note = '',
   }) {
     final inv = invitationById(eventId);
-    if (inv != null && !canAnswerInvitation(inv)) return;
+    if (inv != null) {
+      if (inv.space != space) return false;
+      if (!canAnswerInvitation(inv)) return false;
+    } else if (space == AppSpace.clan &&
+        currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.viewer) {
+      return false;
+    }
     final actorId = actorPersonIdFor(space);
+    if (_isCloudUnclaimedActor(space)) return false;
     final actorName = actingDisplayName;
     final nowIso = hubNow().toIso8601String();
     final idx = _eventRsvps.indexWhere(
@@ -305,5 +364,6 @@ extension FamilyHubInvitations on FamilyHubState {
       _eventRsvps.insert(0, record);
     }
     _commit();
+    return true;
   }
 }

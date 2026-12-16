@@ -904,7 +904,7 @@ void main() {
     final local = _Device(backend, 'L', clock)
       ..withLocalBook(fullName: 'Lê Nam');
     local.state.createClan(name: 'Họ Lê Cục Bộ');
-    final localInvite = local.state.createSpaceInvite(space: AppSpace.clan);
+    final localInvite = local.state.createSpaceInvite(space: AppSpace.clan)!;
     final cfg = local.state.spaceSettings(AppSpace.clan);
     local.state.updateSpaceSettings(cfg.copyWith(members: const []));
     addTearDown(() => _stop(t, local));

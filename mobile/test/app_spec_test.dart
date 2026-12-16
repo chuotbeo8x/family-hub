@@ -1007,7 +1007,7 @@ void main() {
         space: AppSpace.family,
         targetPersonId: 'm6',
         targetPersonName: 'Trần Thị Mai',
-      );
+      )!;
       expect(directInv.code.startsWith('FH-'), isTrue);
       expect(state.personForId('m6')?.lifecycleStatus, PersonLifecycleStatus.invited);
 
@@ -1026,7 +1026,7 @@ void main() {
         targetPersonId: 'p_hoa',
         targetPersonName: 'Bà Nguyễn Thị Hoa',
         isSeniorPairing: true,
-      );
+      )!;
       expect(seniorInv.code.startsWith('SR-'), isTrue);
       final seniorRes = state.redeemInviteCode(
         code: seniorInv.code,
@@ -1039,7 +1039,7 @@ void main() {
 
       // 3. Group Invite: name-only shadow match creates pending ProfileClaimRequest -> Admin approves
       state.toggleSeniorMode(false);
-      final groupInv = state.createSpaceInvite(space: AppSpace.clan);
+      final groupInv = state.createSpaceInvite(space: AppSpace.clan)!;
       expect(groupInv.code.startsWith('CL-'), isTrue);
 
       final pendingRes = state.redeemInviteCode(

@@ -28,7 +28,7 @@ EventInvitation invite(FamilyHubState s, {int seats = 6}) {
     deadline: now.add(const Duration(days: 5)),
     seatsPerTable: seats,
     note: 'Nhà hàng Sen',
-  );
+  )!;
 }
 
 void main() {

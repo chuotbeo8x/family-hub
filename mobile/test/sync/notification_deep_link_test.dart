@@ -387,7 +387,7 @@ void main() {
       eventDate: DateTime(2026, 12, 20, 10, 30),
       space: AppSpace.clan,
       inviteeIds: const ['p_self'],
-    );
+    )!;
 
     const veh = VehicleRecord(
       id: 'veh_1',
@@ -804,7 +804,7 @@ void main() {
       eventDate: DateTime(2026, 12, 30),
       space: AppSpace.family,
       inviteeIds: const ['p_self'],
-    );
+    )!;
     setup.pushAdapter.initialMessage = {
       'type': 'invitation',
       'space': 'family',

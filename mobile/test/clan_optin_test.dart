@@ -79,7 +79,7 @@ void main() {
       final me = s.authAccount.claimedPersonId!;
       // Someone in the clan made a code; simulate it on this device.
       s.createClan(name: 'Họ Lê');
-      final invite = s.createSpaceInvite(space: AppSpace.clan);
+      final invite = s.createSpaceInvite(space: AppSpace.clan)!;
       // Leave the clan member list as if I were not in it yet.
       final cfg = s.spaceSettings(AppSpace.clan);
       s.updateSpaceSettings(cfg.copyWith(members: const []));

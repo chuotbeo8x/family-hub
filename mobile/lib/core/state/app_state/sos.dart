@@ -12,20 +12,25 @@ extension FamilyHubSos on FamilyHubState {
           SosContact(name: c.name, phone: FamilyHubState.sosDialable(c.phone)),
     ];
     if (configured.isNotEmpty) return configured.take(3).toList();
-    if (_userProfile.emergencyContactPhone.trim().isNotEmpty) {
+    final emergencyDial =
+        FamilyHubState.sosDialable(_userProfile.emergencyContactPhone);
+    if (emergencyDial.isNotEmpty) {
       return [
         SosContact(
           name: _userProfile.emergencyContactName,
-          phone: FamilyHubState.sosDialable(_userProfile.emergencyContactPhone),
+          phone: emergencyDial,
         ),
       ];
     }
-    final quick = _seniorContacts.where((c) => c.phone.trim().isNotEmpty);
+    final quick = _seniorContacts
+        .where((c) => FamilyHubState.sosDialable(c.phone).isNotEmpty);
     return quick.isEmpty
         ? const []
         : [
             SosContact(
-                name: quick.first.name, phone: FamilyHubState.sosDialable(quick.first.phone))
+              name: quick.first.name,
+              phone: FamilyHubState.sosDialable(quick.first.phone),
+            ),
           ];
   }
 
