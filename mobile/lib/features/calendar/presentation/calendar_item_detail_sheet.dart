@@ -93,8 +93,18 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
     final inviteKey = state.invitationKeyForItem(item);
     final invitation = state.invitationForEventKey(inviteKey);
     final now = hubNow();
-    final isUpcoming = !item.date
-        .isBefore(dateOnly(now));
+    final isUpcoming = !item.date.isBefore(dateOnly(now));
+    final task = isTask
+        ? state.tasks.where((t) => t.id == item.sourceId).firstOrNull
+        : null;
+    final canToggleTask = isTask && task != null && state.canCompleteTask(task);
+    final canToggleBill = isBill && state.canEditFinance(item.space);
+    final canToggleLoan = isLoan && state.canEditFinance(item.space);
+    final canToggleVaccine = isVaccine && state.canEditHealth(item.space);
+    final editablePrayers = state
+        .allPrayerArticles()
+        .where((a) => state.canEditHeritage(a.spaceOwner))
+        .toList();
     final canStartInvite = invitation == null &&
         isUpcoming &&
         (isCustom || item.id.startsWith('u_anniv_')) &&
@@ -286,7 +296,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (isTask)
+            if (canToggleTask)
               FilledButton.icon(
                 icon: Icon(item.isCompleted
                     ? Icons.undo_rounded
@@ -300,7 +310,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                   if (!embedded) onClose?.call();
                 },
               ),
-            if (isBill)
+            if (canToggleBill)
               FilledButton.icon(
                 icon: Icon(item.isCompleted
                     ? Icons.undo_rounded
@@ -314,7 +324,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                   if (!embedded) onClose?.call();
                 },
               ),
-            if (isLoan)
+            if (canToggleLoan)
               FilledButton.icon(
                 icon: const Icon(Icons.check_circle_rounded),
                 label: Text(item.isCompleted
@@ -326,7 +336,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                   if (!embedded) onClose?.call();
                 },
               ),
-            if (isVaccine)
+            if (canToggleVaccine)
               FilledButton.icon(
                 icon: const Icon(Icons.vaccines_rounded),
                 label: Text(item.isCompleted
@@ -364,7 +374,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
             if (matchedHeritage == null &&
                 occasionKey != null &&
                 FamilyHubState.isRitualCalendarItem(item) &&
-                state.allPrayerArticles().isNotEmpty) ...[
+                editablePrayers.isNotEmpty) ...[
               const SizedBox(height: HubSpacing.xs),
               TextButton.icon(
                 icon: const Icon(Icons.auto_stories_outlined, size: 19),
@@ -375,7 +385,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                     title: context.l10n.calendarChoosePrayer,
                     selectedValue: null,
                     options: [
-                      for (final a in state.allPrayerArticles())
+                      for (final a in editablePrayers)
                         HubSelectOption(
                           value: a.id,
                           label: a.title,

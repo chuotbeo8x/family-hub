@@ -208,6 +208,14 @@ class FamilyHubState extends ChangeNotifier {
     _calendarCacheRevision = -1;
   }
 
+  void invalidateLanguageCaches() {
+    _invalidateComputedCaches();
+    _inboxCacheRevision = -1;
+    _inboxCacheTimeKey = null;
+    _cachedInboxNotifications = null;
+    notifyListeners();
+  }
+
   FamilyHubState({
     LocalAlarmService? alarmService,
     LocalKeyValueStore? storage,

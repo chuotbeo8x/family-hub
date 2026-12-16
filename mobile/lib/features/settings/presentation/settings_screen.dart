@@ -2138,24 +2138,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         for (final side in clanSideKeys)
                           HubSelectOption(value: side, label: clanSideLabel(side, context.l10n)),
                       ],
-                      onChanged: (v) =>
-                          state.updateSpaceSettings(cfg.copyWith(clanSide: v)),
+                      onChanged: canManageSpace
+                          ? (v) => state.updateSpaceSettings(
+                                cfg.copyWith(clanSide: v),
+                              )
+                          : null,
                     ),
                     const SizedBox(height: HubSpacing.sm),
-                    HubSelectField<int>(
-                      label: context.l10n.settingsRemindAnniversariesOf,
-                      sheetTitle: context.l10n.settingsRemindAnniversariesWho,
-                      value: cfg.anniversaryScope,
-                      options: [
-                        for (final scope in anniversaryScopes)
-                          HubSelectOption(value: scope, label: anniversaryScopeLabel(scope, context.l10n)),
-                      ],
-                      onChanged: (v) {
-                        if (v == null) return;
-                        state.updateSpaceSettings(
-                            cfg.copyWith(anniversaryScope: v));
-                      },
-                    ),
+                    if (canManageSpace)
+                      HubSelectField<int>(
+                        label: context.l10n.settingsRemindAnniversariesOf,
+                        sheetTitle: context.l10n.settingsRemindAnniversariesWho,
+                        value: cfg.anniversaryScope,
+                        options: [
+                          for (final scope in anniversaryScopes)
+                            HubSelectOption(value: scope, label: anniversaryScopeLabel(scope, context.l10n)),
+                        ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          state.updateSpaceSettings(
+                              cfg.copyWith(anniversaryScope: v));
+                        },
+                      )
+                    else
+                      _kvRow(
+                        context.l10n.settingsRemindAnniversariesOf,
+                        anniversaryScopeLabel(cfg.anniversaryScope, context.l10n),
+                      ),
                     _buildAnniversaryCustom(context, state, cfg),
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
@@ -2167,8 +2176,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       value: cfg.hideFormerSpouses,
                       activeTrackColor: cfg.accentColor,
-                      onChanged: (v) => state.updateSpaceSettings(
-                          cfg.copyWith(hideFormerSpouses: v)),
+                      onChanged: canManageSpace
+                          ? (v) => state.updateSpaceSettings(
+                              cfg.copyWith(hideFormerSpouses: v))
+                          : null,
                     ),
                     const RecentMergesSection(),
                     const SizedBox(height: HubSpacing.xs),
@@ -2199,20 +2210,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       value: cfg.requireApprovalForGenealogy,
                       activeTrackColor: cfg.accentColor,
-                      onChanged: (v) => state.updateSpaceSettings(
-                        cfg.copyWith(requireApprovalForGenealogy: v),
-                      ),
+                      onChanged: canManageSpace
+                          ? (v) => state.updateSpaceSettings(
+                                cfg.copyWith(requireApprovalForGenealogy: v),
+                              )
+                          : null,
                     ),
-                    const SizedBox(height: HubSpacing.xs),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.edit_note_rounded, size: 18),
-                        label: Text(context.l10n.settingsEditClanInfo),
-                        onPressed: () =>
-                            _showEditSpaceInfoDialog(context, state, cfg),
+                    if (canManageSpace) ...[
+                      const SizedBox(height: HubSpacing.xs),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.edit_note_rounded, size: 18),
+                          label: Text(context.l10n.settingsEditClanInfo),
+                          onPressed: () =>
+                              _showEditSpaceInfoDialog(context, state, cfg),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 )
               : Column(
@@ -2235,16 +2250,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         context.l10n.settingsEveryNDays(cfg.careCycleDays),
                         singleLineValue: true,
                       ),
-                    const SizedBox(height: HubSpacing.xs),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.tune_rounded, size: 18),
-                        label: hubButtonLabel(context.l10n.settingsEditBudget),
-                        onPressed: () =>
-                            _showEditSpaceFinanceDialog(context, state, cfg),
+                    if (canManageSpace) ...[
+                      const SizedBox(height: HubSpacing.xs),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.tune_rounded, size: 18),
+                          label: hubButtonLabel(context.l10n.settingsEditBudget),
+                          onPressed: () =>
+                              _showEditSpaceFinanceDialog(context, state, cfg),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
         ),
@@ -2520,13 +2537,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onPressed: () async {
                       final hasBio =
                           await state.cryptoService.hasEnrolledBiometrics();
+                      if (!pageCtx.mounted) return;
                       if (!hasBio) {
                         setFormState(() => err =
-                            context.l10n.settingsNoBiometrics);
+                            pageCtx.l10n.settingsNoBiometrics);
                         return;
                       }
                       final res =
                           await state.cryptoService.authenticateBiometric();
+                      if (!pageCtx.mounted) return;
                       if (res.authenticated) {
                         setFormState(() {
                           bypassOldViaBio = true;
@@ -2534,7 +2553,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         });
                       } else {
                         setFormState(
-                            () => err = context.l10n.settingsBiometricFailed);
+                            () => err = pageCtx.l10n.settingsBiometricFailed);
                       }
                     },
                   ),
@@ -3179,6 +3198,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     FamilyHubState state,
     SpaceSettings cfg,
   ) {
+    if (!state.canManageSpace(cfg.space)) return;
     final nameCtrl = TextEditingController(text: cfg.name);
     final subCtrl = TextEditingController(text: cfg.subtitle);
     final branchCtrl = TextEditingController(text: cfg.clanBranch);
@@ -3298,6 +3318,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     FamilyHubState state,
     SpaceSettings cfg,
   ) {
+    if (!state.canManageSpace(cfg.space)) return;
     final budgetCtrl = TextEditingController(
       text: cfg.monthlyBudget <= 0
           ? ''

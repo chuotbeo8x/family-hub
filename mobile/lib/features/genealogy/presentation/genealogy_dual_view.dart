@@ -219,7 +219,8 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
       case 'stats':
         _showStats(state);
       case 'excel':
-        await exportGenealogyToExcel(context, state);
+        await exportGenealogyToExcel(context, state,
+            clanSide: _clanSide(context));
       case 'history':
         showTreeHistory(context, state);
       case 'import':
@@ -1993,6 +1994,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                 requestPermissionIfNeeded: true,
                                 timeout: const Duration(seconds: 5),
                               );
+                              if (!pageCtx.mounted) return;
                               setFormState(() {
                                 fetchingBurialGps = false;
                                 if (loc != null) {
@@ -2002,8 +2004,8 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                       '${loc.lat.toStringAsFixed(6)}, ${loc.lng.toStringAsFixed(6)}';
                                 }
                               });
-                              if (loc == null && pageCtx.mounted) {
-                                showHubSnackBar(pageCtx, context.l10n.genealogyLocationFailed);
+                              if (loc == null) {
+                                showHubSnackBar(pageCtx, pageCtx.l10n.genealogyLocationFailed);
                               }
                             },
                     ),
@@ -2027,7 +2029,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           fieldName: 'burialPhotoPath',
                           maxLongEdge: MediaCompressService.defaultMaxLongEdge,
                         );
-                        if (ref != null) {
+                        if (ref != null && pageCtx.mounted) {
                           setFormState(() => burialPhotoPath = ref);
                         }
                       },

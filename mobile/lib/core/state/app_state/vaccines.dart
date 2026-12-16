@@ -29,6 +29,7 @@ extension FamilyHubVaccines on FamilyHubState {
   void toggleVaccine(String id) {
     final idx = _vaccines.indexWhere((v) => v.id == id);
     if (idx != -1) {
+      if (!canEditHealth(_vaccines[idx].spaceOwner)) return;
       _vaccines[idx] =
           _vaccines[idx].copyWith(completed: !_vaccines[idx].completed);
       _commit();

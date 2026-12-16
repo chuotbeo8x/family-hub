@@ -71,7 +71,7 @@ extension FamilyHubFinances on FamilyHubState {
   String expensesCsv(int year, {AppSpace? space}) {
     String cell(Object? v) {
       final t = '${v ?? ''}';
-      return t.contains(',') || t.contains('"')
+      return t.contains(',') || t.contains('"') || t.contains('\n') || t.contains('\r')
           ? '"${t.replaceAll('"', '""')}"'
           : t;
     }
@@ -203,6 +203,9 @@ extension FamilyHubFinances on FamilyHubState {
   }
 
   void addRecurringBill(RecurringBill bill) {
+    if (bill.spaceOwner == AppSpace.clan || !canEditFinance(bill.spaceOwner)) {
+      return;
+    }
     _recurringBills.add(bill);
     _commit();
   }
@@ -213,6 +216,7 @@ extension FamilyHubFinances on FamilyHubState {
     final idx = _recurringBills.indexWhere((b) => b.id == id);
     if (idx == -1) return;
     final bill = _recurringBills[idx];
+    if (!canEditFinance(bill.spaceOwner)) return;
     final at = now ?? hubNow();
     final key = RecurringBill.monthKey(at);
     final expenseId = 'bill_exp_${bill.id}_$key';
