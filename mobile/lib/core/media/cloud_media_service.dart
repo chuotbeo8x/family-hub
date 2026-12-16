@@ -17,6 +17,10 @@ const String _idAlphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 /// Điều phối nén ảnh, lưu bộ nhớ đệm, xếp hàng tải lên khi mất mạng và đọc ảnh từ Cloud Storage.
 class CloudMediaService {
+  static const int defaultMaxUnauthorizedAttempts = 5;
+  static const int defaultMaxUploadAttempts = 12;
+  static const Duration defaultMaxTaskAge = Duration(days: 30);
+
   CloudMediaService({
     required StorageBackend storage,
     required MediaLocalCache cache,
@@ -26,6 +30,9 @@ class CloudMediaService {
     Random? random,
     this.maxMemoryEntries = 64,
     this.maxMemoryBytes = 32 * 1024 * 1024,
+    this.maxUnauthorizedAttempts = defaultMaxUnauthorizedAttempts,
+    this.maxUploadAttempts = defaultMaxUploadAttempts,
+    this.maxTaskAge = defaultMaxTaskAge,
   })  : _storage = storage,
         _cache = cache,
         _queue = queue,
@@ -41,6 +48,9 @@ class CloudMediaService {
   final Random _random;
   final int maxMemoryEntries;
   final int maxMemoryBytes;
+  final int maxUnauthorizedAttempts;
+  final int maxUploadAttempts;
+  final Duration maxTaskAge;
 
   final LinkedHashMap<String, Uint8List> _memoryCache =
       LinkedHashMap<String, Uint8List>();
@@ -186,6 +196,7 @@ class CloudMediaService {
     int maxLongEdge = MediaCompressService.defaultMaxLongEdge,
     bool isExploreMode = false,
   }) async {
+    final opEpoch = _epoch;
     _rootForScope(spaceScope);
     final cleanCategory = _validateSegment(category, 'category');
     final cleanRecordId = _validateSegment(recordId, 'recordId');
@@ -206,7 +217,12 @@ class CloudMediaService {
     final mediaId = _nextMediaId();
 
     if (isExploreMode || cleanSpaceId == null || cleanSpaceId.isEmpty) {
+      if (opEpoch != _epoch) return toLocalCacheRef(mediaId);
       await _cache.writeBytes(mediaId, bytes);
+      if (opEpoch != _epoch) {
+        await _cache.deleteBytes(mediaId);
+        return toLocalCacheRef(mediaId);
+      }
       _putMemory(mediaId, bytes);
       return toLocalCacheRef(mediaId);
     }
@@ -219,8 +235,13 @@ class CloudMediaService {
       fileId: mediaId,
     );
     final storageRef = toStorageRef(targetPath);
+    if (opEpoch != _epoch) return storageRef;
 
     await _cache.writeBytes(targetPath, bytes);
+    if (opEpoch != _epoch) {
+      await _cache.deleteBytes(targetPath);
+      return storageRef;
+    }
     _putMemory(targetPath, bytes);
 
     final task = MediaUploadTask(
@@ -234,6 +255,11 @@ class CloudMediaService {
       createdAtIso: _now().toUtc().toIso8601String(),
     );
     await _queue.enqueue(task);
+    if (opEpoch != _epoch) {
+      await _queue.markCompleted(task.mediaId);
+      await _cache.deleteBytes(targetPath);
+      return storageRef;
+    }
     await _uploadSingleTask(task, preloadedBytes: bytes);
     return storageRef;
   }
@@ -248,6 +274,7 @@ class CloudMediaService {
     String fieldName = 'photo',
     bool isExploreMode = false,
   }) async {
+    final opEpoch = _epoch;
     final trimmed = currentRef.trim();
     if (trimmed.isEmpty) return currentRef;
     _rootForScope(targetSpaceScope);
@@ -260,9 +287,14 @@ class CloudMediaService {
       if (isLocalCacheRef(trimmed)) return trimmed;
       if (isStorageRef(trimmed)) {
         final existingBytes = await resolveBytes(trimmed);
+        if (opEpoch != _epoch) return currentRef;
         if (existingBytes != null && existingBytes.isNotEmpty) {
           final mediaId = _nextMediaId();
           await _cache.writeBytes(mediaId, existingBytes);
+          if (opEpoch != _epoch) {
+            await _cache.deleteBytes(mediaId);
+            return currentRef;
+          }
           _putMemory(mediaId, existingBytes);
           return toLocalCacheRef(mediaId);
         }
@@ -281,13 +313,13 @@ class CloudMediaService {
     );
     final targetRef = toStorageRef(targetPath);
 
-    if (isLocalCacheRef(trimmed)) {
-      final mediaId = extractLocalCacheId(trimmed);
-      final bytes = _getMemory(mediaId) ?? await _cache.readBytes(mediaId);
-      if (bytes == null || bytes.isEmpty) {
+    Future<String> enqueueReupload(Uint8List bytes) async {
+      if (opEpoch != _epoch) return currentRef;
+      await _cache.writeBytes(targetPath, bytes);
+      if (opEpoch != _epoch) {
+        await _cache.deleteBytes(targetPath);
         return currentRef;
       }
-      await _cache.writeBytes(targetPath, bytes);
       _putMemory(targetPath, bytes);
       final task = MediaUploadTask(
         mediaId: newFileId,
@@ -300,15 +332,29 @@ class CloudMediaService {
         createdAtIso: _now().toUtc().toIso8601String(),
       );
       await _queue.enqueue(task);
+      if (opEpoch != _epoch) {
+        await _queue.markCompleted(task.mediaId);
+        await _cache.deleteBytes(targetPath);
+        return currentRef;
+      }
       await _uploadSingleTask(task, preloadedBytes: bytes);
       return targetRef;
+    }
+
+    if (isLocalCacheRef(trimmed)) {
+      final mediaId = extractLocalCacheId(trimmed);
+      final bytes = _getMemory(mediaId) ?? await _cache.readBytes(mediaId);
+      if (opEpoch != _epoch || bytes == null || bytes.isEmpty) {
+        return currentRef;
+      }
+      return enqueueReupload(bytes);
     }
 
     if (isStorageRef(trimmed)) {
       final sourcePath = extractStoragePath(trimmed);
       final cachedBytes =
           _getMemory(sourcePath) ?? await _cache.readBytes(sourcePath);
-      final opEpoch = _epoch;
+      if (opEpoch != _epoch) return currentRef;
       try {
         await _storage.copy(sourcePath, targetPath);
         if (opEpoch == _epoch &&
@@ -321,24 +367,15 @@ class CloudMediaService {
             _putMemory(targetPath, cachedBytes);
           }
         }
-        return targetRef;
+        return opEpoch == _epoch ? targetRef : currentRef;
       } on StorageBackendException {
-        if (cachedBytes != null && cachedBytes.isNotEmpty) {
-          await _cache.writeBytes(targetPath, cachedBytes);
-          _putMemory(targetPath, cachedBytes);
-          final task = MediaUploadTask(
-            mediaId: newFileId,
-            spaceScope: targetSpaceScope,
-            spaceId: cleanTargetSpaceId,
-            storagePath: targetPath,
-            recordCollection: cleanCategory,
-            recordId: cleanRecordId,
-            fieldName: cleanField,
-            createdAtIso: _now().toUtc().toIso8601String(),
-          );
-          await _queue.enqueue(task);
-          await _uploadSingleTask(task, preloadedBytes: cachedBytes);
-          return targetRef;
+        if (opEpoch != _epoch) return currentRef;
+        final fallbackBytes = (cachedBytes != null && cachedBytes.isNotEmpty)
+            ? cachedBytes
+            : await resolveBytes(trimmed);
+        if (opEpoch != _epoch) return currentRef;
+        if (fallbackBytes != null && fallbackBytes.isNotEmpty) {
+          return enqueueReupload(fallbackBytes);
         }
         return currentRef;
       } catch (_) {
@@ -353,7 +390,7 @@ class CloudMediaService {
   ///
   /// Chống chạy chồng nhiều [flushQueue] đồng thời; nếu gặp lỗi `unauthorized`
   /// (ví dụ `clanPersons/{recordId}` chưa đồng bộ xong), tăng `attemptCount` và
-  /// giữ lại mục đó trong hàng đợi để thử lại ở lượt sau.
+  /// giữ lại mục đó trong hàng đợi để thử lại ở lượt sau trong giới hạn cho phép.
   Future<int> flushQueue({
     void Function(MediaUploadTask task, String storageRef)? onItemUploaded,
   }) {
@@ -371,10 +408,20 @@ class CloudMediaService {
   Future<int> _runFlushQueue({
     void Function(MediaUploadTask task, String storageRef)? onItemUploaded,
   }) async {
+    final flushEpoch = _epoch;
+    final nowUtc = _now().toUtc();
     final tasks = await _queue.pending();
-    if (tasks.isEmpty) return 0;
+    if (tasks.isEmpty || flushEpoch != _epoch) return 0;
     var uploaded = 0;
     for (final task in tasks) {
+      if (flushEpoch != _epoch) break;
+      final createdAt = DateTime.tryParse(task.createdAtIso)?.toUtc();
+      final isExpired =
+          createdAt != null && nowUtc.difference(createdAt) > maxTaskAge;
+      if (isExpired || task.attemptCount >= maxUploadAttempts) {
+        await _queue.markCompleted(task.mediaId);
+        continue;
+      }
       if (_uploadingMediaIds.contains(task.mediaId)) continue;
       final ok = await _uploadSingleTask(
         task,
@@ -433,13 +480,33 @@ class CloudMediaService {
       onItemUploaded?.call(task, toStorageRef(task.storagePath));
       return true;
     } on StorageUnauthorizedException {
-      await _queue.incrementAttempt(task.mediaId);
+      if (opEpoch != _epoch) return false;
+      final updated = await _queue.incrementAttempt(task.mediaId);
+      if (opEpoch == _epoch &&
+          updated != null &&
+          updated.attemptCount >= maxUnauthorizedAttempts) {
+        await _queue.markCompleted(task.mediaId);
+      }
+      return false;
+    } on StorageNetworkException {
       return false;
     } on StorageBackendException {
-      await _queue.incrementAttempt(task.mediaId);
+      if (opEpoch != _epoch) return false;
+      final updated = await _queue.incrementAttempt(task.mediaId);
+      if (opEpoch == _epoch &&
+          updated != null &&
+          updated.attemptCount >= maxUploadAttempts) {
+        await _queue.markCompleted(task.mediaId);
+      }
       return false;
     } catch (_) {
-      await _queue.incrementAttempt(task.mediaId);
+      if (opEpoch != _epoch) return false;
+      final updated = await _queue.incrementAttempt(task.mediaId);
+      if (opEpoch == _epoch &&
+          updated != null &&
+          updated.attemptCount >= maxUploadAttempts) {
+        await _queue.markCompleted(task.mediaId);
+      }
       return false;
     } finally {
       _uploadingMediaIds.remove(task.mediaId);

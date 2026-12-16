@@ -23,6 +23,7 @@
   "fundDuePendingBody": "The transfer you reported is waiting for the treasurer to confirm. The deadline is {deadline}.",
   "syncEditedElsewhere": "\"{name}\" was just changed by someone else. Please take a look.",
   "syncEditedElsewhereNoName": "An item was just changed by someone else. Please take a look.",
+  "syncEditedElsewhereMany": "{count} items were just changed by someone else. Please take a look.",
   "syncDeletedElsewhereTitle": "Someone else deleted this",
   "syncDeletedElsewhereMessage": "\"{name}\" was deleted on another device while you were editing it. Keep it or delete it here too?",
   "syncDeletedElsewhereMessageNoName": "An item was deleted on another device while you were editing it. Keep it or delete it here too?",

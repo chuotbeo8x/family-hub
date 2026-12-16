@@ -20,15 +20,24 @@ class SyncConflictPrompter {
   })  : _navKey = navigatorKey,
         _engines = engines;
 
+  static const int _maxContextRetries = 5;
+
   final GlobalKey<NavigatorState> _navKey;
   final List<SyncEngine> _engines;
   final Map<SyncEngine, VoidCallback> _listeners = {};
   bool _asking = false;
   bool _scheduled = false;
+  int _attachGen = 0;
+  int _contextRetries = 0;
 
   void attach() {
+    detach();
+    _contextRetries = 0;
     for (final e in _engines) {
-      void l() => _schedule();
+      void l() {
+        _contextRetries = 0;
+        _schedule();
+      }
       _listeners[e] = l;
       e.conflicts.addListener(l);
     }
@@ -36,20 +45,27 @@ class SyncConflictPrompter {
   }
 
   void detach() {
+    _attachGen++;
+    _scheduled = false;
+    _contextRetries = 0;
     for (final e in _listeners.entries) {
       e.key.conflicts.removeListener(e.value);
     }
     _listeners.clear();
   }
 
-  /// Xử lý sau khi bộ đồng bộ báo xong (không đổi danh sách giữa lúc báo).
+  /// Xử lý sau khung hình hiện tại (tránh gọi UI khi cây chưa gắn hoặc đang dựng).
   void _schedule() {
-    if (_scheduled) return;
+    if (_scheduled || _listeners.isEmpty) return;
     _scheduled = true;
-    scheduleMicrotask(() {
+    final gen = _attachGen;
+    final binding = WidgetsBinding.instance;
+    binding.addPostFrameCallback((_) {
       _scheduled = false;
+      if (gen != _attachGen || _listeners.isEmpty) return;
       _handle();
     });
+    binding.ensureVisualUpdate();
   }
 
   BuildContext? get _context =>
@@ -58,19 +74,34 @@ class SyncConflictPrompter {
   void _handle() {
     if (_listeners.isEmpty) return;
     final ctx = _context;
-    if (ctx == null) return;
-    for (final e in _engines) {
-      for (final c in e.conflicts.value) {
-        if (c.kind != SyncConflictKind.editedElsewhere) continue;
-        final l10n = ctx.l10n;
-        showHubSnackBar(
-          ctx,
-          c.label.isEmpty
+    if (ctx == null || !ctx.mounted) {
+      final hasPending = _engines.any((e) => e.conflicts.value.isNotEmpty);
+      if (hasPending && _contextRetries < _maxContextRetries) {
+        _contextRetries++;
+        _schedule();
+      }
+      return;
+    }
+    _contextRetries = 0;
+    final edited = <(SyncEngine, SyncConflict)>[
+      for (final e in _engines)
+        for (final c in e.conflicts.value)
+          if (c.kind == SyncConflictKind.editedElsewhere) (e, c),
+    ];
+    if (edited.isNotEmpty) {
+      final l10n = ctx.l10n;
+      final message = edited.length == 1
+          ? (edited.first.$2.label.isEmpty
               ? l10n.syncEditedElsewhereNoName
-              : l10n.syncEditedElsewhere(c.label),
-          icon: Icons.sync_problem_rounded,
-          duration: const Duration(seconds: 5),
-        );
+              : l10n.syncEditedElsewhere(edited.first.$2.label))
+          : l10n.syncEditedElsewhereMany(edited.length);
+      showHubSnackBar(
+        ctx,
+        message,
+        icon: Icons.sync_problem_rounded,
+        duration: const Duration(seconds: 5),
+      );
+      for (final (e, c) in edited) {
         e.dismissConflict(c);
       }
     }
@@ -91,41 +122,52 @@ class SyncConflictPrompter {
     SyncConflict c,
   ) async {
     _asking = true;
+    final gen = _attachGen;
     try {
       final l10n = ctx.l10n;
       final keep = await showDialog<bool>(
         context: ctx,
         barrierDismissible: false,
-        builder: (dCtx) => AlertDialog(
-          title: Text(l10n.syncDeletedElsewhereTitle),
-          content: Text(
-            c.label.isEmpty
-                ? l10n.syncDeletedElsewhereMessageNoName
-                : l10n.syncDeletedElsewhereMessage(c.label),
+        builder: (dCtx) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            title: Text(l10n.syncDeletedElsewhereTitle),
+            content: Text(
+              c.label.isEmpty
+                  ? l10n.syncDeletedElsewhereMessageNoName
+                  : l10n.syncDeletedElsewhereMessage(c.label),
+            ),
+            actions: [
+              HubButton(
+                label: l10n.syncDeleteToo,
+                kind: HubButtonKind.text,
+                onPressed: () => Navigator.of(dCtx).pop(false),
+              ),
+              HubButton(
+                label: l10n.syncKeepItem,
+                onPressed: () => Navigator.of(dCtx).pop(true),
+              ),
+            ],
           ),
-          actions: [
-            HubButton(
-              label: l10n.syncDeleteToo,
-              kind: HubButtonKind.text,
-              onPressed: () => Navigator.of(dCtx).pop(false),
-            ),
-            HubButton(
-              label: l10n.syncKeepItem,
-              onPressed: () => Navigator.of(dCtx).pop(true),
-            ),
-          ],
         ),
       );
-      // Mục đã có lại trên server (người khác tạo lại) thì không cần làm gì.
-      if (!engine.conflicts.value.contains(c)) return;
-      if (keep == false) {
-        engine.dropDeleted(c);
-      } else {
+      // Mục đã có lại trên server, người dùng đóng/rời hoặc prompter đã tháo: giữ nguyên chờ lựa chọn rõ ràng.
+      if (gen != _attachGen ||
+          _listeners.isEmpty ||
+          keep == null ||
+          !engine.conflicts.value.contains(c)) {
+        return;
+      }
+      if (keep) {
         engine.keepDeleted(c);
+      } else {
+        engine.dropDeleted(c);
       }
     } finally {
       _asking = false;
-      _schedule();
+      if (gen == _attachGen && _listeners.isNotEmpty) {
+        _schedule();
+      }
     }
   }
 }

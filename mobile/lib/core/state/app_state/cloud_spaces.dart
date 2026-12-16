@@ -980,6 +980,10 @@ extension FamilyHubCloudSpaces on FamilyHubState {
     return false;
   }
 
+  SyncScope _mapEntryScope(SyncRoute r, Object? value) => value is Map
+      ? scopeOfItem(r, Map<String, dynamic>.from(value))
+      : r.defaultScope;
+
   /// Xoá mọi bản ghi thuộc Gia đình trên máy (Cá nhân, Dòng họ, Két và dữ
   /// liệu chỉ ở máy giữ nguyên). Cài đặt Gia đình về mặc định của một nhà
   /// trống. Không phát [localChanges], nên bộ đồng bộ không gửi lệnh xoá.
@@ -1005,9 +1009,7 @@ extension FamilyHubCloudSpaces on FamilyHubState {
           if (v is! Map) continue;
           partial[r.jsonKey] = <String, dynamic>{
             for (final e in v.entries)
-              if (e.value is Map &&
-                  scopeOfItem(r, Map<String, dynamic>.from(e.value as Map)) !=
-                      SyncScope.family)
+              if (_mapEntryScope(r, e.value) != SyncScope.family)
                 e.key.toString(): e.value,
           };
         case RouteShape.singleDoc:
@@ -1101,9 +1103,7 @@ extension FamilyHubCloudSpaces on FamilyHubState {
           if (v is! Map) continue;
           routes[r.jsonKey] = <String, dynamic>{
             for (final e in v.entries)
-              if (e.value is Map &&
-                  scopeOfItem(r, Map<String, dynamic>.from(e.value as Map)) ==
-                      SyncScope.family)
+              if (_mapEntryScope(r, e.value) == SyncScope.family)
                 e.key.toString(): e.value,
           };
         case RouteShape.singleDoc:
@@ -1168,10 +1168,7 @@ extension FamilyHubCloudSpaces on FamilyHubState {
             partial[r.jsonKey] = <String, dynamic>{
               if (cur is Map)
                 for (final c in cur.entries)
-                  if (c.value is Map &&
-                      scopeOfItem(
-                              r, Map<String, dynamic>.from(c.value as Map)) !=
-                          SyncScope.family)
+                  if (_mapEntryScope(r, c.value) != SyncScope.family)
                     c.key.toString(): c.value,
               for (final s in saved.entries) s.key.toString(): s.value,
             };
@@ -1254,9 +1251,7 @@ extension FamilyHubCloudSpaces on FamilyHubState {
           if (v is! Map) continue;
           partial[r.jsonKey] = <String, dynamic>{
             for (final e in v.entries)
-              if (e.value is Map &&
-                  scopeOfItem(r, Map<String, dynamic>.from(e.value as Map)) !=
-                      SyncScope.clan)
+              if (_mapEntryScope(r, e.value) != SyncScope.clan)
                 e.key.toString(): e.value,
           };
         case RouteShape.singleDoc:

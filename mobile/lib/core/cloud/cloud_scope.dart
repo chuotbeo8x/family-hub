@@ -66,19 +66,27 @@ class CloudServices {
   /// Đọc giới hạn miễn phí để báo trước khi chạm (DEC-034).
   final UsageLimitsService? usageLimits;
 
-  /// Dọn máy khi đăng xuất. Các bước cần mạng hoặc phụ (gỡ máy nhận thông
-  /// báo, Két, dòng họ, sổ cá nhân, ảnh) chỉ làm hết sức trong giới hạn thời
-  /// gian: lỗi hay treo đều không được chặn việc xoá dữ liệu nhà trên máy.
+  /// Dọn máy khi đăng xuất. Các bước cần mạng (xoá phiên web, gỡ máy nhận
+  /// thông báo, đẩy nốt thay đổi) chỉ chờ trong giới hạn thời gian; các bước
+  /// dọn cục bộ (Két, dừng đồng bộ, quên shadow, ảnh) luôn chạy đủ.
   Future<void> signOutAndClear() async {
     final uid = family.currentUidOrNull ?? auth.currentUser?.uid;
     // Bản web: xoá dòng "máy đăng nhập web" của máy này trước khi mất quyền.
     await _bestEffort(webSessions?.endCurrent());
     await _bestEffort(push?.unregisterCurrentDevice(uid));
-    await _bestEffort(vaultSync?.clearLocalOnSignOut());
-    await _bestEffort(_stopPersonalOnSignOut());
-    await _bestEffort(clan?.signOutAndClearClan());
+    try {
+      await vaultSync?.clearLocalOnSignOut();
+    } catch (_) {}
+    try {
+      await _stopPersonalOnSignOut();
+    } catch (_) {}
+    try {
+      await clan?.signOutAndClearClan();
+    } catch (_) {}
     await family.signOutAndClear();
-    await _bestEffort(media?.clearAll());
+    try {
+      await media?.clearAll();
+    } catch (_) {}
   }
 
   Future<void> _stopPersonalOnSignOut() async {
@@ -86,9 +94,9 @@ class CloudServices {
     if (ps == null) return;
     final sid = ps.spaceId;
     try {
-      await ps.flush();
+      await ps.flush().timeout(const Duration(seconds: 3), onTimeout: () {});
     } catch (_) {}
-    await ps.stop();
+    await ps.stop(maxInFlightWait: const Duration(seconds: 1));
     if (sid != null && sid.isNotEmpty) {
       await ps.forgetShadow(sid);
     }

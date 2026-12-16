@@ -21,7 +21,7 @@ import '../sync/cloud_member_info.dart';
 import '../sync/genealogy_projection.dart';
 import '../sync/remote_store.dart';
 import '../sync/sync_engine.dart';
-import 'cloud_family_service.dart' show cloudSignOutStepLimit, inviteCodeAlphabet, inviteCodeLength;
+import 'cloud_family_service.dart' show inviteCodeAlphabet, inviteCodeLength;
 import 'cloud_helpers.dart';
 import 'invite_redeem_client.dart';
 import 'space_membership_client.dart';
@@ -771,9 +771,9 @@ class CloudClanService {
   /// quên shadow + memberName của họ, và xoá mã mời đang hiển thị.
   Future<void> signOutAndClearClan() async {
     _clearActiveInvite();
-    await _flush().timeout(cloudSignOutStepLimit, onTimeout: () {});
+    await _flush().timeout(const Duration(seconds: 4), onTimeout: () {});
     final cid = _state.cloudClanId;
-    await _clanSync.stop();
+    await _clanSync.stop(maxInFlightWait: const Duration(seconds: 1));
     if (cid != null) await _clanSync.forgetShadow(cid);
   }
 

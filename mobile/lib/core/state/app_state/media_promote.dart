@@ -306,24 +306,43 @@ extension FamilyHubMediaPromote on FamilyHubState {
     CloudMediaService media,
   ) async {
     if (isExploreMode) return;
+    final epoch = _accountEpoch;
     final famId = isCloudBound ? cloudFamilyId : null;
     final cid = isClanCloudBound ? cloudClanId : null;
+
+    bool familyStillActive() =>
+        epoch == _accountEpoch &&
+        !isExploreMode &&
+        !isSeniorAccount &&
+        isCloudBound &&
+        famId != null &&
+        famId.isNotEmpty &&
+        cloudFamilyId == famId;
+
+    bool clanStillActive() =>
+        epoch == _accountEpoch &&
+        !isExploreMode &&
+        isClanCloudBound &&
+        cid != null &&
+        cid.isNotEmpty &&
+        cloudClanId == cid;
 
     // 1. Ảnh đại diện của chính mình (Gia đình và/hoặc Dòng họ).
     final selfAvatar = _userProfile.avatarPath;
     final clanPid = myClanPersonId;
     if (selfAvatar != null && isLocalCacheRef(selfAvatar)) {
-      if (famId != null && famId.isNotEmpty && !isSeniorAccount) {
+      if (familyStillActive()) {
         try {
           final famRef = await media.copyOrReuploadRef(
             selfAvatar,
             targetSpaceScope: 'family',
-            targetSpaceId: famId,
+            targetSpaceId: famId!,
             targetCategory: 'avatars',
             targetRecordId: myPersonId.isNotEmpty ? myPersonId : 'self',
             fieldName: 'avatarPath',
             isExploreMode: isExploreMode,
           );
+          if (!familyStillActive()) return;
           if (famRef != selfAvatar) {
             if (_userProfile.avatarPath == selfAvatar) {
               _userProfile = _userProfile.copyWith(avatarPath: famRef);
@@ -339,22 +358,21 @@ extension FamilyHubMediaPromote on FamilyHubState {
           }
         } catch (_) {}
       }
-      if (cid != null &&
-          cid.isNotEmpty &&
-          clanPid.isNotEmpty &&
-          !clanRole.isViewer) {
+      if (clanStillActive() && clanPid.isNotEmpty && !clanRole.isViewer) {
         try {
           final clanRef = await media.copyOrReuploadRef(
             selfAvatar,
             targetSpaceScope: 'clan',
-            targetSpaceId: cid,
+            targetSpaceId: cid!,
             targetCategory: 'genealogy',
             targetRecordId: clanPid,
             fieldName: 'portraitPath',
             isExploreMode: isExploreMode,
           );
-          if (clanRef != selfAvatar && !FamilyHubState._isFamilyStorageRef(clanRef)) {
-            if (famId == null || famId.isEmpty) {
+          if (!clanStillActive()) return;
+          if (clanRef != selfAvatar &&
+              !FamilyHubState._isFamilyStorageRef(clanRef)) {
+            if (!familyStillActive()) {
               if (_userProfile.avatarPath == selfAvatar) {
                 _userProfile = _userProfile.copyWith(avatarPath: clanRef);
               }
@@ -370,8 +388,7 @@ extension FamilyHubMediaPromote on FamilyHubState {
       }
     } else if (selfAvatar != null &&
         FamilyHubState._isFamilyStorageRef(selfAvatar) &&
-        cid != null &&
-        cid.isNotEmpty &&
+        clanStillActive() &&
         clanPid.isNotEmpty &&
         !clanRole.isViewer) {
       final gm = genealogy.findMember(clanPid);
@@ -381,28 +398,36 @@ extension FamilyHubMediaPromote on FamilyHubState {
               FamilyHubState._isFamilyStorageRef(gm.portraitPath))) {
         await _copyProfileAvatarToClan(
           sourceRef: selfAvatar,
-          clanId: cid,
+          clanId: cid!,
           clanPersonId: clanPid,
           media: media,
         );
+        if (epoch != _accountEpoch || isExploreMode) return;
       }
     }
 
     // 2. Các bản ghi Gia đình (chỉ thay trong phạm vi Gia đình và đúng bản ghi).
-    if (famId != null && famId.isNotEmpty && !isSeniorAccount) {
+    if (familyStillActive()) {
+      final familyPersonIds = <String>{
+        for (final m in spaceSettings(AppSpace.family).members)
+          if (m.effectivePersonId.isNotEmpty) m.effectivePersonId,
+      };
       for (final entry in _persons.entries.toList()) {
+        if (!familyStillActive()) break;
+        if (!familyPersonIds.contains(entry.key)) continue;
         final av = entry.value.avatarPath;
         if (av != null && isLocalCacheRef(av)) {
           try {
             final ref = await media.copyOrReuploadRef(
               av,
               targetSpaceScope: 'family',
-              targetSpaceId: famId,
+              targetSpaceId: famId!,
               targetCategory: 'avatars',
               targetRecordId: entry.key,
               fieldName: 'avatarPath',
               isExploreMode: isExploreMode,
             );
+            if (!familyStillActive()) return;
             replaceMediaRef(
               av,
               ref,
@@ -414,23 +439,26 @@ extension FamilyHubMediaPromote on FamilyHubState {
         }
       }
       for (final a in List<HeritageArticle>.from(_heritageArticles)) {
+        if (!familyStillActive()) break;
         if (a.spaceOwner != AppSpace.family) continue;
         final refs = <String>{
           ...a.imagePaths,
           if (a.imagePath != null) a.imagePath!,
         };
         for (final pth in refs) {
+          if (!familyStillActive()) break;
           if (!isLocalCacheRef(pth)) continue;
           try {
             final ref = await media.copyOrReuploadRef(
               pth,
               targetSpaceScope: 'family',
-              targetSpaceId: famId,
+              targetSpaceId: famId!,
               targetCategory: 'heritage',
               targetRecordId: a.id,
               fieldName: 'imagePaths',
               isExploreMode: isExploreMode,
             );
+            if (!familyStillActive()) return;
             replaceMediaRef(
               pth,
               ref,
@@ -442,18 +470,21 @@ extension FamilyHubMediaPromote on FamilyHubState {
         }
       }
       for (final a in List<HomeAppliance>.from(_appliances)) {
+        if (!familyStillActive()) break;
         for (final pth in a.photos) {
+          if (!familyStillActive()) break;
           if (!isLocalCacheRef(pth)) continue;
           try {
             final ref = await media.copyOrReuploadRef(
               pth,
               targetSpaceScope: 'family',
-              targetSpaceId: famId,
+              targetSpaceId: famId!,
               targetCategory: 'appliances',
               targetRecordId: a.id,
               fieldName: 'photos',
               isExploreMode: isExploreMode,
             );
+            if (!familyStillActive()) return;
             replaceMediaRef(
               pth,
               ref,
@@ -465,18 +496,20 @@ extension FamilyHubMediaPromote on FamilyHubState {
         }
       }
       for (final v in List<MedicalVisit>.from(_medicalVisits)) {
+        if (!familyStillActive()) break;
         final pth = v.prescriptionPhoto;
         if (pth == null || !isLocalCacheRef(pth)) continue;
         try {
           final ref = await media.copyOrReuploadRef(
             pth,
             targetSpaceScope: 'family',
-            targetSpaceId: famId,
+            targetSpaceId: famId!,
             targetCategory: 'medical',
             targetRecordId: v.id,
             fieldName: 'prescriptionPhoto',
             isExploreMode: isExploreMode,
           );
+          if (!familyStillActive()) return;
           replaceMediaRef(
             pth,
             ref,
@@ -487,18 +520,20 @@ extension FamilyHubMediaPromote on FamilyHubState {
         } catch (_) {}
       }
       for (final r in List<TermResult>.from(_termResults)) {
+        if (!familyStillActive()) break;
         final pth = r.photoPath;
         if (pth == null || !isLocalCacheRef(pth)) continue;
         try {
           final ref = await media.copyOrReuploadRef(
             pth,
             targetSpaceScope: 'family',
-            targetSpaceId: famId,
+            targetSpaceId: famId!,
             targetCategory: 'education',
             targetRecordId: r.id,
             fieldName: 'photoPath',
             isExploreMode: isExploreMode,
           );
+          if (!familyStillActive()) return;
           replaceMediaRef(
             pth,
             ref,
@@ -511,9 +546,10 @@ extension FamilyHubMediaPromote on FamilyHubState {
     }
 
     // 3. Các bản ghi Dòng họ (chỉ thay trong phạm vi Dòng họ và đúng bản ghi).
-    if (cid != null && cid.isNotEmpty) {
+    if (clanStillActive()) {
       final clanSide = spaceSettings(AppSpace.clan).clanSide;
       for (final m in List<ClanMember>.from(genealogy.members)) {
+        if (!clanStillActive()) break;
         if (!isClanSide(m.side, clanSide)) continue;
         if (!canEditTreePerson(m.id) && !canSelfEditTreePerson(m.id)) continue;
         final pRef = m.portraitPath;
@@ -523,12 +559,13 @@ extension FamilyHubMediaPromote on FamilyHubState {
             final ref = await media.copyOrReuploadRef(
               pRef,
               targetSpaceScope: 'clan',
-              targetSpaceId: cid,
+              targetSpaceId: cid!,
               targetCategory: 'genealogy',
               targetRecordId: m.id,
               fieldName: 'portraitPath',
               isExploreMode: isExploreMode,
             );
+            if (!clanStillActive()) return;
             if (!FamilyHubState._isFamilyStorageRef(ref)) {
               _setClanAvatarLocal(m.id, ref);
               _commit();
@@ -536,19 +573,21 @@ extension FamilyHubMediaPromote on FamilyHubState {
           } catch (_) {}
         }
         final bRef = m.burialPhotoPath;
-        if (canEditTreePerson(m.id) &&
+        if (clanStillActive() &&
+            canEditTreePerson(m.id) &&
             bRef != null &&
             (isLocalCacheRef(bRef) || FamilyHubState._isFamilyStorageRef(bRef))) {
           try {
             final ref = await media.copyOrReuploadRef(
               bRef,
               targetSpaceScope: 'clan',
-              targetSpaceId: cid,
+              targetSpaceId: cid!,
               targetCategory: 'genealogy',
               targetRecordId: m.id,
               fieldName: 'burialPhotoPath',
               isExploreMode: isExploreMode,
             );
+            if (!clanStillActive()) return;
             final cur = genealogy.findMember(m.id);
             if (cur != null && cur.burialPhotoPath == bRef && ref != bRef) {
               _suppressGenealogyListener = true;
@@ -562,25 +601,28 @@ extension FamilyHubMediaPromote on FamilyHubState {
           } catch (_) {}
         }
       }
-      if (canEditHeritage(AppSpace.clan)) {
+      if (clanStillActive() && canEditHeritage(AppSpace.clan)) {
         for (final a in List<HeritageArticle>.from(_heritageArticles)) {
+          if (!clanStillActive()) break;
           if (a.spaceOwner != AppSpace.clan) continue;
           final refs = <String>{
             ...a.imagePaths,
             if (a.imagePath != null) a.imagePath!,
           };
           for (final pth in refs) {
+            if (!clanStillActive()) break;
             if (!isLocalCacheRef(pth)) continue;
             try {
               final ref = await media.copyOrReuploadRef(
                 pth,
                 targetSpaceScope: 'clan',
-                targetSpaceId: cid,
+                targetSpaceId: cid!,
                 targetCategory: 'heritage',
                 targetRecordId: a.id,
                 fieldName: 'imagePaths',
                 isExploreMode: isExploreMode,
               );
+              if (!clanStillActive()) return;
               replaceMediaRef(
                 pth,
                 ref,
@@ -594,6 +636,7 @@ extension FamilyHubMediaPromote on FamilyHubState {
       }
       for (final s
           in List<ScholarshipSubmission>.from(_scholarshipSubmissions)) {
+        if (!clanStillActive()) break;
         final pth = s.photoPath;
         if (pth == null || !isLocalCacheRef(pth)) continue;
         final allowed = canReviewScholarship ||
@@ -605,12 +648,13 @@ extension FamilyHubMediaPromote on FamilyHubState {
           final ref = await media.copyOrReuploadRef(
             pth,
             targetSpaceScope: 'clan',
-            targetSpaceId: cid,
+            targetSpaceId: cid!,
             targetCategory: 'scholarship',
             targetRecordId: s.id,
             fieldName: 'photoPath',
             isExploreMode: isExploreMode,
           );
+          if (!clanStillActive()) return;
           replaceMediaRef(
             pth,
             ref,
@@ -620,8 +664,9 @@ extension FamilyHubMediaPromote on FamilyHubState {
           );
         } catch (_) {}
       }
-      if (canReviewScholarship) {
+      if (clanStillActive() && canReviewScholarship) {
         for (final a in List<ScholarshipAward>.from(_scholarshipAwards)) {
+          if (!clanStillActive()) break;
           final pth = a.photoPath;
           final isNonAwardScholarshipRef = pth != null &&
               pth.contains('/media/scholarship/') &&
@@ -635,12 +680,13 @@ extension FamilyHubMediaPromote on FamilyHubState {
             final ref = await media.copyOrReuploadRef(
               pth,
               targetSpaceScope: 'clan',
-              targetSpaceId: cid,
+              targetSpaceId: cid!,
               targetCategory: 'scholarship',
               targetRecordId: a.id,
               fieldName: 'photoPath',
               isExploreMode: isExploreMode,
             );
+            if (!clanStillActive()) return;
             replaceMediaRef(
               pth,
               ref,
@@ -651,20 +697,23 @@ extension FamilyHubMediaPromote on FamilyHubState {
           } catch (_) {}
         }
       }
-      if (clanRole.hasDuty('treasurer') || clanRole.hasDuty('scholarship')) {
+      if (clanStillActive() &&
+          (clanRole.hasDuty('treasurer') || clanRole.hasDuty('scholarship'))) {
         for (final e in List<FundEntry>.from(_fundEntries)) {
+          if (!clanStillActive()) break;
           final pth = e.receiptPath;
           if (pth == null || !isLocalCacheRef(pth)) continue;
           try {
             final ref = await media.copyOrReuploadRef(
               pth,
               targetSpaceScope: 'clan',
-              targetSpaceId: cid,
+              targetSpaceId: cid!,
               targetCategory: 'fund',
               targetRecordId: e.id,
               fieldName: 'receiptPath',
               isExploreMode: isExploreMode,
             );
+            if (!clanStillActive()) return;
             replaceMediaRef(
               pth,
               ref,
