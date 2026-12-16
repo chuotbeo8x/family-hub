@@ -271,16 +271,31 @@ void showTaskDetail(
           onPrimary: canComplete
               ? () => state.toggleTaskCompleted(current.id, now: hubNow())
               : null,
-          secondaryLabel: liveCtx.l10n.commonInviteJoin,
-          secondaryIcon: Icons.group_add_rounded,
-          onSecondary: () => startInvitation(
-            context,
-            space: current.spaceOwner == AppSpace.clan
+          secondaryLabel: () {
+            final inviteSpace = current.spaceOwner == AppSpace.clan
                 ? AppSpace.clan
-                : AppSpace.family,
-            title: current.title,
-            date: parseDdMmYyyy(current.dueDate),
-          ),
+                : AppSpace.family;
+            return (state.canInviteIn(inviteSpace) &&
+                    (inviteSpace != AppSpace.clan || state.hasClan))
+                ? liveCtx.l10n.commonInviteJoin
+                : null;
+          }(),
+          secondaryIcon: Icons.group_add_rounded,
+          onSecondary: () {
+            final inviteSpace = current.spaceOwner == AppSpace.clan
+                ? AppSpace.clan
+                : AppSpace.family;
+            if (!state.canInviteIn(inviteSpace) ||
+                (inviteSpace == AppSpace.clan && !state.hasClan)) {
+              return null;
+            }
+            return () => startInvitation(
+                  context,
+                  space: inviteSpace,
+                  title: current.title,
+                  date: parseDdMmYyyy(current.dueDate),
+                );
+          }(),
           onEdit: canEdit
               ? () => openTaskForm(context, state, existing: current)
               : null,

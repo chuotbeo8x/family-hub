@@ -2982,13 +2982,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   static DateTime _templateStepDue(
       PlanTemplate t, int i, DateTime start, DateTime end) {
     if (t.daysBefore.length == t.steps.length) {
-      final d = end.subtract(Duration(days: t.daysBefore[i]));
+      final d = DateTime(end.year, end.month, end.day - t.daysBefore[i]);
       return d.isBefore(start) ? start : d;
     }
     final n = t.steps.length;
     if (n <= 1) return end;
     final span = daysBetween(start, end);
-    return start.add(Duration(days: (span * i / (n - 1)).round()));
+    return DateTime(
+        start.year, start.month, start.day + (span * i / (n - 1)).round());
   }
 
   // ==================== NẾP NHÀ (BÀI VIẾT VĂN CÚNG, GIA PHONG, KINH NGHIỆM) ====================
@@ -3305,7 +3306,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final base = dateOnly(today);
     final t = raw.trim().toLowerCase();
     if (t.isEmpty || t == 'hôm nay') return base;
-    if (t == 'hôm qua') return base.subtract(const Duration(days: 1));
+    if (t == 'hôm qua') return DateTime(base.year, base.month, base.day - 1); // l10n-ignore: saved value
     final m = RegExp(r'(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?').firstMatch(t);
     if (m == null) return base;
     final day = int.parse(m.group(1)!);
@@ -3316,7 +3317,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       return DateTime(y, month, day);
     }
     final guess = DateTime(today.year, month, day);
-    return guess.isAfter(base.add(const Duration(days: 31)))
+    return guess.isAfter(DateTime(base.year, base.month, base.day + 31))
         ? DateTime(today.year - 1, month, day)
         : guess;
   }

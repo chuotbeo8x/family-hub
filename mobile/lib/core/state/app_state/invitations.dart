@@ -28,7 +28,9 @@ extension FamilyHubInvitations on FamilyHubState {
             item.id.startsWith('u_ev_'))) {
       for (final ev in _customEvents) {
         if (ev.id == item.sourceId) {
-          return ev.isLunarYearly ? '${ev.id}@${item.date.year}' : ev.id;
+          return (ev.isLunarYearly || ev.repeatYearlySolar)
+              ? '${ev.id}@${item.date.year}'
+              : ev.id;
         }
       }
     }

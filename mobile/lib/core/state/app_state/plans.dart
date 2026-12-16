@@ -10,6 +10,7 @@ extension FamilyHubPlans on FamilyHubState {
   }
 
   void addPlan(FamilyPlan plan) {
+    if (!canAddTaskIn(plan.spaceOwner)) return;
     final p = plan.id.isEmpty
         ? FamilyPlan.fromJson({
             ...plan.toJson(),
@@ -23,13 +24,13 @@ extension FamilyHubPlans on FamilyHubState {
   FamilyPlan createPlanFromTemplate(PlanTemplate t, {DateTime? from}) {
     final now = from ?? hubNow();
     var start = dateOnly(now);
-    var end = start.add(Duration(days: t.days));
+    var end = DateTime(start.year, start.month, start.day + t.days);
     var title = t.title;
     if (t.id == 'gio') {
       final next = getNextAnniversary(now);
       if (next != null) {
         end = next.solarDate.toDateTime();
-        final s0 = end.subtract(Duration(days: t.days));
+        final s0 = DateTime(end.year, end.month, end.day - t.days);
         start = s0.isBefore(start) ? start : s0;
         title = appL10n.planTplGioTitleFor(
             next.member.relation, next.member.name);
@@ -51,8 +52,7 @@ extension FamilyHubPlans on FamilyHubState {
             dueDate: formatDdMmYyyy(FamilyHubState._templateStepDue(t, i, start, end)),
           ),
       ],
-      spaceOwner:
-          _activeSpace == AppSpace.personal ? AppSpace.family : _activeSpace,
+      spaceOwner: _activeSpace,
     );
     addPlan(plan);
     return plan;
@@ -60,14 +60,20 @@ extension FamilyHubPlans on FamilyHubState {
 
   void updatePlan(FamilyPlan updated) {
     final idx = _plans.indexWhere((p) => p.id == updated.id);
-    if (idx != -1) {
-      _plans[idx] = updated;
-      _commit();
-    }
+    if (idx == -1) return;
+    if (!canEditPlan(_plans[idx]) || !canAddTaskIn(updated.spaceOwner)) return;
+    _plans[idx] = updated;
+    _commit();
   }
 
   void removePlan(String id) {
-    _plans.removeWhere((p) => p.id == id);
+    final idx = _plans.indexWhere((p) => p.id == id);
+    if (idx == -1 ||
+        !canEditPlan(_plans[idx]) ||
+        !canDeleteRecords(_plans[idx].spaceOwner)) {
+      return;
+    }
+    _plans.removeAt(idx);
     _commit();
   }
 
@@ -113,7 +119,7 @@ extension FamilyHubPlans on FamilyHubState {
 
   void updatePlanStep(String planId, PlanStep step) {
     final idx = _plans.indexWhere((p) => p.id == planId);
-    if (idx == -1) return;
+    if (idx == -1 || !canEditPlan(_plans[idx])) return;
     final plan = _plans[idx];
     _plans[idx] = plan.copyWith(
         steps: [for (final s in plan.steps) s.id == step.id ? step : s]);
@@ -123,7 +129,7 @@ extension FamilyHubPlans on FamilyHubState {
   /// Moves a step up (-1) or down (+1).
   void movePlanStep(String planId, String stepId, int delta) {
     final idx = _plans.indexWhere((p) => p.id == planId);
-    if (idx == -1) return;
+    if (idx == -1 || !canEditPlan(_plans[idx])) return;
     final steps = [..._plans[idx].steps];
     final i = steps.indexWhere((s) => s.id == stepId);
     final j = i + delta;
@@ -140,7 +146,7 @@ extension FamilyHubPlans on FamilyHubState {
   bool recordPlanExpense(String planId,
       {required int amount, required String title, String? campaignId}) {
     final idx = _plans.indexWhere((p) => p.id == planId);
-    if (idx == -1 || amount <= 0) return false;
+    if (idx == -1 || amount <= 0 || !canEditPlan(_plans[idx])) return false;
     final plan = _plans[idx];
     final label =
         title.trim().isEmpty ? plan.title : '${title.trim()} (${plan.title})';
@@ -150,6 +156,7 @@ extension FamilyHubPlans on FamilyHubState {
           campaignId: campaignId, title: label, amount: amount);
       if (e == null) return false;
     } else {
+      if (!canEditFinance(plan.spaceOwner)) return false;
       final now = hubNow();
       addExpense(ExpenseRecord(
         id: _newUniqueId('exp_plan', _expenses.map((e) => e.id)),
@@ -170,7 +177,7 @@ extension FamilyHubPlans on FamilyHubState {
 
   void togglePlanStep(String planId, String stepId) {
     final idx = _plans.indexWhere((p) => p.id == planId);
-    if (idx == -1) return;
+    if (idx == -1 || !canEditPlan(_plans[idx])) return;
     final plan = _plans[idx];
     final nextSteps = plan.steps
         .map((s) => s.id == stepId ? s.copyWith(done: !s.done) : s)
@@ -181,7 +188,7 @@ extension FamilyHubPlans on FamilyHubState {
 
   void addPlanStep(String planId, PlanStep step) {
     final idx = _plans.indexWhere((p) => p.id == planId);
-    if (idx == -1) return;
+    if (idx == -1 || !canEditPlan(_plans[idx])) return;
     final plan = _plans[idx];
     _plans[idx] = plan.copyWith(steps: [...plan.steps, step]);
     _commit();
@@ -189,7 +196,11 @@ extension FamilyHubPlans on FamilyHubState {
 
   void removePlanStep(String planId, String stepId) {
     final idx = _plans.indexWhere((p) => p.id == planId);
-    if (idx == -1) return;
+    if (idx == -1 ||
+        !canEditPlan(_plans[idx]) ||
+        !canDeleteRecords(_plans[idx].spaceOwner)) {
+      return;
+    }
     final plan = _plans[idx];
     _plans[idx] = plan.copyWith(
       steps: plan.steps.where((s) => s.id != stepId).toList(),

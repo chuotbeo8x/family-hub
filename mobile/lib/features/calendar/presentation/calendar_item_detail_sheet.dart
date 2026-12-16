@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../events/presentation/invitation_screens.dart';
 import '../../notebook/presentation/heritage_module_view.dart';
+import '../../notebook/presentation/tasks_plans_views.dart' show openPlanDetail;
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/utils/hub_clock.dart';
 import '../../../core/utils/date_format.dart';
@@ -72,73 +73,86 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
         (!embedded && parentContext != null && parentContext!.mounted)
             ? parentContext!
             : context;
-    final isCustom = item.id.startsWith('u_ev_');
-    final isBill = item.id.startsWith('u_bill_');
-    final isLoan = item.id.startsWith('u_loan_');
-    final isVaccine = item.id.startsWith('u_vac_');
-    final isVehicleInsp = item.id.startsWith('u_veh_');
-    final isTask = item.id.startsWith('u_task_');
+    final currentItem = state
+            .unifiedEventsForDate(item.date)
+            .where((e) => e.id == item.id)
+            .firstOrNull ??
+        item;
+    final isCustom = currentItem.id.startsWith('u_ev_');
+    final isBill = currentItem.id.startsWith('u_bill_');
+    final isLoan = currentItem.id.startsWith('u_loan_');
+    final isVaccine = currentItem.id.startsWith('u_vac_');
+    final isVehicleInsp = currentItem.id.startsWith('u_veh_');
+    final isTask = currentItem.id.startsWith('u_task_');
+    final isPlanStep = currentItem.id.startsWith('u_pstep_');
+    final isPlanBound = currentItem.id.startsWith('u_plan_start_') ||
+        currentItem.id.startsWith('u_plan_end_');
     // Where a văn khấn could be assigned from here: this exact event, else
     // its kind of occasion.
-    final occasionKey = FamilyHubState.specificOccasionKey(item) ??
-        item.heritageKeyword ??
-        (item.sourceType == CalendarSourceType.anniversary ? 'Giỗ' : null); // l10n-ignore: saved value
-    final matchedHeritage = state.prayerForCalendarItem(item);
-    final burialMember = item.burialMemberId != null
-        ? state.genealogy.findMember(item.burialMemberId!)
+    final occasionKey = FamilyHubState.specificOccasionKey(currentItem) ??
+        currentItem.heritageKeyword ??
+        (currentItem.sourceType == CalendarSourceType.anniversary ? 'Giỗ' : null); // l10n-ignore: saved value
+    final matchedHeritage = state.prayerForCalendarItem(currentItem);
+    final burialMember = currentItem.burialMemberId != null
+        ? state.genealogy.findMember(currentItem.burialMemberId!)
         : null;
     final hasBurialRoute = burialMember != null && burialMember.hasBurialInfo;
     // Invitations attach to custom events and family-tree giỗ, one per
     // occurrence.
     final customEv = isCustom
-        ? state.customEvents.where((e) => e.id == item.sourceId).firstOrNull
+        ? state.customEvents
+            .where((e) => e.id == currentItem.sourceId)
+            .firstOrNull
         : null;
-    final inviteKey = state.invitationKeyForItem(item);
+    final inviteKey = state.invitationKeyForItem(currentItem);
     final invitation = state.invitationForEventKey(inviteKey);
     final now = hubNow();
-    final isUpcoming = !item.date.isBefore(dateOnly(now));
+    final isUpcoming = !currentItem.date.isBefore(dateOnly(now));
     final task = isTask
-        ? state.tasks.where((t) => t.id == item.sourceId).firstOrNull
+        ? state.tasks.where((t) => t.id == currentItem.sourceId).firstOrNull
         : null;
     final taskDone = isTask
-        ? (task?.isCompletedAt(isSameDay(item.date, now) ? now : item.date) ??
-            item.isCompleted)
-        : item.isCompleted;
+        ? (task?.isCompletedAt(
+                isSameDay(currentItem.date, now) ? now : currentItem.date) ??
+            currentItem.isCompleted)
+        : currentItem.isCompleted;
     final canToggleTask = isTask &&
         task != null &&
-        state.canCompleteTask(task, now: now, onDate: item.date);
+        state.canCompleteTask(task, now: now, onDate: currentItem.date);
     final taskLockedUntilDue = isTask &&
         task != null &&
         state.hasTaskCompletionPermission(task) &&
-        state.isTaskLockedUntilDueDate(task, now: now, onDate: item.date);
+        state.isTaskLockedUntilDueDate(task, now: now, onDate: currentItem.date);
     final bill = isBill
-        ? state.recurringBills.where((b) => b.id == item.sourceId).firstOrNull
+        ? state.recurringBills
+            .where((b) => b.id == currentItem.sourceId)
+            .firstOrNull
         : null;
-    final billPaid = bill?.paidIn(item.date) ?? item.isCompleted;
+    final billPaid = bill?.paidIn(currentItem.date) ?? currentItem.isCompleted;
     final canToggleBill = isBill &&
         bill != null &&
-        state.canToggleBillOnDate(bill, item.date, now: now);
+        state.canToggleBillOnDate(bill, currentItem.date, now: now);
     final billLocked = isBill &&
         bill != null &&
         state.canEditFinance(bill.spaceOwner) &&
-        state.isBillLockedForDate(bill, item.date, now: now);
+        state.isBillLockedForDate(bill, currentItem.date, now: now);
     final loan = isLoan
-        ? state.loans.where((l) => l.id == item.sourceId).firstOrNull
+        ? state.loans.where((l) => l.id == currentItem.sourceId).firstOrNull
         : null;
     final loanPaid = loan != null
-        ? state.isLoanPaidOnDate(loan, item.date, now: now)
-        : item.isCompleted;
+        ? state.isLoanPaidOnDate(loan, currentItem.date, now: now)
+        : currentItem.isCompleted;
     final canToggleLoan = isLoan &&
         loan != null &&
-        state.canToggleLoan(loan, now: now, onDate: item.date);
+        state.canToggleLoan(loan, now: now, onDate: currentItem.date);
     final loanLocked = isLoan &&
         loan != null &&
         state.canEditFinance(loan.spaceOwner) &&
-        state.isLoanLockedForDate(loan, now: now, onDate: item.date);
+        state.isLoanLockedForDate(loan, now: now, onDate: currentItem.date);
     final vaccine = isVaccine
-        ? state.vaccines.where((v) => v.id == item.sourceId).firstOrNull
+        ? state.vaccines.where((v) => v.id == currentItem.sourceId).firstOrNull
         : null;
-    final vaccineDone = vaccine?.completed ?? item.isCompleted;
+    final vaccineDone = vaccine?.completed ?? currentItem.isCompleted;
     final canToggleVaccine = isVaccine &&
         vaccine != null &&
         state.canToggleVaccine(vaccine, now: now);
@@ -146,32 +160,55 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
         vaccine != null &&
         state.canEditHealth(vaccine.spaceOwner) &&
         state.isVaccineLockedUntilDueDate(vaccine, now: now);
+    final plan = (isPlanStep || isPlanBound)
+        ? state.plans.where((p) => p.id == currentItem.sourceId).firstOrNull
+        : null;
+    final stepId =
+        isPlanStep ? currentItem.id.substring('u_pstep_'.length) : null;
+    final planStep = (plan != null && stepId != null)
+        ? plan.steps.where((s) => s.id == stepId).firstOrNull
+        : null;
+    final stepDone = planStep?.done ?? currentItem.isCompleted;
+    final canTogglePlanStep = isPlanStep &&
+        plan != null &&
+        planStep != null &&
+        !plan.closed &&
+        state.canEditPlan(plan);
+    final liveDone = isTask
+        ? taskDone
+        : (isBill
+            ? billPaid
+            : (isLoan
+                ? loanPaid
+                : (isVaccine
+                    ? vaccineDone
+                    : (isPlanStep ? stepDone : currentItem.isCompleted))));
     final editablePrayers = state
         .allPrayerArticles()
         .where((a) => state.canEditHeritage(a.spaceOwner))
         .toList();
     final canStartInvite = invitation == null &&
         isUpcoming &&
-        (isCustom || item.id.startsWith('u_anniv_')) &&
-        item.space != AppSpace.personal &&
-        state.canInviteIn(item.space);
+        (isCustom || currentItem.id.startsWith('u_anniv_')) &&
+        currentItem.space != AppSpace.personal &&
+        state.canInviteIn(currentItem.space);
 
     final pills = <Widget>[
-      if (!item.isCommon)
+      if (!currentItem.isCommon)
         StatusPill(
-          label: item.space.shortLabel,
+          label: currentItem.space.shortLabel,
           backgroundColor: state
-              .spaceSettings(item.space)
+              .spaceSettings(currentItem.space)
               .accentColor
               .withValues(alpha: 0.14),
-          textColor: state.spaceSettings(item.space).accentColor,
+          textColor: state.spaceSettings(currentItem.space).accentColor,
         ),
       StatusPill(
-        label: item.sourceType.labelIn(context.l10n),
-        backgroundColor: item.sourceType.color.withValues(alpha: 0.14),
-        textColor: item.sourceType.color,
+        label: currentItem.sourceType.labelIn(context.l10n),
+        backgroundColor: currentItem.sourceType.color.withValues(alpha: 0.14),
+        textColor: currentItem.sourceType.color,
       ),
-      if (state.isCalendarItemOverdue(item))
+      if (!liveDone && state.isCalendarItemOverdue(currentItem, now))
         StatusPill.role(
           label: context.l10n.commonOverdue,
           role: HubColors.danger(context),
@@ -180,9 +217,9 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
 
     // Giỗ và ngày lễ tính theo ngày Việt Nam; máy ở giờ khác thì nói thêm
     // ngày đó là lúc nào ở chỗ người xem (DEC-041).
-    final vnLine = item.sourceType == CalendarSourceType.anniversary ||
-            item.sourceType == CalendarSourceType.holiday
-        ? vnTimeLine(item.date, context.l10n)
+    final vnLine = currentItem.sourceType == CalendarSourceType.anniversary ||
+            currentItem.sourceType == CalendarSourceType.holiday
+        ? vnTimeLine(currentItem.date, context.l10n)
         : null;
 
     final pillWrap = Wrap(
@@ -218,7 +255,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
           ),
         const SizedBox(height: HubSpacing.sm),
         Text(
-          item.title,
+          currentItem.title,
           style: TextStyle(
             fontSize: HubFontSize.title,
             fontWeight: FontWeight.w700,
@@ -227,8 +264,8 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
         ),
         const SizedBox(height: HubSpacing.xs),
         Text(
-          context.l10n.commonDateLine('${item.date.day}/${item.date.month}/${item.date.year}') +
-          '${item.lunarLabel != null ? " • ${item.lunarLabel}" : ""}',
+          context.l10n.commonDateLine('${currentItem.date.day}/${currentItem.date.month}/${currentItem.date.year}') +
+          '${currentItem.lunarLabel != null ? " • ${currentItem.lunarLabel}" : ""}',
           style: TextStyle(
             fontSize: HubFontSize.small,
             fontWeight: FontWeight.w700,
@@ -278,10 +315,10 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
             style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
           ),
         ],
-        if (item.amountVnd != null) ...[
+        if (currentItem.amountVnd != null) ...[
           const SizedBox(height: HubSpacing.xs),
           Text(
-            context.l10n.calendarExpectedAmount(state.maskedVnd(item.amountVnd!)),
+            context.l10n.calendarExpectedAmount(state.maskedVnd(currentItem.amountVnd!)),
             style: TextStyle(
               fontSize: HubFontSize.small,
               fontWeight: FontWeight.w700,
@@ -289,12 +326,12 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
             ),
           ),
         ],
-        if (item.subtitle.isNotEmpty) ...[
+        if (currentItem.subtitle.isNotEmpty) ...[
           const SizedBox(height: HubSpacing.xs),
           Text(
-            item.amountVnd != null
-                ? state.maskMoney(item.subtitle)
-                : item.subtitle,
+            currentItem.amountVnd != null
+                ? state.maskMoney(currentItem.subtitle)
+                : currentItem.subtitle,
             style: TextStyle(
               fontSize: HubFontSize.small,
               color: AppTheme.muted(context),
@@ -378,10 +415,18 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                 ),
               );
 
-          final isFutureMonth = item.date.year > now.year ||
-              (item.date.year == now.year && item.date.month > now.month);
-          final nextMonthUnlock =
-              formatDdMm(DateTime(item.date.year, item.date.month, 1));
+          final isFutureMonth = currentItem.date.year > now.year ||
+              (currentItem.date.year == now.year &&
+                  currentItem.date.month > now.month);
+          final nextMonthUnlock = formatDdMm(
+              DateTime(currentItem.date.year, currentItem.date.month, 1));
+          final canEditCustom = isCustom &&
+              customEv != null &&
+              onEditCustomEvent != null &&
+              state.canEditCustomEvent(customEv);
+          final canDeleteCustom = isCustom &&
+              customEv != null &&
+              state.canDeleteCustomEvent(customEv);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -396,18 +441,18 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                   onPressed: () {
                     HubHaptics.light();
                     state.toggleTaskCompleted(
-                      item.sourceId,
+                      currentItem.sourceId,
                       now: hubNow(),
-                      onDate: item.date,
+                      onDate: currentItem.date,
                     );
                     if (!embedded) onClose?.call();
                   },
                 ),
               if (!canToggleTask && taskLockedUntilDue)
                 lockedNotice(
-                  dateOnly(item.date).isAfter(dateOnly(now))
+                  dateOnly(currentItem.date).isAfter(dateOnly(now))
                       ? btnCtx.l10n.taskLockedUntilDueDate(
-                          formatDdMm(item.date))
+                          formatDdMm(currentItem.date))
                       : btnCtx.l10n.taskLockedUntilDueHint,
                 ),
               if (canToggleBill)
@@ -421,9 +466,9 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                   onPressed: () {
                     HubHaptics.light();
                     state.toggleRecurringBillPaid(
-                      item.sourceId,
+                      currentItem.sourceId,
                       now: hubNow(),
-                      onDate: item.date,
+                      onDate: currentItem.date,
                     );
                     if (!embedded) onClose?.call();
                   },
@@ -445,9 +490,9 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                   onPressed: () {
                     HubHaptics.light();
                     state.toggleLoanPaid(
-                      item.sourceId,
+                      currentItem.sourceId,
                       now: hubNow(),
-                      onDate: item.date,
+                      onDate: currentItem.date,
                     );
                     if (!embedded) onClose?.call();
                   },
@@ -468,24 +513,59 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                       : btnCtx.l10n.calendarMarkVaccinated),
                   onPressed: () {
                     HubHaptics.light();
-                    state.toggleVaccine(item.sourceId, now: hubNow());
+                    state.toggleVaccine(currentItem.sourceId, now: hubNow());
                     if (!embedded) onClose?.call();
                   },
                 ),
               if (!canToggleVaccine && vaccineLocked)
                 lockedNotice(
-                  dateOnly(item.date).isAfter(dateOnly(now))
+                  dateOnly(currentItem.date).isAfter(dateOnly(now))
                       ? btnCtx.l10n.taskLockedUntilDueDate(
-                          formatDdMm(item.date))
+                          formatDdMm(currentItem.date))
                       : btnCtx.l10n.taskLockedUntilDueHint,
                 ),
+              if (canTogglePlanStep)
+                FilledButton.icon(
+                  icon: Icon(stepDone
+                      ? Icons.undo_rounded
+                      : Icons.check_circle_rounded),
+                  label: Text(stepDone
+                      ? btnCtx.l10n.calendarMarkNotDone
+                      : btnCtx.l10n.calendarMarkDone),
+                  onPressed: () {
+                    HubHaptics.light();
+                    state.togglePlanStep(plan.id, planStep.id);
+                    if (!embedded) onClose?.call();
+                  },
+                ),
+              if ((isPlanStep || isPlanBound) && plan != null) ...[
+                if (canTogglePlanStep) const SizedBox(height: HubSpacing.xs),
+                if (canTogglePlanStep)
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.checklist_rounded, size: 18),
+                    label: Text(btnCtx.l10n.notebookPlan),
+                    onPressed: () {
+                      if (!embedded) onClose?.call();
+                      openPlanDetail(hostContext, state, plan.id);
+                    },
+                  )
+                else
+                  FilledButton.icon(
+                    icon: const Icon(Icons.checklist_rounded, size: 18),
+                    label: Text(btnCtx.l10n.notebookPlan),
+                    onPressed: () {
+                      if (!embedded) onClose?.call();
+                      openPlanDetail(hostContext, state, plan.id);
+                    },
+                  ),
+              ],
               if (isVehicleInsp)
                 FilledButton.icon(
                   icon: const Icon(Icons.directions_car_outlined),
                   label: Text(btnCtx.l10n.calendarViewVehicle),
                   onPressed: () {
                     if (!embedded) onClose?.call();
-                    openVehicle(hostContext, item.sourceId);
+                    openVehicle(hostContext, currentItem.sourceId);
                   },
                 ),
             if (hasBurialRoute) ...[
@@ -504,7 +584,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
             ],
             if (matchedHeritage == null &&
                 occasionKey != null &&
-                FamilyHubState.isRitualCalendarItem(item) &&
+                FamilyHubState.isRitualCalendarItem(currentItem) &&
                 editablePrayers.isNotEmpty) ...[
               const SizedBox(height: HubSpacing.xs),
               TextButton.icon(
@@ -575,49 +655,48 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                   showInvitationForm(
                     hostContext,
                     eventKey: inviteKey,
-                    title: item.title,
-                    eventDate: item.date,
-                    space: item.space,
+                    title: currentItem.title,
+                    eventDate: currentItem.date,
+                    space: currentItem.space,
                   );
                 },
               ),
             ],
-            if (isCustom && onEditCustomEvent != null) ...[
+            if (canEditCustom || canDeleteCustom) ...[
               const SizedBox(height: HubSpacing.xs),
               Row(
                 children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.edit_rounded, size: 18),
-                      label: hubButtonLabel(context.l10n.commonEdit),
-                      onPressed: () {
-                        final found = state.customEvents
-                            .where((e) => e.id == item.sourceId)
-                            .toList();
-                        if (!embedded) onClose?.call();
-                        if (found.isNotEmpty) {
-                          onEditCustomEvent!(found.first);
-                        }
-                      },
+                  if (canEditCustom)
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.edit_rounded, size: 18),
+                        label: hubButtonLabel(context.l10n.commonEdit),
+                        onPressed: () {
+                          if (!embedded) onClose?.call();
+                          onEditCustomEvent!(customEv);
+                        },
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: HubSpacing.xs),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: hubDangerOutlinedStyle(context),
-                      icon: const Icon(Icons.delete_rounded, size: 18),
-                      label: hubButtonLabel(context.l10n.commonDelete),
-                      onPressed: () {
-                        deleteWithUndo(
-                          hostContext,
-                          state: state,
-                          message: hostContext.l10n.calendarDeleted,
-                          delete: () => state.removeCustomEvent(item.sourceId),
-                        );
-                        onClose?.call();
-                      },
+                  if (canEditCustom && canDeleteCustom)
+                    const SizedBox(width: HubSpacing.xs),
+                  if (canDeleteCustom)
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: hubDangerOutlinedStyle(context),
+                        icon: const Icon(Icons.delete_rounded, size: 18),
+                        label: hubButtonLabel(context.l10n.commonDelete),
+                        onPressed: () {
+                          deleteWithUndo(
+                            hostContext,
+                            state: state,
+                            message: hostContext.l10n.calendarDeleted,
+                            delete: () =>
+                                state.removeCustomEvent(currentItem.sourceId),
+                          );
+                          onClose?.call();
+                        },
+                      ),
                     ),
-                  ),
                 ],
               ),
             ],
@@ -642,7 +721,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
       return SoftSurfaceCard(
         padding: const EdgeInsets.all(HubSpacing.md),
         border: Border.all(
-          color: item.sourceType.color.withValues(alpha: 0.45),
+          color: currentItem.sourceType.color.withValues(alpha: 0.45),
           width: 1.4,
         ),
         child: bodyColumn,

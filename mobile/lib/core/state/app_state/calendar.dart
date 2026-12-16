@@ -15,7 +15,16 @@ extension FamilyHubCalendar on FamilyHubState {
   List<CustomCalendarEvent> get customEvents =>
       List.unmodifiable(_customEvents);
 
+  bool canAddCustomEventIn(AppSpace space) => canAddTaskIn(space);
+
+  bool canEditCustomEvent(CustomCalendarEvent ev) =>
+      canAddCustomEventIn(ev.spaceOwner);
+
+  bool canDeleteCustomEvent(CustomCalendarEvent ev) =>
+      canEditCustomEvent(ev) && canDeleteRecords(ev.spaceOwner);
+
   void addCustomEvent(CustomCalendarEvent event) {
+    if (!canAddCustomEventIn(event.spaceOwner)) return;
     final e = event.id.isEmpty
         ? CustomCalendarEvent.fromJson({
             ...event.toJson(),
@@ -34,16 +43,19 @@ extension FamilyHubCalendar on FamilyHubState {
 
   void updateCustomEvent(CustomCalendarEvent updated) {
     final idx = _customEvents.indexWhere((e) => e.id == updated.id);
-    if (idx != -1) {
-      _customEvents[idx] = updated;
-      if (!isExploreMode &&
-          _appSettings.notifyInvitations &&
-          eventReminderTime(updated) != null) {
-        unawaited(requestNotificationPermissionIfNeeded());
-      }
-      unawaited(_scheduleEventReminder(updated));
-      _commit();
+    if (idx == -1) return;
+    if (!canEditCustomEvent(_customEvents[idx]) ||
+        !canAddCustomEventIn(updated.spaceOwner)) {
+      return;
     }
+    _customEvents[idx] = updated;
+    if (!isExploreMode &&
+        _appSettings.notifyInvitations &&
+        eventReminderTime(updated) != null) {
+      unawaited(requestNotificationPermissionIfNeeded());
+    }
+    unawaited(_scheduleEventReminder(updated));
+    _commit();
   }
 
   String _eventSubtitle(CustomCalendarEvent ev) {
@@ -154,7 +166,9 @@ extension FamilyHubCalendar on FamilyHubState {
   }
 
   void removeCustomEvent(String id) {
-    _customEvents.removeWhere((e) => e.id == id);
+    final idx = _customEvents.indexWhere((e) => e.id == id);
+    if (idx == -1 || !canDeleteCustomEvent(_customEvents[idx])) return;
+    _customEvents.removeAt(idx);
     if (!isExploreMode) {
       unawaited(
         alarmService
@@ -199,14 +213,22 @@ extension FamilyHubCalendar on FamilyHubState {
   }
 
   /// Overdue items of the last [days] days (including timed tasks past due today), oldest first.
-  List<UnifiedCalendarItem> overdueCalendarItems(
-      {AppSpace? spaceFilter, int days = 30, DateTime? now}) {
+  List<UnifiedCalendarItem> overdueCalendarItems({
+    AppSpace? spaceFilter,
+    CalendarSourceType? typeFilter,
+    int days = 30,
+    DateTime? now,
+  }) {
     final t = now ?? hubNow();
     final today = dateOnly(t);
     final out = <UnifiedCalendarItem>[];
     for (var i = days; i >= 0; i--) {
-      final d = today.subtract(Duration(days: i));
-      for (final it in unifiedEventsForDate(d, spaceFilter: spaceFilter)) {
+      final d = DateTime(today.year, today.month, today.day - i);
+      for (final it in unifiedEventsForDate(
+        d,
+        spaceFilter: spaceFilter,
+        typeFilter: typeFilter,
+      )) {
         if (isCalendarItemOverdue(it, t)) out.add(it);
       }
     }
@@ -515,6 +537,7 @@ extension FamilyHubCalendar on FamilyHubState {
       for (final st in plan.steps) {
         final d = parseDdMmYyyy(st.dueDate);
         if (d == null || !isSameDay(d, date)) continue;
+        final who = resolveMemberName(st.assigneeId, st.assignee);
         items.add(UnifiedCalendarItem(
           id: 'u_pstep_${st.id}',
           sourceId: plan.id,
@@ -522,8 +545,7 @@ extension FamilyHubCalendar on FamilyHubState {
           space: plan.spaceOwner,
           date: date,
           title: st.title,
-          subtitle:
-              '${plan.title}${st.assignee.isNotEmpty ? ' • ${resolveMemberName(st.assigneeId, st.assignee)}' : ''}',
+          subtitle: '${plan.title}${who.isNotEmpty ? ' • $who' : ''}',
           isCompleted: st.done,
         ));
       }
@@ -534,6 +556,10 @@ extension FamilyHubCalendar on FamilyHubState {
       final start = parseDdMmYyyy(plan.startDate);
       final end = parseDdMmYyyy(plan.endDate);
       if (matches(plan.spaceOwner, CalendarSourceType.plan)) {
+        final leaderName = resolveMemberName(plan.leaderId, plan.leader);
+        final planDone = plan.closed ||
+            (plan.steps.isNotEmpty &&
+                plan.completedSteps == plan.steps.length);
         if (start != null && isSameDay(start, date)) {
           items.add(UnifiedCalendarItem(
             id: 'u_plan_start_${plan.id}',
@@ -542,11 +568,9 @@ extension FamilyHubCalendar on FamilyHubState {
             space: plan.spaceOwner,
             date: date,
             title: appL10n.calItemPlanStart(plan.title),
-            subtitle:
-                appL10n.calItemPlanLeader(
-              plan.leader, plan.completedSteps, plan.steps.length),
-            isCompleted: plan.steps.isNotEmpty &&
-                plan.completedSteps == plan.steps.length,
+            subtitle: appL10n.calItemPlanLeader(
+                leaderName, plan.completedSteps, plan.steps.length),
+            isCompleted: planDone,
           ));
         } else if (end != null && isSameDay(end, date)) {
           items.add(UnifiedCalendarItem(
@@ -556,11 +580,9 @@ extension FamilyHubCalendar on FamilyHubState {
             space: plan.spaceOwner,
             date: date,
             title: appL10n.calItemPlanEnd(plan.title),
-            subtitle:
-                appL10n.calItemPlanLeader(
-              plan.leader, plan.completedSteps, plan.steps.length),
-            isCompleted: plan.steps.isNotEmpty &&
-                plan.completedSteps == plan.steps.length,
+            subtitle: appL10n.calItemPlanLeader(
+                leaderName, plan.completedSteps, plan.steps.length),
+            isCompleted: planDone,
           ));
         }
       }
@@ -629,7 +651,7 @@ extension FamilyHubCalendar on FamilyHubState {
         spaceFilter: spaceFilter,
         typeFilter: typeFilter,
       ));
-      cursor = cursor.add(const Duration(days: 1));
+      cursor = DateTime(cursor.year, cursor.month, cursor.day + 1);
     }
     return result;
   }
@@ -642,11 +664,10 @@ extension FamilyHubCalendar on FamilyHubState {
     AppSpace? spaceFilter,
   }) {
     final now = hubNow();
-    final tomorrow =
-        dateOnly(now).add(const Duration(days: 1));
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
     return unifiedEventsInRange(
       tomorrow,
-      tomorrow.add(Duration(days: days - 1)),
+      DateTime(tomorrow.year, tomorrow.month, tomorrow.day + days - 1),
       spaceFilter: spaceFilter,
     );
   }
