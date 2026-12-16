@@ -182,9 +182,29 @@ extension FamilyHubClanFund on FamilyHubState {
     required int amount,
     String? receiptPath,
     DateTime? at,
+  }) =>
+      _recordFundExpenseInternal(
+        id: id,
+        campaignId: campaignId,
+        title: title,
+        amount: amount,
+        receiptPath: receiptPath,
+        at: at,
+      );
+
+  FundEntry? _recordFundExpenseInternal({
+    String? id,
+    required String campaignId,
+    required String title,
+    required int amount,
+    String? receiptPath,
+    DateTime? at,
+    bool allowScholarship = false,
   }) {
     final c = fundCampaignById(campaignId);
-    if (!canManageFund || amount <= 0 || c == null || c.closed) return null;
+    final canWrite =
+        canManageFund || (allowScholarship && canReviewScholarship);
+    if (!canWrite || amount <= 0 || c == null || c.closed) return null;
     final e = FundEntry(
       id: (id != null && id.isNotEmpty) ? id : _newFundId('fe'),
       campaignId: campaignId,
@@ -211,10 +231,20 @@ extension FamilyHubClanFund on FamilyHubState {
   }
 
   /// Cancels an entry with a void entry kept forever (no delete).
-  FundEntry? voidFundEntry(String id, {required String reason}) {
-    if (!canManageFund) return null;
+  FundEntry? voidFundEntry(String id, {required String reason}) =>
+      _voidFundEntryInternal(id, reason: reason);
+
+  FundEntry? _voidFundEntryInternal(
+    String id, {
+    required String reason,
+    bool allowScholarship = false,
+  }) {
+    final canWrite =
+        canManageFund || (allowScholarship && canReviewScholarship);
+    if (!canWrite) return null;
     final target = fundEntryById(id);
     if (target == null || target.isVoid || isFundEntryVoided(id)) return null;
+    if (!canManageFund && !target.isOut) return null;
     final e = FundEntry(
       id: _newFundId('fe'),
       campaignId: target.campaignId,
@@ -229,19 +259,21 @@ extension FamilyHubClanFund on FamilyHubState {
     _fundEntries.add(e);
     // Một lần chuyển số dư sang đợt khác ghi hai dòng (chi ở đợt cũ, thu ở
     // đợt mới). Huỷ một dòng thì huỷ luôn dòng kia, để hai sổ khớp nhau.
-    final partner = _carryPartnerOf(target);
-    if (partner != null && !isFundEntryVoided(partner.id)) {
-      _fundEntries.add(FundEntry(
-        id: _newFundId('fe'),
-        campaignId: partner.campaignId,
-        kind: 'void',
-        personName: actingDisplayName,
-        amount: partner.amount,
-        note: reason.trim(),
-        atIso: e.atIso,
-        voidOf: partner.id,
-        recordedBy: actingDisplayName,
-      ));
+    if (canManageFund) {
+      final partner = _carryPartnerOf(target);
+      if (partner != null && !isFundEntryVoided(partner.id)) {
+        _fundEntries.add(FundEntry(
+          id: _newFundId('fe'),
+          campaignId: partner.campaignId,
+          kind: 'void',
+          personName: actingDisplayName,
+          amount: partner.amount,
+          note: reason.trim(),
+          atIso: e.atIso,
+          voidOf: partner.id,
+          recordedBy: actingDisplayName,
+        ));
+      }
     }
     _commit();
     return e;

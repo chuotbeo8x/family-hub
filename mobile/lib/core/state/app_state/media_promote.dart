@@ -623,9 +623,12 @@ extension FamilyHubMediaPromote on FamilyHubState {
       if (canReviewScholarship) {
         for (final a in List<ScholarshipAward>.from(_scholarshipAwards)) {
           final pth = a.photoPath;
+          final isNonAwardScholarshipRef = pth != null &&
+              pth.contains('/media/scholarship/') &&
+              !pth.contains('/media/scholarship/${a.id}/') &&
+              !pth.contains('/media/scholarship/aw_');
           if (pth == null ||
-              (!isLocalCacheRef(pth) &&
-                  !pth.contains('/media/scholarship/sub_'))) {
+              (!isLocalCacheRef(pth) && !isNonAwardScholarshipRef)) {
             continue;
           }
           try {

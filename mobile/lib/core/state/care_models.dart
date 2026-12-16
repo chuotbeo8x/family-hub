@@ -1062,7 +1062,7 @@ class ScholarshipRound {
 
   factory ScholarshipRound.fromJson(Map<String, dynamic> j) => ScholarshipRound(
         id: j['id'] as String,
-        schoolYear: j['schoolYear'] as String? ?? '',
+        schoolYear: normalizeSchoolYear(j['schoolYear'] as String? ?? ''),
         deadline: j['deadline'] as String? ?? '',
         awardDate: j['awardDate'] as String? ?? '',
         fundCampaignId: j['fundCampaignId'] as String? ?? '',

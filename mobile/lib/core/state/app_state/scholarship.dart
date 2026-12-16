@@ -15,7 +15,11 @@ extension FamilyHubScholarship on FamilyHubState {
   /// The round of an award: by id, else by school year (older saves).
   ScholarshipRound? roundOfAward(ScholarshipAward a) =>
       scholarshipRoundById(a.roundId) ??
-      _scholarshipRounds.where((r) => r.schoolYear == a.schoolYear).firstOrNull;
+      _scholarshipRounds
+          .where((r) =>
+              normalizeSchoolYear(r.schoolYear) ==
+              normalizeSchoolYear(a.schoolYear))
+          .firstOrNull;
 
   List<ScholarshipAward> awardsInRound(String roundId) => _scholarshipAwards
       .where((a) =>
@@ -42,26 +46,35 @@ extension FamilyHubScholarship on FamilyHubState {
 
   bool saveScholarshipRound(ScholarshipRound r) {
     if (!canReviewScholarship) return false;
-    final round = r.id.isEmpty
+    final normYear = normalizeSchoolYear(r.schoolYear);
+    if (normYear.isEmpty || r.rates.values.any((v) => v < 0)) return false;
+    final normalized = r.copyWith(schoolYear: normYear);
+    final round = normalized.id.isEmpty
         ? ScholarshipRound.fromJson({
-            ...r.toJson(),
+            ...normalized.toJson(),
             'id': _newUniqueId('sr', _scholarshipRounds.map((x) => x.id)),
           })
-        : r;
+        : normalized;
     final i = _scholarshipRounds.indexWhere((x) => x.id == round.id);
     if (i == -1) {
       _scholarshipRounds.add(round);
     } else {
       _scholarshipRounds[i] = round;
     }
-    // Hồ sơ nộp trước khi có đợt (bản cũ cho nộp khi chưa mở đợt): còn chờ
-    // và cùng năm học thì gắn vào đợt vừa mở để ban thấy trong đợt.
     if (!round.closed) {
+      for (var k = 0; k < _scholarshipRounds.length; k++) {
+        final other = _scholarshipRounds[k];
+        if (other.id != round.id && !other.closed) {
+          _scholarshipRounds[k] = other.copyWith(closed: true);
+        }
+      }
+      // Hồ sơ nộp trước khi có đợt (bản cũ cho nộp khi chưa mở đợt): còn chờ
+      // và cùng năm học thì gắn vào đợt vừa mở để ban thấy trong đợt.
       for (var k = 0; k < _scholarshipSubmissions.length; k++) {
         final sub = _scholarshipSubmissions[k];
         if (sub.roundId.isEmpty &&
             sub.status == 'pending' &&
-            sub.schoolYear == round.schoolYear) {
+            normalizeSchoolYear(sub.schoolYear) == round.schoolYear) {
           _scholarshipSubmissions[k] = sub.copyWith(roundId: round.id);
         }
       }
@@ -84,20 +97,31 @@ extension FamilyHubScholarship on FamilyHubState {
     final actor = actorPersonIdFor(AppSpace.clan);
     return scholarshipSubmissions
         .where((s) => s.submittedById.isNotEmpty
-            ? s.submittedById == actor
-            : s.submittedBy == actingDisplayName)
+            ? (actor.isNotEmpty && s.submittedById == actor)
+            : (!isClanCloudBound && s.submittedBy == actingDisplayName))
         .toList();
   }
 
   /// The scholarship board: clan admins and editors.
   bool get canReviewScholarship => hasClanDuty(ClanDuty.scholarship);
 
+  /// Whether the acting person can submit, resubmit, or withdraw submissions.
+  bool get canSubmitScholarship {
+    if (currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.viewer) {
+      return false;
+    }
+    if (isClanCloudBound && !canReviewScholarship && myClanPersonId.isEmpty) {
+      return false;
+    }
+    return true;
+  }
+
   /// Mở sẵn một đợt nhận hồ sơ (không cần quyền ban) cho test.
   @visibleForTesting
   void openScholarshipRoundForTest({String schoolYear = '2026-2027'}) {
     _scholarshipRounds.add(ScholarshipRound(
       id: _newUniqueId('sr', _scholarshipRounds.map((x) => x.id)),
-      schoolYear: schoolYear,
+      schoolYear: normalizeSchoolYear(schoolYear),
     ));
     _commit();
   }
@@ -122,8 +146,8 @@ extension FamilyHubScholarship on FamilyHubState {
     return null;
   }
 
-  /// Why a submission cannot be sent now, or null when it can: the open
-  /// round's deadline has passed, or the same person already has this
+  /// Why a submission cannot be sent now, or null when it can: no permission,
+  /// the open round's deadline has passed, or the same person already has this
   /// achievement waiting or approved in the round.
   String? scholarshipBlockReason({
     required String studentName,
@@ -131,22 +155,28 @@ extension FamilyHubScholarship on FamilyHubState {
     String category = '',
     DateTime? now,
   }) {
+    if (!canSubmitScholarship) return appL10n.commonNoPermission;
     if (studentName.trim().isEmpty) return appL10n.scholarPickPerson;
     // Chỉ nhận hồ sơ khi có đợt đang mở và còn hạn.
     final closed = scholarshipSubmitClosedReason(now: now);
     if (closed != null) return closed;
     final round = openScholarshipRound!;
-    final year = round.schoolYear;
-    final same = _scholarshipSubmissions.any((x) =>
-        x.status != 'rejected' &&
-        (personId.isNotEmpty
-            ? x.personId == personId
-            : x.studentName == studentName.trim()) &&
-        x.category == category &&
-        (x.roundId == round.id ||
-            (x.roundId.isEmpty && x.schoolYear == year)));
-    if (same)
+    final year = normalizeSchoolYear(round.schoolYear);
+    final normPid = canonicalPersonIdOf(personId, space: AppSpace.clan);
+    final normName = studentName.trim().toLowerCase();
+    final same = _scholarshipSubmissions.any((x) {
+      if (x.status == 'rejected') return false;
+      final existingPid = canonicalPersonIdOf(x.personId, space: AppSpace.clan);
+      final sameStudent = (normPid.isNotEmpty && existingPid.isNotEmpty)
+          ? existingPid == normPid
+          : x.studentName.trim().toLowerCase() == normName;
+      final sameRound = x.roundId == round.id ||
+          (x.roundId.isEmpty && normalizeSchoolYear(x.schoolYear) == year);
+      return sameStudent && x.category == category && sameRound;
+    });
+    if (same) {
       return appL10n.scholarAlreadySubmitted(studentName.trim());
+    }
     return null;
   }
 
@@ -166,8 +196,9 @@ extension FamilyHubScholarship on FamilyHubState {
     String category = '',
     String? photoPath,
   }) {
+    final normPid = canonicalPersonIdOf(personId, space: AppSpace.clan);
     if (scholarshipBlockReason(
-            studentName: studentName, personId: personId, category: category) !=
+            studentName: studentName, personId: normPid, category: category) !=
         null) {
       return null;
     }
@@ -175,7 +206,7 @@ extension FamilyHubScholarship on FamilyHubState {
     final sub = ScholarshipSubmission(
       id: (id != null && id.isNotEmpty) ? id : nextScholarshipSubmissionId(),
       studentName: studentName.trim(),
-      personId: personId,
+      personId: normPid,
       achievement: achievement.trim(),
       schoolYear: schoolYear.trim().isNotEmpty
           ? normalizeSchoolYear(schoolYear)
@@ -197,6 +228,7 @@ extension FamilyHubScholarship on FamilyHubState {
       {required String achievement,
       required String category,
       String? photoPath}) {
+    if (!canSubmitScholarship) return false;
     final i = _scholarshipSubmissions.indexWhere((x) => x.id == id);
     if (i == -1) return false;
     final sub = _scholarshipSubmissions[i];
@@ -204,8 +236,26 @@ extension FamilyHubScholarship on FamilyHubState {
         !myScholarshipSubmissions.any((x) => x.id == id)) {
       return false;
     }
-    // The round has been closed: too late to send again.
-    if (scholarshipRoundById(sub.roundId)?.closed ?? false) return false;
+    if (category == 'khac' && achievement.trim().isEmpty) return false;
+    final round = scholarshipRoundById(sub.roundId);
+    if (round == null || round.closed) return false;
+    final due = parseDdMmYyyy(round.deadline);
+    if (due != null && dateOnly(hubNow()).isAfter(due)) return false;
+    final normPid = canonicalPersonIdOf(sub.personId, space: AppSpace.clan);
+    final normName = sub.studentName.trim().toLowerCase();
+    final roundYear = normalizeSchoolYear(round.schoolYear);
+    final duplicate = _scholarshipSubmissions.any((x) {
+      if (x.id == id || x.status == 'rejected') return false;
+      final existingPid = canonicalPersonIdOf(x.personId, space: AppSpace.clan);
+      final sameStudent = (normPid.isNotEmpty && existingPid.isNotEmpty)
+          ? existingPid == normPid
+          : x.studentName.trim().toLowerCase() == normName;
+      final sameRound = x.roundId == round.id ||
+          (x.roundId.isEmpty &&
+              normalizeSchoolYear(x.schoolYear) == roundYear);
+      return sameStudent && x.category == category && sameRound;
+    });
+    if (duplicate) return false;
     _scholarshipSubmissions[i] = sub.copyWith(
       achievement: achievement.trim(),
       category: category,

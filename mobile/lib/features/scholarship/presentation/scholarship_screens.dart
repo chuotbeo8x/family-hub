@@ -10,6 +10,7 @@ import '../../../core/media/media_refs.dart';
 import '../../../core/services/platform_file_share.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/date_format.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/usage_limit_sheet.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -214,26 +215,29 @@ class _ScholarshipViewState extends State<ScholarshipView> {
                       ? context.l10n.scholarReturned
                       : context.l10n.scholarReturnedWithNote(s.reviewNote))
                   : context.l10n.scholarPending,
-              trailing: s.status == 'rejected'
-                  ? HubRowAction(
-                      label: context.l10n.scholarEditResend,
-                      onPressed: () =>
-                          showScholarshipSubmitForm(context, resubmit: s),
-                    )
-                  : HubRowAction(
-                      label: context.l10n.scholarWithdraw,
-                      outlined: true,
-                      onPressed: () async {
-                        final ok = await confirmDeleteDialog(
-                          context,
-                          title: context.l10n.scholarWithdrawTitle(s.studentName),
-                          message:
-                              context.l10n.scholarWithdrawMessage,
-                          confirmLabel: context.l10n.scholarWithdraw,
-                        );
-                        if (ok) state.withdrawScholarship(s.id);
-                      },
-                    ),
+              trailing: !state.canSubmitScholarship
+                  ? null
+                  : (s.status == 'rejected'
+                      ? HubRowAction(
+                          label: context.l10n.scholarEditResend,
+                          onPressed: () =>
+                              showScholarshipSubmitForm(context, resubmit: s),
+                        )
+                      : HubRowAction(
+                          label: context.l10n.scholarWithdraw,
+                          outlined: true,
+                          onPressed: () async {
+                            final ok = await confirmDeleteDialog(
+                              context,
+                              title: context.l10n.scholarWithdrawTitle(s.studentName),
+                              message:
+                                  context.l10n.scholarWithdrawMessage,
+                              confirmLabel: context.l10n.scholarWithdraw,
+                            );
+                            if (!ok || !context.mounted) return;
+                            state.withdrawScholarship(s.id);
+                          },
+                        )),
             ),
         ]),
       ];
@@ -247,11 +251,11 @@ class _ScholarshipViewState extends State<ScholarshipView> {
         board ? state.pendingScholarships : const <ScholarshipSubmission>[];
     final mine = state.myScholarshipSubmissions
         .where((s) => s.status != 'approved')
-        .take(5)
         .toList();
     final current =
         round == null ? const <ScholarshipAward>[] : state.awardsInRound(round.id);
     final past = state.scholarshipRounds.where((r) => r.id != round?.id).toList();
+    final loose = state.awardsWithoutRound;
 
     ScholarshipSubmission? selectedSubmission;
     if (_selectedSubmissionId != null) {
@@ -345,29 +349,34 @@ class _ScholarshipViewState extends State<ScholarshipView> {
                     style: HubText.bodySmall(listCtx))
               else
                 _AwardList(awards: current),
-              if (past.isNotEmpty || state.awardsWithoutRound.isNotEmpty) ...[
+              if (past.isNotEmpty || loose.isNotEmpty) ...[
                 HubGap.md,
                 SectionHeader(title: context.l10n.scholarPastRounds),
                 HubGap.xs,
-                HubListGroup(children: [
-                  for (final r in past)
-                    Builder(builder: (_) {
-                      final t = state.scholarshipTotals(r.id);
-                      return HubListRow(
-                        icon: Icons.emoji_events_outlined,
-                        iconColor: AppTheme.primaryAmber,
-                        title: context.l10n.scholarRoundYear(r.schoolYear),
-                        subtitle:
-                            context.l10n.scholarAwardedLine(t.count, state.maskedVnd(t.awarded)),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => Navigator.of(listCtx).push(
-                          HubPageRoute<void>(
-                            builder: (_) => ScholarshipRoundScreen(roundId: r.id),
+                if (past.isNotEmpty)
+                  HubListGroup(children: [
+                    for (final r in past)
+                      Builder(builder: (_) {
+                        final t = state.scholarshipTotals(r.id);
+                        return HubListRow(
+                          icon: Icons.emoji_events_outlined,
+                          iconColor: AppTheme.primaryAmber,
+                          title: context.l10n.scholarRoundYear(r.schoolYear),
+                          subtitle:
+                              context.l10n.scholarAwardedLine(t.count, state.maskedVnd(t.awarded)),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => Navigator.of(listCtx).push(
+                            HubPageRoute<void>(
+                              builder: (_) => ScholarshipRoundScreen(roundId: r.id),
+                            ),
                           ),
-                        ),
-                      );
-                    }),
-                ]),
+                        );
+                      }),
+                  ]),
+                if (loose.isNotEmpty) ...[
+                  if (past.isNotEmpty) HubGap.sm,
+                  _AwardList(awards: loose),
+                ],
               ],
             ],
           );
@@ -589,6 +598,19 @@ class _ScholarshipViewState extends State<ScholarshipView> {
                       _selectedSubmissionId = null;
                     }),
                   ),
+                if (loose.isNotEmpty) ...[
+                  HubGap.md,
+                  SectionHeader(title: detailCtx.l10n.scholarPastRounds),
+                  HubGap.xs,
+                  _AwardList(
+                    awards: loose,
+                    selectedAwardId: selectedAward?.id,
+                    onSelect: (a) => setState(() {
+                      _selectedAwardId = a.id;
+                      _selectedSubmissionId = null;
+                    }),
+                  ),
+                ],
               ],
             ],
           );
@@ -606,6 +628,7 @@ class _SubmitArea extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!state.canSubmitScholarship) return const SizedBox.shrink();
     final closed = state.scholarshipSubmitClosedReason();
     if (closed == null) {
       return FilledButton.icon(
@@ -666,7 +689,11 @@ class _RoundCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final t = state.scholarshipTotals(round.id);
-    final waitingCount = state.pendingScholarships.where((s) => s.roundId == round.id).length;
+    final waitingCount = (state.canReviewScholarship
+            ? state.pendingScholarships
+            : state.myScholarshipSubmissions.where((s) => s.status == 'pending'))
+        .where((s) => s.roundId == round.id)
+        .length;
     final campaign = round.fundCampaignId.isEmpty ? null : state.fundCampaignById(round.fundCampaignId);
     final balance = campaign == null ? null : state.fundTotals(campaign.id).balance;
     return SoftSurfaceCard(
@@ -813,21 +840,78 @@ class _AwardList extends StatelessWidget {
   }
 }
 
-void _markAwarded(BuildContext context, FamilyHubState state, ScholarshipAward a) {
+Future<void> _markAwarded(
+  BuildContext context,
+  FamilyHubState state,
+  ScholarshipAward a,
+) async {
+  if (await stopIfClanModuleLocked(context, context.l10n.scholarModuleName) ||
+      !context.mounted) {
+    return;
+  }
   final block = state.awardBlockReason(a);
   if (block != null) {
     showHubSnackBar(context, block, icon: Icons.info_outline_rounded);
     return;
   }
   if (!state.markScholarshipAwarded(a.id)) return;
-  final r = state.roundOfAward(a);
+  final updated = state.scholarshipAwards.where((x) => x.id == a.id).firstOrNull;
   showHubSnackBar(
     context,
-    r?.fundCampaignId.isNotEmpty == true && a.rewardAmount > 0
+    updated?.fundEntryId.isNotEmpty == true
         ? context.l10n.scholarHandedOverToFund(a.studentName)
         : context.l10n.scholarHandedOverTo(a.studentName),
     icon: Icons.emoji_events_rounded,
   );
+}
+
+Future<void> _undoAwarded(
+  BuildContext context,
+  FamilyHubState state,
+  ScholarshipAward a,
+) async {
+  if (await stopIfClanModuleLocked(context, context.l10n.scholarModuleName) ||
+      !context.mounted) {
+    return;
+  }
+  if (!state.undoScholarshipAwarded(a.id)) return;
+  showHubSnackBar(
+    context,
+    context.l10n.scholarUndoneHandOver,
+    icon: Icons.undo_rounded,
+  );
+}
+
+Future<void> _deleteAward(
+  BuildContext context,
+  FamilyHubState state,
+  ScholarshipAward a, {
+  VoidCallback? onDeleted,
+}) async {
+  if (await stopIfClanModuleLocked(context, context.l10n.scholarModuleName) ||
+      !context.mounted) {
+    return;
+  }
+  if (a.claimed && a.fundEntryId.isNotEmpty) {
+    final ok = await confirmDeleteDialog(
+      context,
+      title: context.l10n.scholarRemoveFromBoard,
+      message: context.l10n.scholarAwardDelete(a.studentName),
+      confirmLabel: context.l10n.commonDelete,
+    );
+    if (!ok || !context.mounted) return;
+    if (!state.removeScholarshipAward(a.id)) return;
+    showHubSnackBar(context, context.l10n.scholarRemovedFromBoard);
+    onDeleted?.call();
+    return;
+  }
+  deleteWithUndo(
+    context,
+    state: state,
+    message: context.l10n.scholarRemovedFromBoard,
+    delete: () => state.removeScholarshipAward(a.id),
+  );
+  onDeleted?.call();
 }
 
 class ScholarshipRoundScreen extends StatelessWidget {
@@ -890,15 +974,17 @@ void _congratulateAward(
   ScholarshipAward a,
 ) {
   final round = state.roundOfAward(a);
-  state.sendFamilyMessage(
+  final msg = state.sendFamilyMessage(
     channel: MessageChannelType.clanBroadcast,
-    content:
-        context.l10n.scholarCongratsPost(
-          a.studentName,
-          a.titleIn(context.l10n).isEmpty ? context.l10n.scholarCongratsDefault : a.titleIn(context.l10n),
-          round == null ? '' : context.l10n.scholarCongratsYear(round.schoolYear),
-        ),
+    content: context.l10n.scholarCongratsPost(
+      a.studentName,
+      a.titleIn(context.l10n).isEmpty
+          ? context.l10n.scholarCongratsDefault
+          : a.titleIn(context.l10n),
+      round == null ? '' : context.l10n.scholarCongratsYear(round.schoolYear),
+    ),
   );
+  if (msg == null) return;
   showHubSnackBar(
     context,
     context.l10n.scholarCongratsPosted,
@@ -990,7 +1076,14 @@ class _InlineSubmissionReviewCardState
           Text(s.titleIn(context.l10n),
               style:
                   HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
-          Text(context.l10n.scholarSentBy(s.schoolYear, s.submittedBy),
+          Text(
+              context.l10n.scholarSentBy(
+                s.schoolYear,
+                state.personDisplayName(
+                  s.submittedById,
+                  fallback: s.submittedBy,
+                ),
+              ),
               style: HubText.caption(context)),
           if (s.photoPath != null) ...[
             HubGap.sm,
@@ -1036,17 +1129,24 @@ class _InlineSubmissionReviewCardState
                     side: BorderSide(color: HubColors.danger(context).fg),
                     minimumSize: const Size(0, 48),
                   ),
-                  onPressed: () {
+                  onPressed: () async {
                     if (_noteCtrl.text.trim().isEmpty) {
                       showHubSnackBar(
                           context, context.l10n.scholarNeedReason);
                       return;
                     }
-                    state.reviewScholarship(
+                    if (await stopIfClanModuleLocked(
+                            context, context.l10n.scholarModuleName) ||
+                        !mounted) {
+                      return;
+                    }
+                    if (!state.reviewScholarship(
                       s.id,
                       approve: false,
                       note: _noteCtrl.text,
-                    );
+                    )) {
+                      return;
+                    }
                     widget.onClose();
                   },
                   child: hubButtonLabel(context.l10n.scholarReturnToFix),
@@ -1058,13 +1158,20 @@ class _InlineSubmissionReviewCardState
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(0, 48),
                   ),
-                  onPressed: () {
-                    state.reviewScholarship(
+                  onPressed: () async {
+                    if (await stopIfClanModuleLocked(
+                            context, context.l10n.scholarModuleName) ||
+                        !mounted) {
+                      return;
+                    }
+                    if (!state.reviewScholarship(
                       s.id,
                       approve: true,
                       reward: parseMoney(_rewardCtrl.text),
                       note: _noteCtrl.text,
-                    );
+                    )) {
+                      return;
+                    }
                     showHubSnackBar(
                       context,
                       context.l10n.scholarOnBoard(s.studentName),
@@ -1172,14 +1279,7 @@ class _InlineAwardDetailCard extends StatelessWidget {
                 OutlinedButton.icon(
                   icon: const Icon(Icons.undo_rounded, size: 18),
                   label: Text(context.l10n.scholarUndoHandOver),
-                  onPressed: () {
-                    state.undoScholarshipAwarded(a.id);
-                    showHubSnackBar(
-                      context,
-                      context.l10n.scholarUndoneHandOver,
-                      icon: Icons.undo_rounded,
-                    );
-                  },
+                  onPressed: () => _undoAwarded(context, state, a),
                 ),
               if (photo != null)
                 OutlinedButton.icon(
@@ -1187,11 +1287,12 @@ class _InlineAwardDetailCard extends StatelessWidget {
                   label: Text(context.l10n.scholarViewCertificate),
                   onPressed: () => _showPhoto(context, photo),
                 ),
-              FilledButton.tonalIcon(
-                icon: const Icon(Icons.campaign_outlined, size: 18),
-                label: Text(context.l10n.scholarCongratulate),
-                onPressed: () => _congratulateAward(context, state, a),
-              ),
+              if (state.canPostToChannel(MessageChannelType.clanBroadcast))
+                FilledButton.tonalIcon(
+                  icon: const Icon(Icons.campaign_outlined, size: 18),
+                  label: Text(context.l10n.scholarCongratulate),
+                  onPressed: () => _congratulateAward(context, state, a),
+                ),
             ],
           ),
           if (board) ...[
@@ -1211,15 +1312,8 @@ class _InlineAwardDetailCard extends StatelessWidget {
                     style: hubDangerOutlinedStyle(context),
                     icon: const Icon(Icons.delete_outline_rounded, size: 18),
                     label: hubButtonLabel(context.l10n.scholarRemoveFromBoard),
-                    onPressed: () {
-                      deleteWithUndo(
-                        context,
-                        state: state,
-                        message: context.l10n.scholarRemovedFromBoard,
-                        delete: () => state.removeScholarshipAward(a.id),
-                      );
-                      onClose();
-                    },
+                    onPressed: () =>
+                        _deleteAward(context, state, a, onDeleted: onClose),
                   ),
                 ),
               ],
@@ -1234,8 +1328,64 @@ class _InlineAwardDetailCard extends StatelessWidget {
 void showAwardDetail(BuildContext context, ScholarshipAward a) {
   final state = FamilyHubScope.of(context);
   final board = state.canReviewScholarship;
+  final canBroadcast = state.canPostToChannel(MessageChannelType.clanBroadcast);
   final round = state.roundOfAward(a);
   final photo = a.photoPath;
+
+  String? primaryLabel;
+  IconData? primaryIcon;
+  VoidCallback? onPrimary;
+  String? secondaryLabel;
+  IconData? secondaryIcon;
+  VoidCallback? onSecondary;
+
+  if (board && !a.claimed) {
+    primaryLabel = context.l10n.scholarHandedOver;
+    primaryIcon = Icons.emoji_events_rounded;
+    onPrimary = () => _markAwarded(context, state, a);
+    if (photo != null) {
+      secondaryLabel = context.l10n.scholarViewCertificate;
+      secondaryIcon = Icons.image_outlined;
+      onSecondary = () => _showPhoto(context, photo);
+    } else if (canBroadcast) {
+      secondaryLabel = context.l10n.scholarCongratulate;
+      secondaryIcon = Icons.campaign_outlined;
+      onSecondary = () => _congratulateAward(context, state, a);
+    }
+  } else if (board && a.claimed) {
+    if (canBroadcast) {
+      primaryLabel = context.l10n.scholarCongratulate;
+      primaryIcon = Icons.campaign_outlined;
+      onPrimary = () => _congratulateAward(context, state, a);
+      secondaryLabel = context.l10n.scholarUndoHandOver;
+      secondaryIcon = Icons.undo_rounded;
+      onSecondary = () => _undoAwarded(context, state, a);
+    } else {
+      primaryLabel = context.l10n.scholarUndoHandOver;
+      primaryIcon = Icons.undo_rounded;
+      onPrimary = () => _undoAwarded(context, state, a);
+      if (photo != null) {
+        secondaryLabel = context.l10n.scholarViewCertificate;
+        secondaryIcon = Icons.image_outlined;
+        onSecondary = () => _showPhoto(context, photo);
+      }
+    }
+  } else {
+    if (photo != null) {
+      primaryLabel = context.l10n.scholarViewCertificate;
+      primaryIcon = Icons.image_outlined;
+      onPrimary = () => _showPhoto(context, photo);
+      if (canBroadcast) {
+        secondaryLabel = context.l10n.scholarCongratulate;
+        secondaryIcon = Icons.campaign_outlined;
+        onSecondary = () => _congratulateAward(context, state, a);
+      }
+    } else if (canBroadcast) {
+      primaryLabel = context.l10n.scholarCongratulate;
+      primaryIcon = Icons.campaign_outlined;
+      onPrimary = () => _congratulateAward(context, state, a);
+    }
+  }
 
   showHubDetailSheet(
     context,
@@ -1250,45 +1400,15 @@ void showAwardDetail(BuildContext context, ScholarshipAward a) {
       if (a.rewardAmount > 0) HubDetailLine(Icons.payments_outlined, context.l10n.scholarReward, state.maskedVnd(a.rewardAmount)),
       if (photo != null) HubDetailLine(Icons.image_outlined, context.l10n.scholarCertificate, context.l10n.commonHasPhoto),
     ],
-    // Board: hand over first; once handed over, congratulate (undo is
-    // the quieter choice). Others: the certificate, then congratulate.
-    primaryLabel: board
-        ? (a.claimed ? context.l10n.scholarCongratulate : context.l10n.scholarHandedOver)
-        : (photo != null ? context.l10n.scholarViewCertificate : context.l10n.scholarCongratulate),
-    primaryIcon: board
-        ? (a.claimed ? Icons.campaign_outlined : Icons.emoji_events_rounded)
-        : (photo != null ? Icons.image_outlined : Icons.campaign_outlined),
-    onPrimary: () {
-      if (board && !a.claimed) {
-        _markAwarded(context, state, a);
-      } else if (!board && photo != null) {
-        _showPhoto(context, photo);
-      } else {
-        _congratulateAward(context, state, a);
-      }
-    },
-    secondaryLabel: board
-        ? (a.claimed ? context.l10n.scholarUndoHandOver : (photo != null ? context.l10n.scholarViewCertificate : context.l10n.scholarCongratulate))
-        : (photo != null ? context.l10n.scholarCongratulate : null),
-    secondaryIcon: board && a.claimed
-        ? Icons.undo_rounded
-        : (board && photo != null ? Icons.image_outlined : Icons.campaign_outlined),
-    onSecondary: () {
-      if (board && a.claimed) {
-        state.undoScholarshipAwarded(a.id);
-        showHubSnackBar(context, context.l10n.scholarUndoneHandOver, icon: Icons.undo_rounded);
-      } else if (board && photo != null) {
-        _showPhoto(context, photo);
-      } else {
-        _congratulateAward(context, state, a);
-      }
-    },
+    primaryLabel: primaryLabel,
+    primaryIcon: primaryIcon,
+    onPrimary: onPrimary,
+    secondaryLabel: secondaryLabel,
+    secondaryIcon: secondaryIcon,
+    onSecondary: onSecondary,
     onEdit: board ? () => showAwardForm(context, existing: a) : null,
     deleteLabel: context.l10n.scholarRemoveFromBoard,
-    onDelete: board
-        ? () => deleteWithUndo(context,
-            state: state, message: context.l10n.scholarRemovedFromBoard, delete: () => state.removeScholarshipAward(a.id))
-        : null,
+    onDelete: board ? () => _deleteAward(context, state, a) : null,
   );
 }
 
@@ -1304,6 +1424,7 @@ Future<void> showScholarshipSubmitForm(BuildContext context,
     return;
   }
   final state = FamilyHubScope.of(context);
+  if (!state.canSubmitScholarship) return;
   if (resubmit == null) {
     final closed = state.scholarshipSubmitClosedReason();
     if (closed != null) {
@@ -1326,17 +1447,19 @@ Future<void> showScholarshipSubmitForm(BuildContext context,
     title: resubmit == null ? context.l10n.scholarSubmit : context.l10n.scholarEditAndResend,
     saveLabel: context.l10n.scholarSendToBoard,
     onSave: (pageCtx, _) async {
+      if (category == 'khac' && detailCtrl.text.trim().isEmpty) {
+        showHubSnackBar(pageCtx, pageCtx.l10n.scholarDescribeAchievement);
+        return false;
+      }
+      var canonicalPid = '';
       if (resubmit == null) {
         if (ids.isEmpty) {
           showHubSnackBar(pageCtx, pageCtx.l10n.scholarPickPerson);
           return false;
         }
-        if (category == 'khac' && detailCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, pageCtx.l10n.scholarDescribeAchievement);
-          return false;
-        }
+        canonicalPid = state.canonicalPersonIdOf(ids.first, space: AppSpace.clan);
         final block = state.scholarshipBlockReason(
-            studentName: name, personId: ids.first, category: category);
+            studentName: name, personId: canonicalPid, category: category);
         if (block != null) {
           showHubSnackBar(pageCtx, block);
           return false;
@@ -1370,18 +1493,34 @@ Future<void> showScholarshipSubmitForm(BuildContext context,
       if (resubmit != null) {
         if (!state.resubmitScholarship(resubmit.id,
             achievement: detailCtrl.text, category: category, photoPath: resolvedPhoto)) {
-          showHubSnackBar(pageCtx, pageCtx.l10n.scholarRoundClosedResend);
+          final r = state.scholarshipRoundById(resubmit.roundId);
+          final due = r == null ? null : parseDdMmYyyy(r.deadline);
+          final closedOrExpired = r == null ||
+              r.closed ||
+              (due != null && dateOnly(hubNow()).isAfter(due));
+          showHubSnackBar(
+            pageCtx,
+            closedOrExpired
+                ? pageCtx.l10n.scholarRoundClosedResend
+                : pageCtx.l10n.scholarAlreadySubmitted(resubmit.studentName),
+          );
           return false;
         }
       } else {
-        state.submitScholarship(
+        final created = state.submitScholarship(
           id: submissionId,
           studentName: name,
-          personId: ids.first,
+          personId: canonicalPid,
           achievement: detailCtrl.text,
           category: category,
           photoPath: resolvedPhoto,
         );
+        if (created == null) {
+          final block = state.scholarshipBlockReason(
+              studentName: name, personId: canonicalPid, category: category);
+          if (block != null) showHubSnackBar(pageCtx, block);
+          return false;
+        }
       }
       showHubSnackBar(pageCtx, pageCtx.l10n.scholarSent, icon: Icons.check_rounded);
       return true;
@@ -1447,12 +1586,15 @@ class ScholarshipReviewRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = FamilyHubScope.of(context);
     final s = submission;
     return HubListRow(
       icon: Icons.workspace_premium_outlined,
       iconColor: AppTheme.primaryAmber,
       title: '${s.studentName} · ${s.titleIn(context.l10n)}',
-      subtitle: context.l10n.scholarSentBy(s.schoolYear, s.submittedBy),
+      subtitle: context.l10n.scholarSentBy(
+          s.schoolYear,
+          state.personDisplayName(s.submittedById, fallback: s.submittedBy)),
       meta: s.photoPath == null ? context.l10n.scholarNoCertificate : context.l10n.scholarHasCertificate,
       highlight:
           selected ? HubColors.accent(context, AppTheme.primaryAmber) : null,
@@ -1468,6 +1610,7 @@ Future<void> showScholarshipReview(BuildContext context, ScholarshipSubmission s
     return;
   }
   final state = FamilyHubScope.of(context);
+  if (!state.canReviewScholarship) return;
   final round = state.scholarshipRoundById(s.roundId) ?? state.openScholarshipRound;
   final rate = round?.rateFor(s.category) ?? 0;
   final rewardCtrl = TextEditingController(text: rate > 0 ? '$rate' : '');
@@ -1488,14 +1631,18 @@ Future<void> showScholarshipReview(BuildContext context, ScholarshipSubmission s
             showHubSnackBar(pageCtx, context.l10n.scholarNeedReason);
             return;
           }
-          state.reviewScholarship(s.id, approve: false, note: noteCtrl.text);
+          if (!state.reviewScholarship(s.id, approve: false, note: noteCtrl.text)) {
+            return;
+          }
           Navigator.pop(pageCtx);
         },
         child: Text(context.l10n.scholarReturnToFix),
       ),
     ],
     onSave: (pageCtx, _) {
-      state.reviewScholarship(s.id, approve: true, reward: parseMoney(rewardCtrl.text), note: noteCtrl.text);
+      if (!state.reviewScholarship(s.id, approve: true, reward: parseMoney(rewardCtrl.text), note: noteCtrl.text)) {
+        return false;
+      }
       showHubSnackBar(pageCtx, context.l10n.scholarOnBoard(s.studentName), icon: Icons.emoji_events_rounded);
       return true;
     },
@@ -1504,7 +1651,11 @@ Future<void> showScholarshipReview(BuildContext context, ScholarshipSubmission s
         title: s.studentName,
         children: [
           Text(s.titleIn(context.l10n), style: HubText.title(ctx).copyWith(fontWeight: FontWeight.w700)),
-          Text(context.l10n.scholarSentBy(s.schoolYear, s.submittedBy), style: HubText.caption(ctx)),
+          Text(
+              context.l10n.scholarSentBy(
+                  s.schoolYear,
+                  state.personDisplayName(s.submittedById, fallback: s.submittedBy)),
+              style: HubText.caption(ctx)),
           if (s.photoPath != null) ...[
             HubGap.sm,
             HubClickable(
@@ -1548,6 +1699,10 @@ Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) a
     return;
   }
   final state = FamilyHubScope.of(context);
+  if (!state.canReviewScholarship) return;
+  final lockReward = existing != null &&
+      existing.claimed &&
+      existing.fundEntryId.isNotEmpty;
   final awardId = existing?.id ??
       state.newUniqueId(
         'aw',
@@ -1595,6 +1750,11 @@ Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) a
           } catch (_) {}
         }
       }
+      if (!pageCtx.mounted) return false;
+      final canonicalIds = [
+        for (final raw in ids)
+          state.canonicalPersonIdOf(raw, space: AppSpace.clan),
+      ].where((x) => x.isNotEmpty).toSet().toList();
       final award = (existing ??
               ScholarshipAward(
                 id: awardId,
@@ -1607,19 +1767,17 @@ Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) a
               ))
           .copyWith(
         studentName: ids.isEmpty ? name : state.resolveMemberName(ids.first, name),
-        memberIds: ids,
+        memberIds: canonicalIds,
         achievement: detailCtrl.text.trim(),
         category: category,
-        rewardAmount: parseMoney(rewardCtrl.text),
+        rewardAmount:
+            lockReward ? existing.rewardAmount : parseMoney(rewardCtrl.text),
         photoPath: resolvedPhoto,
         clearPhoto: resolvedPhoto == null,
       );
-      if (existing == null) {
-        state.addScholarshipAward(award);
-      } else {
-        state.updateScholarshipAward(award);
-      }
-      return true;
+      return existing == null
+          ? state.addScholarshipAward(award)
+          : state.updateScholarshipAward(award);
     },
     builder: (ctx, setForm) => [
       HubFormSection(
@@ -1651,8 +1809,13 @@ Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) a
           HubGap.sm,
           TextField(
             controller: rewardCtrl,
+            enabled: !lockReward,
             keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: ctx.l10n.scholarReward, suffixText: vndSign),
+            decoration: InputDecoration(
+              labelText: ctx.l10n.scholarReward,
+              suffixText: vndSign,
+              helperText: lockReward ? ctx.l10n.scholarUndoHandOver : null,
+            ),
           ),
         ],
       ),
@@ -1672,10 +1835,13 @@ Future<void> showRoundForm(BuildContext context, {ScholarshipRound? existing}) a
     return;
   }
   final state = FamilyHubScope.of(context);
+  if (!state.canReviewScholarship) return;
   final thisYear = schoolYearOf(hubNow());
   final startY = int.parse(thisYear.substring(0, 4));
   final years = [for (var y = startY; y >= startY - 2; y--) '$y–${y + 1}'];
-  var year = existing?.schoolYear ?? thisYear;
+  var year = existing == null
+      ? thisYear
+      : normalizeSchoolYear(existing.schoolYear);
   if (!years.contains(year)) years.add(year);
   var deadline = existing?.deadline ?? '';
   var awardDate = existing?.awardDate ?? '';
@@ -1691,7 +1857,7 @@ Future<void> showRoundForm(BuildContext context, {ScholarshipRound? existing}) a
     context: context,
     title: existing == null ? context.l10n.scholarOpenRound : context.l10n.scholarRoundSettings,
     onSave: (pageCtx, _) {
-      state.saveScholarshipRound(ScholarshipRound(
+      return state.saveScholarshipRound(ScholarshipRound(
         id: existing?.id ??
             state.newUniqueId(
               'sr',
@@ -1704,7 +1870,6 @@ Future<void> showRoundForm(BuildContext context, {ScholarshipRound? existing}) a
         closed: closed,
         rates: {for (final e in rateCtrls.entries) e.key: parseMoney(e.value.text)},
       ));
-      return true;
     },
     builder: (ctx, setForm) => [
       HubFormSection(
@@ -1787,8 +1952,9 @@ Future<void> exportHonourListPdf(BuildContext context, ScholarshipRound round) a
   final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/google_sans_flex/GoogleSansFlex-Bold.ttf'));
   String branchOf(ScholarshipAward a) {
     for (final id in a.memberIds) {
-      final m = state.genealogy.findMember(id);
-      if (m != null && m.branch.trim().isNotEmpty) return m.branch.trim();
+      final pid = state.canonicalPersonIdOf(id, space: AppSpace.clan);
+      final b = state.clanBranchOf(pid);
+      if (b.isNotEmpty) return b;
     }
     return l10n.scholarUnknownBranch;
   }

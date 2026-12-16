@@ -25,8 +25,20 @@ extension FamilyHubHeritage on FamilyHubState {
 
   /// The văn khấn assigned to [occasionKey] (a kind like 'Giỗ' or one
   /// event like 'anniv:m2'). Nothing is guessed: unassigned means none.
-  HeritageArticle? prayerForOccasion(String occasionKey) {
-    for (final a in allPrayerArticles()) {
+  HeritageArticle? prayerForOccasion(
+    String occasionKey, {
+    AppSpace? preferredSpace,
+  }) {
+    final prayers = allPrayerArticles();
+    if (preferredSpace != null) {
+      for (final a in prayers) {
+        if (a.spaceOwner == preferredSpace &&
+            a.occasions.contains(occasionKey)) {
+          return a;
+        }
+      }
+    }
+    for (final a in prayers) {
       if (a.occasions.contains(occasionKey)) return a;
     }
     return null;
@@ -52,12 +64,14 @@ extension FamilyHubHeritage on FamilyHubState {
   HeritageArticle? prayerForCalendarItem(UnifiedCalendarItem item) {
     final specific = FamilyHubState.specificOccasionKey(item);
     if (specific != null) {
-      final p = prayerForOccasion(specific);
+      final p = prayerForOccasion(specific, preferredSpace: item.space);
       if (p != null) return p;
     }
     final kind = item.heritageKeyword ??
         (item.sourceType == CalendarSourceType.anniversary ? 'Giỗ' : null);
-    return kind == null ? null : prayerForOccasion(kind);
+    return kind == null
+        ? null
+        : prayerForOccasion(kind, preferredSpace: item.space);
   }
 
   /// Assigns a prayer to an occasion; one prayer per occasion, so it is
@@ -65,14 +79,18 @@ extension FamilyHubHeritage on FamilyHubState {
   void assignPrayer(String articleId, String occasionKey) {
     final target =
         _heritageArticles.where((a) => a.id == articleId).firstOrNull;
-    if (target == null || !canEditHeritage(target.spaceOwner)) return;
+    if (target == null ||
+        target.category != 'Văn cúng' || // l10n-ignore: saved value
+        !canEditHeritage(target.spaceOwner)) {
+      return;
+    }
     for (var i = 0; i < _heritageArticles.length; i++) {
       final a = _heritageArticles[i];
       final has = a.occasions.contains(occasionKey);
       if (a.id == articleId && !has) {
         _heritageArticles[i] =
             a.copyWith(occasions: [...a.occasions, occasionKey]);
-      } else if (a.id != articleId && has) {
+      } else if (a.id != articleId && has && canEditHeritage(a.spaceOwner)) {
         _heritageArticles[i] = a.copyWith(
             occasions: a.occasions.where((o) => o != occasionKey).toList());
       }
@@ -84,6 +102,9 @@ extension FamilyHubHeritage on FamilyHubState {
     final i = _heritageArticles.indexWhere((a) => a.id == articleId);
     if (i == -1) return;
     final a = _heritageArticles[i];
+    if (!canEditHeritage(a.spaceOwner) || !a.occasions.contains(occasionKey)) {
+      return;
+    }
     _heritageArticles[i] = a.copyWith(
         occasions: a.occasions.where((o) => o != occasionKey).toList());
     _commit();
@@ -107,6 +128,8 @@ extension FamilyHubHeritage on FamilyHubState {
   }
 
   void addHeritageArticle(HeritageArticle article) {
+    if (!canEditHeritage(article.spaceOwner)) return;
+    if (article.title.trim().isEmpty || article.content.trim().isEmpty) return;
     final a = article.id.isEmpty
         ? HeritageArticle.fromJson({
             ...article.toJson(),
@@ -119,24 +142,32 @@ extension FamilyHubHeritage on FamilyHubState {
 
   void updateHeritageArticle(HeritageArticle updated) {
     final idx = _heritageArticles.indexWhere((a) => a.id == updated.id);
-    if (idx != -1) {
-      if (!canEditHeritage(_heritageArticles[idx].spaceOwner)) return;
-      _heritageArticles[idx] = updated.copyWith(editedBy: actingDisplayName);
-      _commit();
+    if (idx == -1) return;
+    if (!canEditHeritage(_heritageArticles[idx].spaceOwner) ||
+        !canEditHeritage(updated.spaceOwner)) {
+      return;
     }
+    if (updated.title.trim().isEmpty || updated.content.trim().isEmpty) return;
+    _heritageArticles[idx] = updated.copyWith(editedBy: actingDisplayName);
+    _commit();
   }
 
   void togglePinHeritageArticle(String id) {
     final idx = _heritageArticles.indexWhere((a) => a.id == id);
-    if (idx != -1) {
-      _heritageArticles[idx] = _heritageArticles[idx]
-          .copyWith(pinned: !_heritageArticles[idx].pinned);
-      _commit();
+    if (idx == -1 || !canEditHeritage(_heritageArticles[idx].spaceOwner)) {
+      return;
     }
+    _heritageArticles[idx] =
+        _heritageArticles[idx].copyWith(pinned: !_heritageArticles[idx].pinned);
+    _commit();
   }
 
   void removeHeritageArticle(String id) {
-    _heritageArticles.removeWhere((a) => a.id == id);
+    final idx = _heritageArticles.indexWhere((a) => a.id == id);
+    if (idx == -1 || !canDeleteHeritage(_heritageArticles[idx].spaceOwner)) {
+      return;
+    }
+    _heritageArticles.removeAt(idx);
     _commit();
   }
 }

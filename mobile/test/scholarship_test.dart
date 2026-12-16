@@ -52,9 +52,20 @@ void main() {
     expect(s.isFundEntryVoided(a.fundEntryId), isTrue);
   });
 
-  test('only the board reviews, writes, edits and hands over', () {
+  test('only the board reviews, writes, edits and hands over; viewer cannot submit', () {
     final s = FamilyHubState.sample();
-    s.setActingMember('fm5'); // grandma: not on the clan board
+    s.setActingMember('fm5'); // grandma (viewer): cannot submit or review
+    expect(s.canSubmitScholarship, isFalse);
+    expect(
+        s.submitScholarship(
+            studentName: 'Nguyễn Minh An',
+            personId: 'm8',
+            achievement: '',
+            category: 'hsg_truong'),
+        isNull);
+
+    s.setActingMember('fm3'); // member: not on the clan board
+    expect(s.canSubmitScholarship, isTrue);
     expect(s.canReviewScholarship, isFalse);
     final sub = s.submitScholarship(studentName: 'Nguyễn Minh An', personId: 'm8', achievement: '', category: 'hsg_truong')!;
     expect(s.reviewScholarship(sub.id, approve: true), isFalse);
