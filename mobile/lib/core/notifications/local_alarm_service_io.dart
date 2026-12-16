@@ -51,6 +51,34 @@ class NativeLocalAlarmService implements LocalAlarmService {
     playSound: true,
   );
 
+  static const DarwinNotificationDetails _emergencyIosDetails =
+      DarwinNotificationDetails(
+    presentAlert: true,
+    presentBanner: true,
+    presentList: true,
+    presentSound: true,
+    presentBadge: true,
+    interruptionLevel: InterruptionLevel.timeSensitive,
+  );
+
+  static const DarwinNotificationDetails _reminderIosDetails =
+      DarwinNotificationDetails(
+    presentAlert: true,
+    presentBanner: true,
+    presentList: true,
+    presentSound: true,
+    presentBadge: true,
+  );
+
+  static const DarwinNotificationDetails _messageIosDetails =
+      DarwinNotificationDetails(
+    presentAlert: true,
+    presentBanner: true,
+    presentList: true,
+    presentSound: true,
+    presentBadge: true,
+  );
+
   static AndroidNotificationDetails get _emergencyDetails =>
       AndroidNotificationDetails(
     'family_hub_emergency',
@@ -217,6 +245,36 @@ class NativeLocalAlarmService implements LocalAlarmService {
     return AndroidScheduleMode.inexactAllowWhileIdle;
   }
 
+  @visibleForTesting
+  static DateTimeComponents? resolveMedicineMatchComponents(
+    tz.TZDateTime target,
+    tz.TZDateTime now, {
+    required bool weekly,
+  }) {
+    var nextImmediate = tz.TZDateTime(
+      target.location,
+      now.year,
+      now.month,
+      now.day + (weekly ? (target.weekday - now.weekday) % 7 : 0),
+      target.hour,
+      target.minute,
+    );
+    if (nextImmediate.isBefore(now)) {
+      nextImmediate = tz.TZDateTime(
+        target.location,
+        nextImmediate.year,
+        nextImmediate.month,
+        nextImmediate.day + (weekly ? 7 : 1),
+        target.hour,
+        target.minute,
+      );
+    }
+    if (target.isAfter(nextImmediate)) {
+      return null;
+    }
+    return weekly ? DateTimeComponents.dayOfWeekAndTime : DateTimeComponents.time;
+  }
+
   @override
   Future<void> scheduleMedicineReminder({
     required int id,
@@ -224,6 +282,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
     required String body,
     required DateTime time,
     bool weekly = false,
+    String? payload,
   }) async {
     _tracked[id] = ScheduledAlarm(
       id: id,
@@ -232,6 +291,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
       scheduledTime: time,
       isRepeating: true,
       channelId: 'family_hub_reminders',
+      payload: payload,
     );
 
     try {
@@ -267,12 +327,14 @@ class NativeLocalAlarmService implements LocalAlarmService {
         title: title,
         body: body,
         scheduledDate: target,
-        notificationDetails:
-            NotificationDetails(android: _reminderDetails),
+        notificationDetails: NotificationDetails(
+          android: _reminderDetails,
+          iOS: _reminderIosDetails,
+        ),
         androidScheduleMode: mode,
-        matchDateTimeComponents: weekly
-            ? DateTimeComponents.dayOfWeekAndTime
-            : DateTimeComponents.time,
+        matchDateTimeComponents:
+            resolveMedicineMatchComponents(target, now, weekly: weekly),
+        payload: payload,
       );
     } catch (_) {
       // Keep in-memory record even if OS permission is denied
@@ -309,6 +371,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
         scheduledDate: target,
         notificationDetails: NotificationDetails(
           android: isEmergency ? _emergencyDetails : _reminderDetails,
+          iOS: isEmergency ? _emergencyIosDetails : _reminderIosDetails,
         ),
         androidScheduleMode: mode,
         payload: payload,
@@ -330,11 +393,17 @@ class NativeLocalAlarmService implements LocalAlarmService {
       final details = isEmergency
           ? _emergencyDetails
           : (isMessage ? _messageDetails : _reminderDetails);
+      final iosDetails = isEmergency
+          ? _emergencyIosDetails
+          : (isMessage ? _messageIosDetails : _reminderIosDetails);
       await _plugin.show(
         id: id,
         title: title,
         body: body,
-        notificationDetails: NotificationDetails(android: details),
+        notificationDetails: NotificationDetails(
+          android: details,
+          iOS: iosDetails,
+        ),
         payload: payload,
       );
     } catch (_) {}

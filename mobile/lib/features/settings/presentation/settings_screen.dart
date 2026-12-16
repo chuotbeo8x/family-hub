@@ -896,6 +896,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: const Icon(Icons.notifications_active_rounded, size: 18),
                     label: hubButtonLabel(context.l10n.settingsSendTestNotif),
                     onPressed: () async {
+                      if (!state.isExploreMode) {
+                        final granted =
+                            await state.requestNotificationPermissionIfNeeded(
+                          force: true,
+                        );
+                        if (!granted && isMobileNative) {
+                          if (!context.mounted) return;
+                          showHubSnackBar(
+                            context,
+                            context.l10n.settingsNotifBlockedByOs,
+                            icon: Icons.notifications_off_rounded,
+                            actionLabel:
+                                isAndroidNative || SosService.debugTrackOpenSettings
+                                    ? context.l10n.commonOpenSettings
+                                    : null,
+                            onAction:
+                                isAndroidNative || SosService.debugTrackOpenSettings
+                                    ? () => SosService.openAppSettings()
+                                    : null,
+                          );
+                          return;
+                        }
+                      }
                       final delivered = await state.sendTestNotification();
                       if (!context.mounted) return;
                       showHubSnackBar(

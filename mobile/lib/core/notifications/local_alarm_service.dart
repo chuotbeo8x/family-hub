@@ -1,5 +1,15 @@
 import 'dart:async';
 
+/// Deterministic 32-bit FNV-1a hash (non-negative) for stable alarm IDs across runs/builds.
+int stableAlarmHash(String input) {
+  var hash = 0x811c9dc5;
+  for (var i = 0; i < input.length; i++) {
+    hash ^= input.codeUnitAt(i);
+    hash = (hash * 0x01000193) & 0xFFFFFFFF;
+  }
+  return hash & 0x7FFFFFFF;
+}
+
 /// Model representing a scheduled medicine, anniversary, or instant notification.
 class ScheduledAlarm {
   final int id;
@@ -39,6 +49,7 @@ abstract class LocalAlarmService {
     required String body,
     required DateTime time,
     bool weekly = false,
+    String? payload,
   });
 
   Future<void> scheduleOneShotReminder({
@@ -118,6 +129,7 @@ class MockLocalAlarmService implements LocalAlarmService {
     required String body,
     required DateTime time,
     bool weekly = false,
+    String? payload,
   }) async {
     _alarms[id] = ScheduledAlarm(
       id: id,
@@ -126,6 +138,7 @@ class MockLocalAlarmService implements LocalAlarmService {
       scheduledTime: time,
       isRepeating: true,
       channelId: 'family_hub_reminders',
+      payload: payload,
     );
   }
 

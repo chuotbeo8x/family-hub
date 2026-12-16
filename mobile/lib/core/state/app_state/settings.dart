@@ -21,6 +21,7 @@ extension FamilyHubSettings on FamilyHubState {
     final prevBillsAndVehicles = _appSettings.notifyBillsAndVehicles;
     final prevMedicine = _appSettings.notifyMedicine;
     final prevTasks = _appSettings.notifyTasks;
+    final prevInvitations = _appSettings.notifyInvitations;
     _appSettings = updated;
     if (updated.launchInSeniorMode && !_isSeniorMode) {
       _isSeniorMode = true;
@@ -47,6 +48,11 @@ extension FamilyHubSettings on FamilyHubState {
     if (!isExploreMode && prevTasks != updated.notifyTasks) {
       for (final t in List<HouseholdTask>.from(_tasks)) {
         unawaited(_scheduleTaskReminder(t));
+      }
+    }
+    if (!isExploreMode && prevInvitations != updated.notifyInvitations) {
+      for (final ev in List<CustomCalendarEvent>.from(_customEvents)) {
+        unawaited(_scheduleEventReminder(ev));
       }
     }
     _commit();

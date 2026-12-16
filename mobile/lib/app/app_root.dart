@@ -50,13 +50,18 @@ class _FamilyHubAppState extends State<FamilyHubApp>
   String? _vaultSyncResumingUid;
   Timer? _clockTickTimer;
   String _lastClockMinuteKey = '';
+  String _lastClockDayKey = '';
 
   String _minuteKeyOf(DateTime d) =>
       '${d.year}-${d.month}-${d.day}-${d.hour}-${d.minute}';
 
+  String _dayKeyOf(DateTime d) => '${d.year}-${d.month}-${d.day}';
+
   void _startClockTicker() {
     _clockTickTimer?.cancel();
-    _lastClockMinuteKey = _minuteKeyOf(hubNow());
+    final now = hubNow();
+    _lastClockMinuteKey = _minuteKeyOf(now);
+    _lastClockDayKey = _dayKeyOf(now);
     _clockTickTimer = Timer.periodic(
       const Duration(seconds: 30),
       (_) => _onClockTick(),
@@ -65,7 +70,13 @@ class _FamilyHubAppState extends State<FamilyHubApp>
 
   void _onClockTick() {
     if (!mounted) return;
-    final key = _minuteKeyOf(hubNow());
+    final now = hubNow();
+    final dayKey = _dayKeyOf(now);
+    if (dayKey != _lastClockDayKey) {
+      _lastClockDayKey = dayKey;
+      unawaited(_state.refreshDeviceAlarmsOnResume(forceDayRefresh: true));
+    }
+    final key = _minuteKeyOf(now);
     if (key == _lastClockMinuteKey) return;
     _lastClockMinuteKey = key;
     _state.refreshClockDependentViews();
@@ -406,7 +417,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     final seed = dedupKey.isNotEmpty
         ? dedupKey
         : '${link.type}:${link.targetId}:${++_foregroundNotifSeq}';
-    final id = 1500000000 + (seed.hashCode & 0x0FFFFFFF);
+    final id = FamilyHubState.foregroundPushNotificationId(seed);
 
     unawaited(
       _state.alarmService.showInstantNotification(
@@ -672,11 +683,16 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     // Back in the foreground: refresh location & weather if older than 30
     // minutes (no background tracking, to save battery).
     if (state == AppLifecycleState.resumed) {
-      _lastClockMinuteKey = _minuteKeyOf(hubNow());
+      final now = hubNow();
+      _lastClockMinuteKey = _minuteKeyOf(now);
+      _lastClockDayKey = _dayKeyOf(now);
       _state.refreshClockDependentViews();
       _startClockTicker();
-      unawaited(_state.refreshDeviceAlarmsOnResume());
-      unawaited(_state.syncAlarmTimeZone());
+      unawaited(
+        _state
+            .refreshDeviceAlarmsOnResume()
+            .then((_) => _state.syncAlarmTimeZone()),
+      );
       unawaited(_state.refreshLocationIfStale());
       unawaited(_syncPushIfReady(widget.cloud, force: true));
       _flushMediaIfReady(widget.cloud);

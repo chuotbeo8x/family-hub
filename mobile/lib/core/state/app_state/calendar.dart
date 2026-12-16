@@ -23,7 +23,9 @@ extension FamilyHubCalendar on FamilyHubState {
           })
         : event;
     _customEvents.add(e);
-    if (!isExploreMode && eventReminderTime(e) != null) {
+    if (!isExploreMode &&
+        _appSettings.notifyInvitations &&
+        eventReminderTime(e) != null) {
       unawaited(requestNotificationPermissionIfNeeded());
     }
     unawaited(_scheduleEventReminder(e));
@@ -34,7 +36,9 @@ extension FamilyHubCalendar on FamilyHubState {
     final idx = _customEvents.indexWhere((e) => e.id == updated.id);
     if (idx != -1) {
       _customEvents[idx] = updated;
-      if (!isExploreMode && eventReminderTime(updated) != null) {
+      if (!isExploreMode &&
+          _appSettings.notifyInvitations &&
+          eventReminderTime(updated) != null) {
         unawaited(requestNotificationPermissionIfNeeded());
       }
       unawaited(_scheduleEventReminder(updated));
@@ -59,7 +63,7 @@ extension FamilyHubCalendar on FamilyHubState {
   DateTime? nextEventDay(CustomCalendarEvent ev, DateTime from) {
     final start = dateOnly(from);
     for (var i = 0; i <= 400; i++) {
-      final d = start.add(Duration(days: i));
+      final d = DateTime(start.year, start.month, start.day + i);
       if (ev.occursOn(SolarDate.fromDateTime(d))) {
         // A multi-day event counts from its first day only.
         if (ev.endDate != null && !ev.repeatYearlySolar && !ev.isLunarYearly) {
@@ -85,7 +89,7 @@ extension FamilyHubCalendar on FamilyHubState {
       final at = DateTime(day.year, day.month, day.day, h, m)
           .subtract(Duration(minutes: ev.remindBefore!));
       if (at.isAfter(t)) return at;
-      from = day.add(const Duration(days: 1));
+      from = DateTime(day.year, day.month, day.day + 1);
     }
     return null;
   }
@@ -96,8 +100,19 @@ extension FamilyHubCalendar on FamilyHubState {
     try {
       await alarmService.cancelReminder(id);
     } catch (_) {}
+    if (!_appSettings.notifyInvitations) return;
     final at = eventReminderTime(ev);
     if (at == null) return;
+    final eventDay = at.add(Duration(minutes: ev.remindBefore ?? 0));
+    final payload = jsonEncode({
+      'type': 'event',
+      'space': ev.spaceOwner.name,
+      'targetId': ev.id,
+      'focusDate': formatDdMmYyyy(eventDay),
+      'familyId': '',
+      'clanId': '',
+      'alertId': '',
+    });
     try {
       await alarmService.scheduleOneShotReminder(
         id: id,
@@ -109,6 +124,7 @@ extension FamilyHubCalendar on FamilyHubState {
           if (ev.place.isNotEmpty) ev.place,
         ].join(' · '),
         time: at,
+        payload: payload,
       );
     } catch (_) {}
   }
@@ -139,7 +155,13 @@ extension FamilyHubCalendar on FamilyHubState {
 
   void removeCustomEvent(String id) {
     _customEvents.removeWhere((e) => e.id == id);
-    alarmService.cancelReminder(FamilyHubState._eventAlarmId(id));
+    if (!isExploreMode) {
+      unawaited(
+        alarmService
+            .cancelReminder(FamilyHubState._eventAlarmId(id))
+            .catchError((Object _) {}),
+      );
+    }
     _commit();
   }
 

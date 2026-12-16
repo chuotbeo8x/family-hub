@@ -24,6 +24,7 @@ class NoopLocalAlarmService implements LocalAlarmService {
     required String body,
     required DateTime time,
     bool weekly = false,
+    String? payload,
   }) async {}
 
   @override

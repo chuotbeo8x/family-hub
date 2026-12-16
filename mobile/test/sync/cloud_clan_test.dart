@@ -1090,7 +1090,7 @@ void main() {
       await b.familySync.flush();
       await _settle();
 
-      final clanTaskAlarmId = 700000000 + ('t_b_clan_alarm'.hashCode & 0x0FFFFFFF);
+      final clanTaskAlarmId = FamilyHubState.taskAlarmId('t_b_clan_alarm');
       expect(
         (await b.state.alarmService.getActiveAlarms()).map((x) => x.id),
         contains(clanTaskAlarmId),

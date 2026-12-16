@@ -106,8 +106,8 @@ extension FamilyHubInbox on FamilyHubState {
         ));
       }
 
-      // 2. P1 Action: Pending ProfileClaimRequests
-      for (final req in pendingClaimRequests) {
+      // 2. P1 Action: Pending ProfileClaimRequests (reviewers/admins only)
+      for (final req in reviewableClaimRequests) {
         addItem(HubNotification(
           id: 'live_claim_${req.id}',
           space: req.spaceType,
@@ -129,6 +129,7 @@ extension FamilyHubInbox on FamilyHubState {
         for (final dose in dosesToday(now: now)) {
           if (isDoseTakenOn(dose, now)) continue;
           final late = missed.contains(dose.alarmId);
+          final canMark = canMarkDose(dose);
           if (late) lateIds.add('live_med_${dose.alarmId}');
           addItem(HubNotification(
             id: 'live_med_${dose.alarmId}',
@@ -144,9 +145,11 @@ extension FamilyHubInbox on FamilyHubState {
                 : '${dose.memberName} • ${dose.dosage}',
             createdAtIso: nowIso,
             timeLabel: appL10n.notifTimeToday(dose.timeLabel),
-            actionType: NotificationActionType.markMedicineTaken,
-            actionTargetId: dose.alarmId.toString(),
-            actionLabel: appL10n.notifMedTakenNow,
+            actionType: canMark
+                ? NotificationActionType.markMedicineTaken
+                : NotificationActionType.none,
+            actionTargetId: canMark ? dose.alarmId.toString() : null,
+            actionLabel: canMark ? appL10n.notifMedTakenNow : null,
           ));
         }
       }
@@ -201,6 +204,7 @@ extension FamilyHubInbox on FamilyHubState {
               ? bill.lastPaidAmount
               : bill.estimatedAmount;
           if (due.daysLeft < 0) lateIds.add('live_bill_${bill.id}');
+          final canPay = canEditFinance(bill.spaceOwner);
           addItem(HubNotification(
             id: 'live_bill_${bill.id}',
             space: bill.spaceOwner,
@@ -214,13 +218,16 @@ extension FamilyHubInbox on FamilyHubState {
                 : (due.daysLeft == 0
                     ? appL10n.notifDueToday
                     : appL10n.notifDaysLeft(due.daysLeft)),
-            actionType: NotificationActionType.markBillPaid,
-            actionTargetId: bill.id,
-            actionLabel: appL10n.commonPaid,
+            actionType: canPay
+                ? NotificationActionType.markBillPaid
+                : NotificationActionType.none,
+            actionTargetId: canPay ? bill.id : null,
+            actionLabel: canPay ? appL10n.commonPaid : null,
           ));
         }
         for (final due in loansDue(now: now)) {
           final l = due.loan;
+          final dueDay = effectiveLoanDueDay(l);
           if (!l.isLend && due.daysLeft < 0) lateIds.add('live_loan_${l.id}');
           addItem(HubNotification(
             id: 'live_loan_${l.id}',
@@ -232,88 +239,97 @@ extension FamilyHubInbox on FamilyHubState {
                 : (due.daysLeft < 0
                     ? appL10n.notifLoanOverdue(l.title)
                     : appL10n.notifLoanDaysLeft(due.daysLeft, l.title)),
-            body: appL10n.notifLoanBody(formatVnd(l.monthlyPayment), l.dueDay,
+            body: appL10n.notifLoanBody(formatVnd(l.monthlyPayment), dueDay,
                 formatVnd(l.remainingAmount)),
             createdAtIso: nowIso,
-            timeLabel: appL10n.notifDayOfMonth(l.dueDay),
+            timeLabel: appL10n.notifDayOfMonth(dueDay),
           ));
         }
       }
 
-      // 6. P2 Today's unfinished Household Tasks
-      for (final task in todayTasks(now: now)) {
-        if (task.isCompletedAt(now)) continue;
-        final late = task.isOverdueAt(now, parseDdMmYyyy(task.dueDate));
-        if (late) lateIds.add('live_task_${task.id}');
-        addItem(HubNotification(
-          id: 'live_task_${task.id}',
-          space: task.spaceOwner,
-          priority: NotificationPriority.p2Reminder,
-          category: NotificationCategory.task,
-          title: late
-              ? appL10n.notifOverdueItem(task.dueDate, task.title)
-              : appL10n.notifTaskTodo(task.title),
-          body:
-              '${resolveMemberNames(task.assigneeIds, task.assignee)} • ${task.scheduleSummary}',
-          createdAtIso: nowIso,
-          timeLabel: task.scheduleSummary,
-          actionType: NotificationActionType.completeTask,
-          actionTargetId: task.id,
-          actionLabel: appL10n.commonCompleted,
-        ));
-      }
-      for (final (plan, step) in planStepsDue(now: now)) {
-        final late = parseDdMmYyyy(step.dueDate)!
-            .isBefore(dateOnly(now));
-        if (late) lateIds.add('live_pstep_${step.id}');
-        addItem(HubNotification(
-          id: 'live_pstep_${step.id}',
-          space: plan.spaceOwner,
-          priority: NotificationPriority.p2Reminder,
-          category: NotificationCategory.task,
-          title: late
-              ? appL10n.notifOverdueItem(step.dueDate, step.title)
-              : appL10n.notifPlanStep(step.title),
-          body:
-              '${plan.title}${step.assignee.isNotEmpty ? ' · ${resolveMemberName(step.assigneeId, step.assignee)}' : ''}',
-          createdAtIso: nowIso,
-          timeLabel: step.dueDate,
-        ));
+      // 6. P2 Today's unfinished Household Tasks (respects AppSettings.notifyTasks)
+      if (_appSettings.notifyTasks) {
+        for (final task in todayTasks(now: now)) {
+          if (task.isCompletedAt(now)) continue;
+          final late = task.isOverdueAt(now, parseDdMmYyyy(task.dueDate));
+          final canComplete = canCompleteTask(task, now: now);
+          if (late) lateIds.add('live_task_${task.id}');
+          addItem(HubNotification(
+            id: 'live_task_${task.id}',
+            space: task.spaceOwner,
+            priority: NotificationPriority.p2Reminder,
+            category: NotificationCategory.task,
+            title: late
+                ? appL10n.notifOverdueItem(task.dueDate, task.title)
+                : appL10n.notifTaskTodo(task.title),
+            body:
+                '${resolveMemberNames(task.assigneeIds, task.assignee)} • ${task.scheduleSummary}',
+            createdAtIso: nowIso,
+            timeLabel: task.scheduleSummary,
+            actionType: canComplete
+                ? NotificationActionType.completeTask
+                : NotificationActionType.none,
+            actionTargetId: canComplete ? task.id : null,
+            actionLabel: canComplete ? appL10n.commonCompleted : null,
+          ));
+        }
+        for (final (plan, step) in planStepsDue(now: now)) {
+          final late = parseDdMmYyyy(step.dueDate)!
+              .isBefore(dateOnly(now));
+          if (late) lateIds.add('live_pstep_${step.id}');
+          addItem(HubNotification(
+            id: 'live_pstep_${step.id}',
+            space: plan.spaceOwner,
+            priority: NotificationPriority.p2Reminder,
+            category: NotificationCategory.task,
+            title: late
+                ? appL10n.notifOverdueItem(step.dueDate, step.title)
+                : appL10n.notifPlanStep(step.title),
+            body:
+                '${plan.title}${step.assignee.isNotEmpty ? ' · ${resolveMemberName(step.assigneeId, step.assignee)}' : ''}',
+            createdAtIso: nowIso,
+            timeLabel: step.dueDate,
+          ));
+        }
       }
 
-      // 5b. Events with a reminder.
-      for (final r in eventsToRemind(now)) {
-        final ev = r.event;
-        final when =
-            isSameDay(r.day, now) ? appL10n.commonToday : '${r.day.day}/${r.day.month}';
-        addItem(HubNotification(
-          id: 'live_event_${ev.id}',
-          space: ev.spaceOwner,
-          priority: NotificationPriority.p2Reminder,
-          category: NotificationCategory.task,
-          title: appL10n.notifUpcoming(ev.title),
-          body: [
-            when,
-            if (ev.timeLabel.isNotEmpty) ev.timeLabel,
-            if (ev.place.isNotEmpty) ev.place
-          ].join(' · '),
-          createdAtIso: nowIso,
-          timeLabel: when,
-        ));
+      // 5b. Events with a reminder (respects AppSettings.notifyInvitations).
+      if (_appSettings.notifyInvitations) {
+        for (final r in eventsToRemind(now)) {
+          final ev = r.event;
+          final when =
+              isSameDay(r.day, now) ? appL10n.commonToday : '${r.day.day}/${r.day.month}';
+          addItem(HubNotification(
+            id: 'live_event_${ev.id}',
+            space: ev.spaceOwner,
+            priority: NotificationPriority.p2Reminder,
+            category: NotificationCategory.task,
+            title: appL10n.notifUpcoming(ev.title),
+            body: [
+              when,
+              if (ev.timeLabel.isNotEmpty) ev.timeLabel,
+              if (ev.place.isNotEmpty) ev.place
+            ].join(' · '),
+            createdAtIso: nowIso,
+            timeLabel: when,
+          ));
+        }
       }
 
       // 6a. Vaccines 3 days ahead (and late ones), follow-up visits.
-      for (final v in upcomingHealth(now: now)) {
-        addItem(HubNotification(
-          id: 'live_health_${v.id}',
-          space: v.space,
-          priority: NotificationPriority.p2Reminder,
-          category: NotificationCategory.medicine,
-          title: v.title,
-          body: v.body,
-          createdAtIso: nowIso,
-          timeLabel: v.date,
-        ));
+      if (_appSettings.notifyMedicine) {
+        for (final v in upcomingHealth(now: now)) {
+          addItem(HubNotification(
+            id: 'live_health_${v.id}',
+            space: v.space,
+            priority: NotificationPriority.p2Reminder,
+            category: NotificationCategory.medicine,
+            title: v.title,
+            body: v.body,
+            createdAtIso: nowIso,
+            timeLabel: v.date,
+          ));
+        }
       }
 
       // 6b. Care and asset reminders (DEC-013, DEC-014, DEC-016)
@@ -335,18 +351,20 @@ extension FamilyHubInbox on FamilyHubState {
           ));
         }
       }
-      for (final a in vitalAlerts(now)) {
-        addItem(HubNotification(
-          id: 'live_vital_${a.reading.id}',
-          space: AppSpace.family,
-          priority: NotificationPriority.p1Action,
-          category: NotificationCategory.care,
-          title: '${a.warning}: ${a.reading.personName}',
-          body: appL10n.notifVitalBody(
-              vitalKindLabel(a.reading.kind), a.reading.display),
-          createdAtIso: a.reading.atIso,
-          timeLabel: '${a.reading.at.day}/${a.reading.at.month}',
-        ));
+      if (_appSettings.notifyCareCircle) {
+        for (final a in vitalAlerts(now)) {
+          addItem(HubNotification(
+            id: 'live_vital_${a.reading.id}',
+            space: AppSpace.family,
+            priority: NotificationPriority.p1Action,
+            category: NotificationCategory.care,
+            title: '${a.warning}: ${a.reading.personName}',
+            body: appL10n.notifVitalBody(
+                vitalKindLabel(a.reading.kind), a.reading.display),
+            createdAtIso: a.reading.atIso,
+            timeLabel: '${a.reading.at.day}/${a.reading.at.month}',
+          ));
+        }
       }
       if (_appSettings.notifyBillsAndVehicles) {
         if (PlatformCapabilities.canAccessVault) {
@@ -540,12 +558,35 @@ extension FamilyHubInbox on FamilyHubState {
       return false; // Deferred for Daily Digest / Quiet Hours end
     }
 
+    final linkType = switch (notification.actionType) {
+      NotificationActionType.completeTask => 'task',
+      NotificationActionType.markMedicineTaken => 'medicine',
+      NotificationActionType.openRsvp => 'invitation',
+      NotificationActionType.openMessages => 'message',
+      _ => switch (notification.category) {
+          NotificationCategory.medicine => 'medicine',
+          NotificationCategory.task => 'task',
+          NotificationCategory.anniversary => 'anniversary',
+          NotificationCategory.message => 'message',
+          _ => 'inbox',
+        },
+    };
+    final payload = jsonEncode({
+      'type': linkType,
+      'space': notification.space.name,
+      'targetId': notification.actionTargetId ?? notification.id,
+      'familyId': '',
+      'clanId': '',
+      'alertId': '',
+    });
+
     await alarmService.showInstantNotification(
-      id: notification.id.hashCode & 0x7fffffff,
+      id: FamilyHubState.instantNotificationId(notification.id),
       title: notification.title,
       body: notification.body,
       isEmergency: isEmergency,
       isMessage: notification.category == NotificationCategory.message,
+      payload: payload,
     );
     return true;
   }
@@ -630,6 +671,7 @@ extension FamilyHubInbox on FamilyHubState {
         NotificationCategory.anniversary => appL10n.notifMuteAnniversary,
         NotificationCategory.finance => appL10n.notifMuteFinance,
         NotificationCategory.care => appL10n.notifMuteCare,
+        NotificationCategory.task => appL10n.settingsNotifTasks,
         _ => null,
       };
 
@@ -641,6 +683,7 @@ extension FamilyHubInbox on FamilyHubState {
       NotificationCategory.finance =>
         s0.copyWith(notifyBillsAndVehicles: !mute),
       NotificationCategory.care => s0.copyWith(notifyCareCircle: !mute),
+      NotificationCategory.task => s0.copyWith(notifyTasks: !mute),
       _ => s0,
     };
     updateAppSettings(next);

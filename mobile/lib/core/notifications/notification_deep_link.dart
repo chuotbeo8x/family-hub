@@ -19,6 +19,7 @@ import '../state/app_state.dart';
 import '../widgets/hub_components.dart';
 import '../l10n/app_locale.dart';
 import '../utils/date_format.dart';
+import '../utils/hub_clock.dart';
 
 /// Dữ liệu điều hướng rút từ thông báo đẩy FCM hoặc thông báo cục bộ.
 class NotificationDeepLink {
@@ -253,7 +254,7 @@ class NotificationDeepLinkRouter {
           ? rawAt
           : (createdAt.isNotEmpty
               ? createdAt
-              : DateTime.now().toIso8601String()),
+              : hubNow().toIso8601String()),
       lat: _doubleOrNull(extras['lat']),
       lng: _doubleOrNull(extras['lng']),
       accuracyM: _doubleOrNull(extras['accuracyM']),
@@ -406,7 +407,7 @@ class NotificationDeepLinkRouter {
 
       case 'anniversary':
         final targetSpace = _resolveAvailableSpace(state, link.appSpace);
-        final focusDate = _parseDateFromExtras(link.extras) ?? DateTime.now();
+        final focusDate = _parseDateFromExtras(link.extras) ?? hubNow();
         nav?.popUntil((route) => route.isFirst);
         state.openCalendarWithIntent(
           focusDate: focusDate,
@@ -498,6 +499,44 @@ class NotificationDeepLinkRouter {
             ),
           ),
         );
+        return true;
+
+      case 'medicine':
+        final targetSpace = _resolveAvailableSpace(state, link.appSpace);
+        nav?.popUntil((route) => route.isFirst);
+        if (state.isSeniorMode) {
+          if (targetSpace != state.activeSpace) {
+            state.setSpace(targetSpace);
+          }
+        } else {
+          state.openNotebookModule('health', space: targetSpace);
+        }
+        return true;
+
+      case 'event':
+        final targetSpace = _resolveAvailableSpace(state, link.appSpace);
+        final focusDate = _parseDateFromExtras(link.extras) ?? hubNow();
+        nav?.popUntil((route) => route.isFirst);
+        state.openCalendarWithIntent(
+          focusDate: focusDate,
+          spaceFilter: targetSpace,
+        );
+        if (state.isSeniorMode) {
+          unawaited(
+            _pushPage(
+              routeCtx,
+              nav,
+              Scaffold(
+                appBar: AppBar(title: Text(appL10n.calendarLunarSolarTitle)),
+                body: const CalendarScreen(),
+              ),
+            ),
+          );
+        }
+        return true;
+
+      case 'inbox':
+        unawaited(_pushPage(routeCtx, nav, const InboxHubScreen(initialTab: 0)));
         return true;
 
       default:

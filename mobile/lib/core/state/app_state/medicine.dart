@@ -234,21 +234,38 @@ extension FamilyHubMedicine on FamilyHubState {
     }
     final title = '${d.title} (${d.memberName})';
     final body = '${d.mealTiming} • ${d.dosage}';
+    final payload = jsonEncode({
+      'type': 'medicine',
+      'space': d.spaceOwner.name,
+      'targetId': '${d.alarmId}',
+      'familyId': '',
+      'clanId': '',
+      'alertId': '',
+    });
     for (final slot in planMedicineAlarms(d, hubNow())) {
       switch (slot.repeat) {
         case MedicineAlarmRepeat.once:
           await alarmService.scheduleOneShotReminder(
-              id: slot.id, title: title, body: body, time: slot.first);
+              id: slot.id,
+              title: title,
+              body: body,
+              time: slot.first,
+              payload: payload);
         case MedicineAlarmRepeat.daily:
           await alarmService.scheduleMedicineReminder(
-              id: slot.id, title: title, body: body, time: slot.first);
+              id: slot.id,
+              title: title,
+              body: body,
+              time: slot.first,
+              payload: payload);
         case MedicineAlarmRepeat.weekly:
           await alarmService.scheduleMedicineReminder(
               id: slot.id,
               title: title,
               body: body,
               time: slot.first,
-              weekly: true);
+              weekly: true,
+              payload: payload);
       }
     }
   }
