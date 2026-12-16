@@ -381,16 +381,17 @@ void main() {
     expect(b.state.authAccount.cloudLevel, 'member');
     expect(b.state.canManageSpace(AppSpace.family), isFalse);
 
-    b.state.addSpaceMember(
-      AppSpace.family,
-      const SpaceMember(
-        id: 'mem_legacy_local',
-        personId: 'p_legacy',
-        name: 'Thành viên Cũ',
-        relation: 'Em',
-        role: 'Thành viên',
-        accessLevel: SpaceAccessLevel.member,
-      ),
+    const legacyMember = SpaceMember(
+      id: 'mem_legacy_local',
+      personId: 'p_legacy',
+      name: 'Thành viên Cũ',
+      relation: 'Em',
+      role: 'Thành viên',
+      accessLevel: SpaceAccessLevel.member,
+    );
+    final famCfg = b.state.spaceSettings(AppSpace.family);
+    b.state.updateSpaceSettings(
+      famCfg.copyWith(members: [...famCfg.members, legacyMember]),
     );
 
     await a.remote.apply([

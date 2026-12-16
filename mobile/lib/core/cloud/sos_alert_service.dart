@@ -4,6 +4,7 @@ import 'dart:math';
 import '../auth/auth_service.dart';
 import '../state/app_state.dart';
 import '../sync/remote_store.dart';
+import '../utils/hub_clock.dart';
 import 'cloud_helpers.dart';
 
 /// Thông tin một lần bấm SOS được gửi lên `families/{fid}/sosAlerts/{id}`
@@ -183,7 +184,7 @@ class SosAlertService {
         _state = state,
         _deviceId = deviceId,
         _auth = auth,
-        _now = now ?? DateTime.now,
+        _now = now ?? hubNow,
         _random = random ?? Random.secure();
 
   final RemoteStore _remote;

@@ -240,9 +240,10 @@ class FamilyMessage {
 
   /// Conversation this message belongs to: the channel name, or
   /// `dm:<personA>|<personB>` (sorted ids) for a direct conversation.
-  String get conversationKey => channel == MessageChannelType.direct
-      ? directConversationKey(participantIds.first, participantIds.last)
-      : channel.name;
+  String get conversationKey =>
+      (channel == MessageChannelType.direct && participantIds.isNotEmpty)
+          ? directConversationKey(participantIds.first, participantIds.last)
+          : channel.name;
 
   bool isReadBy(String personId) =>
       senderPersonId == personId || readByPersonIds.contains(personId);

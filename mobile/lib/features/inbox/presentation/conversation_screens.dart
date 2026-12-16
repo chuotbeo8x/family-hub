@@ -9,6 +9,8 @@ import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/date_format.dart';
+import '../../../core/utils/hub_clock.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../members/presentation/member_profile_screen.dart';
 import '../../events/presentation/invitation_screens.dart';
@@ -406,7 +408,7 @@ class _ConversationRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             if (last != null)
-              Text(_shortTime(last), style: HubText.caption(context)),
+              Text(_shortTime(context, last), style: HubText.caption(context)),
             if (c.unreadCount > 0) ...[
               HubGap.xxs,
               _CountBadge(count: c.unreadCount),
@@ -445,14 +447,23 @@ class _CountBadge extends StatelessWidget {
   }
 }
 
-/// Short time for the conversation list: "09:15" today, "Hôm qua",
+/// Short time for the conversation list: "09:15" today, localized yesterday,
 /// "03/12" this year, "03/12/2025" before.
-String _shortTime(FamilyMessage m) {
-  final label = FamilyHubState.messageTimeLabel(m);
-  if (label.startsWith('Hôm nay, ')) return label.substring(9); // l10n-ignore: reads app_state label, changes with app_state
-  if (label.startsWith('Hôm qua')) return 'Hôm qua'; // l10n-ignore: reads app_state label, changes with app_state
-  final comma = label.indexOf(',');
-  return comma == -1 ? label : label.substring(0, comma);
+String _shortTime(BuildContext context, FamilyMessage m) {
+  final at = DateTime.tryParse(m.createdAtIso);
+  if (at == null) {
+    final label = FamilyHubState.messageTimeLabel(m);
+    final comma = label.indexOf(',');
+    return comma == -1 ? label : label.substring(0, comma);
+  }
+  final t = hubNow();
+  final days = daysBetween(at, t);
+  if (days == 0) return formatHhMm(at.hour, at.minute);
+  if (days == 1) {
+    return context.l10n.notifTimeYesterday('').replaceAll(',', '').trim();
+  }
+  if (at.year == t.year) return formatDdMm(at);
+  return formatDdMmYyyy(at);
 }
 
 // ===========================================================================
@@ -558,7 +569,7 @@ class ConversationBody extends StatefulWidget {
 }
 
 class _ConversationBodyState extends State<ConversationBody> {
-  bool _markedRead = false;
+  bool _markingRead = false;
 
   /// Newest messages shown; older ones come in pages from the top.
   int _shown = kHubPageSize;
@@ -567,16 +578,17 @@ class _ConversationBodyState extends State<ConversationBody> {
   void didUpdateWidget(covariant ConversationBody oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.conversationKey != widget.conversationKey) {
-      _markedRead = false;
+      _markingRead = false;
       _shown = kHubPageSize;
     }
   }
 
   void _markRead(FamilyHubState state) {
-    if (_markedRead) return;
-    _markedRead = true;
     final key = widget.conversationKey;
+    if (_markingRead || state.unreadInConversation(key) == 0) return;
+    _markingRead = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _markingRead = false;
       if (mounted && widget.conversationKey == key) {
         state.markConversationRead(key);
       }
@@ -608,6 +620,9 @@ class _ConversationBodyState extends State<ConversationBody> {
           (availableWidth - _kMaxChatWidth) / 2,
         );
 
+        final inviteSpace = channel == MessageChannelType.clanBroadcast
+            ? AppSpace.clan
+            : AppSpace.family;
         final composer = canStart
             ? MessageComposer(
                 hint: switch (channel) {
@@ -619,12 +634,9 @@ class _ConversationBodyState extends State<ConversationBody> {
                 accent: accent,
                 allowPin: channel == MessageChannelType.clanBroadcast,
                 showTopBorder: !isCapped,
-                onInvite: () => startInvitation(
-                  context,
-                  space: channel == MessageChannelType.clanBroadcast
-                      ? AppSpace.clan
-                      : AppSpace.family,
-                ),
+                onInvite: state.canInviteIn(inviteSpace)
+                    ? () => startInvitation(context, space: inviteSpace)
+                    : null,
                 onSend: (text, pin) => state.sendToConversation(
                   key,
                   content: text,
@@ -963,13 +975,13 @@ class ThreadBody extends StatefulWidget {
 }
 
 class _ThreadBodyState extends State<ThreadBody> {
-  bool _markedRead = false;
+  bool _markingRead = false;
 
   @override
   void didUpdateWidget(covariant ThreadBody oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.rootId != oldWidget.rootId) {
-      _markedRead = false;
+      _markingRead = false;
     }
   }
 
@@ -1023,7 +1035,7 @@ class _ThreadBodyState extends State<ThreadBody> {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final root = state.messageById(widget.rootId);
-    if (root == null) {
+    if (root == null || !state.canViewMessage(root)) {
       final empty = HubEmptyState(
         icon: Icons.chat_bubble_outline_rounded,
         title: context.l10n.msgDeleted,
@@ -1038,16 +1050,18 @@ class _ThreadBodyState extends State<ThreadBody> {
       );
     }
 
-    if (!_markedRead) {
-      _markedRead = true;
-      final id = widget.rootId;
+    final id = widget.rootId;
+    if (!_markingRead && state.unreadInThread(id) > 0) {
+      _markingRead = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        _markingRead = false;
         if (mounted && widget.rootId == id) state.markThreadRead(id);
       });
     }
     final accent = conversationAccent(root.channel);
     final replies = state.threadReplies(root.id);
     final conversationTitle = state.conversationTitle(root.conversationKey);
+    final canReply = state.canReplyToMessage(root);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1060,16 +1074,18 @@ class _ThreadBodyState extends State<ThreadBody> {
           (availableWidth - _kMaxChatWidth) / 2,
         );
 
-        final composer = MessageComposer(
-          hint: context.l10n.msgReplyTo(root.senderName.split(' ').last),
-          accent: accent,
-          showTopBorder: !isCapped,
-          onSend: (text, _) => state.sendToConversation(
-            root.conversationKey,
-            content: text,
-            threadRootId: root.id,
-          ),
-        );
+        final composer = canReply
+            ? MessageComposer(
+                hint: context.l10n.msgReplyTo(root.senderName.split(' ').last),
+                accent: accent,
+                showTopBorder: !isCapped,
+                onSend: (text, _) => state.sendToConversation(
+                  root.conversationKey,
+                  content: text,
+                  threadRootId: root.id,
+                ),
+              )
+            : null;
 
         return Column(
           children: [
@@ -1113,21 +1129,23 @@ class _ThreadBodyState extends State<ThreadBody> {
                 ],
               ),
             ),
-            if (!isCapped)
-              composer
-            else
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: AppTheme.cardColor(context),
-                  border: Border(
-                    top: BorderSide(color: AppTheme.divider(context)),
+            if (composer != null) ...[
+              if (!isCapped)
+                composer
+              else
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppTheme.cardColor(context),
+                    border: Border(
+                      top: BorderSide(color: AppTheme.divider(context)),
+                    ),
+                  ),
+                  child: HubContentFrame(
+                    maxWidth: _kMaxChatWidth,
+                    child: composer,
                   ),
                 ),
-                child: HubContentFrame(
-                  maxWidth: _kMaxChatWidth,
-                  child: composer,
-                ),
-              ),
+            ],
           ],
         );
       },
@@ -1180,6 +1198,9 @@ class MessageCard extends StatelessWidget {
     final isMine = msg.senderPersonId == actor;
     final hasExpenseHint =
         msg.detectedExpenseAmount != null && msg.detectedExpenseAmount! > 0;
+    final showExpenseAction = hasExpenseHint &&
+        (msg.convertedToExpense || state.canEditFinance(msg.channel.space));
+    final canReact = state.canReactToMessage(msg);
     final replies =
         showThreadSummary ? state.threadReplies(msg.id) : const <FamilyMessage>[];
     final unreadReplies = showThreadSummary ? state.unreadInThread(msg.id) : 0;
@@ -1285,7 +1306,7 @@ class MessageCard extends StatelessWidget {
               color: AppTheme.ink(context),
             ),
           ),
-          if (hasExpenseHint ||
+          if (showExpenseAction ||
               state.invitationById(msg.linkedEventId) != null ||
               msg.convertedToTask) ...[
             HubGap.xs,
@@ -1293,7 +1314,7 @@ class MessageCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 6,
               children: [
-                if (hasExpenseHint)
+                if (showExpenseAction)
                   ActionChip(
                     avatar: Icon(
                       msg.convertedToExpense
@@ -1312,7 +1333,8 @@ class MessageCard extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    onPressed: msg.convertedToExpense
+                    onPressed: (msg.convertedToExpense ||
+                            !state.canEditFinance(msg.channel.space))
                         ? null
                         : () {
                             if (state.convertMessageToExpense(msg.id)) {
@@ -1375,10 +1397,12 @@ class MessageCard extends StatelessWidget {
                   voters: msg.reactions[emoji] ?? const [],
                   active: (msg.reactions[emoji] ?? const []).contains(actor),
                   accent: accent,
-                  onTap: () {
-                    HubHaptics.selection();
-                    state.toggleReactionOnMessage(msg.id, emoji);
-                  },
+                  onTap: canReact
+                      ? () {
+                          HubHaptics.selection();
+                          state.toggleReactionOnMessage(msg.id, emoji);
+                        }
+                      : null,
                 ),
               const Spacer(),
               if (!compact) ...[
@@ -1410,17 +1434,24 @@ class MessageCard extends StatelessWidget {
 
   Future<void> _showActions(BuildContext context, FamilyHubState state) async {
     final msg = message;
+    final replyTargetId =
+        (msg.threadRootId != null && state.messageById(msg.threadRootId!) != null)
+            ? msg.threadRootId!
+            : msg.id;
+    final replyRoot = state.messageById(replyTargetId) ?? msg;
     final act = await showHubActionSheet<String>(
       context: context,
       title: msg.senderName,
       actions: [
-        if (!inThread)
+        if (!inThread && state.canReplyToMessage(replyRoot))
           HubSheetAction('reply', context.l10n.msgReply, Icons.reply_rounded),
-        if (!msg.isThreadReply)
+        if (state.canPinMessage(msg))
           HubSheetAction('pin',
               msg.isPinned ? context.l10n.msgUnpin : context.l10n.msgPin,
               Icons.push_pin_outlined),
-        if (!msg.convertedToTask)
+        if (!msg.convertedToTask &&
+            !state.isSeniorAccount &&
+            state.canAddTaskIn(msg.channel.space))
           HubSheetAction(
               'task', context.l10n.msgMakeTask, Icons.task_alt_rounded),
         HubSheetAction(
@@ -1437,7 +1468,7 @@ class MessageCard extends StatelessWidget {
     if (act == null || !context.mounted) return;
     switch (act) {
       case 'reply':
-        _openMessageThread(context, msg.threadRootId ?? msg.id);
+        _openMessageThread(context, replyTargetId);
       case 'pin':
         state.togglePinFamilyMessage(msg.id);
       case 'task':
@@ -1467,7 +1498,7 @@ class _ReactionButton extends StatelessWidget {
   final List<String> voters;
   final bool active;
   final Color accent;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _ReactionButton({
     required this.icon,
@@ -1608,7 +1639,9 @@ class _ThreadSummary extends StatelessWidget {
             HubGap.xs,
             Expanded(
               child: Text(
-                unread > 0 ? context.l10n.msgNewCount(unread) : _shortTime(replies.last),
+                unread > 0
+                    ? context.l10n.msgNewCount(unread)
+                    : _shortTime(context, replies.last),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: HubText.caption(context).copyWith(

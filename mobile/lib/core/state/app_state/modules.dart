@@ -8,12 +8,14 @@ extension FamilyHubModules on FamilyHubState {
         spaceSettings(target).isModuleEnabled(module);
   }
 
-  void toggleModule(OptionalModule module, bool enabled, [AppSpace? space]) {
+  bool toggleModule(OptionalModule module, bool enabled, [AppSpace? space]) {
     final target = space ?? _activeSpace;
+    if (!canManageSpace(target)) return false;
     final current = spaceSettings(target);
     final nextMap = Map<OptionalModule, bool>.from(current.enabledModules)
       ..[module] = enabled;
     _spaceSettings[target] = current.copyWith(enabledModules: nextMap);
     _commit();
+    return true;
   }
 }

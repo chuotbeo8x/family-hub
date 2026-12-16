@@ -112,7 +112,7 @@ void main() {
       expect(s.canSelfEditTreePerson(s.currentActorPersonId), isTrue);
       final target =
           s.genealogy.members.firstWhere((m) => m.generation > 1).id;
-      final req = s.requestTreeChange(personId: target, kind: 'remove');
+      final req = s.requestTreeChange(personId: target, kind: 'remove')!;
       expect(s.pendingTreeChanges.map((r) => r.id), contains(req.id));
       s.resolveTreeChange(req.id, approve: true);
       expect(s.genealogy.findMember(target), isNull);

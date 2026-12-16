@@ -444,7 +444,7 @@ void main() {
       personId: 'p_cu',
       kind: 'structure',
       note: 'Đính chính đời thứ nhất',
-    );
+    )!;
     expect(req.id, matches(RegExp(r'^tcr_\d+_[0-9a-z]{6}$')));
     expect(req.status, 'pending');
 
@@ -477,7 +477,7 @@ void main() {
       personId: 'p_dup',
       kind: 'remove',
       note: 'Trùng hồ sơ',
-    );
+    )!;
     await b.clanEngine.flush();
     await _settle();
     a.state.resolveTreeChange(reqRemove.id, approve: true);
@@ -495,7 +495,7 @@ void main() {
       personId: 'p_cu',
       kind: 'remove',
       note: 'Đề nghị nhầm',
-    );
+    )!;
     await b.clanEngine.flush();
     await _settle();
     a.state.resolveTreeChange(reqReject.id, approve: false);
@@ -604,8 +604,8 @@ void main() {
     await b.clanEngine.flush();
     await _settle();
 
-    final famInv = a.state.createSpaceInvite(space: AppSpace.family);
-    final clanInv = a.state.createSpaceInvite(space: AppSpace.clan);
+    final famInv = a.state.createSpaceInvite(space: AppSpace.family)!;
+    final clanInv = a.state.createSpaceInvite(space: AppSpace.clan)!;
     expect(famInv.id, matches(RegExp(r'^inv_\d+_[0-9a-z]{6}$')));
     expect(clanInv.id, matches(RegExp(r'^inv_\d+_[0-9a-z]{6}$')));
 
@@ -787,7 +787,7 @@ void main() {
       eventDate: DateTime(2027, 4, 10),
       space: AppSpace.clan,
       inviteeIds: [b.state.myPersonId],
-    );
+    )!;
     expect(evInv.id, matches(RegExp(r'^inv_\d+_[0-9a-z]{6}$')));
 
     // Bản ghi phạm vi nhà không lọt vào engine họ.
@@ -958,12 +958,12 @@ void main() {
     expect200(
       'tcr',
       (s, i) => s
-          .requestTreeChange(personId: 'p_$i', kind: 'structure', note: 'Sửa $i')
+          .requestTreeChange(personId: 'p_$i', kind: 'structure', note: 'Sửa $i')!
           .id,
     );
     expect200(
       'inv',
-      (s, i) => s.createSpaceInvite(space: AppSpace.clan).id,
+      (s, i) => s.createSpaceInvite(space: AppSpace.clan)!.id,
     );
     expect200(
       'fmsg',
@@ -983,7 +983,7 @@ void main() {
             eventDate: DateTime(2027, 5, 1),
             space: AppSpace.clan,
             inviteeIds: const [],
-          )
+          )!
           .id,
     );
     expect200(
@@ -1104,7 +1104,7 @@ void main() {
             role: 'Thành viên họ',
           ),
         );
-        final inv = s.createSpaceInvite(space: AppSpace.clan);
+        final inv = s.createSpaceInvite(space: AppSpace.clan)!;
         final res = s.redeemInviteCode(
           code: inv.code,
           requesterName: 'Thành viên $i',
@@ -1162,7 +1162,7 @@ void main() {
       personId: 'p_a',
       kind: 'structure',
       note: 'Bản gốc',
-    );
+    )!;
     expect(
       () => s.applyRemoteJson({
         'scholarshipSubmissions': [

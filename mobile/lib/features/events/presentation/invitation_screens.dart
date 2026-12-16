@@ -105,6 +105,7 @@ class InvitationScreen extends StatelessWidget {
     final l10n = context.l10n;
     final accent = invitationAccent(inv.space);
     final isHost = state.isInvitationHost(inv);
+    final canManage = state.canManageInvitation(inv);
     final canAnswer = state.canAnswerInvitation(inv);
     final summary = state.rsvpSummaryForEvent(inv.id);
     final responses = state.rsvpsForEvent(inv.id);
@@ -294,7 +295,7 @@ class InvitationScreen extends StatelessWidget {
                     _NotAnsweredRow(
                       invitation: inv,
                       personId: pid,
-                      canNudge: isHost && !inv.locked,
+                      canNudge: canManage && !inv.locked && !inv.cancelled,
                     ),
                 ],
               ),
@@ -313,7 +314,7 @@ class InvitationScreen extends StatelessWidget {
             ),
             HubGap.xs,
           ],
-          if (isHost) ...[
+          if (canManage) ...[
             HubButton(
               label: inv.locked ? l10n.invitationReopen : l10n.invitationLock,
               icon: inv.locked ? Icons.lock_open_rounded : Icons.lock_rounded,
@@ -629,6 +630,17 @@ Future<void> showRsvpSheet(
   RsvpStatus? initial,
 }) async {
   final state = FamilyHubScope.of(context);
+  if (!state.canAnswerInvitation(inv)) {
+    showHubSnackBar(
+      context,
+      inv.locked
+          ? context.l10n.invitationLockedByHost
+          : (inv.isPastDeadline(hubNow())
+              ? context.l10n.invitationExpiredContact
+              : context.l10n.commonNoPermission),
+    );
+    return;
+  }
   final existing = state.myRsvpForEvent(inv.id);
   var status = initial ?? existing?.status ?? RsvpStatus.going;
   var adults = (existing?.adultsCount ?? 0) > 0 ? existing!.adultsCount : 1;
@@ -702,7 +714,7 @@ Future<void> showRsvpSheet(
                 expand: true,
                 size: HubButtonSize.lg,
                 onPressed: () {
-                  state.submitEventRsvp(
+                  final ok = state.submitEventRsvp(
                     eventId: inv.id,
                     eventTitle: inv.title,
                     space: inv.space,
@@ -713,8 +725,19 @@ Future<void> showRsvpSheet(
                   );
                   HubHaptics.medium();
                   Navigator.pop(ctx);
-                  showHubSnackBar(context, context.l10n.invitationAnswerSent,
-                      icon: Icons.event_available_rounded);
+                  if (ok) {
+                    showHubSnackBar(context, context.l10n.invitationAnswerSent,
+                        icon: Icons.event_available_rounded);
+                  } else {
+                    showHubSnackBar(
+                      context,
+                      inv.locked
+                          ? context.l10n.invitationLockedByHost
+                          : (inv.isPastDeadline(hubNow())
+                              ? context.l10n.invitationExpiredContact
+                              : context.l10n.commonNoPermission),
+                    );
+                  }
                 },
               ),
             ],
@@ -787,6 +810,14 @@ void showInvitationForm(
   EventInvitation? existing,
 }) {
   final state = FamilyHubScope.of(context);
+  if (existing == null && !state.canInviteIn(space)) {
+    showHubSnackBar(context, context.l10n.commonNoPermission);
+    return;
+  }
+  if (existing != null && !state.canManageInvitation(existing)) {
+    showHubSnackBar(context, context.l10n.commonNoPermission);
+    return;
+  }
   final candidates = state.inviteCandidates(space);
   // Default invitees: for a clan, follow the giỗ scope (DEC-005): my branch
   // unless the clan reminds the whole clan; otherwise everyone.
@@ -837,11 +868,15 @@ void showInvitationForm(
           kind: kind,
           note: noteCtrl.text,
         );
+        if (inv == null) {
+          showHubSnackBar(pageCtx, pageCtx.l10n.commonNoPermission);
+          return false;
+        }
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (context.mounted) openInvitation(context, inv.id);
         });
       } else {
-        state.updateInvitationWithNotice(existing.copyWith(
+        final ok = state.updateInvitationWithNotice(existing.copyWith(
           inviteeIds: selected.toList(),
           deadlineIso: dl?.toIso8601String(),
           clearDeadline: dl == null,
@@ -849,6 +884,10 @@ void showInvitationForm(
           kind: kind,
           note: noteCtrl.text.trim(),
         ));
+        if (!ok) {
+          showHubSnackBar(pageCtx, pageCtx.l10n.commonNoPermission);
+          return false;
+        }
       }
       return true;
     },
@@ -940,6 +979,10 @@ Future<void> startInvitation(
   String note = '',
 }) {
   final state = FamilyHubScope.of(context);
+  if (!state.canInviteIn(space) || !state.canAddCustomEventIn(space)) {
+    showHubSnackBar(context, context.l10n.commonNoPermission);
+    return Future<void>.value();
+  }
   final titleCtrl = TextEditingController(text: title);
   var day = date ?? hubNow().add(const Duration(days: 7));
   return openFullScreenForm(

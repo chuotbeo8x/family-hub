@@ -259,6 +259,10 @@ Future<void> showCreateInviteSheet(
   final useCloudClan =
       space == AppSpace.clan && state.isClanCloudBound && cloud?.clan != null;
   final useCloud = useCloudFamily || useCloudClan;
+  if (!state.canManageMembers(space)) {
+    showHubSnackBar(context, context.l10n.commonNoPermission);
+    return;
+  }
 
   var isSenior = seniorPairing && space != AppSpace.clan;
   String? selectedPersonId = directMember?.effectivePersonId;
@@ -446,6 +450,10 @@ Future<void> showCreateInviteSheet(
             presetAccessLevel: presetLevel,
             isSeniorPairing: isSenior,
           );
+          if (inv == null) {
+            showHubSnackBar(ctx, ctx.l10n.commonNoPermission);
+            return;
+          }
           HubHaptics.medium();
           setSheetState(() => generated = inv);
         }
@@ -1581,124 +1589,126 @@ Future<void> showClaimAndMergeSheet(
                         },
                 ),
 
-                const SizedBox(height: HubSpacing.md),
-                // Section 3: Safe 2-Step Admin / Clan Head Transfer
-                Text(
-                  space == AppSpace.clan
-                      ? ctx.l10n.transferTitleClan
-                      : ctx.l10n.transferTitleFamily,
-                  style: TextStyle(
-                    fontSize: HubFontSize.small,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.ink(ctx),
-                  ),
-                ),
-                const SizedBox(height: HubSpacing.xs),
-                if (currentAdmins.isEmpty || transferCandidates.isEmpty)
-                  SoftSurfaceCard(
-                    padding: const EdgeInsets.all(HubSpacing.md),
-                    child: Text(
-                      ctx.l10n.transferNeedMember,
-                      style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
+                if (state.canAssignRoles(space)) ...[
+                  const SizedBox(height: HubSpacing.md),
+                  // Section 3: Safe 2-Step Admin / Clan Head Transfer
+                  Text(
+                    space == AppSpace.clan
+                        ? ctx.l10n.transferTitleClan
+                        : ctx.l10n.transferTitleFamily,
+                    style: TextStyle(
+                      fontSize: HubFontSize.small,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.ink(ctx),
                     ),
-                  )
-                else ...[
-                  HubSelectField<String>(
-                    label: space == AppSpace.clan
-                        ? ctx.l10n.transferPickClan
-                        : ctx.l10n.transferPickFamily,
-                    placeholder: ctx.l10n.transferPickPlaceholder,
-                    value: transferToMemberId,
-                    leadingIcon: Icons.admin_panel_settings_rounded,
-                    options: transferCandidates
-                        .map((m) => HubSelectOption<String>(
-                              value: m.id,
-                              label: m.name,
-                              subtitle:
-                                  '${state.relativeRelationFor(m.effectivePersonId, fallback: m.relation)} • ${m.accessLevel.shortLabelFor(space)}',
-                            ))
-                        .toList(),
-                    onChanged: (v) =>
-                        setSheetState(() => transferToMemberId = v),
                   ),
                   const SizedBox(height: HubSpacing.xs),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.swap_horiz_rounded),
-                    label: Text(
-                      space == AppSpace.clan
-                          ? ctx.l10n.transferButtonClan
-                          : ctx.l10n.transferButtonFamily,
+                  if (currentAdmins.isEmpty || transferCandidates.isEmpty)
+                    SoftSurfaceCard(
+                      padding: const EdgeInsets.all(HubSpacing.md),
+                      child: Text(
+                        ctx.l10n.transferNeedMember,
+                        style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
+                      ),
+                    )
+                  else ...[
+                    HubSelectField<String>(
+                      label: space == AppSpace.clan
+                          ? ctx.l10n.transferPickClan
+                          : ctx.l10n.transferPickFamily,
+                      placeholder: ctx.l10n.transferPickPlaceholder,
+                      value: transferToMemberId,
+                      leadingIcon: Icons.admin_panel_settings_rounded,
+                      options: transferCandidates
+                          .map((m) => HubSelectOption<String>(
+                                value: m.id,
+                                label: m.name,
+                                subtitle:
+                                    '${state.relativeRelationFor(m.effectivePersonId, fallback: m.relation)} • ${m.accessLevel.shortLabelFor(space)}',
+                              ))
+                          .toList(),
+                      onChanged: (v) =>
+                          setSheetState(() => transferToMemberId = v),
                     ),
-                    onPressed: transferToMemberId == null
-                        ? null
-                        : () async {
-                            final ok = await confirmDeleteDialog(
-                              ctx,
-                              title: ctx.l10n.transferConfirmTitle,
-                              message:
-                                  space == AppSpace.clan
-                                      ? ctx.l10n.transferConfirmClan
-                                      : ctx.l10n.transferConfirmFamily,
-                              confirmLabel: ctx.l10n.transferConfirm,
-                            );
-                            if (!ok || !ctx.mounted) return;
-                            final toMember = transferCandidates
-                                .where((m) => m.id == transferToMemberId)
-                                .firstOrNull;
-                            if (toMember == null) return;
-                            if (isCloudForSpace) {
-                              final cloud = (ctx.mounted
-                                      ? CloudScope.maybeOf(ctx)
-                                      : null) ??
-                                  (context.mounted
-                                      ? CloudScope.maybeOf(context)
-                                      : null);
-                              if (cloud != null &&
-                                  toMember.id.startsWith('cm_')) {
-                                final targetUid = toMember.id.substring(3);
-                                try {
-                                  if (space == AppSpace.clan) {
-                                    if (cloud.clan != null) {
-                                      await cloud.clan!.setMemberLevel(
-                                        targetUid,
-                                        'admin',
-                                        branchKey: toMember.branchKey,
+                    const SizedBox(height: HubSpacing.xs),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.swap_horiz_rounded),
+                      label: Text(
+                        space == AppSpace.clan
+                            ? ctx.l10n.transferButtonClan
+                            : ctx.l10n.transferButtonFamily,
+                      ),
+                      onPressed: transferToMemberId == null
+                          ? null
+                          : () async {
+                              final ok = await confirmDeleteDialog(
+                                ctx,
+                                title: ctx.l10n.transferConfirmTitle,
+                                message:
+                                    space == AppSpace.clan
+                                        ? ctx.l10n.transferConfirmClan
+                                        : ctx.l10n.transferConfirmFamily,
+                                confirmLabel: ctx.l10n.transferConfirm,
+                              );
+                              if (!ok || !ctx.mounted) return;
+                              final toMember = transferCandidates
+                                  .where((m) => m.id == transferToMemberId)
+                                  .firstOrNull;
+                              if (toMember == null) return;
+                              if (isCloudForSpace) {
+                                final cloud = (ctx.mounted
+                                        ? CloudScope.maybeOf(ctx)
+                                        : null) ??
+                                    (context.mounted
+                                        ? CloudScope.maybeOf(context)
+                                        : null);
+                                if (cloud != null &&
+                                    toMember.id.startsWith('cm_')) {
+                                  final targetUid = toMember.id.substring(3);
+                                  try {
+                                    if (space == AppSpace.clan) {
+                                      if (cloud.clan != null) {
+                                        await cloud.clan!.setMemberLevel(
+                                          targetUid,
+                                          'admin',
+                                          branchKey: toMember.branchKey,
+                                        );
+                                      }
+                                    } else if (space == AppSpace.family) {
+                                      await cloud.family
+                                          .setMemberLevel(targetUid, 'admin');
+                                    }
+                                  } catch (e) {
+                                    if (ctx.mounted) {
+                                      showHubSnackBar(
+                                        ctx,
+                                        cloudErrorMessage(e),
+                                        icon: Icons.error_outline_rounded,
+                                        accentColor: AppTheme.loveRose,
                                       );
                                     }
-                                  } else if (space == AppSpace.family) {
-                                    await cloud.family
-                                        .setMemberLevel(targetUid, 'admin');
+                                    return;
                                   }
-                                } catch (e) {
-                                  if (ctx.mounted) {
-                                    showHubSnackBar(
-                                      ctx,
-                                      cloudErrorMessage(e),
-                                      icon: Icons.error_outline_rounded,
-                                      accentColor: AppTheme.loveRose,
-                                    );
-                                  }
-                                  return;
                                 }
                               }
-                            }
-                            if (!ctx.mounted) return;
-                            final done = state.transferSpaceAdmin(
-                              space: space,
-                              fromMemberId: currentAdmins.first.id,
-                              toMemberId: toMember.id,
-                            );
-                            if (done && ctx.mounted) {
-                              HubHaptics.medium();
-                              setSheetState(() => transferToMemberId = null);
-                              showHubSnackBar(
-                                ctx,
-                                ctx.l10n.transferDone,
-                                icon: Icons.verified_user_rounded,
+                              if (!ctx.mounted) return;
+                              final done = state.transferSpaceAdmin(
+                                space: space,
+                                fromMemberId: currentAdmins.first.id,
+                                toMemberId: toMember.id,
                               );
-                            }
-                          },
-                  ),
+                              if (done && ctx.mounted) {
+                                HubHaptics.medium();
+                                setSheetState(() => transferToMemberId = null);
+                                showHubSnackBar(
+                                  ctx,
+                                  ctx.l10n.transferDone,
+                                  icon: Icons.verified_user_rounded,
+                                );
+                              }
+                            },
+                    ),
+                  ],
                 ],
           ],
         );

@@ -343,9 +343,10 @@ extension FamilyHubGovernance on FamilyHubState {
         (m) => DateTime.parse(m['atIso'] as String).isBefore(cutoff));
   }
 
-  /// Grafts the branch; null while a conflict is unanswered. The sender
-  /// becomes a branch editor of the clan when they are in the branch.
+  /// Grafts the branch; null while a conflict is unanswered or actor lacks permission.
+  /// The sender becomes a branch editor of the clan when they are in the branch.
   String? applyBranchMerge(MergePlan plan, Map<String, bool> sameAsMatch) {
+    if (!canEditWholeTree) return null;
     final before = genealogy.toJson();
     _suppressGenealogyListener = true;
     final mapped = applyMerge(plan, genealogy, sameAsMatch);
@@ -361,7 +362,10 @@ extension FamilyHubGovernance on FamilyHubState {
         merged);
     final now = hubNow();
     _mergeSnapshots.insert(0, {
-      'id': 'merge_${now.microsecondsSinceEpoch}',
+      'id': _newUniqueId(
+        'merge',
+        _mergeSnapshots.map((m) => (m['id'] as String?) ?? ''),
+      ),
       'atIso': now.toIso8601String(),
       'summary': summary,
       'tree': before,
@@ -373,7 +377,7 @@ extension FamilyHubGovernance on FamilyHubState {
       final idx =
           clan.members.indexWhere((m) => m.effectivePersonId == senderMine);
       if (idx == -1) {
-        addSpaceMember(
+        _addSpaceMemberInternal(
           AppSpace.clan,
           SpaceMember(
             id: _newUniqueId(
@@ -403,6 +407,7 @@ extension FamilyHubGovernance on FamilyHubState {
 
   /// Puts the tree back as it was before merge [id] (later edits are lost).
   bool undoBranchMerge(String id) {
+    if (!canEditWholeTree) return false;
     final idx = _mergeSnapshots.indexWhere((m) => m['id'] == id);
     if (idx == -1) return false;
     final tree = _mergeSnapshots[idx]['tree'] as Map<String, dynamic>;
@@ -426,17 +431,22 @@ extension FamilyHubGovernance on FamilyHubState {
       pendingClaimRequests.where(canReviewClaim).toList();
 
   /// Structure changes from non-admins wait for approval (DEC-006).
-  TreeChangeRequest requestTreeChange({
+  TreeChangeRequest? requestTreeChange({
     required String personId,
     required String kind,
     String note = '',
   }) {
+    if (currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.viewer) {
+      return null;
+    }
+    final actorId = actorPersonIdFor(AppSpace.clan);
+    if (actorId.isEmpty || personId.trim().isEmpty) return null;
     final now = hubNow();
     final req = TreeChangeRequest(
       id: _newUniqueId('tcr', _treeChanges.map((r) => r.id)),
-      personId: personId,
-      personName: genealogy.findMember(personId)?.name ?? '',
-      requesterId: actorPersonIdFor(AppSpace.clan),
+      personId: personId.trim(),
+      personName: genealogy.findMember(personId.trim())?.name ?? '',
+      requesterId: actorId,
       requesterName: actingDisplayName,
       kind: kind,
       note: note.trim(),

@@ -20,7 +20,7 @@ void main() {
       eventDate: DateTime(2026, 12, 20),
       space: AppSpace.family,
       inviteeIds: const ['fm2'],
-    );
+    )!;
     expect(inv.kind, InvitationKind.meeting);
     expect(inv.countsTables, isFalse);
     expect(s.invitationSummaryText(inv), isNot(contains('mâm')));

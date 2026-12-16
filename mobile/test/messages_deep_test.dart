@@ -34,7 +34,7 @@ void main() {
     final s = FamilyHubState.sample();
     final inv = s.createInvitation(
         eventKey: 'k1', title: 'Cơm cuối tuần', eventDate: DateTime.now().add(const Duration(days: 5)),
-        space: AppSpace.family, inviteeIds: ['fm2', 'fm3']);
+        space: AppSpace.family, inviteeIds: ['fm2', 'fm3'])!;
     expect(s.computeInboxNotifications().any((n) => n.id == 'notif_inv_${inv.id}'), isTrue);
     s.cancelInvitation(inv.id);
     expect(s.computeInboxNotifications().any((n) => n.id == 'notif_inv_${inv.id}'), isFalse);
@@ -47,7 +47,7 @@ void main() {
     final s = FamilyHubState.sample();
     final inv = s.createInvitation(
         eventKey: 'k2', title: 'Giỗ ông', eventDate: DateTime.now().add(const Duration(days: 10)),
-        space: AppSpace.family, inviteeIds: ['fm2']);
+        space: AppSpace.family, inviteeIds: ['fm2'])!;
     final dl = DateTime.now().add(const Duration(days: 3));
     s.updateInvitationWithNotice(inv.copyWith(deadlineIso: DateTime(dl.year, dl.month, dl.day).toIso8601String()));
     expect(s.threadReplies(inv.messageId!).any((m) => m.content.contains('hạn trả lời mới')), isTrue);

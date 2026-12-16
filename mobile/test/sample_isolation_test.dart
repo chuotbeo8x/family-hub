@@ -991,7 +991,7 @@ void main() {
         space: AppSpace.family,
         targetPersonId: 'm6',
         targetPersonName: 'Trần Thị Mai',
-      );
+      )!;
       await state.flushPersistence();
       expect(await store.readJson(FamilyHubState.demoStorageKey), isNotNull);
 

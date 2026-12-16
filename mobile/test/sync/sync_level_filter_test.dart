@@ -119,7 +119,13 @@ void main() {
       await startAs('member');
       expect(remote.sentCollections, isNot(contains('spaceSettings')));
       final next = !(vehiclesOn() ?? false);
-      state.toggleModule(OptionalModule.vehicles, next, AppSpace.family);
+      final cur = state.spaceSettings(AppSpace.family);
+      state.updateSpaceSettings(
+        cur.copyWith(
+          enabledModules: Map<OptionalModule, bool>.from(cur.enabledModules)
+            ..[OptionalModule.vehicles] = next,
+        ),
+      );
       state.addTask(_task('t1'));
       await engine.flush();
       await _settle();

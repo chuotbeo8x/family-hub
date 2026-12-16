@@ -84,7 +84,7 @@ void main() {
 
   test('invite QR carries the code and reads back', () {
     final s = FamilyHubState();
-    final inv = s.createSpaceInvite(space: AppSpace.family);
+    final inv = s.createSpaceInvite(space: AppSpace.family)!;
     final payload = inviteQrPayload(inv.code);
     expect(inviteCodeFromQr(payload), inv.code.toUpperCase());
     expect(s.findInviteByCode(inviteCodeFromQr(payload)!), isNotNull);

@@ -533,7 +533,7 @@ extension FamilyHubSettings on FamilyHubState {
     return added;
   }
 
-  void addSpaceMember(AppSpace space, SpaceMember member) {
+  void _addSpaceMemberInternal(AppSpace space, SpaceMember member) {
     final pid = member.effectivePersonId;
     final linkedMember =
         member.personId == null ? member.copyWith(personId: pid) : member;
@@ -560,6 +560,18 @@ extension FamilyHubSettings on FamilyHubState {
     _commit();
   }
 
+  bool addSpaceMember(AppSpace space, SpaceMember member) {
+    if (member.name.trim().isEmpty) return false;
+    if (!canManageMembers(space)) return false;
+    if ((member.accessLevel == SpaceAccessLevel.admin ||
+            member.accessLevel == SpaceAccessLevel.manager) &&
+        !canAssignRoles(space)) {
+      return false;
+    }
+    _addSpaceMemberInternal(space, member);
+    return true;
+  }
+
   bool _hasAnotherAdmin(AppSpace space, String memberId) {
     final members = spaceSettings(space).members;
     final target = members.where((m) => m.id == memberId).toList();
@@ -570,10 +582,22 @@ extension FamilyHubSettings on FamilyHubState {
     return adminCount > 1;
   }
 
-  /// Ensures at least 1 admin always remains in Family / Clan space, and
-  /// hides manual deletion for cloud-synced members (`cm_*`).
+  /// Ensures at least 1 admin always remains in Family / Clan space, enforces
+  /// member management / role-assignment permissions, and hides manual deletion
+  /// for cloud-synced members (`cm_*`).
   bool canRemoveSpaceMember(AppSpace space, String memberId) {
+    if (!canManageMembers(space)) return false;
     if (memberId.startsWith('cm_')) return false;
+    final target = spaceSettings(space)
+        .members
+        .where((m) => m.id == memberId)
+        .firstOrNull;
+    if (target == null) return false;
+    if ((target.accessLevel == SpaceAccessLevel.admin ||
+            target.accessLevel == SpaceAccessLevel.manager) &&
+        !canAssignRoles(space)) {
+      return false;
+    }
     return _hasAnotherAdmin(space, memberId);
   }
 
@@ -587,6 +611,7 @@ extension FamilyHubSettings on FamilyHubState {
   }
 
   bool updateSpaceMember(AppSpace space, SpaceMember updated) {
+    if (updated.name.trim().isEmpty) return false;
     if (!canChangeMemberAccessLevel(space, updated.id, updated.accessLevel)) {
       return false;
     }
@@ -594,26 +619,33 @@ extension FamilyHubSettings on FamilyHubState {
         .members
         .where((m) => m.id == updated.id)
         .firstOrNull;
-    final rolesChanged = before != null &&
-        (before.accessLevel != updated.accessLevel ||
-            before.duties
-                .toSet()
-                .difference(updated.duties.toSet())
-                .isNotEmpty ||
-            updated.duties
-                .toSet()
-                .difference(before.duties.toSet())
-                .isNotEmpty);
+    if (before == null) return false;
+    final rolesChanged = before.accessLevel != updated.accessLevel ||
+        before.duties.toSet().difference(updated.duties.toSet()).isNotEmpty ||
+        updated.duties.toSet().difference(before.duties.toSet()).isNotEmpty;
     if (rolesChanged && !canAssignRoles(space)) return false;
+    final actorPid = actorPersonIdFor(space);
+    final isSelf = (actorPid.isNotEmpty && before.effectivePersonId == actorPid) ||
+        (space == AppSpace.family &&
+            myPersonId.isNotEmpty &&
+            before.effectivePersonId == myPersonId) ||
+        (space == AppSpace.clan &&
+            isClanCloudBound &&
+            myClanPersonId.isNotEmpty &&
+            before.effectivePersonId == myClanPersonId);
+    final canEditSelf = isSelf &&
+        !rolesChanged &&
+        before.personId == updated.personId &&
+        !(space == AppSpace.clan &&
+            currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.viewer);
+    if (!canManageMembers(space) && !canEditSelf) return false;
     if (space == AppSpace.clan &&
         isClanCloudBound &&
         updated.id.startsWith('cm_') &&
-        (rolesChanged ||
-            (before != null && before.personId != updated.personId))) {
+        (rolesChanged || before.personId != updated.personId)) {
       return false;
     }
-    final avatarChanged =
-        before != null && before.avatarPath != updated.avatarPath;
+    final avatarChanged = before.avatarPath != updated.avatarPath;
     if (avatarChanged &&
         isSeniorAccount &&
         updated.effectivePersonId == myPersonId) {

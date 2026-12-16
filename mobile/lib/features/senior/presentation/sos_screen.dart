@@ -87,7 +87,7 @@ class _SosScreenState extends State<SosScreen> {
   }
 
   Future<void> _sendFamilyAlert() async {
-    if (_sendingAlert || _alertQueued) return;
+    if (_sendingAlert || _alertQueued || _alertSent) return;
     HapticFeedback.heavyImpact();
     final state = _state ?? FamilyHubScope.of(context);
     final l10n = context.l10n;
@@ -211,6 +211,15 @@ class _SosScreenState extends State<SosScreen> {
       isTest: widget.isTest,
       locationIsOld: _loc != null && !_locFresh,
     );
+    if (widget.isTest) {
+      _done.add(l10n.sosLogSmsOpened(contacts.length));
+      if (mounted) {
+        setState(() {
+          _alertNote = '${l10n.sosAlertTestNote}\n$msg';
+        });
+      }
+      return;
+    }
     final ok = await NativeActionsService.sendSmsToMany(
       contacts.map((c) => c.phone).toList(),
       msg,
@@ -271,7 +280,9 @@ class _SosScreenState extends State<SosScreen> {
                         ? context.l10n.sosAlertQueuedButton
                         : context.l10n.sosAlertSendButton,
             filled: true,
-            onTap: _sendingAlert || _alertQueued ? null : _sendFamilyAlert,
+            onTap: _sendingAlert || _alertQueued || _alertSent
+                ? null
+                : _sendFamilyAlert,
           ),
         ],
         if (_alertNote != null) ...[
