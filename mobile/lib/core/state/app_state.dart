@@ -17,6 +17,7 @@ import '../security/pin_guard.dart';
 import '../security/vault_crypto_service.dart';
 import '../security/vault_key_storage.dart';
 import '../services/location_weather_service.dart';
+import '../services/platform_file_share.dart';
 import '../storage/local_database.dart';
 import '../l10n/app_locale.dart';
 import '../sync/clan_permissions.dart';
@@ -2196,6 +2197,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _lastNotifPermissionGranted = null;
     _lastAlarmRefreshDayKey = null;
     _securityUnlockedUntil = null;
+    _securityLockEpoch++;
     _pendingCalendarIntent = null;
     _pendingNotebookModule = null;
     _hereWeather = null;
@@ -2500,7 +2502,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   void syncFromFirebaseUser(AuthUser? user) {
     if (user == null || isExploreMode) return;
-    if (isAnyCloudBound &&
+    if ((isAnyCloudBound || !needsOnboarding) &&
         _authAccount.cloudUid != null &&
         _authAccount.cloudUid!.isNotEmpty &&
         _authAccount.cloudUid != user.uid) {
@@ -2699,6 +2701,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       await cryptoService.clearAllVaultKeyAndFiles();
     } catch (_) {}
     _securityUnlockedUntil = null;
+    unawaited(PlatformFileShare.cleanupStaleTempFiles());
     await alarmService.cancelAll().catchError((Object _) {});
     final clearAllCb = onClearAllMediaCache;
     if (clearAllCb != null) {
@@ -2832,6 +2835,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   // ==================== METHOD A: APP PIN & AUTO-LOCK SESSION ====================
   DateTime? _securityUnlockedUntil;
+  int _securityLockEpoch = 0;
+
+  int get securityLockEpoch => _securityLockEpoch;
 
   void markSecurityUnlocked() {
     if (_appSettings.autoLockMinutes > 0) {
@@ -2844,7 +2850,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   void lockSecurityNow() {
+    _securityLockEpoch++;
     _securityUnlockedUntil = null;
+    cryptoService.clearActiveDekFromMemory();
     notifyListeners();
   }
 
@@ -3514,13 +3522,27 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       });
 
   bool configureEmergencyBreakGlass({
+    String grantedToPersonId = '',
     required String grantedToName,
     required String grantedToRelation,
     required bool active,
     required Duration duration,
   }) {
     if (!canManageVaultBreakGlass(AppSpace.family)) return false;
+    var resolvedPersonId = grantedToPersonId.trim();
+    if (resolvedPersonId.isEmpty && grantedToName.trim().isNotEmpty) {
+      final targetNorm = FamilyHubState._normalizeDelegateName(grantedToName);
+      final matches = spaceSettings(AppSpace.family)
+          .members
+          .where((m) =>
+              FamilyHubState._normalizeDelegateName(m.name) == targetNorm)
+          .toList();
+      if (matches.length == 1 && matches.first.effectivePersonId.isNotEmpty) {
+        resolvedPersonId = matches.first.effectivePersonId;
+      }
+    }
     _emergencyGrant = EmergencyBreakGlassGrant(
+      grantedToPersonId: resolvedPersonId,
       grantedToName: grantedToName,
       grantedToRelation: grantedToRelation,
       active: active,
@@ -3537,33 +3559,37 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   Future<VaultMigrationReport> migrateVaultV1ToV2({
     required Uint8List dek,
     bool persistDekToKeyStorage = true,
+    String? onlyDocId,
+    bool continueOnMissingFile = false,
   }) async {
     final docsToMigrate = <VaultMigratableDocument>[
       for (final doc in _vaultDocs)
-        VaultMigratableDocument(
-          docId: doc.id,
-          mainAttachment: doc.hasEncryptedAttachment
-              ? VaultFileRefPair(
-                  fileRef: doc.encryptedFilePath!,
-                  ivBase64: doc.ivBase64!,
-                )
-              : null,
-          pageAttachments: [
-            for (var i = 0;
-                i < doc.pagePaths.length && i < doc.pageIvs.length;
-                i++)
-              VaultFileRefPair(
-                fileRef: doc.pagePaths[i],
-                ivBase64: doc.pageIvs[i],
-              ),
-          ],
-        ),
+        if (onlyDocId == null || doc.id == onlyDocId)
+          VaultMigratableDocument(
+            docId: doc.id,
+            mainAttachment: doc.hasEncryptedAttachment
+                ? VaultFileRefPair(
+                    fileRef: doc.encryptedFilePath!,
+                    ivBase64: doc.ivBase64!,
+                  )
+                : null,
+            pageAttachments: [
+              for (var i = 0;
+                  i < doc.pagePaths.length && i < doc.pageIvs.length;
+                  i++)
+                VaultFileRefPair(
+                  fileRef: doc.pagePaths[i],
+                  ivBase64: doc.pageIvs[i],
+                ),
+            ],
+          ),
     ];
 
     var dekPersisted = false;
     final report = await cryptoService.migrateV1DocumentsToV2(
       documents: docsToMigrate,
       dek: dek,
+      continueOnMissingFile: continueOnMissingFile,
       onDocumentUpdated: (migrated) async {
         final idx = _vaultDocs.indexWhere((d) => d.id == migrated.docId);
         if (idx == -1) return;
@@ -3740,9 +3766,148 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// data since the action: then only records that still look exactly as the
   /// action left them go back (see [mergeUndo]); everything else stays.
   /// Without [after], or when not bound, the whole snapshot comes back.
+  static const int _maxBackupJsonChars = 20 * 1024 * 1024;
+
+  static bool _isValidBackupVaultPath(String path) {
+    if (path.isEmpty || path.contains('\x00') || path.contains('..')) {
+      return false;
+    }
+    return path.toLowerCase().endsWith('.enc');
+  }
+
+  static Map<String, dynamic> _sanitizeBackupPayload(
+    Map<String, dynamic> raw,
+  ) {
+    if (!PlatformCapabilities.canAccessVault) {
+      raw.remove('vaultDocs');
+      return raw;
+    }
+    final docs = raw['vaultDocs'];
+    if (docs is List) {
+      raw['vaultDocs'] = [
+        for (final entry in docs)
+          if (entry is Map) _sanitizeVaultDocJson(Map<String, dynamic>.from(entry)),
+      ];
+    }
+    return raw;
+  }
+
+  static Map<String, dynamic> _sanitizeVaultDocJson(Map<String, dynamic> doc) {
+    final mainPath = doc['encryptedFilePath'];
+    if (mainPath is String && !_isValidBackupVaultPath(mainPath)) {
+      doc.remove('encryptedFilePath');
+      doc.remove('ivBase64');
+    }
+    final pagePaths = doc['pagePaths'];
+    final pageIvs = doc['pageIvs'];
+    if (pagePaths is List) {
+      final ivList = pageIvs is List ? pageIvs : const <dynamic>[];
+      final cleanPaths = <String>[];
+      final cleanIvs = <String>[];
+      for (var i = 0; i < pagePaths.length; i++) {
+        final p = pagePaths[i];
+        if (p is String && _isValidBackupVaultPath(p)) {
+          cleanPaths.add(p);
+          cleanIvs.add(i < ivList.length ? ivList[i].toString() : '');
+        }
+      }
+      doc['pagePaths'] = cleanPaths;
+      if (pageIvs is List) {
+        doc['pageIvs'] = cleanIvs;
+      }
+    }
+    return doc;
+  }
+
+  void _clearDomainCollectionsForImport({
+    required bool hasGenealogy,
+    required bool hasSpaceInstances,
+  }) {
+    _activeSpace = AppSpace.family;
+    _isSeniorMode = false;
+    _actingMemberId = null;
+    _persons.clear();
+    if (!hasSpaceInstances) {
+      _spaceInstances.clear();
+    }
+    _spaceInvites.clear();
+    _claimRequests.clear();
+    _savedNotifications.clear();
+    _readNotificationIds.clear();
+    _archivedNotificationIds.clear();
+    _snoozedNotificationUntilIso.clear();
+    _familyMessages.clear();
+    _eventRsvps.clear();
+    _invitations.clear();
+    _treeChanges.clear();
+    _mergeSnapshots.clear();
+    _careLastContactedIso.clear();
+    _careSnoozedUntilIso.clear();
+    _careMutedPersonIds.clear();
+    _loveMessages.clear();
+    _medicineDoses.clear();
+    _dishes.clear();
+    _menu.clear();
+    _mealSlots
+      ..clear()
+      ..add('toi');
+    _shoppingList.clear();
+    _expenses.clear();
+    _recurringBills.clear();
+    _loans.clear();
+    _fundCampaigns.clear();
+    _fundEntries.clear();
+    _fundAccount = const FundAccount();
+    _categoryBudgets.clear();
+    _splits.clear();
+    _wheelOptions.clear();
+    _medicalVisits.clear();
+    _medicineStocks.clear();
+    _medTakes.clear();
+    _vitals.clear();
+    _dietTags.clear();
+    _classSchedules.clear();
+    _studentProfiles.clear();
+    _termResults.clear();
+    _schoolFees.clear();
+    _maintenanceLogs.clear();
+    _appliances.clear();
+    _applianceRepairs.clear();
+    _scholarshipSubmissions.clear();
+    _scholarshipRounds.clear();
+    _scholarshipAwards.clear();
+    _vaultDocs.clear();
+    _vaultAuditLogs.clear();
+    _vaccines.clear();
+    _vehicles.clear();
+    _sharedNotes.clear();
+    _examSchedules.clear();
+    _seniorContacts.clear();
+    _sosLog.clear();
+    _customEvents.clear();
+    _tasks.clear();
+    _plans.clear();
+    _heritageArticles.clear();
+    if (!hasGenealogy) {
+      _suppressGenealogyListener = true;
+      try {
+        genealogy.loadFromJson({
+          'egoMemberId': '',
+          'members': const <Map<String, dynamic>>[],
+          'edges': const <Map<String, dynamic>>[],
+          'history': const <Map<String, dynamic>>[],
+        });
+      } finally {
+        _suppressGenealogyListener = false;
+      }
+    }
+  }
+
   void restoreUndoSnapshot(String snapshot, {String? after}) {
-    if (after == null || !isAnyCloudBound) {
-      importBackupJson(snapshot);
+    final canSmartMerge = after != null &&
+        (isAnyCloudBound || (_authAccount.cloudUid?.isNotEmpty ?? false));
+    if (!canSmartMerge) {
+      _importRawJson(snapshot, isUndo: true);
       return;
     }
     final Map<String, dynamic> before;
@@ -3758,16 +3923,60 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       after: done,
       current: jsonDecode(jsonEncode(toJson())) as Map<String, dynamic>,
     );
-    importBackupJson(jsonEncode(merged));
+    _importSnapshotMap(merged, isUndo: true);
   }
 
-  String exportBackupJson() =>
-      const JsonEncoder.withIndent('  ').convert(toJson());
+  String exportBackupJson({bool includeSensitive = false}) {
+    final raw = jsonDecode(jsonEncode(toJson())) as Map<String, dynamic>;
+    final appCfg = raw['appSettings'];
+    if (appCfg is Map<String, dynamic>) {
+      appCfg.remove('vaultPin');
+      appCfg.remove('vaultPinInitialized');
+      appCfg.remove('pinFailedCount');
+      appCfg.remove('pinLockedUntil');
+    }
+    final auth = raw['authAccount'];
+    if (auth is Map<String, dynamic>) {
+      for (final k in const [
+        'cloudUid',
+        'cloudFamilyId',
+        'cloudPersonId',
+        'cloudLevel',
+        'cloudClanId',
+        'cloudClanPersonId',
+        'cloudClanLevel',
+        'cloudClanDuties',
+        'cloudClanBranchKey',
+      ]) {
+        auth.remove(k);
+      }
+    }
+    raw.remove('emergencyGrant');
+    raw.remove('vaultAuditLogs');
+    if (!PlatformCapabilities.canAccessVault) {
+      raw.remove('vaultDocs');
+    } else if (!includeSensitive &&
+        !needsInitialPinSetup &&
+        !isSecuritySessionUnlocked) {
+      raw.remove('vaultDocs');
+      final notes = raw['sharedNotes'];
+      if (notes is List) {
+        raw['sharedNotes'] = [
+          for (final n in notes)
+            if (n is! Map || n['isSensitive'] != true) n,
+        ];
+      }
+    }
+    return const JsonEncoder.withIndent('  ').convert(raw);
+  }
 
   /// Replaces the data with a backup. A file that is not a Family Hub
   /// backup is refused; one that breaks halfway leaves the data as it was.
-  bool importBackupJson(String rawJson) {
-    Map<String, dynamic> decoded;
+  bool importBackupJson(String rawJson) => _importRawJson(rawJson, isUndo: false);
+
+  bool _importRawJson(String rawJson, {required bool isUndo}) {
+    if (!isUndo && rawJson.length > _maxBackupJsonChars) return false;
+    final Map<String, dynamic> decoded;
     try {
       final d = jsonDecode(rawJson.trim());
       if (d is! Map<String, dynamic>) return false;
@@ -3779,12 +3988,45 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         !decoded.containsKey('authAccount')) {
       return false;
     }
-    final before = toJson();
+    return _importSnapshotMap(decoded, isUndo: isUndo);
+  }
+
+  bool _importSnapshotMap(
+    Map<String, dynamic> decoded, {
+    required bool isUndo,
+  }) {
+    final beforeJson = jsonEncode(toJson());
+    final beforeGenealogy = genealogy.takeSnapshot();
+    const alarmKeys = {'medicineDoses', 'tasks', 'customEvents', 'vaultDocs'};
+    final alarmsBefore = _alarmSnapshot(alarmKeys);
     // Gắn với nhà trên server là việc của máy, không theo bản sao lưu:
     // khôi phục hay hoàn tác không bao giờ gắn hay bỏ gắn tài khoản.
     final cloud = _authAccount;
+    final prevAppSettings = _appSettings;
+    final prevEmergencyGrant = _emergencyGrant;
+    final prevExplore = _authAccount.isExploreMode;
+    final prevOnboarded = _authAccount.onboardingCompleted;
     try {
-      _applyJson(decoded);
+      final payload = isUndo
+          ? decoded
+          : _sanitizeBackupPayload(
+              jsonDecode(jsonEncode(decoded)) as Map<String, dynamic>,
+            );
+      if (!isUndo) {
+        final rawInst = payload['spaceInstances'];
+        final hasSpaceInstances = rawInst is List && rawInst.isNotEmpty;
+        _clearDomainCollectionsForImport(
+          hasGenealogy: payload.containsKey('genealogy'),
+          hasSpaceInstances: hasSpaceInstances,
+        );
+      }
+      _applyJson(payload);
+      if (!isUndo && !payload.containsKey('spaceInstances')) {
+        // Giữ nhất quán opt-in dòng họ nếu spaceInstances được khởi tạo mặc định.
+      } else if (!isUndo &&
+          _spaceInstances.where((s) => s.type == AppSpace.clan).isEmpty) {
+        _clanEnabled = false;
+      }
       _authAccount = _authAccount.copyWith(clearCloud: true).copyWith(
             cloudUid: cloud.cloudUid,
             cloudFamilyId: cloud.cloudFamilyId,
@@ -3795,12 +4037,60 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             cloudClanLevel: cloud.cloudClanLevel,
             cloudClanDuties: cloud.cloudClanDuties,
             cloudClanBranchKey: cloud.cloudClanBranchKey,
+            isExploreMode: isUndo ? _authAccount.isExploreMode : prevExplore,
+            onboardingCompleted: isUndo
+                ? _authAccount.onboardingCompleted
+                : (prevOnboarded || _authAccount.onboardingCompleted),
           );
+      _appSettings = _appSettings.copyWith(
+        vaultPin: prevAppSettings.vaultPin,
+        vaultPinInitialized: prevAppSettings.vaultPinInitialized,
+        pinFailedCount: prevAppSettings.pinFailedCount,
+        pinLockedUntil: prevAppSettings.pinLockedUntil,
+        biometricVaultEnabled: prevAppSettings.biometricVaultEnabled,
+      );
+      if (!isUndo) {
+        _emergencyGrant = EmergencyBreakGlassGrant(
+          grantedToName: '',
+          grantedToRelation: '',
+          active: false,
+          expiresAt: DateTime.fromMillisecondsSinceEpoch(0),
+        );
+        _securityLockEpoch++;
+        _securityUnlockedUntil = null;
+        cryptoService.clearActiveDekFromMemory();
+      } else {
+        _emergencyGrant = prevEmergencyGrant;
+      }
+      if (!_clanEnabled && _activeSpace == AppSpace.clan) {
+        _activeSpace = AppSpace.family;
+      }
       _commit();
+      if (!isExploreMode) {
+        if (isUndo) {
+          _reconcileAlarms(alarmsBefore, alarmKeys);
+        } else {
+          final next = _alarmRescheduleChain.then((_) async {
+            try {
+              await alarmService.cancelAll();
+            } catch (_) {}
+            await _runRescheduleAllRealAlarms();
+          });
+          _alarmRescheduleChain = next.catchError((Object _) {});
+        }
+      }
       return true;
     } catch (_) {
       try {
-        _applyJson(jsonDecode(jsonEncode(before)) as Map<String, dynamic>);
+        final rollback = jsonDecode(beforeJson) as Map<String, dynamic>;
+        rollback.remove('genealogy');
+        _applyJson(rollback);
+        _suppressGenealogyListener = true;
+        try {
+          genealogy.restoreSnapshot(beforeGenealogy);
+        } finally {
+          _suppressGenealogyListener = false;
+        }
       } catch (_) {}
       _invalidateComputedCaches();
       notifyListeners();
@@ -3966,6 +4256,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             final map = e as Map<String, dynamic>;
             return SpaceInstance.fromJson(map, defaults);
           }));
+      } else if (!partial) {
+        _spaceInstances.clear();
+        _initDefaultSpaceInstances();
       }
     } else if (!partial) {
       _spaceInstances.clear();
@@ -4263,8 +4556,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     loadList('heritageArticles', _heritageArticles, HeritageArticle.fromJson);
     if (j['genealogy'] is Map<String, dynamic>) {
       _suppressGenealogyListener = true;
-      genealogy.loadFromJson(j['genealogy'] as Map<String, dynamic>);
-      _suppressGenealogyListener = false;
+      try {
+        genealogy.loadFromJson(j['genealogy'] as Map<String, dynamic>);
+      } finally {
+        _suppressGenealogyListener = false;
+      }
     }
     if (rebuildPersons) {
       _rebuildPersonRegistry(

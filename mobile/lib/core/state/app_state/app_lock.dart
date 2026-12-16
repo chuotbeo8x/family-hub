@@ -43,6 +43,7 @@ extension FamilyHubAppLock on FamilyHubState {
       pinLockedUntil: PinGuard.lockedUntilAfterFailure(failed, hubNow()),
     );
     _commit();
+    unawaited(flushPersistence());
     return false;
   }
 
@@ -57,6 +58,7 @@ extension FamilyHubAppLock on FamilyHubState {
       pinLockedUntil: '',
     );
     _commit();
+    unawaited(flushPersistence());
     return true;
   }
 

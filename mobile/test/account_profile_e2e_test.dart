@@ -6,6 +6,8 @@ import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/cloud/cloud_family_service.dart';
 import 'package:family_hub/core/notifications/local_alarm_service.dart';
 import 'package:family_hub/core/security/vault_crypto_service.dart';
+import 'package:family_hub/core/security/vault_file_store_io.dart';
+import 'package:family_hub/core/security/vault_key_storage.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
@@ -89,8 +91,12 @@ class _TestDevice {
   late SyncEngine sync;
   late CloudFamilyService cloud;
 
-  void initEmpty() {
-    state = FamilyHubState(storage: store, alarmService: alarms);
+  void initEmpty({VaultCryptoService? cryptoService}) {
+    state = FamilyHubState(
+      storage: store,
+      alarmService: alarms,
+      cryptoService: cryptoService,
+    );
     _wire();
   }
 
@@ -579,7 +585,10 @@ void main() {
     addTearDown(() {
       if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
     });
-    final crypto = VaultCryptoService();
+    final crypto = VaultCryptoService(
+      keyStorage: MemoryVaultKeyStorage(),
+      fileStore: IoVaultFileStore(directoryPath: tempDir.path),
+    );
     final enc = crypto.encryptBytes(Uint8List.fromList([1, 2, 3, 4, 5]));
     final encFile = File('${tempDir.path}/so_do_a.enc')
       ..writeAsBytesSync(enc.cipherBytes);
@@ -598,7 +607,7 @@ void main() {
       clock,
       store: sharedStore,
       alarms: alarmsA,
-    )..initEmpty();
+    )..initEmpty(cryptoService: crypto);
     devA.state.completeOnboardingCreateNew(
       fullName: 'Nguyễn Văn A',
       nickname: 'Anh A',

@@ -80,6 +80,16 @@ class _VaultScreenState extends State<VaultScreen> {
   List<Uint8List> _decryptedPages = <Uint8List>[];
   bool _decryptLoading = false;
   bool _decryptFailed = false;
+  bool _visitUnlocked = false;
+  int _visitUnlockedEpoch = -1;
+  AppSpace? _visitUnlockedSpace;
+
+  bool _isVaultUnlocked(FamilyHubState state) =>
+      state.isSecuritySessionUnlocked ||
+      (state.appSettings.autoLockMinutes == 0 &&
+          _visitUnlocked &&
+          _visitUnlockedEpoch == state.securityLockEpoch &&
+          _visitUnlockedSpace == state.activeSpace);
 
   FamilyHubState _resolveState(BuildContext context) {
     return FamilyHubScope.maybeOf(context) ?? _fallbackState;
@@ -212,6 +222,11 @@ class _VaultScreenState extends State<VaultScreen> {
       title: context.l10n.vaultUnlockTitle,
     );
     if (!mounted || !ok) return;
+    setState(() {
+      _visitUnlocked = true;
+      _visitUnlockedEpoch = state.securityLockEpoch;
+      _visitUnlockedSpace = state.activeSpace;
+    });
     state.logVaultAudit(appL10n.vaultAuditUnlock);
     showHubSnackBar(context, context.l10n.vaultUnlocked);
   }
@@ -304,6 +319,7 @@ class _VaultScreenState extends State<VaultScreen> {
                 plainBytes,
                 fileId,
                 docId: docId,
+                autoProvisionDek: true,
               );
               newlyCreatedPaths.add(encRes.encryptedFilePath);
               totalKb += (encRes.plainSizeBytes / 1024).round();
@@ -690,11 +706,37 @@ class _VaultScreenState extends State<VaultScreen> {
       showHubSnackBar(context, context.l10n.vaultDecryptSomeFailed);
     }
 
+    final openLockEpoch = state.securityLockEpoch;
+    final openedWithVisit = !state.isSecuritySessionUnlocked &&
+        state.appSettings.autoLockMinutes == 0 &&
+        _visitUnlocked &&
+        _visitUnlockedEpoch == openLockEpoch;
+    var poppedForLock = false;
     showHubAdaptiveSheet<void>(
       context: context,
-      builder: (ctx) {
-        final isDialog = ctx.hubUsesDialogOverlay;
-        return SafeArea(
+      builder: (ctx) => AnimatedBuilder(
+        animation: state,
+        builder: (ctx, _) {
+          final canAccess = state.canAccessSharedVault(
+            ownerCodeToSpace(item.spaceOwner),
+          );
+          final unlocked = state.securityLockEpoch == openLockEpoch &&
+              (state.isSecuritySessionUnlocked ||
+                  (openedWithVisit &&
+                      state.appSettings.autoLockMinutes == 0 &&
+                      _visitUnlocked &&
+                      _visitUnlockedEpoch == openLockEpoch));
+          if (!unlocked || !canAccess) {
+            if (!poppedForLock) {
+              poppedForLock = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (ctx.mounted) Navigator.of(ctx).maybePop();
+              });
+            }
+            return const SizedBox.shrink();
+          }
+          final isDialog = ctx.hubUsesDialogOverlay;
+          return SafeArea(
           top: !isDialog,
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
@@ -864,15 +906,22 @@ class _VaultScreenState extends State<VaultScreen> {
                           confirmLabel: ctx.l10n.commonSend,
                         );
                         if (!ok) return;
-                        await shareVaultPagesWithTempCleanup(
-                          docId: item.id,
-                          title: item.title,
-                          pages: pages,
-                          onBeforeShare: () =>
-                              state.logVaultAudit(appL10n.vaultAuditSendPhoto(item.title)),
-                          shareFiles: widget.shareTempFiles,
-                          tempDirectoryResolver: widget.tempDirectoryResolver,
-                        );
+                        final sharePages = [
+                          for (final p in pages) Uint8List.fromList(p),
+                        ];
+                        try {
+                          await shareVaultPagesWithTempCleanup(
+                            docId: item.id,
+                            title: item.title,
+                            pages: sharePages,
+                            onBeforeShare: () =>
+                                state.logVaultAudit(appL10n.vaultAuditSendPhoto(item.title)),
+                            shareFiles: widget.shareTempFiles,
+                            tempDirectoryResolver: widget.tempDirectoryResolver,
+                          );
+                        } finally {
+                          _wipePages(sharePages);
+                        }
                       },
                     ),
                   ),
@@ -917,7 +966,8 @@ class _VaultScreenState extends State<VaultScreen> {
             ),
           ),
         );
-      },
+        },
+      ),
     ).whenComplete(() => _wipePages(pages));
   }
 
@@ -1025,10 +1075,24 @@ class _VaultScreenState extends State<VaultScreen> {
       AppSpace.family,
       legacyName: current.grantedToName,
     );
+    String delegatePersonId = current.grantedToPersonId;
     String delegateName = current.grantedToName;
     String delegateRelation = current.grantedToRelation;
     int selectedHours = 24;
     bool active = current.active;
+
+    String resolveDelegatePersonId(String candidateId) {
+      if (candidateId.startsWith('gen_')) return candidateId.substring(4);
+      final m = state.spaceSettings(AppSpace.family)
+          .members
+          .where((m) => m.id == candidateId)
+          .firstOrNull;
+      return m?.effectivePersonId ?? candidateId;
+    }
+
+    if (delegatePersonId.isEmpty && delegateIds.isNotEmpty) {
+      delegatePersonId = resolveDelegatePersonId(delegateIds.first);
+    }
 
     await openFullScreenForm(
       context: context,
@@ -1037,6 +1101,7 @@ class _VaultScreenState extends State<VaultScreen> {
       accentColor: AppTheme.loveRose,
       onSave: (pageCtx, setFormState) {
         final ok = state.configureEmergencyBreakGlass(
+          grantedToPersonId: delegatePersonId,
           grantedToName: delegateName.trim().isNotEmpty
               ? delegateName.trim()
               : current.grantedToName,
@@ -1074,6 +1139,7 @@ class _VaultScreenState extends State<VaultScreen> {
                 setFormState(() {
                   delegateIds = picked.map((c) => c.id).toList();
                   if (picked.isNotEmpty) {
+                    delegatePersonId = resolveDelegatePersonId(picked.first.id);
                     delegateName = picked.first.name;
                     delegateRelation =
                         picked.first.relation.split(' • ').first;
@@ -1667,7 +1733,7 @@ class _VaultScreenState extends State<VaultScreen> {
                 state.canManageVaultBreakGlass(AppSpace.family);
             final canEditVault = state.canEditVault();
 
-            if (!state.isSecuritySessionUnlocked || !canAccessVault) {
+            if (!_isVaultUnlocked(state) || !canAccessVault) {
               if (_decryptedPages.isNotEmpty ||
                   _loadedDocKey != null ||
                   _decryptLoading) {

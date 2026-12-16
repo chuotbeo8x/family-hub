@@ -41,12 +41,20 @@ class VaultMigrationReport {
   final int migratedDocuments;
   final int migratedFiles;
   final int skippedAlreadyV2;
+  final List<String> skippedMissingDocIds;
 
   const VaultMigrationReport({
     required this.migratedDocuments,
     required this.migratedFiles,
     required this.skippedAlreadyV2,
+    this.skippedMissingDocIds = const [],
   });
+}
+
+class _MissingV1AttachmentException implements Exception {
+  final String message;
+
+  const _MissingV1AttachmentException(this.message);
 }
 
 /// Dịch vụ mật mã Két (hỗ trợ Két v2 AES-256-GCM + tương thích giải mã v1 AES-256-CBC)
@@ -104,6 +112,15 @@ class VaultCryptoService {
     _zeroActiveDek();
     _activeDek = Uint8List.fromList(stored);
     return Uint8List.fromList(stored);
+  }
+
+  /// Đảm bảo thiết bị có sẵn DEK ngẫu nhiên 256-bit cho lưu trữ Két v2 cục bộ.
+  Future<Uint8List> ensureLocalDek() async {
+    final existing = _activeDek ?? await restoreDekFromStorage();
+    if (existing != null) return Uint8List.fromList(existing);
+    final fresh = cryptoV2.generateDek();
+    await setActiveDek(fresh, persist: true);
+    return Uint8List.fromList(fresh);
   }
 
   /// Xoá trắng DEK trong RAM (không xoá Keystore).
@@ -171,8 +188,12 @@ class VaultCryptoService {
     String? docId,
     String? aad,
     Uint8List? dek,
+    bool autoProvisionDek = false,
   }) async {
-    final effectiveDek = dek ?? _activeDek ?? await restoreDekFromStorage();
+    var effectiveDek = dek ?? _activeDek ?? await restoreDekFromStorage();
+    if (effectiveDek == null && autoProvisionDek) {
+      effectiveDek = await ensureLocalDek();
+    }
     if (effectiveDek != null) {
       final effectiveAad = aad ?? vaultFileAad(docId ?? '');
       final encrypted = cryptoV2.encryptBytes(
@@ -247,12 +268,14 @@ class VaultCryptoService {
     required Uint8List dek,
     required Future<void> Function(VaultMigratableDocument updated)
         onDocumentUpdated,
+    bool continueOnMissingFile = false,
   }) async {
     validateVaultDekLength(dek);
 
     var migratedDocuments = 0;
     var migratedFiles = 0;
     var skippedAlreadyV2 = 0;
+    final skippedMissingDocIds = <String>[];
 
     for (final doc in documents) {
       final hasMain = doc.mainAttachment != null;
@@ -278,7 +301,7 @@ class VaultCryptoService {
           final oldCipherBytes =
               await fileStore.readEncryptedBytes(oldPair.fileRef);
           if (oldCipherBytes == null) {
-            throw VaultCryptoException(
+            throw _MissingV1AttachmentException(
               appL10n.vaultErrV1Missing('${oldPair.fileRef}'),
             );
           }
@@ -349,12 +372,19 @@ class VaultCryptoService {
 
         // Bước 4: Cập nhật tham chiếu giấy tờ sang v2 & lưu trạng thái bền vững.
         await onDocumentUpdated(upgradedDoc);
-      } catch (_) {
+      } catch (e) {
         // Nếu bất kỳ bước nào trước Bước 5 thất bại: dọn tệp v2 mới tạo và giữ nguyên toàn bộ tệp v1.
         for (final v2Ref in createdV2Refs) {
           try {
             await fileStore.deleteEncryptedFile(v2Ref);
           } catch (_) {}
+        }
+        if (e is _MissingV1AttachmentException) {
+          if (continueOnMissingFile) {
+            skippedMissingDocIds.add(doc.docId);
+            continue;
+          }
+          throw VaultCryptoException(e.message);
         }
         rethrow;
       }
@@ -374,6 +404,7 @@ class VaultCryptoService {
       migratedDocuments: migratedDocuments,
       migratedFiles: migratedFiles,
       skippedAlreadyV2: skippedAlreadyV2,
+      skippedMissingDocIds: skippedMissingDocIds,
     );
   }
 
@@ -405,13 +436,18 @@ class VaultCryptoService {
       final parts = storedPinOrHash.split(':');
       if (parts.length != 4) return false;
       final iterations = int.tryParse(parts[1]);
-      if (iterations == null || iterations <= 0) return false;
+      if (iterations == null || iterations < 1 || iterations > 2000000) {
+        return false;
+      }
       try {
         final salt = base64Decode(parts[2]);
         final expected = base64Decode(parts[3]);
+        if (salt.isEmpty || expected.isEmpty) return false;
         final actual = cryptoV2.deriveKek(cleaned, salt, iterations: iterations);
         return vaultBytesEqual(actual, expected);
       } on FormatException {
+        return false;
+      } on VaultCryptoException {
         return false;
       }
     }

@@ -120,4 +120,11 @@ class PlatformFileShare {
         shareFilesOverride: shareFilesOverride,
         tempDirectoryResolver: tempDirectoryResolver,
       );
+
+  static Future<void> cleanupStaleTempFiles({
+    PlatformTempDirectoryResolver? tempDirectoryResolver,
+  }) =>
+      platform.cleanupStaleShareTempFilesImpl(
+        tempDirectoryResolver: tempDirectoryResolver,
+      );
 }

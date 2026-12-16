@@ -63,3 +63,7 @@ Future<void> shareGeneratedFilesImpl({
     }
   }
 }
+
+Future<void> cleanupStaleShareTempFilesImpl({
+  PlatformTempDirectoryResolver? tempDirectoryResolver,
+}) async {}

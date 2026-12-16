@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:path/path.dart' as p;
 
 class _FakeHttpClient extends http.BaseClient {
   _FakeHttpClient(this._handler);
@@ -612,8 +613,14 @@ const rawStr = r'C:\\path\\to\\file // không phải comment';
               final f = File(xfile.path);
               expect(f.existsSync(), isTrue);
               expect(
-                f.parent.absolute.path,
-                equals(tempDir.absolute.path),
+                p.isWithin(tempDir.absolute.path, f.absolute.path),
+                isTrue,
+              );
+              expect(
+                p.normalize(f.parent.parent.absolute.path),
+                equals(
+                  p.normalize(p.join(tempDir.absolute.path, 'family_hub_share')),
+                ),
               );
               capturedNames.add(f.uri.pathSegments.last);
               capturedPayloads.add(f.readAsBytesSync());

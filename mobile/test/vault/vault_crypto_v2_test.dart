@@ -176,6 +176,7 @@ class _DeniedConfigureBreakGlassState extends FamilyHubState {
   @override
   bool configureEmergencyBreakGlass({
     required String grantedToName,
+    String grantedToPersonId = '',
     required String grantedToRelation,
     required bool active,
     required Duration duration,

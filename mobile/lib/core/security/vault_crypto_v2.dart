@@ -161,17 +161,18 @@ class VaultWrappedKeyBundle {
     final iterations = (json['iterations'] as num?)?.toInt();
     final byPass = json['wrappedByPassphrase'];
     final byRec = json['wrappedByRecovery'];
-    if (version == null ||
+    if (version != VaultCryptoV2.currentVersion ||
         salt is! String ||
         salt.isEmpty ||
         iterations == null ||
-        iterations <= 0 ||
+        iterations < 1000 ||
+        iterations > 2000000 ||
         byPass is! Map<String, dynamic> ||
         byRec is! Map<String, dynamic>) {
       throw VaultCryptoException(appL10n.vaultErrBadKeyPackage);
     }
     return VaultWrappedKeyBundle(
-      version: version,
+      version: version!,
       saltBase64: salt,
       iterations: iterations,
       wrappedByPassphrase: VaultEncryptedBytes.fromJson(byPass),

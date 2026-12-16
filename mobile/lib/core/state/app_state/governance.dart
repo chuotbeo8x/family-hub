@@ -249,6 +249,11 @@ extension FamilyHubGovernance on FamilyHubState {
   bool _isValidEmergencyGrantForActor([DateTime? now]) {
     final at = now ?? hubNow();
     if (!_emergencyGrant.isValidAt(at)) return false;
+    final grantedPid = _emergencyGrant.grantedToPersonId.trim();
+    if (grantedPid.isNotEmpty) {
+      final actorPid = actorPersonIdFor(AppSpace.family);
+      return actorPid.isNotEmpty && actorPid == grantedPid;
+    }
     final granted = FamilyHubState._normalizeDelegateName(_emergencyGrant.grantedToName);
     if (granted.isEmpty) return false;
     final actor = FamilyHubState._normalizeDelegateName(actingDisplayName);

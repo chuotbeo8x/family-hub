@@ -200,7 +200,15 @@ class _BrowserIndexedDbDriver implements IndexedDbDriver {
       }).toJS;
 
       request.onsuccess = ((web.Event _) {
-        if (completer.isCompleted) return;
+        if (completer.isCompleted) {
+          try {
+            final res = request.result;
+            if (!res.isUndefinedOrNull) {
+              (res as web.IDBDatabase).close();
+            }
+          } catch (_) {}
+          return;
+        }
         try {
           final res = request.result;
           if (res.isUndefinedOrNull) {

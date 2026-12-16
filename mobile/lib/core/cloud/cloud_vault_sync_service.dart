@@ -566,6 +566,7 @@ class CloudVaultSyncService {
           await _state.migrateVaultV1ToV2(
             dek: createdDek,
             persistDekToKeyStorage: true,
+            continueOnMissingFile: true,
           );
         } catch (e) {
           firstPostCreateError ??= e;
@@ -728,6 +729,7 @@ class CloudVaultSyncService {
         await _state.migrateVaultV1ToV2(
           dek: serverDek,
           persistDekToKeyStorage: true,
+          continueOnMissingFile: true,
         );
         await _crypto.setActiveDek(serverDek, persist: true);
 
@@ -856,6 +858,7 @@ class CloudVaultSyncService {
       await _state.migrateVaultV1ToV2(
         dek: dek,
         persistDekToKeyStorage: true,
+        continueOnMissingFile: true,
       );
       await _crypto.setActiveDek(dek, persist: true);
       if (gen != _gen) return;
@@ -965,6 +968,7 @@ class CloudVaultSyncService {
       await _state.migrateVaultV1ToV2(
         dek: dek,
         persistDekToKeyStorage: true,
+        continueOnMissingFile: true,
       );
       await _crypto.setActiveDek(dek, persist: true);
       if (gen != _gen) return;
@@ -1034,6 +1038,7 @@ class CloudVaultSyncService {
         await _state.migrateVaultV1ToV2(
           dek: dek,
           persistDekToKeyStorage: true,
+          onlyDocId: effectiveDoc.id,
         );
         if (isStale()) return;
         effectiveDoc =

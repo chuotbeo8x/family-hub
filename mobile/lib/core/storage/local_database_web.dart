@@ -35,6 +35,7 @@ class IndexedDbKeyValueStore implements LocalKeyValueStore {
   bool _useMemoryFallback;
   IndexedDbSession? _db;
   Future<IndexedDbSession?>? _opening;
+  bool _flushingFallback = false;
 
   @visibleForTesting
   bool get isMemoryFallbackActiveForTest => _useMemoryFallback;
@@ -91,6 +92,79 @@ class IndexedDbKeyValueStore implements LocalKeyValueStore {
     }
   }
 
+  Future<void> _flushPendingFallback(IndexedDbSession db) async {
+    if (_flushingFallback || _useMemoryFallback || db.isClosed) return;
+    if (_dirtyFallbackKeys.isEmpty && _deletedFallbackKeys.isEmpty) return;
+    _flushingFallback = true;
+    try {
+      for (final key in List<String>.from(_dirtyFallbackKeys)) {
+        if (db.isClosed || !identical(_db, db)) break;
+        if (_keyQueues.containsKey(key) || _deletedFallbackKeys.contains(key)) {
+          continue;
+        }
+        final rev = _keyRevisions[key] ?? 0;
+        final val = await _memoryFallback.readJson(key);
+        if (val == null) {
+          if ((_keyRevisions[key] ?? 0) == rev) {
+            _dirtyFallbackKeys.remove(key);
+          }
+          continue;
+        }
+        if ((_keyRevisions[key] ?? 0) != rev) {
+          continue;
+        }
+        try {
+          await db.put(key, jsonEncode(val));
+          if ((_keyRevisions[key] ?? 0) == rev) {
+            _dirtyFallbackKeys.remove(key);
+          }
+        } on IndexedDbConnectionException {
+          _dropConnection(db);
+          break;
+        } on IndexedDbOperationException {
+          if (db.isClosed) {
+            _dropConnection(db);
+            break;
+          }
+        } catch (_) {
+          if (db.isClosed) {
+            _dropConnection(db);
+            break;
+          }
+        }
+      }
+
+      for (final key in List<String>.from(_deletedFallbackKeys)) {
+        if (db.isClosed || !identical(_db, db)) break;
+        if (_keyQueues.containsKey(key) || _dirtyFallbackKeys.contains(key)) {
+          continue;
+        }
+        final rev = _keyRevisions[key] ?? 0;
+        try {
+          await db.delete(key);
+          if ((_keyRevisions[key] ?? 0) == rev) {
+            _deletedFallbackKeys.remove(key);
+          }
+        } on IndexedDbConnectionException {
+          _dropConnection(db);
+          break;
+        } on IndexedDbOperationException {
+          if (db.isClosed) {
+            _dropConnection(db);
+            break;
+          }
+        } catch (_) {
+          if (db.isClosed) {
+            _dropConnection(db);
+            break;
+          }
+        }
+      }
+    } finally {
+      _flushingFallback = false;
+    }
+  }
+
   Future<IndexedDbSession?> _openDb() async {
     if (_useMemoryFallback) return null;
     if (_db != null && !_db!.isClosed) return _db;
@@ -121,10 +195,14 @@ class IndexedDbKeyValueStore implements LocalKeyValueStore {
         return null;
       }
       _db = openedSession;
+      if (identical(_opening, completer.future)) {
+        _opening = null;
+      }
       if (!completer.isCompleted) {
         completer.complete(openedSession);
       }
-      return openedSession;
+      await _flushPendingFallback(openedSession);
+      return identical(_db, openedSession) ? openedSession : null;
     } catch (_) {
       _dropConnection();
       if (!completer.isCompleted) {
@@ -136,6 +214,59 @@ class IndexedDbKeyValueStore implements LocalKeyValueStore {
         _opening = null;
       }
     }
+  }
+
+  Future<Map<String, dynamic>?> _readFromMemoryFallback(String key) async {
+    if (_deletedFallbackKeys.contains(key)) {
+      return null;
+    }
+    return _memoryFallback.readJson(key);
+  }
+
+  Future<Map<String, dynamic>?> _decodeAndCacheRead(
+    String key,
+    String? raw,
+    int tokenBeforeRead,
+  ) async {
+    if (_deletedFallbackKeys.contains(key)) {
+      return null;
+    }
+    if (_dirtyFallbackKeys.contains(key)) {
+      return await _memoryFallback.readJson(key);
+    }
+    if ((_keyRevisions[key] ?? 0) != tokenBeforeRead) {
+      return await _memoryFallback.readJson(key);
+    }
+    if (raw == null) {
+      if ((_keyRevisions[key] ?? 0) == tokenBeforeRead) {
+        await _memoryFallback.deleteKey(key);
+        if (_deletedFallbackKeys.contains(key)) {
+          return null;
+        }
+        if ((_keyRevisions[key] ?? 0) != tokenBeforeRead) {
+          return await _memoryFallback.readJson(key);
+        }
+      }
+      return null;
+    }
+    final decoded = jsonDecode(raw) as Map<String, dynamic>;
+    if (_deletedFallbackKeys.contains(key)) {
+      return null;
+    }
+    if (_dirtyFallbackKeys.contains(key)) {
+      return await _memoryFallback.readJson(key);
+    }
+    if ((_keyRevisions[key] ?? 0) != tokenBeforeRead) {
+      return await _memoryFallback.readJson(key);
+    }
+    await _memoryFallback.writeJson(key, decoded);
+    if (_deletedFallbackKeys.contains(key)) {
+      return null;
+    }
+    if ((_keyRevisions[key] ?? 0) != tokenBeforeRead) {
+      return await _memoryFallback.readJson(key);
+    }
+    return decoded;
   }
 
   @override
@@ -167,70 +298,52 @@ class IndexedDbKeyValueStore implements LocalKeyValueStore {
 
     try {
       final raw = await db.get(key);
-      if (_deletedFallbackKeys.contains(key)) {
-        return null;
-      }
-      if (_dirtyFallbackKeys.contains(key)) {
-        return await _memoryFallback.readJson(key);
-      }
-      if ((_keyRevisions[key] ?? 0) != tokenBeforeRead) {
-        return await _memoryFallback.readJson(key);
-      }
-      if (raw == null) {
-        if ((_keyRevisions[key] ?? 0) == tokenBeforeRead) {
-          await _memoryFallback.deleteKey(key);
-          if (_deletedFallbackKeys.contains(key)) {
-            return null;
-          }
-          if ((_keyRevisions[key] ?? 0) != tokenBeforeRead) {
-            return await _memoryFallback.readJson(key);
-          }
-        }
-        return null;
-      }
-      final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      if (_deletedFallbackKeys.contains(key)) {
-        return null;
-      }
-      if (_dirtyFallbackKeys.contains(key)) {
-        return await _memoryFallback.readJson(key);
-      }
-      if ((_keyRevisions[key] ?? 0) != tokenBeforeRead) {
-        return await _memoryFallback.readJson(key);
-      }
-      await _memoryFallback.writeJson(key, decoded);
-      if (_deletedFallbackKeys.contains(key)) {
-        return null;
-      }
-      if ((_keyRevisions[key] ?? 0) != tokenBeforeRead) {
-        return await _memoryFallback.readJson(key);
-      }
-      return decoded;
+      return await _decodeAndCacheRead(key, raw, tokenBeforeRead);
     } on IndexedDbConnectionException {
       _dropConnection(db);
       if (_deletedFallbackKeys.contains(key)) {
         return null;
       }
-      return _memoryFallback.readJson(key);
+      if (_dirtyFallbackKeys.contains(key) ||
+          (_keyRevisions[key] ?? 0) != tokenBeforeRead) {
+        return _readFromMemoryFallback(key);
+      }
+      final retryDb = await _openDb();
+      if (_deletedFallbackKeys.contains(key)) {
+        return null;
+      }
+      if (_dirtyFallbackKeys.contains(key) ||
+          (_keyRevisions[key] ?? 0) != tokenBeforeRead ||
+          retryDb == null) {
+        return _readFromMemoryFallback(key);
+      }
+      try {
+        final raw = await retryDb.get(key);
+        return await _decodeAndCacheRead(key, raw, tokenBeforeRead);
+      } on IndexedDbConnectionException {
+        _dropConnection(retryDb);
+        return _readFromMemoryFallback(key);
+      } on IndexedDbOperationException {
+        if (retryDb.isClosed) {
+          _dropConnection(retryDb);
+        }
+        return _readFromMemoryFallback(key);
+      } on FormatException {
+        return _readFromMemoryFallback(key);
+      } catch (_) {
+        _dropConnection(retryDb);
+        return _readFromMemoryFallback(key);
+      }
     } on IndexedDbOperationException {
       if (db.isClosed) {
         _dropConnection(db);
       }
-      if (_deletedFallbackKeys.contains(key)) {
-        return null;
-      }
-      return _memoryFallback.readJson(key);
+      return _readFromMemoryFallback(key);
     } on FormatException {
-      if (_deletedFallbackKeys.contains(key)) {
-        return null;
-      }
-      return _memoryFallback.readJson(key);
+      return _readFromMemoryFallback(key);
     } catch (_) {
       _dropConnection(db);
-      if (_deletedFallbackKeys.contains(key)) {
-        return null;
-      }
-      return _memoryFallback.readJson(key);
+      return _readFromMemoryFallback(key);
     }
   }
 
@@ -268,6 +381,35 @@ class IndexedDbKeyValueStore implements LocalKeyValueStore {
         }
       } on IndexedDbConnectionException {
         _dropConnection(db);
+        if ((_keyRevisions[key] ?? 0) != token) {
+          return;
+        }
+        final retryDb = await _openDb();
+        if ((_keyRevisions[key] ?? 0) != token) {
+          return;
+        }
+        if (retryDb == null) {
+          if (_useMemoryFallback && _keyRevisions[key] == token) {
+            _dirtyFallbackKeys.remove(key);
+          }
+          return;
+        }
+        try {
+          await retryDb.put(key, encoded);
+          if (_keyRevisions[key] == token) {
+            _dirtyFallbackKeys.remove(key);
+          }
+        } on IndexedDbConnectionException {
+          _dropConnection(retryDb);
+        } on IndexedDbOperationException {
+          if (retryDb.isClosed) {
+            _dropConnection(retryDb);
+          }
+        } catch (_) {
+          if (retryDb.isClosed) {
+            _dropConnection(retryDb);
+          }
+        }
       } on IndexedDbOperationException {
         if (db.isClosed) {
           _dropConnection(db);
@@ -315,6 +457,35 @@ class IndexedDbKeyValueStore implements LocalKeyValueStore {
         }
       } on IndexedDbConnectionException {
         _dropConnection(db);
+        if ((_keyRevisions[key] ?? 0) != token) {
+          return;
+        }
+        final retryDb = await _openDb();
+        if ((_keyRevisions[key] ?? 0) != token) {
+          return;
+        }
+        if (retryDb == null) {
+          if (_useMemoryFallback && _keyRevisions[key] == token) {
+            _deletedFallbackKeys.remove(key);
+          }
+          return;
+        }
+        try {
+          await retryDb.delete(key);
+          if (_keyRevisions[key] == token) {
+            _deletedFallbackKeys.remove(key);
+          }
+        } on IndexedDbConnectionException {
+          _dropConnection(retryDb);
+        } on IndexedDbOperationException {
+          if (retryDb.isClosed) {
+            _dropConnection(retryDb);
+          }
+        } catch (_) {
+          if (retryDb.isClosed) {
+            _dropConnection(retryDb);
+          }
+        }
       } on IndexedDbOperationException {
         if (db.isClosed) {
           _dropConnection(db);
