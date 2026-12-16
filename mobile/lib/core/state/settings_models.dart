@@ -1437,6 +1437,17 @@ class SpaceSettings {
               phone: '0987.654.321',
               province: 'Hà Nội', // l10n-ignore: sample data
             ),
+            SpaceMember(
+              id: 'cm4',
+              personId: 'm8',
+              name: 'Nguyễn Minh An', // l10n-ignore: sample data
+              relation: 'Cháu', // l10n-ignore: sample data
+              note: 'Chi 2',
+              role: 'Thành viên', // l10n-ignore: sample data
+              accessLevel: SpaceAccessLevel.member,
+              phone: '',
+              province: 'Hà Nội', // l10n-ignore: sample data
+            ),
           ],
         ),
       };

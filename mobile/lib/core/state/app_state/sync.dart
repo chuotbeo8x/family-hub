@@ -183,12 +183,24 @@ extension FamilyHubSync on FamilyHubState {
       final p = _persons[id];
       final gm = p == null ? null : genealogy.findMember(id);
       if (p != null && gm != null) {
-        final allowPhone = id != pid || _userProfile.sharePhoneWithClan;
+        final isSelfClan = _isSelfClanPerson(id);
+        final allowPhone = !isSelfClan || _userProfile.sharePhoneWithClan;
+        final allowBirth = !isSelfClan || _userProfile.shareBirthYearWithClan;
         final nextGender = p.gender == PersonGender.male
             ? 'male'
             : (p.gender == PersonGender.female ? 'female' : gm.gender);
         final nextName = p.fullName.isNotEmpty ? p.fullName : gm.name;
-        final nextPhone = allowPhone ? p.phone : gm.phone;
+        final nextPhone = allowPhone ? p.phone : '';
+        final nextShareContact = (isSelfClan && !allowPhone)
+            ? false
+            : gm.shareContactWithClan;
+        final canMutateBirth = !isClanCloudBound || canEditTreePerson(gm.id);
+        final clearGmBirth = (isSelfClan && !allowBirth && canMutateBirth) ||
+            (p.birthDate == null && p.birthYear == null);
+        final nextBirthDate =
+            clearGmBirth ? null : (allowBirth ? p.birthDate : gm.birthDate);
+        final nextBirthYear =
+            clearGmBirth ? null : (allowBirth ? p.birthYear : gm.birthYear);
         final keepExistingGmProvince = FamilyHubState._shouldPreserveGenealogyProvince(
           gmProvince: gm.province,
           prevProvince: personsBefore[id]?.province,
@@ -198,19 +210,21 @@ extension FamilyHubSync on FamilyHubState {
         if (gm.name != nextName ||
             gm.gender != nextGender ||
             gm.phone != nextPhone ||
+            gm.shareContactWithClan != nextShareContact ||
             gm.province != nextProvince ||
-            gm.birthDate != p.birthDate ||
-            gm.birthYear != p.birthYear) {
+            gm.birthDate != nextBirthDate ||
+            gm.birthYear != nextBirthYear) {
           _suppressGenealogyListener = true;
           genealogy.updateMember(gm.copyWith(
             name: nextName,
             gender: nextGender,
             phone: nextPhone,
+            shareContactWithClan: nextShareContact,
             province: nextProvince,
-            birthDate: p.birthDate,
-            clearBirthDate: p.birthDate == null,
-            birthYear: p.birthYear,
-            clearBirthYear: p.birthDate == null && p.birthYear == null,
+            birthDate: nextBirthDate,
+            clearBirthDate: clearGmBirth,
+            birthYear: nextBirthYear,
+            clearBirthYear: clearGmBirth,
           ));
           _suppressGenealogyListener = false;
         }

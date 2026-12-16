@@ -239,9 +239,13 @@ class MemberProfileBody extends StatelessWidget {
     };
     final age = FamilyHubState.ageOn(birthDate, birthYear, hubNow());
     final isAlive = person?.isAlive ?? treeMember?.isAlive ?? true;
+    final canSelfEditMember = isSelf &&
+        !state.isSeniorAccount &&
+        !(memberSpace == AppSpace.clan &&
+            state.currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.viewer);
     final canEdit = member != null &&
         memberSpace != null &&
-        (state.canManageMembers(memberSpace) || isSelf);
+        (state.canManageMembers(memberSpace) || canSelfEditMember);
     final canEditAvatar = isAlive &&
         !state.isSeniorAccount &&
         (isSelf
@@ -265,7 +269,8 @@ class MemberProfileBody extends StatelessWidget {
       if (!PlatformCapabilities.canCallPhoneDirect) {
         showHubSnackBar(
           context,
-          PlatformCapabilities.directCallPhoneNotice(name, phone),
+          PlatformCapabilities.directCallPhoneNotice(
+              name, state.maskPhone(phone)),
           icon: Icons.call_rounded,
         );
         return;

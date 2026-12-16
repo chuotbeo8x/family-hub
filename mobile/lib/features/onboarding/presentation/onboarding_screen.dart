@@ -425,15 +425,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           showHubSnackBar(pageCtx, pageCtx.l10n.genealogyEnterFullName);
           return false;
         }
-        state.addSpaceMember(
+        final addedOk = state.addSpaceMember(
           AppSpace.family,
           SpaceMember(
-            id: 'sm_${DateTime.now().millisecondsSinceEpoch}',
+            id: state.newUniqueId(
+              'sm',
+              state.spaceSettings(AppSpace.family).members.map((m) => m.id),
+            ),
             name: name,
             relation: relation.trim().isEmpty ? 'Thành viên' : relation.trim(), // l10n-ignore: saved value
             role: SpaceAccessLevel.member.shortLabelFor(AppSpace.family),
           ),
         );
+        if (!addedOk) {
+          showHubSnackBar(pageCtx, pageCtx.l10n.commonNoPermission);
+          return false;
+        }
         added = name;
         return true;
       },

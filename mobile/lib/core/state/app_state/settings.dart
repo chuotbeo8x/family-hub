@@ -15,7 +15,7 @@ extension FamilyHubSettings on FamilyHubState {
       );
 
   SpaceSettings spaceSettings([AppSpace? space]) =>
-      _spaceSettings[space ?? _activeSpace]!;
+      _spaceSettings[space ?? activeSpace]!;
 
   void updateAppSettings(AppSettings updated) {
     final prevBillsAndVehicles = _appSettings.notifyBillsAndVehicles;
@@ -63,6 +63,7 @@ extension FamilyHubSettings on FamilyHubState {
     final pid = myPersonId;
     final prevAvatar = _userProfile.avatarPath;
     final prevProfileProvince = _userProfile.province;
+    final prevSharePhoneWithClan = _userProfile.sharePhoneWithClan;
     final effectiveUpdated = !canEditMyAvatar
         ? updated.copyWith(
             avatarPath: prevAvatar,
@@ -71,6 +72,9 @@ extension FamilyHubSettings on FamilyHubState {
         : updated;
     final nextAvatar = effectiveUpdated.avatarPath;
     final avatarChanged = nextAvatar != prevAvatar;
+    final bool? nextClanShareContact = !effectiveUpdated.sharePhoneWithClan
+        ? false
+        : (!prevSharePhoneWithClan ? true : null);
     _userProfile = effectiveUpdated;
     if (avatarChanged && !_authAccount.googlePhotoImported) {
       // Người dùng đã tự chọn hoặc xoá ảnh: không tự lấy ảnh Google nữa.
@@ -108,6 +112,7 @@ extension FamilyHubSettings on FamilyHubState {
         avatarPath: avatarChanged ? nextAvatar : null,
         clearAvatar: avatarChanged && nextAvatar == null,
         syncGenealogy: !isClanCloudBound,
+        shareContactWithClan: nextClanShareContact,
       );
     }
     final clanPid = myClanPersonId;
@@ -115,16 +120,29 @@ extension FamilyHubSettings on FamilyHubState {
         clanPid.isNotEmpty &&
         clanPid != pid &&
         clanPid != effectiveUpdated.linkedGenealogyMemberId) {
-      syncPersonFields(personId: clanPid, fullName: effectiveUpdated.fullName);
+      syncPersonFields(
+        personId: clanPid,
+        fullName: effectiveUpdated.fullName,
+        phone: effectiveUpdated.phone,
+        birthDate: effectiveUpdated.birthDate.isEmpty
+            ? null
+            : effectiveUpdated.birthDate,
+        clearBirthDate: effectiveUpdated.birthDate.isEmpty,
+        syncGenealogy: !clanRole.isViewer,
+        shareContactWithClan: nextClanShareContact,
+      );
     }
     if (effectiveUpdated.linkedGenealogyMemberId.isNotEmpty &&
         effectiveUpdated.linkedGenealogyMemberId != pid) {
       final linkedGm =
           genealogy.findMember(effectiveUpdated.linkedGenealogyMemberId);
-      if (linkedGm != null) {
-        final clearBday = effectiveUpdated.birthDate.isEmpty;
+      if (linkedGm != null && (!isClanCloudBound || !clanRole.isViewer)) {
+        final canMutateLinkedBirth =
+            !isClanCloudBound || canEditTreePerson(linkedGm.id);
+        final clearBday = effectiveUpdated.birthDate.isEmpty ||
+            (!effectiveUpdated.shareBirthYearWithClan && canMutateLinkedBirth);
         int? parsedYear;
-        if (!clearBday) {
+        if (effectiveUpdated.birthDate.isNotEmpty) {
           parsedYear = birthYearOf(effectiveUpdated.birthDate);
         }
         final nextGender = effectiveUpdated.gender == PersonGender.male
@@ -144,17 +162,30 @@ extension FamilyHubSettings on FamilyHubState {
         final nextLinkedProvince = keepExistingLinkedProvince
             ? linkedGm.province
             : effectiveUpdated.province;
+        final nextLinkedPhone = effectiveUpdated.sharePhoneWithClan
+            ? effectiveUpdated.phone
+            : '';
+        final nextLinkedBirthDate = clearBday
+            ? null
+            : (effectiveUpdated.shareBirthYearWithClan
+                ? effectiveUpdated.birthDate
+                : linkedGm.birthDate);
+        final nextLinkedBirthYear = clearBday
+            ? null
+            : (effectiveUpdated.shareBirthYearWithClan
+                ? (parsedYear ?? linkedGm.birthYear)
+                : linkedGm.birthYear);
         _suppressGenealogyListener = true;
         genealogy.updateMember(linkedGm.copyWith(
           name: effectiveUpdated.fullName,
           gender: nextGender,
-          phone: effectiveUpdated.sharePhoneWithClan
-              ? effectiveUpdated.phone
-              : linkedGm.phone,
+          phone: nextLinkedPhone,
+          shareContactWithClan:
+              nextClanShareContact ?? linkedGm.shareContactWithClan,
           province: nextLinkedProvince,
-          birthDate: clearBday ? null : effectiveUpdated.birthDate,
+          birthDate: nextLinkedBirthDate,
           clearBirthDate: clearBday,
-          birthYear: clearBday ? null : (parsedYear ?? linkedGm.birthYear),
+          birthYear: nextLinkedBirthYear,
           clearBirthYear: clearBday,
           portraitPath: allowLocalPortrait ? nextAvatar : null,
           clearPortrait: allowLocalPortrait && nextAvatar == null,
@@ -289,8 +320,10 @@ extension FamilyHubSettings on FamilyHubState {
   /// Chỉ nối tài khoản với một thành viên trên cây gia phả (không chép tên,
   /// SĐT, ngày sinh hay tỉnh của hồ sơ sang người đó).
   void linkMyGenealogyMember(String targetMemberId) {
+    final targetMember = genealogy.findMember(targetMemberId);
     if (targetMemberId.isEmpty ||
-        genealogy.findMember(targetMemberId) == null) {
+        targetMember == null ||
+        !targetMember.isAlive) {
       return;
     }
     final oldIds = <String>{
@@ -389,20 +422,28 @@ extension FamilyHubSettings on FamilyHubState {
       _ => ClanMember.guessGender(name, relation),
     };
 
-    final birthDate = [
-      member.birthDate?.trim() ?? '',
-      person?.birthDate?.trim() ?? '',
-      if (isSelf) _userProfile.birthDate.trim(),
-    ].firstWhere((s) => s.isNotEmpty, orElse: () => '');
+    final canShareBirth = !isSelf || _userProfile.shareBirthYearWithClan;
+    final birthDate = canShareBirth
+        ? [
+            member.birthDate?.trim() ?? '',
+            person?.birthDate?.trim() ?? '',
+            if (isSelf) _userProfile.birthDate.trim(),
+          ].firstWhere((s) => s.isNotEmpty, orElse: () => '')
+        : '';
     final resolvedBirthDate = birthDate.isEmpty ? null : birthDate;
-    final birthYear = person?.birthYear ??
-        (resolvedBirthDate != null ? birthYearOf(resolvedBirthDate) : null);
+    final birthYear = canShareBirth
+        ? (person?.birthYear ??
+            (resolvedBirthDate != null ? birthYearOf(resolvedBirthDate) : null))
+        : null;
 
-    final phone = [
-      member.phone.trim(),
-      person?.phone.trim() ?? '',
-      if (isSelf) _userProfile.phone.trim(),
-    ].firstWhere((s) => s.isNotEmpty, orElse: () => '');
+    final canSharePhone = !isSelf || _userProfile.sharePhoneWithClan;
+    final phone = canSharePhone
+        ? [
+            member.phone.trim(),
+            person?.phone.trim() ?? '',
+            if (isSelf) _userProfile.phone.trim(),
+          ].firstWhere((s) => s.isNotEmpty, orElse: () => '')
+        : '';
 
     final province = [
       member.province.trim(),
@@ -432,6 +473,7 @@ extension FamilyHubSettings on FamilyHubState {
       side: side,
       gender: gender,
       portraitPath: portraitPath,
+      shareContactWithClan: isSelf ? _userProfile.sharePhoneWithClan : false,
     );
 
     _suppressGenealogyListener = true;
@@ -515,9 +557,10 @@ extension FamilyHubSettings on FamilyHubState {
         relation: 'Bản thân', // l10n-ignore: saved value
         role: level.labelFor(AppSpace.clan),
         accessLevel: level,
-        phone: _userProfile.phone,
+        phone: _userProfile.sharePhoneWithClan ? _userProfile.phone : '',
         province: _userProfile.province,
-        birthDate: _userProfile.birthDate.trim().isEmpty
+        birthDate: !_userProfile.shareBirthYearWithClan ||
+                _userProfile.birthDate.trim().isEmpty
             ? null
             : _userProfile.birthDate.trim(),
         avatarPath: _userProfile.avatarPath,
@@ -634,6 +677,7 @@ extension FamilyHubSettings on FamilyHubState {
             myClanPersonId.isNotEmpty &&
             before.effectivePersonId == myClanPersonId);
     final canEditSelf = isSelf &&
+        !isSeniorAccount &&
         !rolesChanged &&
         before.personId == updated.personId &&
         !(space == AppSpace.clan &&

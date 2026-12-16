@@ -68,35 +68,61 @@ String exportGenealogyCsv(GenealogyState state, {String clanSide = ''}) {
   return '﻿${rows.map((r) => r.map(_csvCell).join(',')).join('\r\n')}\r\n';
 }
 
-/// Splits one CSV line, honouring quotes.
-List<String> _splitCsv(String line) {
-  final out = <String>[];
-  final cur = StringBuffer();
+List<List<String>> _parseCsvRecords(String raw) {
+  final records = <List<String>>[];
+  var row = <String>[];
+  final cell = StringBuffer();
   var quoted = false;
-  for (var i = 0; i < line.length; i++) {
-    final c = line[i];
+  var atFieldStart = true;
+
+  void endCell() {
+    row.add(cell.toString().trim());
+    cell.clear();
+    atFieldStart = true;
+  }
+
+  void endRow() {
+    endCell();
+    if (row.any((c) => c.isNotEmpty)) {
+      records.add(row);
+    }
+    row = <String>[];
+  }
+
+  for (var i = 0; i < raw.length; i++) {
+    final c = raw[i];
     if (quoted) {
       if (c == '"') {
-        if (i + 1 < line.length && line[i + 1] == '"') {
-          cur.write('"');
+        if (i + 1 < raw.length && raw[i + 1] == '"') {
+          cell.write('"');
           i++;
         } else {
           quoted = false;
         }
       } else {
-        cur.write(c);
+        cell.write(c);
       }
-    } else if (c == '"') {
+      continue;
+    }
+    if (atFieldStart && c == '"') {
       quoted = true;
+      atFieldStart = false;
     } else if (c == ',') {
-      out.add(cur.toString());
-      cur.clear();
+      endCell();
+    } else if (c == '\r') {
+      if (i + 1 < raw.length && raw[i + 1] == '\n') i++;
+      endRow();
+    } else if (c == '\n') {
+      endRow();
     } else {
-      cur.write(c);
+      cell.write(c);
+      if (c.trim().isNotEmpty) atFieldStart = false;
     }
   }
-  out.add(cur.toString());
-  return out;
+  if (cell.isNotEmpty || row.isNotEmpty) {
+    endRow();
+  }
+  return records;
 }
 
 class GenealogyImportResult {
@@ -112,16 +138,27 @@ String _norm(String s) => s.trim().toLowerCase();
 /// matched by words such as "tên", "cha", "đời"). Fathers are found by the
 /// "Mã cha" of a row in the table, or by name among people already in the
 /// tree. People already there (same name and birth year) are skipped.
-GenealogyImportResult importGenealogyTable(GenealogyState state, String text, {bool dryRun = false}) {
-  final lines = text
-      .replaceAll('﻿', '')
+GenealogyImportResult importGenealogyTable(
+  GenealogyState state,
+  String text, {
+  bool dryRun = false,
+  String clanSide = '',
+}) {
+  final cleaned = text.replaceAll('\ufeff', '');
+  final firstLine = cleaned
       .split(RegExp(r'\r?\n'))
-      .where((l) => l.trim().isNotEmpty)
-      .toList();
-  if (lines.length < 2) return GenealogyImportResult(0, 0, [appL10n.genealogyImportNeedRows]);
-  final tab = lines.first.contains('\t');
-  List<String> cells(String l) => (tab ? l.split('\t') : _splitCsv(l)).map((c) => c.trim()).toList();
-  final head = cells(lines.first).map(_norm).toList();
+      .firstWhere((l) => l.trim().isNotEmpty, orElse: () => '');
+  final records = firstLine.contains('\t')
+      ? cleaned
+          .split(RegExp(r'\r?\n'))
+          .where((l) => l.trim().isNotEmpty)
+          .map((l) => l.split('\t').map((c) => c.trim()).toList())
+          .toList()
+      : _parseCsvRecords(cleaned);
+  if (records.length < 2) {
+    return GenealogyImportResult(0, 0, [appL10n.genealogyImportNeedRows]);
+  }
+  final head = records.first.map(_norm).toList();
   int col(List<String> words, {List<String> not = const []}) => head.indexWhere(
       (h) => words.any((w) => h.contains(w)) && !not.any((w) => h.contains(w)));
   final cId = col(['mã'], not: ['cha', 'mẹ']);
@@ -145,8 +182,8 @@ GenealogyImportResult importGenealogyTable(GenealogyState state, String text, {b
   // Table code -> new id; rows waiting for their father.
   final codeToId = <String, String>{};
   final rows = <({int line, List<String> r, String id})>[];
-  for (var i = 1; i < lines.length; i++) {
-    final r = cells(lines[i]);
+  for (var i = 1; i < records.length; i++) {
+    final r = records[i];
     if (at(r, cName).isEmpty) continue;
     final id = 'm_imp_${stamp}_$i';
     final code = at(r, cId);
@@ -172,6 +209,9 @@ GenealogyImportResult importGenealogyTable(GenealogyState state, String text, {b
 
   // Parents before children: keep passing until nothing more can be placed.
   final pending = <String, ClanMember>{};
+  final insertOrder = <String>[];
+  final rawMotherRefById = <String, String>{};
+  final primarySide = GenealogyState.primarySideFor(clanSide);
   var added = 0, skipped = 0;
   final left = [...rows];
   var progress = true;
@@ -200,11 +240,29 @@ GenealogyImportResult importGenealogyTable(GenealogyState state, String text, {b
       final gender = g.startsWith('n') && g.contains('ữ') ? 'female' : (g == 'nam' ? 'male' : ClanMember.guessGender(name, ''));
       final deathText = at(r, cDeath);
       final deathYear = int.tryParse(deathText);
-      final gio = at(r, cGio).split(RegExp(r'[/\-.]'));
-      final gDay = gio.isNotEmpty ? int.tryParse(gio[0].trim()) : null;
-      final gMonth = gio.length > 1 ? int.tryParse(gio[1].trim()) : null;
-      final dead = deathYear != null || deathText.isNotEmpty || gDay != null;
+      final rawGio = at(r, cGio);
+      int? gDay;
+      int? gMonth;
+      if (rawGio.isNotEmpty) {
+        final gio = rawGio.split(RegExp(r'[/\-.]'));
+        final parsedDay = gio.isNotEmpty ? int.tryParse(gio[0].trim()) : null;
+        final parsedMonth = gio.length > 1 ? int.tryParse(gio[1].trim()) : null;
+        if (parsedDay != null &&
+            parsedMonth != null &&
+            parsedDay >= 1 &&
+            parsedDay <= 30 &&
+            parsedMonth >= 1 &&
+            parsedMonth <= 12) {
+          gDay = parsedDay;
+          gMonth = parsedMonth;
+        } else {
+          problems.add('$name: $rawGio');
+        }
+      }
+      final dead = deathYear != null || deathText.isNotEmpty || (gDay != null && gMonth != null);
       final gen = int.tryParse(at(r, cGen)) ?? (father != null ? father.generation + 1 : 1);
+      final momRef = at(r, cMother);
+      if (momRef.isNotEmpty) rawMotherRefById[row.id] = momRef;
       final m = ClanMember(
         id: row.id,
         name: name,
@@ -220,29 +278,43 @@ GenealogyImportResult importGenealogyTable(GenealogyState state, String text, {b
             ? '${gDay.toString().padLeft(2, '0')}/${gMonth.toString().padLeft(2, '0')} Âm'
             : null,
         parentId: father?.id,
-        motherId: resolve(at(r, cMother), pending),
+        motherId: resolve(momRef, pending),
         birthOrder: int.tryParse(at(r, cOrder)),
         gender: gender,
         tabooName: at(r, cTaboo),
         biography: at(r, cNote),
-        side: 'PATERNAL',
+        side: primarySide,
       );
       pending[m.id] = m;
+      insertOrder.add(m.id);
     }
   }
   for (final row in left) {
     problems.add(appL10n.genealogyImportFatherNotFound(row.line, at(row.r, cFather)));
   }
   if (!dryRun) {
-    // Add fathers first so each child links to an existing parent.
-    final ordered = pending.values.toList()..sort((a, b) => a.generation.compareTo(b.generation));
-    for (final m in ordered) {
+    for (final id in insertOrder) {
+      var m = pending[id]!;
+      final momRef = rawMotherRefById[id];
+      final resolvedMom = momRef != null ? resolve(momRef, pending) : m.motherId;
+      final validMom = resolvedMom != null &&
+              (pending.containsKey(resolvedMom) || state.findMember(resolvedMom) != null)
+          ? resolvedMom
+          : null;
+      if (validMom != m.motherId) {
+        m = validMom == null
+            ? m.copyWith(clearMother: true)
+            : m.copyWith(motherId: validMom);
+      }
       final res = state.addMember(m);
       if (res.valid) {
         added++;
       } else {
         problems.add('${m.name}: ${res.error}');
       }
+    }
+    if (added > 0) {
+      state.rebuildChildren();
     }
   } else {
     added = pending.length;

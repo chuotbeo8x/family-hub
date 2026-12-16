@@ -287,6 +287,15 @@ class CloudClanService {
         'Chỉ hỗ trợ member hoặc viewer', // l10n-ignore: developer message
       );
     }
+    if (targetPersonId != null && targetPersonId.isNotEmpty) {
+      final target = _state.genealogy.findMember(targetPersonId);
+      if (target != null && !target.isAlive) {
+        throw StateError('Không thể mời người đã mất'); // l10n-ignore: developer message
+      }
+      if (level == 'manager' && !_state.canEditTreePerson(targetPersonId)) {
+        throw StateError('Chỉ mời được người thuộc chi mình phụ trách'); // l10n-ignore: developer message
+      }
+    }
     final expiresAt = _now().add(ttl).toUtc();
     final payload = <String, dynamic>{
       'clanId': cid,

@@ -21,7 +21,7 @@ extension FamilyHubGovernance on FamilyHubState {
   }
 
   SpaceMember? actingMemberForSpace([AppSpace? space]) {
-    final target = space ?? _activeSpace;
+    final target = space ?? activeSpace;
     if (target == AppSpace.personal) return null;
     final members = spaceSettings(target).members;
     if (target == AppSpace.family && isCloudBound) {
@@ -50,16 +50,22 @@ extension FamilyHubGovernance on FamilyHubState {
       }
       final other = _findSpaceMemberById(_actingMemberId!);
       if (other != null) {
+        if (other.effectivePersonId.isNotEmpty) {
+          for (final m in members) {
+            if (m.effectivePersonId == other.effectivePersonId) return m;
+          }
+        }
         for (final m in members) {
           if (m.name.toLowerCase() == other.name.toLowerCase()) return m;
         }
+        // Không tự động nâng quyền từ không gian khác sang không gian chưa gia nhập.
         return SpaceMember(
           id: other.id,
           personId: other.personId,
           name: other.name,
           relation: other.relation,
-          role: other.role,
-          accessLevel: other.accessLevel,
+          role: SpaceAccessLevel.viewer.labelFor(target),
+          accessLevel: SpaceAccessLevel.viewer,
           phone: other.phone,
         );
       }
@@ -115,7 +121,7 @@ extension FamilyHubGovernance on FamilyHubState {
   bool get isPreviewingOtherMember => _actingMemberId != null;
 
   SpaceAccessLevel currentAccessLevel([AppSpace? space]) {
-    final target = space ?? _activeSpace;
+    final target = space ?? activeSpace;
     if (target == AppSpace.personal) return SpaceAccessLevel.admin;
     if (target == AppSpace.family && isCloudBound) return cloudAccessLevel;
     if (target == AppSpace.clan && isClanCloudBound) {
@@ -225,7 +231,7 @@ extension FamilyHubGovernance on FamilyHubState {
   }
 
   bool canEditFinance([AppSpace? space]) {
-    final target = space ?? _activeSpace;
+    final target = space ?? activeSpace;
     if (target == AppSpace.clan) return hasClanDuty(ClanDuty.treasurer);
     if (target == AppSpace.family && isSeniorAccount) return false;
     final lvl = currentAccessLevel(target);
@@ -233,7 +239,7 @@ extension FamilyHubGovernance on FamilyHubState {
   }
 
   bool canManageVaultBreakGlass([AppSpace? space]) {
-    final target = space ?? _activeSpace;
+    final target = space ?? activeSpace;
     if (target != AppSpace.family) return false;
     if (isPreviewingOtherMember) return false;
     final lvl = currentAccessLevel(AppSpace.family);
@@ -250,7 +256,7 @@ extension FamilyHubGovernance on FamilyHubState {
   }
 
   bool canAccessSharedVault([AppSpace? space]) {
-    final target = space ?? _activeSpace;
+    final target = space ?? activeSpace;
     if (target == AppSpace.personal) return true;
     final lvl = currentAccessLevel(target);
     if (lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager) {
@@ -260,7 +266,7 @@ extension FamilyHubGovernance on FamilyHubState {
   }
 
   bool canEditVault([AppSpace? space]) {
-    final target = space ?? _activeSpace;
+    final target = space ?? activeSpace;
     if (target == AppSpace.personal) return true;
     if (target == AppSpace.family && isSeniorAccount) return false;
     final lvl = currentAccessLevel(target);
@@ -268,7 +274,7 @@ extension FamilyHubGovernance on FamilyHubState {
   }
 
   bool canEditAssets([AppSpace? space]) {
-    final target = space ?? _activeSpace;
+    final target = space ?? activeSpace;
     if (target == AppSpace.personal) return true;
     if (target == AppSpace.clan) return false;
     if (isSeniorAccount) return false;
@@ -276,7 +282,7 @@ extension FamilyHubGovernance on FamilyHubState {
   }
 
   bool canEditStudy([AppSpace? space]) {
-    final target = space ?? _activeSpace;
+    final target = space ?? activeSpace;
     if (target == AppSpace.personal) return true;
     if (target == AppSpace.clan) return false;
     if (isSeniorAccount) return false;
@@ -288,7 +294,7 @@ extension FamilyHubGovernance on FamilyHubState {
       currentAccessLevel(AppSpace.family) != SpaceAccessLevel.viewer;
 
   bool canEditSharedNotes([AppSpace? space]) {
-    final target = space ?? _activeSpace;
+    final target = space ?? activeSpace;
     if (target == AppSpace.personal) return true;
     final lvl = currentAccessLevel(target);
     if (target == AppSpace.clan) {
@@ -320,7 +326,14 @@ extension FamilyHubGovernance on FamilyHubState {
     if (me.isEmpty) return false;
     if (personId == me) return true;
     final m = genealogy.findMember(personId);
-    if (m == null || m.parentId != me) return false;
+    if (m == null || !m.isAlive) return false;
+    if (m.parentId != me && m.motherId != me) return false;
+    final p = personForId(personId);
+    if (p != null &&
+        (p.lifecycleStatus == PersonLifecycleStatus.claimed ||
+            (p.claimedByAccountId ?? '').isNotEmpty)) {
+      return false;
+    }
     final year = m.birthYear;
     return year == null || hubNow().year - year < 16;
   }
@@ -463,6 +476,7 @@ extension FamilyHubGovernance on FamilyHubState {
     final idx = _treeChanges.indexWhere((r) => r.id == id);
     if (idx == -1) return;
     final req = _treeChanges[idx];
+    if (req.status != 'pending') return;
     if (!canReviewTreeChange(req)) return;
     if (approve && req.kind == 'remove') {
       genealogy.removeMember(req.personId);
@@ -472,8 +486,9 @@ extension FamilyHubGovernance on FamilyHubState {
   }
 
   bool canEditHeritage([AppSpace? space]) {
-    if ((space ?? _activeSpace) == AppSpace.clan)
+    if ((space ?? activeSpace) == AppSpace.clan) {
       return hasClanDuty(ClanDuty.rites);
+    }
     final lvl = currentAccessLevel(space);
     return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
   }
@@ -484,7 +499,7 @@ extension FamilyHubGovernance on FamilyHubState {
   }
 
   bool canDeleteHeritage([AppSpace? space]) {
-    final target = space ?? _activeSpace;
+    final target = space ?? activeSpace;
     if (target == AppSpace.clan) return canEditHeritage(AppSpace.clan);
     return canEditHeritage(target) && canDeleteRecords(target);
   }
@@ -515,7 +530,7 @@ extension FamilyHubGovernance on FamilyHubState {
               id: m.id,
               name: m.name,
               relation: m.relationSummary,
-              phone: m.phone,
+              phone: canSeeContactOf(m.effectivePersonId) ? m.phone : '',
               groupLabel: appL10n.commonFamily,
               accessLevel: m.accessLevel,
             ));
@@ -535,7 +550,7 @@ extension FamilyHubGovernance on FamilyHubState {
           id: m.id,
           name: m.name,
           relation: m.relationSummary,
-          phone: m.phone,
+          phone: canSeeContactOf(m.effectivePersonId) ? m.phone : '',
           groupLabel: group1Label,
           accessLevel: m.accessLevel,
         ));
@@ -554,7 +569,7 @@ extension FamilyHubGovernance on FamilyHubState {
             id: 'gen_${gm.id}',
             name: gm.name,
             relation: '${gm.relation} • ${gm.branch}',
-            phone: gm.phone,
+            phone: canSeeContactOf(gm.id) ? gm.phone : '',
             groupLabel: gm.isAlive ? group2Label : appL10n.pickerGroupAncestors,
             isDeceased: !gm.isAlive,
           ));
@@ -572,9 +587,21 @@ extension FamilyHubGovernance on FamilyHubState {
     final spaceMem = _findSpaceMemberById(id);
     if (spaceMem != null) return spaceMem.name;
     if (id.startsWith('gen_')) {
-      final gm = genealogy.findMember(id.substring(4));
-      if (gm != null) return gm.name;
+      final gid = id.substring(4);
+      final gm = genealogy.findMember(gid);
+      if (gm != null && gm.name.trim().isNotEmpty) return gm.name;
+      final person = _persons[gid];
+      if (person != null && person.fullName.trim().isNotEmpty) {
+        return person.fullName;
+      }
+      return fallbackName;
     }
+    final person = _persons[id];
+    if (person != null && person.fullName.trim().isNotEmpty) {
+      return person.fullName;
+    }
+    final gm = genealogy.findMember(id);
+    if (gm != null && gm.name.trim().isNotEmpty) return gm.name;
     return fallbackName;
   }
 

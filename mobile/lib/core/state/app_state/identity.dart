@@ -107,8 +107,8 @@ extension FamilyHubIdentity on FamilyHubState {
   }
 
   String activeSpaceInstanceId([AppSpace? space]) =>
-      _activeSpaceInstanceIds[space ?? _activeSpace] ??
-      '${(space ?? _activeSpace).name}_default';
+      _activeSpaceInstanceIds[space ?? activeSpace] ??
+      '${(space ?? activeSpace).name}_default';
 
   SpaceInstance createAdditionalSpace({
     required AppSpace type,
@@ -124,6 +124,9 @@ extension FamilyHubIdentity on FamilyHubState {
     final selfName = _userProfile.fullName.trim().isNotEmpty
         ? _userProfile.fullName.trim()
         : _authAccount.displayName.trim();
+    final allowPhone = type != AppSpace.clan || _userProfile.sharePhoneWithClan;
+    final allowBirth =
+        type != AppSpace.clan || _userProfile.shareBirthYearWithClan;
     final selfMember = SpaceMember(
       id: _newUniqueId('mem_self', defaults.members.map((m) => m.id)),
       personId: selfPersonId,
@@ -132,8 +135,10 @@ extension FamilyHubIdentity on FamilyHubState {
       note: type == AppSpace.clan ? clanBranch : 'Quản trị',
       role: type == AppSpace.clan ? 'Người khởi tạo' : 'Quản trị',
       accessLevel: SpaceAccessLevel.admin,
-      phone: _userProfile.phone,
-      birthDate: _userProfile.birthDate,
+      phone: allowPhone ? _userProfile.phone : '',
+      birthDate: allowBirth && _userProfile.birthDate.trim().isNotEmpty
+          ? _userProfile.birthDate
+          : null,
     );
     final newSettings = defaults.copyWith(
       name: name.trim(),
@@ -172,7 +177,11 @@ extension FamilyHubIdentity on FamilyHubState {
     final found = _spaceInstances.where((s) => s.id == instanceId).toList();
     if (found.isEmpty) return;
     final target = found.first;
+    final switchingInstance = _activeSpaceInstanceIds[target.type] != target.id;
     _syncActiveSpaceInstance();
+    if (switchingInstance) {
+      _actingMemberId = null;
+    }
     _activeSpaceInstanceIds[target.type] = target.id;
     _spaceSettings[target.type] = target.settings;
     _activeSpace = target.type;
@@ -383,6 +392,12 @@ extension FamilyHubIdentity on FamilyHubState {
     }
   }
 
+  bool _isSelfClanPerson(String personId) =>
+      personId.isNotEmpty &&
+      (personId == myPersonId ||
+          personId == myClanPersonId ||
+          personId == _userProfile.linkedGenealogyMemberId);
+
   /// Synchronizes core identity fields of a Person across ALL spaces and Genealogy.
   void syncPersonFields({
     required String personId,
@@ -400,6 +415,7 @@ extension FamilyHubIdentity on FamilyHubState {
     String? avatarPath,
     bool clearAvatar = false,
     bool syncGenealogy = true,
+    bool? shareContactWithClan,
   }) {
     _syncActiveSpaceInstance();
     final prev = _persons[personId];
@@ -425,6 +441,9 @@ extension FamilyHubIdentity on FamilyHubState {
       clearAvatar: clearAvatar,
     );
     _persons[personId] = next;
+    final isSelfClan = _isSelfClanPerson(personId);
+    final allowClanPhone = !isSelfClan || _userProfile.sharePhoneWithClan;
+    final allowClanBirth = !isSelfClan || _userProfile.shareBirthYearWithClan;
 
     // Reflect across all SpaceInstances
     for (var i = 0; i < _spaceInstances.length; i++) {
@@ -433,12 +452,17 @@ extension FamilyHubIdentity on FamilyHubState {
       final updatedMembers = inst.settings.members.map((m) {
         if (m.effectivePersonId != personId) return m;
         changed = true;
-        final allowPhone = inst.type != AppSpace.clan ||
-            personId != myPersonId ||
-            _userProfile.sharePhoneWithClan;
+        final isClan = inst.type == AppSpace.clan;
+        final spacePhone = isClan && isSelfClan
+            ? (allowClanPhone ? next.phone : '')
+            : next.phone;
+        final spaceClearBirth =
+            clearBirthDate || (isClan && isSelfClan && !allowClanBirth);
+        final spaceBirthDate =
+            spaceClearBirth ? null : (next.birthDate ?? m.birthDate);
         final bool allowAvatarInSpace;
         if (clearAvatar) {
-          if (inst.type == AppSpace.clan) {
+          if (isClan) {
             allowAvatarInSpace =
                 syncGenealogy && !FamilyHubState._isClanStorageRef(m.avatarPath);
           } else {
@@ -454,12 +478,12 @@ extension FamilyHubIdentity on FamilyHubState {
         return m.copyWith(
           personId: personId,
           name: next.fullName,
-          phone: allowPhone ? next.phone : m.phone,
+          phone: spacePhone,
           province: allowEmptyProvince
               ? next.province
               : (next.province.isNotEmpty ? next.province : m.province),
-          birthDate: clearBirthDate ? null : (next.birthDate ?? m.birthDate),
-          clearBirthDate: clearBirthDate,
+          birthDate: spaceBirthDate,
+          clearBirthDate: spaceClearBirth,
           avatarPath: allowAvatarInSpace ? avatarPath : null,
           clearAvatar: allowAvatarInSpace && clearAvatar,
         );
@@ -476,8 +500,6 @@ extension FamilyHubIdentity on FamilyHubState {
     // Reflect into Genealogy node if present
     final gm = genealogy.findMember(personId);
     if (gm != null) {
-      final allowPhone =
-          personId != myPersonId || _userProfile.sharePhoneWithClan;
       final nextGender = next.gender == PersonGender.male
           ? 'male'
           : (next.gender == PersonGender.female ? 'female' : gm.gender);
@@ -495,18 +517,34 @@ extension FamilyHubIdentity on FamilyHubState {
           : (allowEmptyProvince
               ? next.province
               : (next.province.isNotEmpty ? next.province : gm.province));
+      final nextGmPhone = isSelfClan
+          ? (allowClanPhone ? next.phone : '')
+          : next.phone;
+      final canMutateGmBirth =
+          !isClanCloudBound || canEditTreePerson(gm.id);
+      final gmClearBirth = clearBirthDate ||
+          (isSelfClan && !allowClanBirth && canMutateGmBirth);
+      final nextGmBirthDate =
+          gmClearBirth ? null : (allowClanBirth ? (next.birthDate ?? gm.birthDate) : gm.birthDate);
+      final nextGmBirthYear = gmClearBirth
+          ? null
+          : (allowClanBirth ? (parsedBirthYear ?? next.birthYear ?? gm.birthYear) : gm.birthYear);
+      final nextGmShareContact = isSelfClan
+          ? (!allowClanPhone
+              ? false
+              : (shareContactWithClan ?? gm.shareContactWithClan))
+          : gm.shareContactWithClan;
       _suppressGenealogyListener = true;
       genealogy.updateMember(gm.copyWith(
         name: next.fullName,
         gender: nextGender,
-        phone: allowPhone ? next.phone : gm.phone,
+        phone: nextGmPhone,
+        shareContactWithClan: nextGmShareContact,
         province: nextGmProvince,
-        birthDate: clearBirthDate ? null : (next.birthDate ?? gm.birthDate),
-        clearBirthDate: clearBirthDate,
-        birthYear: clearBirthDate
-            ? null
-            : (parsedBirthYear ?? next.birthYear ?? gm.birthYear),
-        clearBirthYear: clearBirthDate,
+        birthDate: nextGmBirthDate,
+        clearBirthDate: gmClearBirth,
+        birthYear: nextGmBirthYear,
+        clearBirthYear: gmClearBirth,
         portraitPath: allowPortrait ? avatarPath : null,
         clearPortrait: allowPortrait && clearAvatar,
       ));
@@ -546,7 +584,10 @@ extension FamilyHubIdentity on FamilyHubState {
     String fallback = 'Thành viên',
   }) {
     final actingMem = actingMemberForSpace();
-    final egoId = actingMem?.effectivePersonId ?? myPersonId;
+    final egoId = actingMem?.effectivePersonId ??
+        (activeSpace == AppSpace.clan && myClanPersonId.isNotEmpty
+            ? myClanPersonId
+            : myPersonId);
     return RelativeKinshipResolver.resolve(
       egoId: egoId,
       targetId: targetPersonId,

@@ -164,6 +164,8 @@ void main() {
   });
 
   Future<void> setupClanBoardAndMember() async {
+    a.state.createClan(name: 'Họ Nguyễn Văn');
+    a.state.setSpace(AppSpace.family);
     a.state.updateSpaceSettings(
       a.state.spaceSettings(AppSpace.clan).copyWith(
         name: 'Họ Nguyễn Văn',
@@ -903,6 +905,7 @@ void main() {
           fullName: 'Người kiểm tra',
           familyName: 'Nhà test',
         );
+      s.createClan(name: 'Họ test');
       s.setSpace(AppSpace.clan);
       try {
         final ids = <String>[];

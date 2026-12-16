@@ -1529,12 +1529,17 @@ Future<void> showClaimAndMergeSheet(
                   value: primaryPersonId,
                   leadingIcon: Icons.star_rounded,
                   options: persons
-                      .map((p) => HubSelectOption<String>(
-                            value: p.id,
-                            label: p.fullName,
-                            subtitle:
-                                '${p.lifecycleStatus.label}${p.phone.isNotEmpty ? ' • ${p.phone}' : ''}',
-                          ))
+                      .map((p) {
+                        final phoneHint = state.canSeeContactOf(p.id)
+                            ? state.maskPhone(p.phone)
+                            : '';
+                        return HubSelectOption<String>(
+                          value: p.id,
+                          label: p.fullName,
+                          subtitle:
+                              '${p.lifecycleStatus.label}${phoneHint.isNotEmpty ? ' • $phoneHint' : ''}',
+                        );
+                      })
                       .toList(),
                   onChanged: (v) => setSheetState(() => primaryPersonId = v),
                 ),
@@ -1546,12 +1551,17 @@ Future<void> showClaimAndMergeSheet(
                   leadingIcon: Icons.merge_type_rounded,
                   options: persons
                       .where((p) => p.id != primaryPersonId)
-                      .map((p) => HubSelectOption<String>(
-                            value: p.id,
-                            label: p.fullName,
-                            subtitle:
-                                '${p.lifecycleStatus.label}${p.phone.isNotEmpty ? ' • ${p.phone}' : ''}',
-                          ))
+                      .map((p) {
+                        final phoneHint = state.canSeeContactOf(p.id)
+                            ? state.maskPhone(p.phone)
+                            : '';
+                        return HubSelectOption<String>(
+                          value: p.id,
+                          label: p.fullName,
+                          subtitle:
+                              '${p.lifecycleStatus.label}${phoneHint.isNotEmpty ? ' • $phoneHint' : ''}',
+                        );
+                      })
                       .toList(),
                   onChanged: (v) => setSheetState(() => duplicatePersonId = v),
                 ),
@@ -1574,7 +1584,8 @@ Future<void> showClaimAndMergeSheet(
                             primaryPersonId: primaryPersonId!,
                             duplicatePersonId: duplicatePersonId!,
                           );
-                          if (merged && ctx.mounted) {
+                          if (!ctx.mounted) return;
+                          if (merged) {
                             HubHaptics.medium();
                             setSheetState(() {
                               primaryPersonId = null;
@@ -1584,6 +1595,12 @@ Future<void> showClaimAndMergeSheet(
                               ctx,
                               ctx.l10n.mergeDone,
                               icon: Icons.merge_type_rounded,
+                            );
+                          } else {
+                            showHubSnackBar(
+                              ctx,
+                              ctx.l10n.commonNoPermission,
+                              accentColor: AppTheme.loveRose,
                             );
                           }
                         },
@@ -1692,9 +1709,20 @@ Future<void> showClaimAndMergeSheet(
                                 }
                               }
                               if (!ctx.mounted) return;
+                              final actorMember =
+                                  state.actingMemberForSpace(space);
+                              final actorPid = state.actorPersonIdFor(space);
+                              final fromAdmin = currentAdmins
+                                      .where((m) =>
+                                          (actorMember != null &&
+                                              m.id == actorMember.id) ||
+                                          (actorPid.isNotEmpty &&
+                                              m.effectivePersonId == actorPid))
+                                      .firstOrNull ??
+                                  currentAdmins.first;
                               final done = state.transferSpaceAdmin(
                                 space: space,
-                                fromMemberId: currentAdmins.first.id,
+                                fromMemberId: fromAdmin.id,
                                 toMemberId: toMember.id,
                               );
                               if (done && ctx.mounted) {
@@ -1856,6 +1884,18 @@ Future<void> showCreateSpaceSheet(
       final useCloud = cloud != null &&
           !state.isExploreMode &&
           (user != null || state.isAnyCloudBound);
+
+      if (state.isSeniorAccount) {
+        showHubSnackBar(
+          pageCtx,
+          selectedType == AppSpace.clan
+              ? pageCtx.l10n.spaceSeniorNoClan
+              : pageCtx.l10n.spaceSeniorNoFamily,
+          icon: Icons.lock_outline_rounded,
+          accentColor: AppTheme.primaryAmber,
+        );
+        return false;
+      }
 
       if (selectedType == AppSpace.family && useCloud) {
         if (state.authAccount.cloudLevel == 'senior') {

@@ -62,8 +62,18 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
   final TransformationController _viewer = TransformationController();
   Object? _centeredFor;
   String? _selectedMemberId;
+  String? _egoFocusId;
   Size? _lastCanvasSize;
   final TextEditingController _searchCtrl = TextEditingController();
+
+  String? _effectiveEgoId(GenealogyState state, FamilyHubState? appState) {
+    if (appState != null &&
+        appState.myClanPersonId.isNotEmpty &&
+        state.findMember(appState.myClanPersonId) != null) {
+      return appState.myClanPersonId;
+    }
+    return state.egoMemberId;
+  }
 
   @override
   void dispose() {
@@ -137,6 +147,8 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
   /// or unlink.
   Future<void> _showMarriagesSheet(
       GenealogyState state, ClanMember member) async {
+    final appState = FamilyHubScope.maybeOf(context);
+    if (appState != null && !appState.canEditTreePerson(member.id)) return;
     final marriages = state.marriagesOf(member.id);
     final picked = await showHubActionSheet<String>(
       context: context,
@@ -160,8 +172,13 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     if (picked == 'add') {
       final candidates = state.members
           .where((m) =>
-              m.id != member.id && !marriages.any((x) => x.person.id == m.id))
+              m.id != member.id &&
+              !marriages.any((x) => x.person.id == m.id) &&
+              (appState == null ||
+                  appState.canEditWholeTree ||
+                  appState.canEditTreePerson(m.id)))
           .toList();
+      if (candidates.isEmpty) return;
       otherId = await showHubActionSheet<String>(
         context: context,
         title: context.l10n.genealogyChooseSpouse,
@@ -187,6 +204,12 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
       ],
     );
     if (status == null) return;
+    if (appState != null &&
+        (!appState.canEditTreePerson(member.id) ||
+            (!appState.canEditWholeTree &&
+                !appState.canEditTreePerson(otherId)))) {
+      return;
+    }
     if (status == 'remove') {
       state.removeMarriage(member.id, otherId);
     } else {
@@ -224,7 +247,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
       case 'history':
         showTreeHistory(context, state);
       case 'import':
-        openGenealogyImport(context, state);
+        openGenealogyImport(context, state, clanSide: _clanSide(context));
       case 'fold':
         setState(() => _collapsed = {});
       case 'kin':
@@ -274,7 +297,10 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
         return !m.isAlive;
       case 'gio':
         final l = VietnameseLunarCalendar.solarToLunar(SolarDate.fromDateTime(hubNow()));
-        return !m.isAlive && m.deathLunarMonth == l.month;
+        return !m.isAlive &&
+            m.deathLunarDay != null &&
+            m.deathLunarMonth == l.month &&
+            (!l.leap || m.deathLunarLeap);
       default:
         return true;
     }
@@ -973,7 +999,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                   context,
                                   PlatformCapabilities.directCallPhoneNotice(
                                     member.name,
-                                    member.phone,
+                                    displayPhone,
                                   ),
                                   icon: Icons.call_rounded,
                                 );
@@ -1098,7 +1124,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     }
 
     final quick = <Widget>[
-      if (member.id != state.egoMemberId)
+      if (member.id != _effectiveEgoId(state, appState))
         _PersonQuickAction(
           icon: Icons.record_voice_over_outlined,
           label: context.l10n.genealogyKinshipShort,
@@ -1121,8 +1147,11 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
         label: context.l10n.genealogyCenter360,
         tooltip: context.l10n.genealogyCenter360Tip,
         onTap: () {
-          state.setEgoMember(member.id);
-          setState(() => _mode = GenealogyViewMode.egoCentric);
+          setState(() {
+            _egoFocusId = member.id;
+            _mode = GenealogyViewMode.egoCentric;
+            _centeredFor = null;
+          });
           close();
         },
       ),
@@ -1337,11 +1366,22 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     String? parentId,
   }) {
     final appState = FamilyHubScope.maybeOf(context);
+    final canEditTitle = appState?.canAssignRoles(AppSpace.clan) ?? true;
+    final lockedBranch = (appState != null &&
+            appState.isClanCloudBound &&
+            !appState.canEditWholeTree)
+        ? appState.authAccount.cloudClanBranchKey.trim()
+        : '';
+    final canEditBranch = lockedBranch.isEmpty;
     final targetMemberId = existing?.id ?? state.nextMemberId();
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     String relation = existing?.relation ?? RelationPresets.clan.first;
     final presetParent = parentId == null ? null : state.findMember(parentId);
-    final branchCtrl = TextEditingController(text: existing?.branch ?? presetParent?.branch ?? '');
+    final branchCtrl = TextEditingController(
+      text: lockedBranch.isNotEmpty
+          ? lockedBranch
+          : (existing?.branch ?? presetParent?.branch ?? ''),
+    );
     // Branch picked from the list; '__new__' shows the text box.
     String branchChoice = branchCtrl.text.isEmpty
         ? ''
@@ -1430,13 +1470,23 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
           showHubSnackBar(pageCtx, context.l10n.genealogyPickGender);
           return false;
         }
-        final branchValue = branchChoice == '__new__' ? branchCtrl.text.trim() : branchChoice;
+        final branchValue = !canEditBranch
+            ? lockedBranch
+            : (branchChoice == '__new__'
+                ? branchCtrl.text.trim()
+                : branchChoice);
         final order = int.tryParse(orderCtrl.text.trim());
         final deathYear = !isAlive ? int.tryParse(deathYearCtrl.text.trim()) : null;
-        final mother = selectedParentId == null ? null : motherId;
-        final parent = selectedParentId != null
-            ? state.findMember(selectedParentId!)
+        final effectiveParentId =
+            GenealogyState.isPrimaryTreeSide(selectedSide, clanSide)
+                ? selectedParentId
+                : null;
+        final mother = effectiveParentId == null ? null : motherId;
+        final parent = effectiveParentId != null
+            ? state.findMember(effectiveParentId)
             : null;
+        final effectiveTitle =
+            canEditTitle ? clanTitle : (existing?.traditionalTitle ?? '');
         final nextGen = parent != null
             ? parent.generation + 1
             : (existing?.generation ?? 1);
@@ -1464,7 +1514,10 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             generation: nextGen,
             gender: gender,
             motherId: mother,
-            birthOrder: order ?? (selectedParentId == null ? null : state.nextBirthOrder(selectedParentId!)),
+            birthOrder: order ??
+                (effectiveParentId == null
+                    ? null
+                    : state.nextBirthOrder(effectiveParentId)),
             tabooName: tabooCtrl.text.trim(),
             courtesyName: courtesyCtrl.text.trim(),
             deathYear: deathYear,
@@ -1479,7 +1532,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             deathLunarDay: dDay,
             deathLunarMonth: dMonth,
             deathLunarLeap: isLeapMonth,
-            traditionalTitle: clanTitle,
+            traditionalTitle: effectiveTitle,
             deathAnniversaryLunar: deathStr,
             burialPlace: !isAlive ? burialPlaceCtrl.text.trim() : '',
             burialNote: !isAlive ? burialNoteCtrl.text.trim() : '',
@@ -1489,9 +1542,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             phone: phoneCtrl.text.trim(),
             shareContactWithClan: shareContact,
             biography: bioCtrl.text.trim(),
-            parentId: GenealogyState.isPrimaryTreeSide(selectedSide, clanSide)
-                ? selectedParentId
-                : null,
+            parentId: effectiveParentId,
             spouseId: selectedSpouseId,
             side: selectedSide,
           );
@@ -1501,7 +1552,9 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             name: nameCtrl.text.trim(),
             relation:
                 relation.trim().isNotEmpty ? relation.trim() : existing.relation,
-            branch: branchValue.isNotEmpty ? branchValue : existing.branch,
+            branch: !canEditBranch
+                ? lockedBranch
+                : (branchValue.isNotEmpty ? branchValue : existing.branch),
             generation: nextGen,
             gender: gender,
             motherId: mother,
@@ -1526,7 +1579,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             deathLunarDay: dDay,
             deathLunarMonth: dMonth,
             deathLunarLeap: isLeapMonth,
-            traditionalTitle: clanTitle,
+            traditionalTitle: effectiveTitle,
             deathAnniversaryLunar: deathStr,
             clearDeathInfo: isAlive,
             burialPlace: !isAlive ? burialPlaceCtrl.text.trim() : '',
@@ -1539,8 +1592,8 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             phone: phoneCtrl.text.trim(),
             shareContactWithClan: shareContact,
             biography: bioCtrl.text.trim(),
-            parentId: selectedParentId,
-            clearParent: selectedParentId == null,
+            parentId: effectiveParentId,
+            clearParent: effectiveParentId == null,
             spouseId: selectedSpouseId,
             clearSpouse: selectedSpouseId == null,
             side: selectedSide,
@@ -1548,8 +1601,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
           result = state.updateMember(updated);
         }
         if (result.valid) {
-          final id = existing?.id ??
-              state.members.lastWhere((m) => m.name == nameCtrl.text.trim()).id;
+          final id = targetMemberId;
           if (state.findMember(id)?.parentId != null &&
               state.isAdopted(id) != adopted) {
             state.setAdopted(id, adopted);
@@ -1582,7 +1634,11 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 final yr = int.tryParse(birthYearCtrl.text.trim());
                 final dups = state.findPotentialDuplicates(
                   name: nameCtrl.text,
-                  branch: branchCtrl.text,
+                  branch: !canEditBranch
+                      ? lockedBranch
+                      : (branchChoice == '__new__'
+                          ? branchCtrl.text
+                          : branchChoice),
                   birthYear: yr,
                   excludeId: existing?.id,
                 );
@@ -1869,7 +1925,8 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
               sheetTitle: context.l10n.genealogyChooseBranch,
               placeholder: context.l10n.genealogyFatherBranch,
               value: branchChoice.isEmpty ? null : branchChoice,
-              allowClear: true,
+              enabled: canEditBranch,
+              allowClear: canEditBranch,
               clearLabel: context.l10n.genealogyFatherBranch,
               searchable: false,
               options: [
@@ -1878,24 +1935,26 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
               ],
               onChanged: (v) => setFormState(() => branchChoice = v ?? ''),
             ),
-            if (branchChoice == '__new__') ...[
+            if (canEditBranch && branchChoice == '__new__') ...[
               const SizedBox(height: HubSpacing.sm),
               TextField(
                 controller: branchCtrl,
                 decoration: InputDecoration(labelText: context.l10n.genealogyNewBranchName),
               ),
             ],
-            const SizedBox(height: HubSpacing.sm),
-            HubChoiceChips<String>(
-              label: context.l10n.genealogyTraditionalTitle,
-              value: clanTitle,
-              options: [
-                HubSelectOption(value: '', label: context.l10n.commonNone),
-                for (final t in clanTraditionalTitles)
-                  HubSelectOption(value: t, label: clanTraditionalTitleLabel(t, context.l10n)),
-              ],
-              onChanged: (v) => setFormState(() => clanTitle = v),
-            ),
+            if (canEditTitle) ...[
+              const SizedBox(height: HubSpacing.sm),
+              HubChoiceChips<String>(
+                label: context.l10n.genealogyTraditionalTitle,
+                value: clanTitle,
+                options: [
+                  HubSelectOption(value: '', label: context.l10n.commonNone),
+                  for (final t in clanTraditionalTitles)
+                    HubSelectOption(value: t, label: clanTraditionalTitleLabel(t, context.l10n)),
+                ],
+                onChanged: (v) => setFormState(() => clanTitle = v),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: HubSpacing.md),
@@ -2525,7 +2584,12 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                       )
                                     : EgoNetworkGraphWidget(
                                         members: state.members,
-                                        egoMemberId: state.egoMemberId,
+                                        egoMemberId: (_egoFocusId != null &&
+                                                state.findMember(
+                                                        _egoFocusId!) !=
+                                                    null)
+                                            ? _egoFocusId
+                                            : _effectiveEgoId(state, appState),
                                         selectedMemberId: isWide
                                             ? selectedMember?.id
                                             : null,

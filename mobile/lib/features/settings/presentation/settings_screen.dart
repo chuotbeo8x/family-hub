@@ -1277,11 +1277,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _buildPersonalSettingsTab(BuildContext context, FamilyHubState state) {
     final profile = state.userProfile;
     final members = state.genealogy.members;
+    final aliveMembers = members.where((m) => m.isAlive).toList();
     // Đã vào họ trên mạng thì "mình" là người máy chủ gắn cho tài khoản.
     final myTreeId = state.isClanCloudBound
         ? state.myClanPersonId
         : profile.linkedGenealogyMemberId;
-    final linkedExists = members.any((m) => m.id == myTreeId);
+    final linkedExists = aliveMembers.any((m) => m.id == myTreeId);
     final pendingSelfClaim = !state.isClanCloudBound
         ? null
         : state.claimRequests
@@ -1403,7 +1404,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (members.isEmpty)
+              if (aliveMembers.isEmpty)
                 Text(
                   context.l10n.settingsNoTreeMembers,
                   style: TextStyle(
@@ -1418,7 +1419,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   value: linkedExists ? myTreeId : null,
                   enableSearch: true,
                   searchHint: context.l10n.genealogySearchNameOrGeneration,
-                  options: members
+                  options: aliveMembers
                       .map((m) => HubSelectOption<String>(
                             value: m.id,
                             label: m.name,
@@ -1628,11 +1629,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     selected: !state.isPreviewingOtherMember,
                     onSelected: (_) => state.setActingMember(null),
                   ),
-                  for (final m in [
-                    ...state.spaceSettings(AppSpace.family).members,
-                    ...state.spaceSettings(AppSpace.clan).members,
-                  ].where((m) =>
-                      m.name.toLowerCase() != profile.fullName.toLowerCase()))
+                  for (final m in () {
+                    final seen = <String>{};
+                    final out = <SpaceMember>[];
+                    for (final cand in [
+                      ...state.spaceSettings(AppSpace.family).members,
+                      ...state.spaceSettings(AppSpace.clan).members,
+                    ]) {
+                      if (cand.name.toLowerCase() ==
+                          profile.fullName.toLowerCase()) {
+                        continue;
+                      }
+                      final key = cand.effectivePersonId.isNotEmpty
+                          ? cand.effectivePersonId
+                          : cand.name.toLowerCase();
+                      if (seen.add(key)) out.add(cand);
+                    }
+                    return out;
+                  }())
                     ChoiceChip(
                       label: Text(
                           '${m.name} (${m.accessLevel.shortLabelFor(state.spaceSettings(AppSpace.clan).members.any((c) => c.id == m.id) ? AppSpace.clan : AppSpace.family)})'),
@@ -3471,13 +3485,16 @@ void showSpaceMemberEditor(
   final roleCtrl = TextEditingController(
     text: existing?.role ?? accessLevel.shortLabelFor(space),
   );
+  final canSeeExistingPhone =
+      existing == null || state.canSeeContactOf(existing.effectivePersonId);
   final phoneCtrl = TextEditingController(
-    text: (existing != null &&
-            state.canSeeContactOf(existing.effectivePersonId) &&
-            existingPerson != null &&
-            existingPerson.phone.trim().isNotEmpty)
-        ? existingPerson.phone
-        : (existing?.phone ?? ''),
+    text: !canSeeExistingPhone
+        ? ''
+        : (existing != null &&
+                existingPerson != null &&
+                existingPerson.phone.trim().isNotEmpty)
+            ? existingPerson.phone
+            : (existing?.phone ?? ''),
   );
   // Duties grant clan rights; only admins hand them out (DEC-002).
   Set<ClanDuty> duties = {...?existing?.dutyList};
@@ -3562,7 +3579,9 @@ void showSpaceMemberEditor(
           : birthDateCtrl.text.trim();
       final nextName = nameCtrl.text.trim();
       final nextNote = noteCtrl.text.trim();
-      final nextPhone = phoneCtrl.text.trim();
+      final nextPhone = canSeeExistingPhone
+          ? phoneCtrl.text.trim()
+          : existing.phone;
       final nextDuties = [
         for (final d in ClanDuty.values)
           if (duties.contains(d)) d.name,
@@ -3724,22 +3743,30 @@ void showSpaceMemberEditor(
                 clearLabel: pageCtx.l10n.settingsNewPerson,
                 leadingIcon: Icons.link_rounded,
                 options: linkablePersons
-                    .map((p) => HubSelectOption<String>(
-                          value: p.id,
-                          label: p.fullName,
-                          subtitle: [
-                            state.relativeRelationFor(p.id, fallback: pageCtx.l10n.commonRelative),
-                            if (p.phone.isNotEmpty) p.phone,
-                            p.lifecycleStatus.label,
-                          ].join(' • '),
-                        ))
+                    .map((p) {
+                      final phoneHint = state.canSeeContactOf(p.id)
+                          ? state.maskPhone(p.phone)
+                          : '';
+                      return HubSelectOption<String>(
+                        value: p.id,
+                        label: p.fullName,
+                        subtitle: [
+                          state.relativeRelationFor(p.id, fallback: pageCtx.l10n.commonRelative),
+                          if (phoneHint.isNotEmpty) phoneHint,
+                          p.lifecycleStatus.label,
+                        ].join(' • '),
+                      );
+                    })
                     .toList(),
                 onChanged: (v) => setFormState(() {
                   linkedPersonId = v;
                   final picked = state.personForId(v);
                   if (picked != null) {
                     nameCtrl.text = picked.fullName;
-                    if (picked.phone.isNotEmpty) phoneCtrl.text = picked.phone;
+                    if (picked.phone.isNotEmpty &&
+                        state.canSeeContactOf(picked.id)) {
+                      phoneCtrl.text = picked.phone;
+                    }
                     if (picked.province.isNotEmpty) province = picked.province;
                     if (picked.birthDate != null) {
                       birthDateCtrl.text = picked.birthDate!;
@@ -3849,7 +3876,10 @@ void showSpaceMemberEditor(
                         setFormState(() {
                           linkedPersonId = dup.id;
                           nameCtrl.text = dup.fullName;
-                          if (dup.phone.isNotEmpty) phoneCtrl.text = dup.phone;
+                          if (dup.phone.isNotEmpty &&
+                              state.canSeeContactOf(dup.id)) {
+                            phoneCtrl.text = dup.phone;
+                          }
                         });
                       },
                       child: Text(pageCtx.l10n.settingsLink),
@@ -3874,16 +3904,18 @@ void showSpaceMemberEditor(
             const SizedBox(height: HubSpacing.sm),
             Row(
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    onChanged: (_) => setFormState(() {}),
-                    decoration: InputDecoration(
-                        labelText: pageCtx.l10n.settingsPhoneOptional),
+                if (canSeeExistingPhone) ...[
+                  Expanded(
+                    child: TextField(
+                      controller: phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      onChanged: (_) => setFormState(() {}),
+                      decoration: InputDecoration(
+                          labelText: pageCtx.l10n.settingsPhoneOptional),
+                    ),
                   ),
-                ),
-                const SizedBox(width: HubSpacing.sm),
+                  const SizedBox(width: HubSpacing.sm),
+                ],
                 Expanded(
                   child: HubDatePickerField(
                     label: pageCtx.l10n.genealogyBirthday,

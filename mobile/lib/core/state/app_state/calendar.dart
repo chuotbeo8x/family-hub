@@ -741,8 +741,21 @@ extension FamilyHubCalendar on FamilyHubState {
     return _directLineCache = _computeDirectLineIds();
   }
 
+  ClanMember? _privacyAnchorMember() {
+    final actorId = actorPersonIdFor(AppSpace.clan);
+    if (actorId.isNotEmpty) {
+      final found = genealogy.findMember(actorId);
+      if (found != null) return found;
+    }
+    if (isClanCloudBound) return null;
+    return genealogy.egoMember;
+  }
+
+  static bool _isValidLunarMonthDay(int? day, int? month) =>
+      day != null && month != null && day >= 1 && day <= 30 && month >= 1 && month <= 12;
+
   Set<String> _computeDirectLineIds() {
-    final ego = genealogy.egoMember;
+    final ego = _privacyAnchorMember();
     if (ego == null) return const {};
     final byId = {for (final m in genealogy.members) m.id: m};
     final ancestors = <String>[];
@@ -776,7 +789,7 @@ extension FamilyHubCalendar on FamilyHubState {
   /// everyone descending from my grandparents (siblings, cô dì chú bác,
   /// cousins…), plus my own descendants.
   Set<String> closeFamilyIds() {
-    final ego = genealogy.egoMember;
+    final ego = _privacyAnchorMember();
     if (ego == null) return const {};
     final byId = {for (final m in genealogy.members) m.id: m};
     final roots = <String>{ego.id};
@@ -831,7 +844,7 @@ extension FamilyHubCalendar on FamilyHubState {
     if (scope >= 3) return true;
     if (_directLineIds().contains(m.id)) return true;
     if (scope == 2) {
-      final ego = genealogy.egoMember;
+      final ego = _privacyAnchorMember();
       return ego != null && m.branch == ego.branch;
     }
     return false;
@@ -846,14 +859,15 @@ extension FamilyHubCalendar on FamilyHubState {
 
     for (final m in genealogy.members) {
       if (!isAnniversaryInScope(m)) continue;
-      if (!m.isAlive && m.deathLunarDay != null && m.deathLunarMonth != null) {
+      if (!m.isAlive && _isValidLunarMonthDay(m.deathLunarDay, m.deathLunarMonth)) {
         final occ = nextAnniversaryOccurrences(
           m.deathLunarDay!,
           m.deathLunarMonth!,
           m.deathLunarLeap,
           today,
           custom,
-        ).firstWhere((o) => !o.solar.toDateTime().isBefore(today));
+        ).where((o) => !o.solar.toDateTime().isBefore(today)).firstOrNull;
+        if (occ == null) continue;
         final diff =
             daysBetween(today, occ.solar.toDateTime());
         if (best == null || diff < best.daysUntil) {
@@ -883,7 +897,7 @@ extension FamilyHubCalendar on FamilyHubState {
     for (final m in genealogy.members) {
       order++;
       if (!isAnniversaryInScope(m)) continue;
-      if (m.isAlive || m.deathLunarDay == null || m.deathLunarMonth == null) {
+      if (m.isAlive || !_isValidLunarMonthDay(m.deathLunarDay, m.deathLunarMonth)) {
         continue;
       }
       final occ = nextAnniversaryOccurrences(
@@ -892,7 +906,8 @@ extension FamilyHubCalendar on FamilyHubState {
         m.deathLunarLeap,
         today,
         custom,
-      ).firstWhere((o) => !o.solar.toDateTime().isBefore(today));
+      ).where((o) => !o.solar.toDateTime().isBefore(today)).firstOrNull;
+      if (occ == null) continue;
       final diff =
           daysBetween(today, occ.solar.toDateTime());
       if (diff > withinDays) continue;
@@ -933,7 +948,7 @@ extension FamilyHubCalendar on FamilyHubState {
     ClanMember m,
     SolarDate solar,
   ) {
-    if (m.isAlive || m.deathLunarDay == null || m.deathLunarMonth == null) {
+    if (m.isAlive || !_isValidLunarMonthDay(m.deathLunarDay, m.deathLunarMonth)) {
       return const [];
     }
     final lunarYear = VietnameseLunarCalendar.solarToLunar(solar).year;

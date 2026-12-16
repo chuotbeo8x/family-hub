@@ -189,6 +189,7 @@ extension FamilyHubOnboarding on FamilyHubState {
     final selfChildren = <String>[];
     String? selfSpouseId;
     String? selfParentId;
+    String? selfMotherId;
 
     var seq = 1;
     for (final rel in quickRelatives) {
@@ -218,7 +219,11 @@ extension FamilyHubOnboarding on FamilyHubState {
         selfSpouseId = pid;
         genEdges.add(RelationEdge(from: selfPersonId, to: pid, type: 'SPOUSE'));
       } else if (isParent) {
-        selfParentId ??= pid;
+        if (relLower == 'mẹ' || rel.gender == PersonGender.female) { // l10n-ignore: saved value
+          selfMotherId ??= pid;
+        } else {
+          selfParentId ??= pid;
+        }
         genEdges.add(
             RelationEdge(from: pid, to: selfPersonId, type: 'PARENT_CHILD'));
       } else if (isChild) {
@@ -239,6 +244,9 @@ extension FamilyHubOnboarding on FamilyHubState {
         parentId: isChild ? selfPersonId : null,
         spouseId: isSpouse ? selfPersonId : null,
         side: isSpouse ? 'SPOUSE' : 'PATERNAL',
+        gender: rel.gender == PersonGender.male
+            ? 'male'
+            : (rel.gender == PersonGender.female ? 'female' : ''),
         childrenIds: isParent ? [selfPersonId] : const [],
       ));
 
@@ -255,6 +263,7 @@ extension FamilyHubOnboarding on FamilyHubState {
 
     genMembers[0] = genMembers[0].copyWith(
       parentId: selfParentId,
+      motherId: selfMotherId,
       spouseId: selfSpouseId,
       childrenIds: selfChildren,
     );

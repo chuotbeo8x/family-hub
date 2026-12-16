@@ -15,6 +15,7 @@ import '../data/branch_merge.dart';
 /// Admin of a side branch: pick the branch root and share the code.
 Future<void> shareBranchForMerge(BuildContext context) async {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditWholeTree) return;
   final g = state.genealogy;
   if (g.members.isEmpty) return;
   final minGen =
@@ -40,6 +41,7 @@ Future<void> shareBranchForMerge(BuildContext context) async {
     senderId: state.actorPersonIdFor(AppSpace.clan),
     senderName: state.actingDisplayName,
     clanName: state.spaceTitleFor(AppSpace.clan),
+    includePhone: (m) => m.shareContactWithClan && state.canSeeContactOf(m.id),
   );
   await NativeActionsService.shareTextContent(
     subject: context.l10n.genealogyMergeShareSubject,
@@ -48,6 +50,9 @@ Future<void> shareBranchForMerge(BuildContext context) async {
 }
 
 Future<void> openBranchMerge(BuildContext context) {
+  if (!FamilyHubScope.of(context).canEditWholeTree) {
+    return Future<void>.value();
+  }
   return Navigator.of(context).push(
     HubPageRoute<void>(builder: (_) => const BranchMergeScreen()),
   );

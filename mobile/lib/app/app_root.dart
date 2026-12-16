@@ -154,6 +154,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
       }
       final current = cloud.auth.currentUser;
       if (current != null &&
+          !_state.isExploreMode &&
           (!_state.needsOnboarding || _state.isAnyCloudBound)) {
         final expectedUid = _state.authAccount.cloudUid;
         if (!_state.isAnyCloudBound ||
@@ -161,14 +162,14 @@ class _FamilyHubAppState extends State<FamilyHubApp>
             expectedUid.isEmpty ||
             current.uid == expectedUid) {
           _state.syncFromFirebaseUser(current);
+          _attachWebSession(cloud, current);
           if (_state.isCloudBound) {
             unawaited(cloud.family.refreshKnownFamilies(current));
           }
         }
       }
-      if (current != null) _attachWebSession(cloud, current);
       _authSub = cloud.auth.userChanges.listen((user) {
-        if (!mounted) return;
+        if (!mounted || _state.isExploreMode) return;
         if (user != null) {
           final expectedUid = _state.authAccount.cloudUid;
           if (_state.isAnyCloudBound &&

@@ -353,11 +353,19 @@ class VietnameseLunarCalendar {
     DateTime referenceDate, {
     AnniversaryCustom custom = AnniversaryCustom.standard,
   }) {
+    final safeDay = lunarDay.clamp(1, 30);
+    final safeMonth = lunarMonth.clamp(1, 12);
     final ref = dateOnly(referenceDate);
-    return nextAnniversaryOccurrences(
-            lunarDay, lunarMonth, isLeap, ref, custom)
-        .firstWhere((o) => !o.solar.toDateTime().isBefore(ref))
-        .solar;
+    final matches = nextAnniversaryOccurrences(
+            safeDay, safeMonth, isLeap, ref, custom)
+        .where((o) => !o.solar.toDateTime().isBefore(ref));
+    if (matches.isNotEmpty) return matches.first.solar;
+    return lunarToSolarSafe(LunarDate(
+      day: safeDay,
+      month: safeMonth,
+      year: ref.year,
+      leap: isLeap,
+    ));
   }
 
   static String getCanChiYear(int lunarYear) {
@@ -599,6 +607,22 @@ class VietnameseLunarCalendar {
           heritageKeyword: 'Rằm', // l10n-ignore: saved value
         ));
       }
+    } else if (lunar.day == 1) {
+      markers.add(VietnameseCalendarMarker(
+        id: 'lunar_mung1_${lunar.month}_leap',
+        title: appL10n.markerLunarFirstLeapTitle(lunar.month),
+        subtitle: appL10n.markerLunarFirstSub,
+        kind: CulturalMarkerKind.fullOrNewMoon,
+        heritageKeyword: 'Rằm', // l10n-ignore: saved value
+      ));
+    } else if (lunar.day == 15) {
+      markers.add(VietnameseCalendarMarker(
+        id: 'lunar_ram_${lunar.month}_leap',
+        title: appL10n.markerLunarFullLeapTitle(lunar.month),
+        subtitle: appL10n.markerLunarFullSub,
+        kind: CulturalMarkerKind.fullOrNewMoon,
+        heritageKeyword: 'Rằm', // l10n-ignore: saved value
+      ));
     }
 
     // 2. Exact Astronomical 24 Tiết Khí (on transition day)
@@ -753,15 +777,21 @@ class VietnameseCalendarMarker {
 /// Lunar → solar that keeps day 30 inside its month: when the month has
 /// only 29 days, day 30 falls on day 29 (how families keep a giỗ).
 SolarDate lunarToSolarSafe(LunarDate lunar) {
-  final s = VietnameseLunarCalendar.lunarToSolar(lunar);
+  final safeLunar = LunarDate(
+    day: lunar.day.clamp(1, 30),
+    month: lunar.month.clamp(1, 12),
+    year: lunar.year,
+    leap: lunar.leap,
+  );
+  final s = VietnameseLunarCalendar.lunarToSolar(safeLunar);
   final back = VietnameseLunarCalendar.solarToLunar(s);
-  if (back.month == lunar.month && back.day == lunar.day) return s;
-  if (lunar.day == 30) {
+  if (back.month == safeLunar.month && back.day == safeLunar.day) return s;
+  if (safeLunar.day == 30) {
     return VietnameseLunarCalendar.lunarToSolar(LunarDate(
       day: 29,
-      month: lunar.month,
-      year: lunar.year,
-      leap: lunar.leap,
+      month: safeLunar.month,
+      year: safeLunar.year,
+      leap: safeLunar.leap,
     ));
   }
   return s;

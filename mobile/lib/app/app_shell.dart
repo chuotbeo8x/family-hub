@@ -214,14 +214,23 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
             : cfg.name;
 
     Future<bool> switchToInstance() async {
-      final cloud = CloudScope.maybeOf(parentContext);
-      final user = cloud?.auth.currentUser;
       if (space == AppSpace.family &&
-          cloud != null &&
-          user != null &&
           state.isCloudBound &&
           !state.isExploreMode &&
           instance.id != state.cloudFamilyId) {
+        final cloud = CloudScope.maybeOf(parentContext);
+        final user = cloud?.auth.currentUser;
+        if (cloud == null || user == null || state.cloudSessionExpired) {
+          if (parentContext.mounted) {
+            showHubSnackBar(
+              parentContext,
+              parentContext.l10n.spaceSessionExpiredFamily,
+              icon: Icons.info_outline_rounded,
+              accentColor: AppTheme.primaryAmber,
+            );
+          }
+          return false;
+        }
         try {
           // Đổi màn ngay; phần với máy chủ chạy nền, có thanh mảnh trên
           // cùng nội dung (SpaceSwitchingBar).

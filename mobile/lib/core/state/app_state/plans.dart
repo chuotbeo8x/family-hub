@@ -52,7 +52,7 @@ extension FamilyHubPlans on FamilyHubState {
             dueDate: formatDdMmYyyy(FamilyHubState._templateStepDue(t, i, start, end)),
           ),
       ],
-      spaceOwner: _activeSpace,
+      spaceOwner: activeSpace,
     );
     addPlan(plan);
     return plan;

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/l10n/app_locale.dart';
 import '../../../core/services/platform_file_share.dart';
+import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
@@ -26,7 +27,12 @@ Future<void> exportGenealogyToExcel(BuildContext context, GenealogyState state,
 
 /// Paste cells copied from Excel / Google Sheets (or CSV text) to add
 /// many people at once.
-void openGenealogyImport(BuildContext context, GenealogyState state) {
+void openGenealogyImport(
+  BuildContext context,
+  GenealogyState state, {
+  String clanSide = '',
+}) {
+  if (!(FamilyHubScope.maybeOf(context)?.canEditWholeTree ?? true)) return;
   final ctrl = TextEditingController();
   GenealogyImportResult? preview;
   openFullScreenForm(
@@ -39,7 +45,7 @@ void openGenealogyImport(BuildContext context, GenealogyState state) {
         showHubSnackBar(pageCtx, context.l10n.genealogyImportPasteFirst);
         return false;
       }
-      final r = importGenealogyTable(state, ctrl.text);
+      final r = importGenealogyTable(state, ctrl.text, clanSide: clanSide);
       showHubSnackBar(
         pageCtx,
         [
