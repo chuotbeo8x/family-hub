@@ -55,6 +55,7 @@ extension FamilyHubGovernance on FamilyHubState {
         }
         return SpaceMember(
           id: other.id,
+          personId: other.personId,
           name: other.name,
           relation: other.relation,
           role: other.role,
@@ -140,18 +141,20 @@ extension FamilyHubGovernance on FamilyHubState {
   /// The clan duty is the acting person's (admins hold every duty).
   bool hasClanDuty(ClanDuty d) {
     if (_isClanAdmin) return true;
+    if (currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.viewer) {
+      return false;
+    }
     if (isClanCloudBound) {
-      if (currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.viewer) {
-        return false;
-      }
       return _authAccount.cloudClanDuties.contains(d.name);
     }
     return actingMemberForSpace(AppSpace.clan)?.hasDuty(d) ?? false;
   }
 
   /// Clan members holding a duty (admins excluded: they hold all anyway).
-  List<SpaceMember> clanDutyHolders(ClanDuty d) =>
-      spaceSettings(AppSpace.clan).members.where((m) => m.hasDuty(d)).toList();
+  List<SpaceMember> clanDutyHolders(ClanDuty d) => spaceSettings(AppSpace.clan)
+      .members
+      .where((m) => m.accessLevel != SpaceAccessLevel.viewer && m.hasDuty(d))
+      .toList();
 
   /// Give or take a clan duty (admins only).
   bool setClanDuty(String memberId, ClanDuty d, bool on) {
@@ -160,7 +163,11 @@ extension FamilyHubGovernance on FamilyHubState {
         .members
         .where((x) => x.id == memberId)
         .firstOrNull;
-    if (m == null || m.hasDuty(d) == on) return false;
+    if (m == null ||
+        m.hasDuty(d) == on ||
+        (on && m.accessLevel == SpaceAccessLevel.viewer)) {
+      return false;
+    }
     final next = [...m.duties.where((x) => x != d.name), if (on) d.name];
     return updateSpaceMember(AppSpace.clan, m.copyWith(duties: next));
   }
@@ -466,6 +473,12 @@ extension FamilyHubGovernance on FamilyHubState {
     return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
   }
 
+  bool canDeleteHeritage([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    if (target == AppSpace.clan) return canEditHeritage(AppSpace.clan);
+    return canEditHeritage(target) && canDeleteRecords(target);
+  }
+
   /// Returns structured list of selectable people for the given space (no freehand typing!).
   List<MemberCandidate> memberCandidatesForSpace(
     AppSpace space, {
@@ -553,6 +566,22 @@ extension FamilyHubGovernance on FamilyHubState {
       if (gm != null) return gm.name;
     }
     return fallbackName;
+  }
+
+  /// Normalizes picker IDs (`'gen_<id>'`, `SpaceMember.id`, `'self'`) to a
+  /// canonical person/genealogy ID (`m8`, `p_...`).
+  String canonicalPersonIdOf(String rawId, {AppSpace? space}) {
+    final trimmed = rawId.trim();
+    if (trimmed.isEmpty) return '';
+    if (trimmed == 'self') {
+      return space == null
+          ? currentActorPersonId
+          : actorPersonIdFor(space);
+    }
+    if (trimmed.startsWith('gen_')) return trimmed.substring(4);
+    final spaceMem = _findSpaceMemberById(trimmed);
+    if (spaceMem != null) return spaceMem.effectivePersonId;
+    return trimmed;
   }
 
   String resolveMemberNames(List<String> ids, String fallbackText) {

@@ -180,107 +180,151 @@ class _GraveRow extends StatelessWidget {
         if (g.graveStatusNote.isNotEmpty) g.graveStatusNote,
       ].join(' · '),
       onTap: () => _showGraveSheet(context, g),
-      trailing: IconButton(
-        tooltip: context.l10n.commonDirections,
-        icon: const Icon(Icons.directions_rounded),
-        onPressed: () => NativeActionsService.openGoogleMapsNavigation(
-          lat: g.burialLat,
-          lng: g.burialLng,
-          queryLabel: g.burialPlace.isEmpty ? null : g.burialPlace,
-        ),
-      ),
+      trailing: (g.hasBurialCoords || g.burialPlace.trim().isNotEmpty)
+          ? IconButton(
+              tooltip: context.l10n.commonDirections,
+              icon: const Icon(Icons.directions_rounded),
+              onPressed: () => NativeActionsService.openGoogleMapsNavigation(
+                lat: g.burialLat,
+                lng: g.burialLng,
+                queryLabel: g.burialPlace.isEmpty ? null : g.burialPlace,
+              ),
+            )
+          : null,
     );
   }
 
   void _showGraveSheet(BuildContext context, ClanMember g) {
-    final state = FamilyHubScope.of(context);
-    final canEditGrave = state.canEditTreePerson(g.id);
-    String status = g.graveStatus;
-    final noteCtrl = TextEditingController(text: g.graveStatusNote);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => Padding(
-          padding: EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.sm,
-              HubSpacing.md, MediaQuery.viewInsetsOf(ctx).bottom + HubSpacing.md),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const HubSheetHandle(),
-              HubGap.sm,
-              Text(g.name, style: HubText.heading(ctx)),
-              if (g.burialPlace.isNotEmpty)
-                Text(g.burialPlace, style: HubText.caption(ctx)),
-              HubGap.sm,
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(context.l10n.genealogyTombVisitedNow),
-                value: visited,
-                onChanged: (_) {
-                  onToggleVisited();
-                  Navigator.pop(ctx);
-                },
-              ),
-              if (canEditGrave) ...[
-                HubChoiceChips<String>(
-                  label: context.l10n.genealogyGraveStatus,
-                  value: status,
-                  options: [
-                    for (final e in graveStatusLabels.entries)
-                      HubSelectOption(value: e.key, label: e.value),
-                  ],
-                  onChanged: (v) => setSheet(() => status = v),
-                ),
-                HubGap.sm,
-                TextField(
-                  controller: noteCtrl,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(labelText: context.l10n.genealogyGraveRepairNote),
-                ),
-                HubGap.md,
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 48)),
-                  onPressed: () {
-                    state.genealogy.updateMember(g.copyWith(
-                      graveStatus: status,
-                      graveStatusNote: noteCtrl.text.trim(),
-                    ));
-                    Navigator.pop(ctx);
-                  },
-                  child: Text(context.l10n.commonSave),
-                ),
-              ] else ...[
-                if (graveStatusLabels[g.graveStatus] != null) ...[
-                  Text(
-                    context.l10n.genealogyGraveStatus,
-                    style: HubText.caption(ctx),
-                  ),
-                  const SizedBox(height: HubSpacing.xxs),
-                  Text(
-                    graveStatusLabels[g.graveStatus]!,
-                    style: HubText.bodySmall(ctx),
-                  ),
-                ],
-                if (g.graveStatusNote.isNotEmpty) ...[
-                  HubGap.sm,
-                  Text(
-                    context.l10n.genealogyGraveRepairNote,
-                    style: HubText.caption(ctx),
-                  ),
-                  const SizedBox(height: HubSpacing.xxs),
-                  Text(
-                    g.graveStatusNote,
-                    style: HubText.bodySmall(ctx),
-                  ),
-                ],
-              ],
-            ],
+      builder: (_) => _GraveSheet(
+        grave: g,
+        visited: visited,
+        onToggleVisited: onToggleVisited,
+      ),
+    );
+  }
+}
+
+class _GraveSheet extends StatefulWidget {
+  final ClanMember grave;
+  final bool visited;
+  final VoidCallback onToggleVisited;
+
+  const _GraveSheet({
+    required this.grave,
+    required this.visited,
+    required this.onToggleVisited,
+  });
+
+  @override
+  State<_GraveSheet> createState() => _GraveSheetState();
+}
+
+class _GraveSheetState extends State<_GraveSheet> {
+  late String _status;
+  late final TextEditingController _noteCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _status = widget.grave.graveStatus;
+    _noteCtrl = TextEditingController(text: widget.grave.graveStatusNote);
+  }
+
+  @override
+  void dispose() {
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = widget.grave;
+    final state = FamilyHubScope.of(context);
+    final canEditGrave = state.canEditTreePerson(g.id);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.sm, HubSpacing.md,
+          MediaQuery.viewInsetsOf(context).bottom + HubSpacing.md),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const HubSheetHandle(),
+          HubGap.sm,
+          Text(g.name, style: HubText.heading(context)),
+          if (g.burialPlace.isNotEmpty)
+            Text(g.burialPlace, style: HubText.caption(context)),
+          HubGap.sm,
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(context.l10n.genealogyTombVisitedNow),
+            value: widget.visited,
+            onChanged: (_) {
+              widget.onToggleVisited();
+              Navigator.pop(context);
+            },
           ),
-        ),
+          if (canEditGrave) ...[
+            HubChoiceChips<String>(
+              label: context.l10n.genealogyGraveStatus,
+              value: _status,
+              options: [
+                for (final e in graveStatusLabels.entries)
+                  HubSelectOption(value: e.key, label: e.value),
+              ],
+              onChanged: (v) => setState(() => _status = v),
+            ),
+            HubGap.sm,
+            TextField(
+              controller: _noteCtrl,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                  labelText: context.l10n.genealogyGraveRepairNote),
+            ),
+            HubGap.md,
+            FilledButton(
+              style: FilledButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 48)),
+              onPressed: () {
+                final latest = state.genealogy.findMember(g.id) ?? g;
+                if (!state.canEditTreePerson(latest.id)) return;
+                state.genealogy.updateMember(latest.copyWith(
+                  graveStatus: _status,
+                  graveStatusNote: _noteCtrl.text.trim(),
+                ));
+                Navigator.pop(context);
+              },
+              child: Text(context.l10n.commonSave),
+            ),
+          ] else ...[
+            if (graveStatusLabels[g.graveStatus] != null) ...[
+              Text(
+                context.l10n.genealogyGraveStatus,
+                style: HubText.caption(context),
+              ),
+              const SizedBox(height: HubSpacing.xxs),
+              Text(
+                graveStatusLabels[g.graveStatus]!,
+                style: HubText.bodySmall(context),
+              ),
+            ],
+            if (g.graveStatusNote.isNotEmpty) ...[
+              HubGap.sm,
+              Text(
+                context.l10n.genealogyGraveRepairNote,
+                style: HubText.caption(context),
+              ),
+              const SizedBox(height: HubSpacing.xxs),
+              Text(
+                g.graveStatusNote,
+                style: HubText.bodySmall(context),
+              ),
+            ],
+          ],
+        ],
       ),
     );
   }

@@ -6,7 +6,7 @@ extension FamilyHubScholarshipReview on FamilyHubState {
   /// reject keeps the reason. Either way the sender is told.
   bool reviewScholarship(String id,
       {required bool approve, int reward = 0, String note = ''}) {
-    if (!canReviewScholarship) return false;
+    if (!canReviewScholarship || reward < 0) return false;
     final i = _scholarshipSubmissions.indexWhere((x) => x.id == id);
     if (i == -1 || _scholarshipSubmissions[i].status != 'pending') return false;
     final sub = _scholarshipSubmissions[i];
@@ -14,22 +14,26 @@ extension FamilyHubScholarshipReview on FamilyHubState {
         sub.withStatus(approve ? 'approved' : 'rejected', note.trim());
     final awardId = 'aw_${sub.id}';
     if (approve) {
-      _scholarshipAwards.insert(
-        0,
-        ScholarshipAward(
-          id: awardId,
-          studentName: sub.studentName,
-          achievement: sub.achievement,
-          schoolYear: sub.schoolYear,
-          rewardAmount: reward,
-          claimed: false,
-          spaceOwner: AppSpace.clan,
-          memberIds: sub.personId.isEmpty ? const [] : [sub.personId],
-          roundId: sub.roundId,
-          category: sub.category,
-          photoPath: sub.photoPath,
-        ),
+      final pid = canonicalPersonIdOf(sub.personId, space: AppSpace.clan);
+      final award = ScholarshipAward(
+        id: awardId,
+        studentName: sub.studentName,
+        achievement: sub.achievement,
+        schoolYear: sub.schoolYear,
+        rewardAmount: reward,
+        claimed: false,
+        spaceOwner: AppSpace.clan,
+        memberIds: pid.isEmpty ? const [] : [pid],
+        roundId: sub.roundId,
+        category: sub.category,
+        photoPath: sub.photoPath,
       );
+      final existingIdx = _scholarshipAwards.indexWhere((a) => a.id == awardId);
+      if (existingIdx != -1) {
+        _scholarshipAwards[existingIdx] = award;
+      } else {
+        _scholarshipAwards.insert(0, award);
+      }
       final srcPhoto = sub.photoPath;
       final media = mediaService;
       final cid = cloudClanId;
@@ -51,10 +55,14 @@ extension FamilyHubScholarshipReview on FamilyHubState {
     final now = hubNow();
     final hh = now.hour.toString().padLeft(2, '0');
     final mm = now.minute.toString().padLeft(2, '0');
+    final notifPrefix =
+        'notif_sch_${sub.id}_${approve ? 'approved' : 'rejected'}';
+    final notifId =
+        _newUniqueId(notifPrefix, _savedNotifications.map((n) => n.id));
     _savedNotifications.insert(
       0,
       HubNotification(
-        id: 'notif_sch_${sub.id}_${now.microsecondsSinceEpoch}',
+        id: notifId,
         space: AppSpace.clan,
         priority: approve
             ? NotificationPriority.p3Social
@@ -106,6 +114,7 @@ extension FamilyHubScholarshipReview on FamilyHubState {
 
   /// The sender takes back a submission not yet reviewed.
   bool withdrawScholarship(String id) {
+    if (!canSubmitScholarship) return false;
     final sub = _scholarshipSubmissions.where((x) => x.id == id).firstOrNull;
     if (sub == null ||
         sub.status != 'pending' ||
@@ -131,6 +140,7 @@ extension FamilyHubScholarshipReview on FamilyHubState {
   List<HubNotification> scholarshipCeremonyNotes(DateTime now) {
     final out = <HubNotification>[];
     final me = actorPersonIdFor(AppSpace.clan);
+    if (me.isEmpty) return out;
     final today = dateOnly(now);
     for (final r in _scholarshipRounds) {
       final day = parseDdMmYyyy(r.awardDate);
@@ -139,7 +149,10 @@ extension FamilyHubScholarshipReview on FamilyHubState {
       if (left < 0 || left > 3) continue;
       final mine = awardsInRound(r.id).where((a) {
         if (a.claimed) return false;
-        if (a.memberIds.contains(me)) return true;
+        if (a.memberIds
+            .any((id) => canonicalPersonIdOf(id, space: AppSpace.clan) == me)) {
+          return true;
+        }
         final sub = _scholarshipSubmissions
             .where((x) => 'aw_${x.id}' == a.id)
             .firstOrNull;
@@ -176,12 +189,14 @@ extension FamilyHubScholarshipReview on FamilyHubState {
     if (campaign.isNotEmpty &&
         a.rewardAmount > 0 &&
         fundCampaignById(campaign) != null) {
-      entryId = recordFundExpense(
-            campaignId: campaign,
-            title: appL10n.scholarAwardExpense(a.studentName, a.title),
-            amount: a.rewardAmount,
-          )?.id ??
-          '';
+      final entry = _recordFundExpenseInternal(
+        campaignId: campaign,
+        title: appL10n.scholarAwardExpense(a.studentName, a.title),
+        amount: a.rewardAmount,
+        allowScholarship: true,
+      );
+      if (entry == null) return false;
+      entryId = entry.id;
     }
     _scholarshipAwards[i] = a.copyWith(claimed: true, fundEntryId: entryId);
     _commit();
@@ -196,8 +211,17 @@ extension FamilyHubScholarshipReview on FamilyHubState {
     if (i == -1 || !_scholarshipAwards[i].claimed) return false;
     final a = _scholarshipAwards[i];
     if (a.fundEntryId.isNotEmpty) {
-      voidFundEntry(a.fundEntryId,
-          reason: appL10n.scholarAwardUndo(a.studentName));
+      final target = fundEntryById(a.fundEntryId);
+      if (target != null &&
+          !target.isVoid &&
+          !isFundEntryVoided(a.fundEntryId)) {
+        final voided = _voidFundEntryInternal(
+          a.fundEntryId,
+          reason: appL10n.scholarAwardUndo(a.studentName),
+          allowScholarship: true,
+        );
+        if (voided == null) return false;
+      }
     }
     _scholarshipAwards[i] = a.copyWith(claimed: false, fundEntryId: '');
     _commit();

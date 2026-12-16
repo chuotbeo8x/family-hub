@@ -1146,8 +1146,10 @@ void _feeDetail(BuildContext context, SchoolFee f) {
 void _resultDetail(BuildContext context, TermResult r, SpaceMember child) {
   final state = FamilyHubScope.of(context);
   final canEditStudy = state.canEditStudy(AppSpace.family);
-  // Chỉ gửi được khi ban khuyến học đang mở đợt và còn hạn.
-  final canSend = state.isModuleEnabled(OptionalModule.scholarship, AppSpace.clan) &&
+  // Chỉ gửi được khi ban khuyến học đang mở đợt, còn hạn và người dùng có quyền nộp.
+  final canSend = state.hasClan &&
+      state.isModuleEnabled(OptionalModule.scholarship, AppSpace.clan) &&
+      state.canSubmitScholarship &&
       state.scholarshipSubmitClosedReason() == null;
   showHubDetailSheet(
     context,
@@ -1166,10 +1168,12 @@ void _resultDetail(BuildContext context, TermResult r, SpaceMember child) {
     note: r.note.isEmpty ? null : r.note,
     primaryLabel: canSend ? context.l10n.eduSendToBoard : null,
     primaryIcon: Icons.emoji_events_outlined,
-    onPrimary: () => showScholarshipSubmitForm(context,
-        personId: child.effectivePersonId,
-        personName: child.name,
-        photoPath: r.photoPath),
+    onPrimary: canSend
+        ? () => showScholarshipSubmitForm(context,
+            personId: child.effectivePersonId,
+            personName: child.name,
+            photoPath: r.photoPath)
+        : null,
     secondaryLabel: r.photoPath == null ? null : context.l10n.commonViewPhoto,
     secondaryIcon: Icons.image_outlined,
     onSecondary: r.photoPath == null

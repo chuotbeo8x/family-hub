@@ -1452,6 +1452,37 @@ describe('Quỹ họ (fundAccount, fundCampaigns, expenses, categoryBudgets, fun
         ...stamp(),
       }),
     );
+    // Ban khuyến học huỷ được khoản chi (out), không huỷ được khoản thu (in) hay mã không tồn tại.
+    await assertSucceeds(
+      setDoc(doc(db('sch'), 'clans/C1/fundEntries/fe_sch_void_ok'), {
+        id: 'fe_sch_void_ok',
+        campaignId: 'camp_open',
+        kind: 'void',
+        amount: 500000,
+        voidOf: 'fe_sch_out',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('sch'), 'clans/C1/fundEntries/fe_sch_void_in'), {
+        id: 'fe_sch_void_in',
+        campaignId: 'camp_open',
+        kind: 'void',
+        amount: 200000,
+        voidOf: 'fe_in_ok',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('sch'), 'clans/C1/fundEntries/fe_sch_void_missing'), {
+        id: 'fe_sch_void_missing',
+        campaignId: 'camp_open',
+        kind: 'void',
+        amount: 500000,
+        voidOf: 'fe_nonexistent',
+        ...stamp(),
+      }),
+    );
   });
 
   it('thành viên chỉ báo khoản của chính mình, số tiền nguyên dương, không kèm huỷ hay xác nhận (Gói 3, L2)', async () => {

@@ -19,7 +19,11 @@ extension FamilyHubInbox on FamilyHubState {
   String actorPersonIdFor(AppSpace space) {
     if (space == AppSpace.clan && isClanCloudBound) return myClanPersonId;
     if (isAnyCloudBound) return myPersonId;
-    return currentActorPersonId;
+    if (_actingMemberId != null) {
+      return actingMemberForSpace(space)?.effectivePersonId ??
+          (space == AppSpace.clan ? myClanPersonId : myPersonId);
+    }
+    return space == AppSpace.clan ? myClanPersonId : myPersonId;
   }
 
   /// Dynamically aggregates actionable notifications from all modules + saved history.
@@ -417,15 +421,19 @@ extension FamilyHubInbox on FamilyHubState {
           ));
         }
       }
-      if (canReviewScholarship) {
+      if (hasClan &&
+          isModuleEnabled(OptionalModule.scholarship, AppSpace.clan) &&
+          canReviewScholarship) {
         for (final sub in pendingScholarships) {
+          final sender =
+              personDisplayName(sub.submittedById, fallback: sub.submittedBy);
           addItem(HubNotification(
             id: 'live_scholar_${sub.id}',
             space: AppSpace.clan,
             priority: NotificationPriority.p1Action,
             category: NotificationCategory.approval,
             title: appL10n.notifScholarReview(sub.studentName),
-            body: appL10n.notifScholarReviewBody(sub.title, sub.submittedBy),
+            body: appL10n.notifScholarReviewBody(sub.title, sender),
             createdAtIso: sub.submittedAtIso,
             timeLabel: appL10n.notifWaitingApproval,
           ));
@@ -454,13 +462,52 @@ extension FamilyHubInbox on FamilyHubState {
       if (hasClan) {
         fundNotifications(now).forEach(addItem);
       }
-      if (isModuleEnabled(OptionalModule.scholarship, AppSpace.clan)) {
+      if (hasClan &&
+          isModuleEnabled(OptionalModule.scholarship, AppSpace.clan)) {
         scholarshipCeremonyNotes(now).forEach(addItem);
+        for (final sub in myScholarshipSubmissions) {
+          if (sub.status != 'approved' && sub.status != 'rejected') continue;
+          final savedPrefix = 'notif_sch_${sub.id}_${sub.status}';
+          if (_savedNotifications.any((n) => n.id.startsWith(savedPrefix))) {
+            continue;
+          }
+          final approve = sub.status == 'approved';
+          final award = approve
+              ? _scholarshipAwards
+                  .where((a) => a.id == 'aw_${sub.id}')
+                  .firstOrNull
+              : null;
+          final reward = award?.rewardAmount ?? 0;
+          addItem(HubNotification(
+            id: 'live_scholar_result_${sub.id}_${sub.status}',
+            space: AppSpace.clan,
+            priority: approve
+                ? NotificationPriority.p3Social
+                : NotificationPriority.p2Reminder,
+            category: NotificationCategory.approval,
+            title: approve
+                ? appL10n.scholarApprovedTitle(sub.studentName)
+                : appL10n.scholarReturnedTitle(sub.studentName),
+            body: approve
+                ? (reward > 0
+                    ? appL10n.scholarApprovedReward(
+                        sub.title, formatVnd(reward))
+                    : sub.title)
+                : (sub.reviewNote.trim().isEmpty
+                    ? appL10n.scholarReturnedBody
+                    : appL10n.scholarReturnedBodyReason(
+                        sub.reviewNote.trim())),
+            createdAtIso: sub.submittedAtIso,
+            timeLabel:
+                approve ? appL10n.scholarApproved : appL10n.scholarReturned,
+          ));
+        }
       }
       // Scholarship round closing within a week.
       final round = openScholarshipRound;
       final due = round == null ? null : parseDdMmYyyy(round.deadline);
-      if (round != null &&
+      if (hasClan &&
+          round != null &&
           due != null &&
           isModuleEnabled(OptionalModule.scholarship, AppSpace.clan)) {
         final left =

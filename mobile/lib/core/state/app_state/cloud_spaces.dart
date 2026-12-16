@@ -41,9 +41,8 @@ extension FamilyHubCloudSpaces on FamilyHubState {
 
   /// Mã người của chủ tài khoản trong Dòng họ.
   String get myClanPersonId {
-    if (isClanCloudBound &&
-        (_authAccount.cloudClanPersonId?.isNotEmpty ?? false)) {
-      return _authAccount.cloudClanPersonId!;
+    if (isClanCloudBound) {
+      return _authAccount.cloudClanPersonId?.trim() ?? '';
     }
     if (_userProfile.linkedGenealogyMemberId.isNotEmpty) {
       return _userProfile.linkedGenealogyMemberId;

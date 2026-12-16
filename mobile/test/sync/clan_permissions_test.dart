@@ -768,10 +768,22 @@ void main() {
         isFalse,
       );
       expect(
+        clanCanWriteItem(scholarshipRole, 'scholarshipSubmissions', null, {
+          ...subPending,
+          'submittedById': 'p_other',
+        }),
+        isTrue,
+      );
+      expect(
         clanCanWriteItem(scholarshipRole, 'scholarshipSubmissions', subPending, {
           ...subPending,
           'status': 'approved',
         }),
+        isTrue,
+      );
+      expect(
+        clanCanWriteItem(
+            scholarshipRole, 'scholarshipSubmissions', subPending, null),
         isTrue,
       );
       expect(
@@ -942,6 +954,26 @@ void main() {
 
       expect(clanCanWriteItem(scholarshipRole, 'fundEntries', null, outEntry),
           isTrue);
+      expect(
+        clanCanWriteItem(scholarshipRole, 'fundEntries', null, {
+          'id': 'fe_void_sch',
+          'campaignId': 'fund_1',
+          'kind': 'void',
+          'amount': 200000,
+          'voidOf': 'fe_2',
+        }),
+        isTrue,
+      );
+      expect(
+        clanCanWriteItem(scholarshipRole, 'fundEntries', null, {
+          'id': 'fe_void_empty',
+          'campaignId': 'fund_1',
+          'kind': 'void',
+          'amount': 200000,
+          'voidOf': '',
+        }),
+        isFalse,
+      );
       expect(
           clanCanWriteItem(scholarshipRole, 'fundEntries', null, confirmedIn),
           isFalse);

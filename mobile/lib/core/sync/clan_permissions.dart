@@ -128,7 +128,13 @@ bool clanCanWriteItem(
     if (before == null) {
       if (me.hasDuty('treasurer')) return true;
       final kind = after['kind'];
-      if (me.hasDuty('scholarship') && kind == 'out') return true;
+      if (me.hasDuty('scholarship') &&
+          (kind == 'out' ||
+              (kind == 'void' &&
+                  after['voidOf'] is String &&
+                  (after['voidOf'] as String).isNotEmpty))) {
+        return true;
+      }
       // Thành viên tự báo khoản của chính mình (Gói 3, L2), giống luật
       // memberContributionValid trong firestore.rules.
       final amount = after['amount'];
@@ -234,11 +240,13 @@ bool clanCanWriteItem(
 
     case 'scholarshipSubmissions':
       if (before == null && after != null) {
+        if (me.hasDuty('scholarship')) return true;
         return me.personId.isNotEmpty &&
             after['submittedById'] == me.personId &&
             after['status'] == 'pending';
       }
       if (before != null && after == null) {
+        if (me.hasDuty('scholarship')) return true;
         return me.personId.isNotEmpty &&
             before['submittedById'] == me.personId &&
             before['status'] == 'pending';

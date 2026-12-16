@@ -56,13 +56,26 @@ class HeritageModuleView extends StatefulWidget {
     FamilyHubState state, {
     HeritageArticle? existing,
   }) {
+    final writableSpaces = [
+      for (final s in const [AppSpace.clan, AppSpace.family, AppSpace.personal])
+        if (state.canEditHeritage(s)) s,
+    ];
+    if (existing != null && !state.canEditHeritage(existing.spaceOwner)) {
+      return;
+    }
+    if (existing == null && writableSpaces.isEmpty) {
+      return;
+    }
     final articleId = existing?.id ??
         state.newUniqueId(
           'her',
           state.heritageArticles.map((a) => a.id),
         );
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
-    AppSpace spaceOwner = existing?.spaceOwner ?? state.activeSpace;
+    AppSpace spaceOwner = existing?.spaceOwner ??
+        (state.canEditHeritage(state.activeSpace)
+            ? state.activeSpace
+            : writableSpaces.first);
     List<String> authorIds = HubMemberPicker.resolveInitialIds(
       state,
       spaceOwner,
@@ -98,24 +111,27 @@ class HeritageModuleView extends StatefulWidget {
               label: pageCtx.l10n.vaultStorageSpace,
               value: spaceOwner,
               options: [
-                HubSelectOption(
-                  value: AppSpace.clan,
-                  label: pageCtx.l10n.commonClan,
-                  icon: Icons.account_tree_rounded,
-                  color: AppTheme.primaryAmber,
-                ),
-                HubSelectOption(
-                  value: AppSpace.family,
-                  label: pageCtx.l10n.commonFamily,
-                  icon: Icons.home_rounded,
-                  color: AppTheme.primaryEmerald,
-                ),
-                HubSelectOption(
-                  value: AppSpace.personal,
-                  label: pageCtx.l10n.commonPersonal,
-                  icon: Icons.person_rounded,
-                  color: AppTheme.accentIndigo,
-                ),
+                for (final s in writableSpaces)
+                  switch (s) {
+                    AppSpace.clan => HubSelectOption(
+                        value: AppSpace.clan,
+                        label: pageCtx.l10n.commonClan,
+                        icon: Icons.account_tree_rounded,
+                        color: AppTheme.primaryAmber,
+                      ),
+                    AppSpace.family => HubSelectOption(
+                        value: AppSpace.family,
+                        label: pageCtx.l10n.commonFamily,
+                        icon: Icons.home_rounded,
+                        color: AppTheme.primaryEmerald,
+                      ),
+                    AppSpace.personal => HubSelectOption(
+                        value: AppSpace.personal,
+                        label: pageCtx.l10n.commonPersonal,
+                        icon: Icons.person_rounded,
+                        color: AppTheme.accentIndigo,
+                      ),
+                  },
               ],
               onChanged: (v) => setFormState(() => spaceOwner = v),
             ),
@@ -404,10 +420,12 @@ class HeritageModuleView extends StatefulWidget {
       saveLabel: context.l10n.heritageSaveArticle,
       accentColor: AppTheme.primaryAmberDark,
       deleteLabel: context.l10n.heritageDeleteArticle,
-      onDelete: (existing == null || !state.canDeleteRecords(spaceOwner) || !state.canEditHeritage(spaceOwner))
-          ? null
-          : () => state.removeHeritageArticle(existing.id),
+      onDelete:
+          (existing == null || !state.canDeleteHeritage(existing.spaceOwner))
+              ? null
+              : () => state.removeHeritageArticle(existing.id),
       onSave: (pageCtx, setFormState) async {
+        if (!state.canEditHeritage(spaceOwner)) return false;
         if (titleCtrl.text.trim().isEmpty || contentCtrl.text.trim().isEmpty) {
           showHubSnackBar(pageCtx, pageCtx.l10n.heritageNeedTitleBody);
           return false;
@@ -455,6 +473,7 @@ class HeritageModuleView extends StatefulWidget {
             category: category,
             author: resolvedAuthor,
             authorId: chosenAuthorId,
+            clearAuthorId: chosenAuthorId == null,
             summary: autoSummary,
             content: contentCtrl.text.trim(),
             updatedAt: dateStr,
@@ -1207,7 +1226,7 @@ class _HeritageArticleReaderBodyState extends State<HeritageArticleReaderBody> {
         final authorName =
             widget.state.resolveMemberName(article.authorId, article.author);
         final canEdit = widget.state.canEditHeritage(article.spaceOwner);
-        final canDelete = widget.state.canDeleteRecords(article.spaceOwner);
+        final canDelete = widget.state.canDeleteHeritage(article.spaceOwner);
         final fontSize = widget.fontSize ?? _localFontSize;
 
         return ListView(

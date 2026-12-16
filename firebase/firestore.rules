@@ -172,6 +172,17 @@ service cloud.firestore {
              .data.get('closed', false) != true;
     }
 
+    function scholarshipVoidValid(cid, d) {
+      let targetId = d.get('voidOf', '');
+      return d.get('kind', '') == 'void'
+        && targetId is string
+        && targetId.size() > 0
+        && !targetId.matches('.*/.*')
+        && existsAfter(/databases/$(database)/documents/clans/$(cid)/fundEntries/$(targetId))
+        && getAfter(/databases/$(database)/documents/clans/$(cid)/fundEntries/$(targetId))
+             .data.get('kind', '') == 'out';
+    }
+
     // --- Giới hạn miễn phí (DEC-034, functions/src/limits.ts) ---
     // Con số ở appConfig/limits; thiếu số nào thì lấy số mặc định dưới đây.
     // Số mặc định phải khớp DEFAULT_LIMITS trong functions/src/limits.ts
@@ -628,7 +639,8 @@ service cloud.firestore {
         allow create: if clanPaid(cid)
           && (hasDuty(cid, 'treasurer')
               || (hasDuty(cid, 'scholarship')
-                  && request.resource.data.get('kind', '') == 'out')
+                  && (request.resource.data.get('kind', '') == 'out'
+                      || scholarshipVoidValid(cid, request.resource.data)))
               || (isNonViewerClan(cid)
                   && request.resource.data.get('kind', '') == 'in'
                   && request.resource.data.get('confirmed', null) == false

@@ -48,12 +48,31 @@ extension FamilyHubExams on FamilyHubState {
   /// The board writes straight onto the golden board (no submission).
   bool addScholarshipAward(ScholarshipAward award) {
     if (!canReviewScholarship) return false;
-    final a = award.id.isEmpty
+    if (award.studentName.trim().isEmpty || award.rewardAmount < 0) {
+      return false;
+    }
+    final normIds = [
+      for (final mid in award.memberIds)
+        canonicalPersonIdOf(mid, space: AppSpace.clan),
+    ].where((x) => x.isNotEmpty).toSet().toList();
+    final normalized = award.copyWith(
+      studentName: award.studentName.trim(),
+      achievement: award.achievement.trim(),
+      schoolYear: normalizeSchoolYear(award.schoolYear),
+      memberIds: normIds,
+    );
+    final a = normalized.id.isEmpty
         ? ScholarshipAward.fromJson({
-            ...award.toJson(),
+            ...normalized.toJson(),
             'id': _newUniqueId('aw', _scholarshipAwards.map((x) => x.id)),
+            'spaceOwner': AppSpace.clan.name,
           })
-        : award;
+        : (normalized.spaceOwner == AppSpace.clan
+            ? normalized
+            : ScholarshipAward.fromJson({
+                ...normalized.toJson(),
+                'spaceOwner': AppSpace.clan.name,
+              }));
     _scholarshipAwards.insert(0, a);
     _commit();
     return true;
@@ -61,12 +80,24 @@ extension FamilyHubExams on FamilyHubState {
 
   bool removeScholarshipAward(String id) {
     if (!canReviewScholarship) return false;
+    final idx = _scholarshipAwards.indexWhere((x) => x.id == id);
+    if (idx == -1) return false;
     // A reward already paid from the fund: take that spending back too.
-    final a = _scholarshipAwards.where((x) => x.id == id).firstOrNull;
-    if (a != null && a.claimed && a.fundEntryId.isNotEmpty) {
-      voidFundEntry(a.fundEntryId, reason: appL10n.scholarAwardDelete(a.studentName));
+    final a = _scholarshipAwards[idx];
+    if (a.claimed && a.fundEntryId.isNotEmpty) {
+      final target = fundEntryById(a.fundEntryId);
+      if (target != null &&
+          !target.isVoid &&
+          !isFundEntryVoided(a.fundEntryId)) {
+        final voided = _voidFundEntryInternal(
+          a.fundEntryId,
+          reason: appL10n.scholarAwardDelete(a.studentName),
+          allowScholarship: true,
+        );
+        if (voided == null) return false;
+      }
     }
-    _scholarshipAwards.removeWhere((a) => a.id == id);
+    _scholarshipAwards.removeAt(idx);
     _commit();
     return true;
   }
@@ -75,7 +106,30 @@ extension FamilyHubExams on FamilyHubState {
     if (!canReviewScholarship) return false;
     final idx = _scholarshipAwards.indexWhere((a) => a.id == updated.id);
     if (idx == -1) return false;
-    _scholarshipAwards[idx] = updated;
+    if (updated.studentName.trim().isEmpty || updated.rewardAmount < 0) {
+      return false;
+    }
+    final existing = _scholarshipAwards[idx];
+    final lockPaid = existing.claimed && existing.fundEntryId.isNotEmpty;
+    final normIds = [
+      for (final mid in updated.memberIds)
+        canonicalPersonIdOf(mid, space: AppSpace.clan),
+    ].where((x) => x.isNotEmpty).toSet().toList();
+    final next = updated.copyWith(
+      studentName: updated.studentName.trim(),
+      achievement: updated.achievement.trim(),
+      schoolYear: normalizeSchoolYear(updated.schoolYear),
+      memberIds: normIds,
+      rewardAmount: lockPaid ? existing.rewardAmount : updated.rewardAmount,
+      claimed: lockPaid ? existing.claimed : updated.claimed,
+      fundEntryId: lockPaid ? existing.fundEntryId : updated.fundEntryId,
+    );
+    _scholarshipAwards[idx] = next.spaceOwner == AppSpace.clan
+        ? next
+        : ScholarshipAward.fromJson({
+            ...next.toJson(),
+            'spaceOwner': AppSpace.clan.name,
+          });
     _commit();
     return true;
   }
