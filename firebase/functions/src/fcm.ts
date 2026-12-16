@@ -75,6 +75,8 @@ export interface DevicePush {
   data: Record<string, string>;
   /** Loại thông báo để kiểm lại bật/tắt khi gửi sau giờ yên lặng. */
   categoryKey?: string;
+  /** Danh sách loại thông báo (khi gộp nhiều loại vào một tin hẹn). */
+  categoryKeys?: string[];
   /**
    * Nhà/họ mà tin nói tới, dạng "family:{id}" hoặc "clan:{id}". Tin hẹn gửi
    * sau giờ yên lặng chỉ gửi khi người nhận vẫn còn ở đó. Bỏ trống thì lấy
@@ -193,7 +195,7 @@ export function pushTextFor(
   };
 }
 
-function isInvalidTokenError(code: unknown): boolean {
+export function isInvalidTokenError(code: unknown): boolean {
   return typeof code === 'string' && UNREGISTERED_ERROR_CODES.has(code);
 }
 
@@ -225,6 +227,15 @@ export function buildMulticast(p: {
       priority: p.isEmergency ? 'high' : 'normal',
       notification: {
         channelId: p.channelId,
+      },
+    },
+    apns: {
+      headers: { 'apns-priority': p.isEmergency ? '10' : '5' },
+      payload: {
+        aps: {
+          sound: 'default',
+          ...(p.isEmergency ? { 'interruption-level': 'time-sensitive' } : {}),
+        },
       },
     },
     // Bản web: bấm thông báo thì mở Gia Ký; tin khẩn cấp đòi bấm mới tắt.
@@ -323,6 +334,8 @@ export async function sendPushToUids(
                 body: push.text.body,
                 channelId: params.channelId,
                 categoryKey: push.categoryKey ?? '',
+                categoryKeys: push.categoryKeys ??
+                  (push.categoryKey ? [push.categoryKey] : []),
                 data: stringifyData(push.data),
                 spaces: push.spaces ?? spacesFromPushData(push.data),
                 createdAt: FieldValue.serverTimestamp(),

@@ -15,10 +15,12 @@ import {
   handleVaultDocWritten,
   mergeLimits,
   rankOf,
+  syncSpacePlanFromAdmins,
   tierOf,
   trimClanPersonOverflow,
   trimVaultOverflow,
   usageTargetOf,
+  vaultDocLimit,
 } from '../src/limits';
 
 const PROJECT_ID = 'demo-familyhub';
@@ -335,6 +337,7 @@ describe('Dọn phần lọt quá số khi ghi dồn (B-003)', () => {
     await db.doc('users/boss/vaultDocs/b').set({ deleted: false });
     expect((await trimVaultOverflow({ db, uid: 'boss', docId: 'b', removePrefix })).removed).toBe(false);
 
+    await db.doc('families/F1/members/u2').set({ personId: 'p_u2', level: 'member' });
     await db.doc('users/u2').set({ familyId: 'F1' });
     await db.doc('spacePlans/families_F1').set({ plan: 'plus', untilMs: 0 });
     await db.doc('users/u2/vaultDocs/a').set({ deleted: false });
@@ -450,5 +453,84 @@ describe('Trang quản trị', () => {
     await expect(handleSystemAdmin(deps(), 'u1', { action: 'recountUsage', uid: 'u1' })).rejects.toMatchObject({
       code: 'permission-denied',
     });
+  });
+});
+
+describe('Wave 9: bảo vệ gói, Két và đếm dung lượng', () => {
+  test('syncSpacePlanFromAdmins giữ gói manual vĩnh viễn hoặc dài hạn hơn gói account của admin', async () => {
+    const now = Date.parse('2026-12-09T00:00:00Z');
+    await db.doc('families/F_MAN').set({ name: 'Nhà Manual', createdBy: 'u_adm' });
+    await db.doc('families/F_MAN/members/u_adm').set({ level: 'admin' });
+    await db.doc('userPlans/u_adm').set({
+      plan: 'plus',
+      until: '2027-01-01',
+      untilMs: now + 20 * DAY,
+    });
+
+    // 1. Manual vĩnh viễn (untilMs: 0) thắng gói có hạn của admin.
+    await db.doc('spacePlans/families_F_MAN').set({
+      kind: 'families',
+      spaceId: 'F_MAN',
+      plan: 'plus',
+      until: '',
+      untilMs: 0,
+      source: 'manual',
+    });
+    const perm = await syncSpacePlanFromAdmins(db, 'families', 'F_MAN', now);
+    expect(perm).toMatchObject({ plan: 'plus', untilMs: 0, ownerUid: '' });
+    expect((await db.doc('spacePlans/families_F_MAN').get()).data()?.source).toBe('manual');
+
+    // 2. Manual hạn dài hơn vẫn thắng; nhưng nếu admin dài hơn nữa thì gói account lên thay.
+    await db.doc('spacePlans/families_F_MAN').set({
+      kind: 'families',
+      spaceId: 'F_MAN',
+      plan: 'plus',
+      until: '2027-03-01',
+      untilMs: now + 80 * DAY,
+      source: 'manual',
+    });
+    const longerManual = await syncSpacePlanFromAdmins(db, 'families', 'F_MAN', now);
+    expect(longerManual).toMatchObject({ plan: 'plus', untilMs: now + 80 * DAY, ownerUid: '' });
+
+    await db.doc('userPlans/u_adm').set({
+      plan: 'plus',
+      until: '2028-01-01',
+      untilMs: now + 365 * DAY,
+    });
+    const upgraded = await syncSpacePlanFromAdmins(db, 'families', 'F_MAN', now);
+    expect(upgraded).toMatchObject({ plan: 'plus', ownerUid: 'u_adm', untilMs: now + 365 * DAY });
+    expect((await db.doc('spacePlans/families_F_MAN').get()).data()?.source).toBe('account');
+  });
+
+  test('vaultDocLimit tôn trọng userPlans cá nhân và bỏ qua familyId cũ không còn thành viên', async () => {
+    await db.doc('appConfig/limits').set({ account: { vaultDocs: 3 } });
+    await db.doc('families/F_PAID').set({ name: 'Nhà Có Gói', createdBy: 'u_boss' });
+    await db.doc('spacePlans/families_F_PAID').set({ plan: 'plus', untilMs: 0 });
+
+    // Stale familyId -> không còn là member F_PAID -> vẫn chịu giới hạn 3.
+    await db.doc('users/u_stale').set({ familyId: 'F_PAID' });
+    expect(await vaultDocLimit(db, 'u_stale')).toBe(3);
+
+    // Gói userPlans cá nhân -> không giới hạn (-1) dù không vào nhà nào.
+    await db.doc('userPlans/u_plus').set({ plan: 'plus', untilMs: 0 });
+    expect(await vaultDocLimit(db, 'u_plus')).toBe(-1);
+  });
+
+  test('handleClanPersonWritten không tạo lại spaceUsage cho họ đã bị xoá', async () => {
+    await handleClanPersonWritten(db, 'C_GONE', true, false);
+    expect((await db.doc('spaceUsage/clans_C_GONE').get()).exists).toBe(false);
+  });
+
+  test('handleStorageChange không ghi số âm khi trừ quá số đang có', async () => {
+    const path = 'families/F_CLAMP/media/avatars/p1/a.jpg';
+    await db.doc('spaceUsage/families_F_CLAMP').set({ storageBytes: 100 });
+    await handleStorageChange({
+      db,
+      eventId: 'ev_clamp_neg',
+      path,
+      size: 500,
+      sign: -1,
+    });
+    expect((await db.doc('spaceUsage/families_F_CLAMP').get()).data()?.storageBytes).toBe(0);
   });
 });

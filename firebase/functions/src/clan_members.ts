@@ -90,6 +90,9 @@ export async function handleSetClanMemberPersonId(params: {
     if (!personSnap.exists) {
       throw userError('failed-precondition', 'clanLinkPersonMissing');
     }
+    if (personSnap.data()?.isAlive === false) {
+      throw userError('failed-precondition', 'clanLinkPersonDeceased');
+    }
     if (sameSnap.docs.some((d) => d.id !== targetUid)) {
       throw userError('failed-precondition', 'clanLinkPersonTaken');
     }

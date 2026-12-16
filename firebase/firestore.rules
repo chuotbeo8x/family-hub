@@ -144,10 +144,23 @@ service cloud.firestore {
       return pid is string
         && pid.size() > 0
         && !pid.matches('.*/.*')
+        && !(pid in ['.', '..'])
         && b is string
         && b != ''
         && exists(clanPersonPath(cid, pid))
         && branchOfClanPerson(cid, pid) == b;
+    }
+
+    function personInMyBranchAfter(cid, pid) {
+      let b = myBranch(cid);
+      return pid is string
+        && pid.size() > 0
+        && !pid.matches('.*/.*')
+        && !(pid in ['.', '..'])
+        && b is string
+        && b != ''
+        && existsAfter(clanPersonPath(cid, pid))
+        && getAfter(clanPersonPath(cid, pid)).data.get('branchKey', '') == b;
     }
 
     // Thành viên tự báo một khoản đóng góp (chờ thủ quỹ xác nhận): người đóng
@@ -264,14 +277,26 @@ service cloud.firestore {
                         limitOf(tierOf('clans', cid), 'clanPersons'));
     }
 
-    // Két: tối đa N giấy tờ mỗi tài khoản; nhà đang có gói Gia đình thì không giới hạn.
+    function userPlanPaid(uid) {
+      let plan = docOrEmpty(/databases/$(database)/documents/userPlans/$(uid));
+      return plan.get('plan', 'free') == 'plus'
+          && (plan.get('untilMs', 0) == 0 || request.time.toMillis() < plan.get('untilMs', 0));
+    }
+
+    // Két: tối đa N giấy tờ mỗi tài khoản; có gói cá nhân hoặc nhà đang ở có gói Gia đình thì không giới hạn.
     function myFamilyPaid(uid) {
       let f = docOrEmpty(/databases/$(database)/documents/users/$(uid)).get('familyId', '');
-      return f is string && f != '' && tierOf('families', f) == 'plus';
+      return f is string
+        && f != ''
+        && !f.matches('.*/.*')
+        && !(f in ['.', '..'])
+        && exists(memberPath(f, uid))
+        && tierOf('families', f) == 'plus';
     }
 
     function vaultRoom(uid) {
       return isSysAdminUser()
+        || userPlanPaid(uid)
         || myFamilyPaid(uid)
         || underLimit(myUsage('vaultDocs'), limitOf('account', 'vaultDocs'));
     }
@@ -350,12 +375,14 @@ service cloud.firestore {
           && myFamilyPerson(fid) != ''
           && myFamilyPerson(fid) in resource.data.participantIds;
         allow create: if isMember(fid)
+          && serverStampedOrDelete()
           && request.resource.data.get('channel', '') == 'direct'
           && myFamilyPerson(fid) != ''
           && request.resource.data.get('participantIds', []) is list
           && myFamilyPerson(fid) in request.resource.data.get('participantIds', [])
           && request.resource.data.get('senderPersonId', '') == myFamilyPerson(fid);
         allow update: if isMember(fid)
+          && serverStampedOrDelete()
           && request.resource.data.get('channel', '') == 'direct'
           && myFamilyPerson(fid) != ''
           && resource.data.get('participantIds', []) is list
@@ -517,30 +544,45 @@ service cloud.firestore {
 
       match /clanPersons/{pid} {
         allow read: if isClanMember(cid);
-        allow create: if (hasDuty(cid, 'secretary')
-          || (isClanMember(cid)
-              && clanLevel(cid) == 'manager'
-              && myBranch(cid) is string
-              && myBranch(cid) != ''
-              && request.resource.data.get('branchKey', '') == myBranch(cid)))
+        allow create: if isClanMember(cid)
+          && (hasDuty(cid, 'secretary')
+              || (clanLevel(cid) == 'manager'
+                  && myBranch(cid) is string
+                  && myBranch(cid) != ''
+                  && request.resource.data.get('branchKey', '') == myBranch(cid)))
+          && (clanLevel(cid) == 'admin'
+              || request.resource.data.get('traditionalTitle', '') in ['', null])
+          && serverStampedOrDelete()
           && clanPersonRoom(cid);
-        allow update: if hasDuty(cid, 'secretary')
-          || (isClanMember(cid)
-              && clanLevel(cid) == 'manager'
-              && myBranch(cid) is string
-              && myBranch(cid) != ''
-              && resource.data.get('branchKey', '') == myBranch(cid)
-              && request.resource.data.get('branchKey', '') == myBranch(cid))
-          || (isNonViewerClan(cid)
-              && myPerson(cid) is string
-              && myPerson(cid) != ''
-              && (pid == myPerson(cid)
-                  || resource.data.get('parentId', null) == myPerson(cid))
-              && request.resource.data.diff(resource.data).affectedKeys()
-                   .hasOnly([
-                     'phone', 'biography', 'portraitPath',
-                     'shareContactWithClan', '_by', '_at'
-                   ]));
+        allow update: if isClanMember(cid)
+          && serverStampedOrDelete()
+          && (((clanLevel(cid) == 'admin'
+                  || request.resource.data.get('traditionalTitle', '') == resource.data.get('traditionalTitle', '')
+                  || (request.resource.data.get('traditionalTitle', '') in ['', null]
+                      && resource.data.get('traditionalTitle', '') in ['', null]))
+              && (hasDuty(cid, 'secretary')
+                  || (clanLevel(cid) == 'manager'
+                      && myBranch(cid) is string
+                      && myBranch(cid) != ''
+                      && resource.data.get('branchKey', '') == myBranch(cid)
+                      && request.resource.data.get('branchKey', '') == myBranch(cid))))
+              || (isNonViewerClan(cid)
+                  && myPerson(cid) is string
+                  && myPerson(cid) != ''
+                  && (pid == myPerson(cid)
+                      || ((resource.data.get('parentId', null) == myPerson(cid)
+                              || resource.data.get('motherId', null) == myPerson(cid))
+                          && resource.data.get('isAlive', true) != false
+                          && resource.data.get('lifecycleStatus', '') != 'claimed'
+                          && (resource.data.get('claimedByAccountId', '') in ['', null])
+                          && (resource.data.get('birthYear', null) == null
+                              || !(resource.data.get('birthYear', null) is int)
+                              || request.time.year() - resource.data.get('birthYear', 0) < 16)))
+                  && request.resource.data.diff(resource.data).affectedKeys()
+                       .hasOnly([
+                         'phone', 'biography', 'portraitPath',
+                         'shareContactWithClan', '_by', '_at'
+                       ])));
         allow delete: if hasDuty(cid, 'secretary')
           || (isClanMember(cid)
               && clanLevel(cid) == 'manager'
@@ -551,92 +593,105 @@ service cloud.firestore {
 
       match /clanEdges/{eid} {
         allow read: if isClanMember(cid);
-        allow create: if hasDuty(cid, 'secretary')
-          || (isClanMember(cid)
-              && clanLevel(cid) == 'manager'
-              && personInMyBranch(cid, request.resource.data.get('from', '')));
-        allow update: if hasDuty(cid, 'secretary')
-          || (isClanMember(cid)
-              && clanLevel(cid) == 'manager'
-              && request.resource.data.get('from', '') == resource.data.get('from', '')
-              && personInMyBranch(cid, resource.data.get('from', '')));
+        allow create: if serverStampedOrDelete()
+          && (hasDuty(cid, 'secretary')
+              || (isClanMember(cid)
+                  && clanLevel(cid) == 'manager'
+                  && personInMyBranchAfter(cid, request.resource.data.get('from', ''))
+                  && personInMyBranchAfter(cid, request.resource.data.get('to', ''))));
+        allow update: if serverStampedOrDelete()
+          && (hasDuty(cid, 'secretary')
+              || (isClanMember(cid)
+                  && clanLevel(cid) == 'manager'
+                  && request.resource.data.get('from', '') == resource.data.get('from', '')
+                  && request.resource.data.get('to', '') == resource.data.get('to', '')
+                  && personInMyBranchAfter(cid, resource.data.get('from', ''))
+                  && personInMyBranchAfter(cid, resource.data.get('to', ''))));
         allow delete: if hasDuty(cid, 'secretary')
           || (isClanMember(cid)
               && clanLevel(cid) == 'manager'
-              && personInMyBranch(cid, resource.data.get('from', '')));
+              && personInMyBranch(cid, resource.data.get('from', ''))
+              && personInMyBranch(cid, resource.data.get('to', '')));
       }
 
       match /treeEdits/{id} {
         allow read: if isClanMember(cid);
-        allow create: if isNonViewerClan(cid);
+        allow create: if isNonViewerClan(cid) && serverStampedOrDelete();
         allow update, delete: if false;
       }
 
       match /treeChanges/{id} {
         allow read: if isClanMember(cid);
         allow create: if isNonViewerClan(cid)
+          && serverStampedOrDelete()
           && (clanLevel(cid) == 'admin'
               || (myPerson(cid) is string
                   && myPerson(cid) != ''
                   && request.resource.data.get('requesterId', '') == myPerson(cid)
                   && request.resource.data.get('status', '') == 'pending'));
-        allow update: if (isClanMember(cid) && clanLevel(cid) == 'admin')
-          || ((hasDuty(cid, 'secretary')
-               || (isClanMember(cid)
-                   && clanLevel(cid) == 'manager'
-                   && personInMyBranch(cid, resource.data.get('personId', ''))))
-              && resource.data.get('status', '') == 'pending'
-              && request.resource.data.get('status', '') in ['approved', 'rejected']
-              && request.resource.data.diff(resource.data).affectedKeys()
-                   .hasOnly(['status', '_by', '_at']));
+        allow update: if serverStampedOrDelete()
+          && ((isClanMember(cid) && clanLevel(cid) == 'admin')
+              || ((hasDuty(cid, 'secretary')
+                   || (isClanMember(cid)
+                       && clanLevel(cid) == 'manager'
+                       && personInMyBranch(cid, resource.data.get('personId', ''))))
+                  && resource.data.get('status', '') == 'pending'
+                  && request.resource.data.get('status', '') in ['approved', 'rejected']
+                  && request.resource.data.diff(resource.data).affectedKeys()
+                       .hasOnly(['status', '_by', '_at'])));
         allow delete: if isClanMember(cid) && clanLevel(cid) == 'admin';
       }
 
       match /claimRequests/{id} {
         allow read: if isClanMember(cid);
         allow create: if isNonViewerClan(cid)
+          && serverStampedOrDelete()
           && (clanLevel(cid) == 'admin'
               || (request.resource.data.get('requesterAccountId', '') == request.auth.uid
                   && request.resource.data.get('status', '') == 'pending'));
-        allow update: if (isClanMember(cid) && clanLevel(cid) == 'admin')
-          || ((hasDuty(cid, 'secretary')
-               || (isClanMember(cid)
-                   && clanLevel(cid) == 'manager'
-                   && personInMyBranch(cid, resource.data.get('targetPersonId', ''))))
-              && resource.data.get('status', '') == 'pending'
-              && request.resource.data.get('status', '') in ['approved', 'rejected']
-              && request.resource.data.diff(resource.data).affectedKeys()
-                   .hasOnly(['status', '_by', '_at']));
+        // Duyệt/từ chối hồ sơ chỉ dành cho quản trị họ (cùng quyền với setClanMemberPersonId).
+        allow update: if isClanMember(cid)
+          && clanLevel(cid) == 'admin'
+          && serverStampedOrDelete();
         allow delete: if isClanMember(cid) && clanLevel(cid) == 'admin';
       }
 
       match /fundAccount/{id} {
         allow read: if isClanMember(cid);
-        allow create, update: if hasDuty(cid, 'treasurer') && clanPaid(cid);
+        allow create, update: if hasDuty(cid, 'treasurer')
+          && clanPaid(cid)
+          && serverStampedOrDelete();
         allow delete: if hasDuty(cid, 'treasurer');
       }
 
       match /fundCampaigns/{id} {
         allow read: if isClanMember(cid);
-        allow create, update: if hasDuty(cid, 'treasurer') && clanPaid(cid);
+        allow create, update: if hasDuty(cid, 'treasurer')
+          && clanPaid(cid)
+          && serverStampedOrDelete();
         allow delete: if hasDuty(cid, 'treasurer');
       }
 
       match /expenses/{id} {
         allow read: if isClanMember(cid);
-        allow create, update: if hasDuty(cid, 'treasurer') && clanPaid(cid);
+        allow create, update: if hasDuty(cid, 'treasurer')
+          && clanPaid(cid)
+          && serverStampedOrDelete();
         allow delete: if hasDuty(cid, 'treasurer');
       }
 
       match /categoryBudgets/{id} {
         allow read: if isClanMember(cid);
-        allow create, update: if hasDuty(cid, 'treasurer') && clanPaid(cid);
+        allow create, update: if hasDuty(cid, 'treasurer')
+          && clanPaid(cid)
+          && serverStampedOrDelete();
         allow delete: if hasDuty(cid, 'treasurer');
       }
 
       match /fundEntries/{id} {
         allow read: if isClanMember(cid);
         allow create: if clanPaid(cid)
+          && serverStampedOrDelete()
           && (hasDuty(cid, 'treasurer')
               || (hasDuty(cid, 'scholarship')
                   && (request.resource.data.get('kind', '') == 'out'
@@ -647,6 +702,7 @@ service cloud.firestore {
                   && campaignOpen(cid, request.resource.data.get('campaignId', ''))
                   && memberContributionValid(cid, request.resource.data)));
         allow update: if clanPaid(cid)
+          && serverStampedOrDelete()
           && hasDuty(cid, 'treasurer')
           && resource.data.get('confirmed', null) == false
           && request.resource.data.get('confirmed', null) == true
@@ -657,13 +713,17 @@ service cloud.firestore {
 
       match /scholarshipRounds/{id} {
         allow read: if isClanMember(cid);
-        allow create, update: if hasDuty(cid, 'scholarship') && clanPaid(cid);
+        allow create, update: if hasDuty(cid, 'scholarship')
+          && clanPaid(cid)
+          && serverStampedOrDelete();
         allow delete: if hasDuty(cid, 'scholarship');
       }
 
       match /scholarshipAwards/{id} {
         allow read: if isClanMember(cid);
-        allow create, update: if hasDuty(cid, 'scholarship') && clanPaid(cid);
+        allow create, update: if hasDuty(cid, 'scholarship')
+          && clanPaid(cid)
+          && serverStampedOrDelete();
         allow delete: if hasDuty(cid, 'scholarship');
       }
 
@@ -676,6 +736,7 @@ service cloud.firestore {
               && myPerson(cid) != ''
               && resource.data.submittedById == myPerson(cid));
         allow create: if clanPaid(cid)
+          && serverStampedOrDelete()
           && (hasDuty(cid, 'scholarship')
               || (isNonViewerClan(cid)
                   && myPerson(cid) is string
@@ -683,6 +744,7 @@ service cloud.firestore {
                   && request.resource.data.get('submittedById', '') == myPerson(cid)
                   && request.resource.data.get('status', '') == 'pending'));
         allow update: if clanPaid(cid)
+          && serverStampedOrDelete()
           && (hasDuty(cid, 'scholarship')
               || (isNonViewerClan(cid)
                   && myPerson(cid) is string
@@ -707,58 +769,66 @@ service cloud.firestore {
 
       match /heritageArticles/{id} {
         allow read: if isClanMember(cid);
-        allow write: if hasDuty(cid, 'rites');
+        allow write: if hasDuty(cid, 'rites') && serverStampedOrDelete();
       }
 
       match /customEvents/{id} {
         allow read: if isClanMember(cid);
-        allow write: if hasDuty(cid, 'rites');
+        allow write: if hasDuty(cid, 'rites') && serverStampedOrDelete();
       }
 
       match /tasks/{id} {
         allow read: if isClanMember(cid);
         allow write: if isClanMember(cid)
-          && clanLevel(cid) in ['admin', 'manager'];
+          && clanLevel(cid) in ['admin', 'manager']
+          && serverStampedOrDelete();
       }
 
       match /plans/{id} {
         allow read: if isClanMember(cid);
         allow write: if isClanMember(cid)
-          && clanLevel(cid) in ['admin', 'manager'];
+          && clanLevel(cid) in ['admin', 'manager']
+          && serverStampedOrDelete();
       }
 
       match /sharedNotes/{id} {
         allow read: if isClanMember(cid);
         allow write: if isClanMember(cid)
-          && clanLevel(cid) in ['admin', 'manager'];
+          && clanLevel(cid) in ['admin', 'manager']
+          && serverStampedOrDelete();
       }
 
       match /eventInvitations/{id} {
         allow read: if isClanMember(cid);
         allow write: if isClanMember(cid)
-          && clanLevel(cid) in ['admin', 'manager'];
+          && clanLevel(cid) in ['admin', 'manager']
+          && serverStampedOrDelete();
       }
 
       match /familyMessages/{id} {
         allow read: if isClanMember(cid);
         allow write: if isClanMember(cid)
-          && clanLevel(cid) in ['admin', 'manager'];
+          && clanLevel(cid) in ['admin', 'manager']
+          && serverStampedOrDelete();
       }
 
       match /spaceInvites/{id} {
         allow read: if isClanMember(cid);
         allow write: if isClanMember(cid)
-          && clanLevel(cid) in ['admin', 'manager'];
+          && clanLevel(cid) in ['admin', 'manager']
+          && serverStampedOrDelete();
       }
 
       match /eventRsvps/{id} {
         allow read: if isClanMember(cid);
         allow create: if isNonViewerClan(cid)
+          && serverStampedOrDelete()
           && (clanLevel(cid) == 'admin'
               || (myPerson(cid) is string
                   && myPerson(cid) != ''
                   && request.resource.data.get('personId', '') == myPerson(cid)));
         allow update: if isNonViewerClan(cid)
+          && serverStampedOrDelete()
           && (clanLevel(cid) == 'admin'
               || (myPerson(cid) is string
                   && myPerson(cid) != ''
@@ -773,11 +843,17 @@ service cloud.firestore {
 
       match /spaceSettings/{id} {
         allow read: if isClanMember(cid);
-        allow write: if isClanMember(cid) && clanLevel(cid) == 'admin';
-        // Ban lễ nghi đổi được nếp giỗ của họ, không đổi gì khác (DEC-036).
+        allow write: if isClanMember(cid)
+          && clanLevel(cid) == 'admin'
+          && serverStampedOrDelete();
+        // Ban lễ nghi đổi được nếp giỗ của họ trong gói `value` (DEC-036).
         allow update: if hasDuty(cid, 'rites')
-          && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['anniversaryLeapRule', 'anniversaryObserve', '_by', '_at']);
+          && serverStampedOrDelete()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['value', '_by', '_at'])
+          && resource.data.get('value', null) is map
+          && request.resource.data.get('value', null) is map
+          && request.resource.data.value.diff(resource.data.value).affectedKeys()
+               .hasOnly(['anniversaryLeapRule', 'anniversaryObserve']);
       }
 
       match /sentReminders/{id} {
@@ -796,43 +872,67 @@ service cloud.firestore {
 
     function validUserFamilyPointer(uid) {
       let v = request.resource.data.get('familyId', null);
-      return v == null || (
-        v is string
-        && v.size() > 0
-        && !v.matches('.*/.*')
-        && !(v in ['.', '..'])
-        && ((resource != null && resource.data.get('familyId', null) == v)
-            || existsAfter(memberPath(v, uid)))
-      );
+      let prev = resource != null ? resource.data.get('familyId', null) : null;
+      return v == null
+        ? (prev == null || !(prev is string) || prev == '' || prev.matches('.*/.*') || !exists(memberPath(prev, uid)))
+        : (
+            v is string
+            && v.size() > 0
+            && !v.matches('.*/.*')
+            && !(v in ['.', '..'])
+            && ((resource != null && prev == v)
+                || existsAfter(memberPath(v, uid)))
+          );
+    }
+
+    function isStaleFamilyMember(fid, uid) {
+      return !(fid is string)
+        || fid.size() == 0
+        || fid.matches('.*/.*')
+        || fid in ['.', '..']
+        || !exists(memberPath(fid, uid));
     }
 
     function validUserFamilyIds(uid) {
       let ids = request.resource.data.get('familyIds', null);
       let active = request.resource.data.get('familyId', null);
-      let prevIds = resource != null ? resource.data.get('familyIds', []) : [];
+      let rawPrevIds = resource != null ? resource.data.get('familyIds', []) : [];
+      let prevIds = rawPrevIds is list ? rawPrevIds : [];
       let prevActive = resource != null ? resource.data.get('familyId', null) : null;
-      let known = prevActive is string && prevActive.size() > 0
+      let known = prevActive is string
+          && prevActive.size() > 0
+          && !(prevActive in prevIds)
         ? prevIds.concat([prevActive])
         : prevIds;
       let allowedNew = active is string && active.size() > 0 ? [active] : [];
+      let dropped = ids is list ? known.removeAll(ids) : [];
       return ids == null || (
         ids is list
         && ids.size() <= 20
         && (active == null || active in ids)
         && ids.removeAll(known).hasOnly(allowedNew)
+        && (dropped.size() == 0
+            || (dropped.size() <= 3
+                && isStaleFamilyMember(dropped[0], uid)
+                && (dropped.size() <= 1 || isStaleFamilyMember(dropped[1], uid))
+                && (dropped.size() <= 2 || isStaleFamilyMember(dropped[2], uid))))
       );
     }
 
     function validUserClanPointer(uid) {
       let v = request.resource.data.get('clanId', null);
-      return v == null || (
-        v is string
-        && v.size() > 0
-        && !v.matches('.*/.*')
-        && !(v in ['.', '..'])
-        && ((resource != null && resource.data.get('clanId', null) == v)
-            || existsAfter(clanMemberPath(v, uid)))
-      );
+      let prev = resource != null ? resource.data.get('clanId', null) : null;
+      return v == null
+        ? (prev == null || !(prev is string) || prev == '' || prev.matches('.*/.*') || !exists(clanMemberPath(prev, uid)))
+        : (
+            v is string
+            && v.size() > 0
+            && !v.matches('.*/.*')
+            && !(v in ['.', '..'])
+            && ((resource != null && prev == v)
+                || ((prev == null || !(prev is string) || prev == '' || prev.matches('.*/.*') || !exists(clanMemberPath(prev, uid)))
+                    && existsAfter(clanMemberPath(v, uid))))
+          );
     }
 
     function hasActiveUserSpacePointer() {
@@ -901,7 +1001,8 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow read, delete: if signedIn() && uid == request.auth.uid;
+      allow read: if signedIn() && uid == request.auth.uid;
+      allow delete: if false;
 
       // Con trỏ tới nhà / họ của mình: chỉ kiểm existsAfter khi thêm mới
       // hoặc đổi, để không kẹt nếu quản trị không gian kia đã xoá thành viên.
@@ -931,7 +1032,10 @@ service cloud.firestore {
 
       // Sổ Cá Nhân riêng theo tài khoản: tuyệt đối chỉ chính chủ uid đọc/ghi.
       match /personal/v1/{col}/{docId} {
-        allow read, write: if signedIn() && uid == request.auth.uid;
+        allow read: if signedIn() && uid == request.auth.uid;
+        allow write: if signedIn()
+          && uid == request.auth.uid
+          && serverStampedOrDelete();
       }
 
       // Két bảo mật E2EE riêng theo tài khoản: tuyệt đối chỉ chính chủ uid đọc/ghi,
@@ -1082,7 +1186,10 @@ service cloud.firestore {
             || request.resource.data.targetPersonId == null
             || (request.resource.data.targetPersonId is string
                 && request.resource.data.targetPersonId.size() > 0
-                && !request.resource.data.targetPersonId.matches('.*/.*')));
+                && !request.resource.data.targetPersonId.matches('.*/.*')
+                && (clanLevel(request.resource.data.clanId) == 'admin'
+                    || personInMyBranch(request.resource.data.clanId,
+                                        request.resource.data.targetPersonId))));
 
       allow update: if false;
       allow delete: if signedIn()

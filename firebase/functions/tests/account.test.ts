@@ -168,4 +168,32 @@ describe('deleteMyAccount: xoá tài khoản của chính mình', () => {
     expect((await db.doc('users/u_fail').get()).exists).toBe(false);
     expect((await db.doc('adminUsers/u_fail').get()).exists).toBe(false);
   });
+
+  test('dùng adminUsers/{uid} làm dự phòng khi users/{uid} thiếu con trỏ nhà/họ', async () => {
+    await seedSpace('families', 'f_fb', [
+      { uid: 'boss', level: 'admin' },
+      { uid: 'u_fb', level: 'member' },
+    ]);
+    await seedSpace('clans', 'c_fb', [
+      { uid: 'boss', level: 'admin' },
+      { uid: 'u_fb', level: 'member' },
+    ]);
+    await db.doc('users/u_fb').set({ name: 'No pointers' });
+    await db.doc('adminUsers/u_fb').set({
+      familyId: 'f_fb',
+      familyIds: ['f_fb'],
+      clanId: 'c_fb',
+    });
+
+    const r = run('u_fb');
+    const res = await r.call();
+    expect(res).toEqual({
+      status: 'deleted',
+      leftFamilyId: 'f_fb',
+      leftClanId: 'c_fb',
+    });
+    expect((await db.doc('families/f_fb/members/u_fb').get()).exists).toBe(false);
+    expect((await db.doc('clans/c_fb/members/u_fb').get()).exists).toBe(false);
+    expect((await db.doc('adminUsers/u_fb').get()).exists).toBe(false);
+  });
 });

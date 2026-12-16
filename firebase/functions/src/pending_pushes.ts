@@ -4,6 +4,7 @@
  * Chỉ đọc tin đã tới giờ gửi, mỗi 15 phút.
  */
 import {
+  FieldValue,
   getFirestore,
   Timestamp,
   type Firestore,
@@ -14,6 +15,7 @@ import { ensureDefaultApp } from './firebase_app';
 import {
   buildMulticast,
   deviceMinutesOfDay,
+  isInvalidTokenError,
   quietHoursEndAt,
   shouldSuppressByQuietHours,
   spacesFromPushData,
@@ -25,6 +27,8 @@ const REGION = 'asia-southeast1';
 const BATCH_LIMIT = 200;
 /** Tin hẹn quá lâu (máy tắt lâu, đổi giờ yên lặng liên tục) thì bỏ. */
 const MAX_AGE_MS = 2 * 24 * 60 * 60 * 1000;
+const RETRY_DELAY_MS = 15 * 60 * 1000;
+const MAX_SEND_ATTEMPTS = 5;
 
 export interface PendingPushesResult {
   sent: number;
@@ -34,6 +38,18 @@ export interface PendingPushesResult {
 
 function asString(raw: unknown): string {
   return typeof raw === 'string' ? raw : '';
+}
+
+function asCategoryKeys(rawKeys: unknown, fallbackSingle: string): string[] {
+  const keys = Array.isArray(rawKeys)
+    ? rawKeys
+        .filter((v): v is string => typeof v === 'string')
+        .map((v) => v.trim())
+        .filter((v) => v.length > 0)
+    : [];
+  if (keys.length > 0) return keys;
+  const single = fallbackSingle.trim();
+  return single.length > 0 ? [single] : [];
 }
 
 /**
@@ -107,16 +123,18 @@ export async function runDuePendingPushes(
       continue;
     }
 
-    const deviceSnap = await db.doc(`users/${uid}/devices/${deviceId}`).get();
+    const deviceRef = db.doc(`users/${uid}/devices/${deviceId}`);
+    const deviceSnap = await deviceRef.get();
     const device = (deviceSnap.data() ?? {}) as DeviceDoc;
     const token =
       typeof device.fcmToken === 'string' ? device.fcmToken.trim() : '';
-    const categoryKey = asString(data.categoryKey);
-    if (
-      !deviceSnap.exists ||
-      token.length === 0 ||
-      (categoryKey.length > 0 && device[categoryKey] === false)
-    ) {
+    const categoryKeys = asCategoryKeys(
+      data.categoryKeys,
+      asString(data.categoryKey),
+    );
+    const allCategoriesDisabled =
+      categoryKeys.length > 0 && categoryKeys.every((k) => device[k] === false);
+    if (!deviceSnap.exists || token.length === 0 || allCategoriesDisabled) {
       await doc.ref.delete();
       result.dropped += 1;
       continue;
@@ -138,18 +156,55 @@ export async function runDuePendingPushes(
       continue;
     }
 
-    await messaging.sendEachForMulticast(
-      buildMulticast({
-        tokens: [token],
-        title: asString(data.title),
-        body: asString(data.body),
-        data: payload,
-        channelId: asString(data.channelId),
-        isEmergency: false,
-      }),
-    );
-    await doc.ref.delete();
-    result.sent += 1;
+    let ok = false;
+    let invalidToken = false;
+    try {
+      const batchResp = await messaging.sendEachForMulticast(
+        buildMulticast({
+          tokens: [token],
+          title: asString(data.title),
+          body: asString(data.body),
+          data: payload,
+          channelId: asString(data.channelId),
+          isEmergency: false,
+        }),
+      );
+      const first = batchResp.responses[0];
+      ok = batchResp.successCount > 0 || first?.success === true;
+      invalidToken = !ok && isInvalidTokenError(first?.error?.code);
+    } catch {
+      ok = false;
+    }
+
+    if (ok) {
+      await doc.ref.delete();
+      result.sent += 1;
+      continue;
+    }
+
+    if (invalidToken) {
+      await deviceRef.update({ fcmToken: FieldValue.delete() }).catch(() => {});
+      await doc.ref.delete();
+      result.dropped += 1;
+      continue;
+    }
+
+    const prevAttempts =
+      typeof data.attempts === 'number' && Number.isFinite(data.attempts)
+        ? Math.trunc(data.attempts)
+        : 0;
+    const nextAttempts = prevAttempts + 1;
+    if (nextAttempts >= MAX_SEND_ATTEMPTS) {
+      await doc.ref.delete();
+      result.dropped += 1;
+      continue;
+    }
+
+    await doc.ref.update({
+      attempts: nextAttempts,
+      dueAt: Timestamp.fromDate(new Date(now.getTime() + RETRY_DELAY_MS)),
+    });
+    result.rescheduled += 1;
   }
   return result;
 }

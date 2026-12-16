@@ -263,6 +263,12 @@ describe('Cloud Functions invites.ts', () => {
       uses: 0,
       presetLevel: 'viewer',
     });
+    await db.doc('clans/C1/clanPersons/p_target_node').set({
+      id: 'p_target_node',
+      name: 'Cháu Đích',
+      branchKey: 'chi 2',
+      isAlive: true,
+    });
     await db.doc('clanInvites/CLANTG').set({
       clanId: 'C1',
       createdBy: 'u_c_admin',
@@ -944,5 +950,153 @@ describe('Cloud Functions invites.ts', () => {
     ).rejects.toMatchObject({ code: 'failed-precondition' });
     expect((await db.doc('invites/NEWF1').get()).data()?.uses).toBe(0);
     expect((await db.doc('families/F_NEW/members/u_multi').get()).exists).toBe(false);
+  });
+
+  test('Wave 9: redeemFamilyInvite trả notFound khi nhà đích không tồn tại dù đang ở nhà khác', async () => {
+    const now = Date.now();
+    await db.doc('families/F_EXISTING').set({ name: 'Nhà Cũ', createdBy: 'u_a' });
+    await db.doc('families/F_EXISTING/members/u_in_fam').set({
+      personId: 'p_in_fam',
+      name: 'Ở Nhà Cũ',
+      level: 'member',
+      joinedAt: new Date(now).toISOString(),
+    });
+    await db.doc('users/u_in_fam').set({ familyId: 'F_EXISTING', familyIds: ['F_EXISTING'] });
+    await db.doc('invites/GONE_FAM').set({
+      familyId: 'F_DELETED',
+      createdBy: 'u_x',
+      expiresAt: new Date(now + DAY).toISOString(),
+      expiresAtMs: now + DAY,
+      maxUses: 5,
+      uses: 0,
+    });
+
+    const res = await callRedeemFamily(
+      makeRequest({ code: 'GONE_FAM', displayName: 'Thử' }, 'u_in_fam'),
+    );
+    expect(res).toEqual({ status: 'notFound' });
+  });
+
+  test('Wave 9: redeemClanInvite bỏ qua targetPersonId đã mất, không tồn tại, hoặc khác chi với manager tạo mã', async () => {
+    const now = Date.now();
+    await db.doc('clans/C1').set({ name: 'Họ Trần', createdBy: 'u_admin' });
+    await db.doc('clans/C1/members/u_admin').set({
+      personId: 'p_admin',
+      name: 'Admin',
+      level: 'admin',
+      duties: [],
+      branchKey: 'chi 1',
+      joinedAt: new Date(now).toISOString(),
+    });
+    await db.doc('clans/C1/members/u_mgr1').set({
+      personId: 'p_mgr1',
+      name: 'Trưởng Chi 1',
+      level: 'manager',
+      duties: [],
+      branchKey: 'chi 1',
+      joinedAt: new Date(now).toISOString(),
+    });
+    await db.doc('clans/C1/clanPersons/p_dead').set({
+      id: 'p_dead',
+      name: 'Cụ Đã Mất',
+      branchKey: 'chi 1',
+      isAlive: false,
+    });
+    await db.doc('clans/C1/clanPersons/p_chi2').set({
+      id: 'p_chi2',
+      name: 'Cháu Chi 2',
+      branchKey: 'chi 2',
+      isAlive: true,
+    });
+
+    await db.doc('clanInvites/C_DEAD').set({
+      clanId: 'C1',
+      createdBy: 'u_admin',
+      expiresAt: new Date(now + DAY).toISOString(),
+      expiresAtMs: now + DAY,
+      maxUses: 1,
+      uses: 0,
+      presetLevel: 'member',
+      targetPersonId: 'p_dead',
+    });
+    await db.doc('clanInvites/C_GHOST').set({
+      clanId: 'C1',
+      createdBy: 'u_admin',
+      expiresAt: new Date(now + DAY).toISOString(),
+      expiresAtMs: now + DAY,
+      maxUses: 1,
+      uses: 0,
+      presetLevel: 'member',
+      targetPersonId: 'p_missing_tree',
+    });
+    await db.doc('clanInvites/C_CROSS').set({
+      clanId: 'C1',
+      createdBy: 'u_mgr1',
+      expiresAt: new Date(now + DAY).toISOString(),
+      expiresAtMs: now + DAY,
+      maxUses: 1,
+      uses: 0,
+      presetLevel: 'member',
+      targetPersonId: 'p_chi2',
+    });
+
+    const rDead = await callRedeemClan(makeRequest({ code: 'C_DEAD', personId: 'p_new_dead' }, 'u_j1'));
+    expect(rDead.targetPersonId).toBeNull();
+    expect(rDead.personId).not.toBe('p_dead');
+
+    const rGhost = await callRedeemClan(makeRequest({ code: 'C_GHOST', personId: 'p_new_ghost' }, 'u_j2'));
+    expect(rGhost.targetPersonId).toBeNull();
+    expect(rGhost.personId).not.toBe('p_missing_tree');
+
+    const rCross = await callRedeemClan(makeRequest({ code: 'C_CROSS', personId: 'p_new_cross' }, 'u_j3'));
+    expect(rCross.targetPersonId).toBeNull();
+    expect(rCross.personId).not.toBe('p_chi2');
+  });
+
+  test('Wave 9: redeemSeniorInvite chặn targetPersonId đã gắn tài khoản khác và chặn hạ cấp non-senior', async () => {
+    const now = Date.now();
+    await db.doc('families/FS').set({ name: 'Nhà Senior', createdBy: 'u_adm' });
+    await db.doc('families/FS/members/u_adm').set({
+      personId: 'p_taken',
+      name: 'Đã Gắn',
+      level: 'admin',
+      joinedAt: new Date(now).toISOString(),
+    });
+    await db.doc('invites/SEN_TAKEN').set({
+      familyId: 'FS',
+      createdBy: 'u_adm',
+      expiresAt: new Date(now + 30 * 60 * 1000).toISOString(),
+      expiresAtMs: now + 30 * 60 * 1000,
+      maxUses: 1,
+      uses: 0,
+      presetLevel: 'senior',
+      targetPersonId: 'p_taken',
+    });
+
+    await expect(
+      callRedeemSenior(makeRequest({ code: 'SEN_TAKEN' })),
+    ).rejects.toMatchObject({ code: 'failed-precondition' });
+
+    // Nếu uid Senior đã tồn tại với vai trò admin/member thì từ chối ghi đè xuống senior.
+    await db.doc('families/FS/members/senior_FS_p_free_ong').set({
+      personId: 'p_free_ong',
+      name: 'Đang Là Admin',
+      level: 'admin',
+      joinedAt: new Date(now).toISOString(),
+    });
+    await db.doc('invites/SEN_NON_SEN').set({
+      familyId: 'FS',
+      createdBy: 'u_adm',
+      expiresAt: new Date(now + 30 * 60 * 1000).toISOString(),
+      expiresAtMs: now + 30 * 60 * 1000,
+      maxUses: 1,
+      uses: 0,
+      presetLevel: 'senior',
+      targetPersonId: 'p_free_ong',
+    });
+
+    await expect(
+      callRedeemSenior(makeRequest({ code: 'SEN_NON_SEN' })),
+    ).rejects.toMatchObject({ code: 'failed-precondition' });
   });
 });

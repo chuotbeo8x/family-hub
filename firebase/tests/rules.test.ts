@@ -340,7 +340,7 @@ describe('Thành viên', () => {
     await assertFails(updateDoc(doc(f, 'families/F1'), { name: 'Đổi tên' }));
   });
 
-  it('không tự xoá trực tiếp members/{uid} từ client khi rời nhà (phải qua Cloud Function); vẫn dọn được users/{uid}', async () => {
+  it('không tự xoá trực tiếp members/{uid} hoặc users/{uid} từ client khi rời nhà (phải qua Cloud Function)', async () => {
     const f = db('member');
     await assertFails(deleteDoc(doc(f, 'families/F1/members/member')));
     const b = writeBatch(f);
@@ -348,7 +348,7 @@ describe('Thành viên', () => {
     b.delete(doc(f, 'users/member'));
     await assertFails(b.commit());
     await assertFails(deleteDoc(doc(db('senior'), 'families/F1/members/senior')));
-    await assertSucceeds(deleteDoc(doc(f, 'users/member')));
+    await assertFails(deleteDoc(doc(f, 'users/member')));
   });
 
   it('dữ liệu chung phải mang giờ máy chủ ở _at (thiếu hoặc giờ giả thì bị chặn)', async () => {

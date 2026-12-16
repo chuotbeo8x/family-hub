@@ -164,6 +164,20 @@ export async function syncSpacePlanFromAdmins(
   }
 
   const planRef = db.doc(PLAN_DOC(kind, id));
+  const existing = (await planRef.get()).data();
+  if (existing?.source === 'manual' && tierOf(existing, nowMs) === 'plus') {
+    const until = typeof existing.until === 'string' ? existing.until : '';
+    const untilMs = typeof existing.untilMs === 'number' ? existing.untilMs : 0;
+    const manualWins =
+      !best ||
+      untilMs === 0 ||
+      (best.untilMs !== 0 && untilMs >= best.untilMs);
+    if (manualWins) {
+      await applySpaceStorageLimit(db, kind, id);
+      return { plan: 'plus', until, untilMs, ownerUid: '' };
+    }
+  }
+
   if (best) {
     await planRef.set({
       kind,
@@ -177,13 +191,6 @@ export async function syncSpacePlanFromAdmins(
     });
     await applySpaceStorageLimit(db, kind, id);
     return { plan: 'plus', until: best.until, untilMs: best.untilMs, ownerUid: best.ownerUid };
-  }
-
-  const existing = (await planRef.get()).data();
-  if (existing?.source === 'manual' && tierOf(existing, nowMs) === 'plus') {
-    const until = typeof existing.until === 'string' ? existing.until : '';
-    const untilMs = typeof existing.untilMs === 'number' ? existing.untilMs : 0;
-    return { plan: 'plus', until, untilMs, ownerUid: '' };
   }
 
   if (existing && (existing.plan === 'plus' || existing.source === 'account')) {
@@ -408,9 +415,30 @@ export function rankOf(items: ReadonlyArray<{ id: string; at: number }>, id: str
  */
 export async function vaultDocLimit(db: Firestore, uid: string): Promise<number> {
   if (await isSysAdmin(db, uid)) return UNLIMITED;
-  const fid = String((await db.doc(`users/${uid}`).get()).data()?.familyId ?? '');
-  if (fid && !fid.includes('/') && (await readTier(db, 'families', fid)) === 'plus') {
-    return UNLIMITED;
+  const nowMs = Date.now();
+  const [userPlanSnap, userSnap] = await Promise.all([
+    db.doc(USER_PLAN_DOC(uid)).get(),
+    db.doc(`users/${uid}`).get(),
+  ]);
+  if (tierOf(userPlanSnap.data(), nowMs) === 'plus') return UNLIMITED;
+
+  const userData = userSnap.data();
+  const activeFid = String(userData?.familyId ?? '').trim();
+  const rawIds = Array.isArray(userData?.familyIds)
+    ? (userData!.familyIds as unknown[]).map((v) => String(v ?? '').trim())
+    : [];
+  const fids = Array.from(
+    new Set(
+      [activeFid, ...rawIds].filter(
+        (f) => f.length > 0 && !f.includes('/') && f !== '.' && f !== '..',
+      ),
+    ),
+  );
+  for (const fid of fids) {
+    const memberSnap = await db.doc(`families/${fid}/members/${uid}`).get();
+    if (memberSnap.exists && (await readTier(db, 'families', fid, nowMs)) === 'plus') {
+      return UNLIMITED;
+    }
   }
   return (await readLimits(db)).account.vaultDocs;
 }
@@ -467,9 +495,16 @@ export async function handleClanPersonWritten(
   existsAfter: boolean,
 ): Promise<void> {
   if (existedBefore === existsAfter) return;
-  await db
-    .doc(SPACE_USAGE_DOC('clans', cid))
-    .set({ persons: await countClanPersons(db, cid) }, { merge: true });
+  const count = await countClanPersons(db, cid);
+  const usageRef = db.doc(SPACE_USAGE_DOC('clans', cid));
+  if (count === 0) {
+    const [clanSnap, usageSnap] = await Promise.all([
+      db.doc(`clans/${cid}`).get(),
+      usageRef.get(),
+    ]);
+    if (!clanSnap.exists || !usageSnap.exists) return;
+  }
+  await usageRef.set({ persons: count }, { merge: true });
 }
 
 /**
@@ -601,14 +636,18 @@ export async function handleStorageChange(params: {
   const marker = db.doc(`usageEvents/${eventId.replace(/\//g, '_')}`);
   const fresh = await db.runTransaction(async (tx) => {
     if ((await tx.get(marker)).exists) return false;
-    // Trừ dung lượng khi chưa có dòng đếm (tài khoản vừa xoá đã dọn dòng
+    const refSnap = await tx.get(ref);
+    // Trừ dung lượng khi chưa có dòng đếm (tài khoản/nhà vừa xoá đã dọn dòng
     // này) thì bỏ qua, không tạo lại dòng với số âm.
-    const skip = sign < 0 && !(await tx.get(ref)).exists;
+    const skip = sign < 0 && !refSnap.exists;
     // expireAt: bật chính sách TTL cho usageEvents để Firestore tự dọn.
     const nowMs = params.nowMs ?? Date.now();
     tx.set(marker, { path, at: nowMs, expireAt: new Date(nowMs + 7 * 86_400_000) });
     if (!skip) {
-      tx.set(ref, { [target.field]: FieldValue.increment(sign * size) }, { merge: true });
+      const current = Number(refSnap.data()?.[target.field] ?? 0);
+      const safeCurrent = Number.isFinite(current) ? current : 0;
+      const nextVal = Math.max(0, safeCurrent + sign * size);
+      tx.set(ref, { [target.field]: nextVal }, { merge: true });
     }
     return true;
   });
@@ -791,10 +830,16 @@ export const limitsPlanWritten = onDocumentWritten(
   async (event) => {
     const key = event.params.key;
     const sep = key.indexOf('_');
+    if (sep <= 0) return;
     const kind = key.slice(0, sep);
-    if (kind !== 'families' && kind !== 'clans') return;
+    const spaceId = key.slice(sep + 1);
+    if ((kind !== 'families' && kind !== 'clans') || !spaceId || spaceId.includes('/')) {
+      return;
+    }
     ensureDefaultApp();
-    await applySpaceStorageLimit(getFirestore(), kind, key.slice(sep + 1));
+    const db = getFirestore();
+    if (!(await db.doc(`${kind}/${spaceId}`).get()).exists) return;
+    await applySpaceStorageLimit(db, kind, spaceId);
   },
 );
 

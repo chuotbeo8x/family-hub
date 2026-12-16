@@ -195,6 +195,8 @@ describe('Cloud Functions sos.ts & fcm.ts', () => {
       familyId: 'F1',
       clanId: '',
       alertId: 'sos_1',
+      senderName: 'Bà Hoa',
+      atIso: '2026-12-06T02:15:00.000Z',
     });
     for (const v of Object.values(msg.data ?? {})) {
       expect(typeof v).toBe('string');
@@ -758,6 +760,43 @@ describe('Cloud Functions sos.ts & fcm.ts', () => {
       const ok = new FakeMessaging();
       const res = await handleSosAckCreated(ackArgs(ok));
       expect(res.successCount).toBe(2);
+    });
+
+    test('gửi cho người phát SOS xong nhưng gửi cho người khác lỗi tạm thời: thử lại không gửi trùng cho người phát', async () => {
+      await seed();
+      const partialFail = new FakeMessaging();
+      partialFail.nextResponseFactory = (msg) => ({
+        successCount: msg.tokens.includes('tok_u_senior') ? 1 : 0,
+        failureCount: msg.tokens.includes('tok_u_senior') ? 0 : msg.tokens.length,
+        responses: msg.tokens.map((tok) =>
+          tok === 'tok_u_senior'
+            ? { success: true, messageId: 'ok_sender' }
+            : {
+                success: false,
+                error: { code: 'messaging/internal-error', message: 'transient' } as never,
+              },
+        ),
+      });
+
+      await expect(
+        handleSosAckCreated(ackArgs(partialFail)),
+      ).rejects.toBeInstanceOf(SosRetryableError);
+
+      const markerAfterFail = (
+        await db.doc('families/F1/sentReminders/sosack_a1_u_lan').get()
+      ).data();
+      expect(markerAfterFail?.senderDone).toBe(true);
+      expect(markerAfterFail?.status).toBe('sending');
+
+      const retryOk = new FakeMessaging();
+      const retryRes = await handleSosAckCreated(ackArgs(retryOk));
+      expect(retryRes.successCount).toBe(1);
+      expect(retryOk.sent).toHaveLength(1);
+      expect(retryOk.sent[0].tokens).toEqual(['tok_u_minh']);
+      expect(
+        (await db.doc('families/F1/sentReminders/sosack_a1_u_lan').get()).data()
+          ?.status,
+      ).toBe('sent');
     });
   });
 });

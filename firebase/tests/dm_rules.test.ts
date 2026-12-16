@@ -560,5 +560,24 @@ describe('Luật directMessages, familyMessages, sosAlerts, sentReminders & devi
     await assertFails(
       setDoc(doc(anon(), 'users/member/devices/dev_anon'), { token: 'x' }),
     );
+
+    // directMessages bắt buộc _at là giờ máy chủ (thiếu hoặc giờ tương lai bị chặn).
+    const future = new Date('2099-01-01T00:00:00.000Z');
+    await assertFails(
+      setDoc(doc(db('member'), 'families/F1/directMessages/dm_nostamp'), {
+        id: 'dm_nostamp',
+        channel: 'direct',
+        senderPersonId: 'p_member',
+        participantIds: ['p_member', 'p_senior'],
+        content: 'Thiếu _at',
+        readByPersonIds: ['p_member'],
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(db('senior'), 'families/F1/directMessages/dm_senior'), {
+        readByPersonIds: ['p_senior', 'p_member'],
+        _at: future,
+      }),
+    );
   });
 });

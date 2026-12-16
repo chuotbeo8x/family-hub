@@ -503,17 +503,18 @@ void main() {
         }),
         isFalse,
       );
+      // Chỉ admin mới được duyệt/từ chối claimRequests (manager & secretary bị chặn).
       expect(
         clanCanWriteItem(
             managerChi2, 'claimRequests', claimChi2Pending, claimChi2Approved,
             branchOfPerson: branchOf),
-        isTrue,
+        isFalse,
       );
       expect(
         clanCanWriteItem(
             managerChi2, 'claimRequests', claimChi2Pending, claimChi2Rejected,
             branchOfPerson: branchOf),
-        isTrue,
+        isFalse,
       );
       expect(
         clanCanWriteItem(
@@ -525,15 +526,14 @@ void main() {
         clanCanWriteItem(
             secretaryRole, 'claimRequests', claimChi3Pending, claimChi3Approved,
             branchOfPerson: branchOf),
-        isTrue,
+        isFalse,
       );
       expect(
         clanCanWriteItem(
             secretaryRole, 'claimRequests', claimChi3Pending, claimChi3Rejected,
             branchOfPerson: branchOf),
-        isTrue,
+        isFalse,
       );
-      // manager/secretary không sửa được spaceType, note/matchReason hay bản claim đã xử lý.
       for (final role in [managerChi2, secretaryRole]) {
         final pending =
             role == managerChi2 ? claimChi2Pending : claimChi3Pending;
@@ -580,6 +580,99 @@ void main() {
           'matchReason': 'Admin xác minh tay',
         }),
         isTrue,
+      );
+
+      // Wave 9: traditionalTitle chỉ admin được đặt/đổi; motherId sửa được con nhỏ chưa mất/chưa claim;
+      // clanEdges kiểm tra cả 2 đầu và không cho đổi to khi sửa.
+      const pChi2NoTitle = {
+        'id': 'p_c2_nt',
+        'name': 'Không chức danh',
+        'branchKey': 'chi 2',
+      };
+      const pChi2WithTitle = {
+        ...pChi2NoTitle,
+        'traditionalTitle': 'Trưởng chi',
+      };
+      expect(
+        clanCanWriteItem(secretaryRole, 'clanPersons', null, pChi2WithTitle),
+        isFalse,
+      );
+      expect(
+        clanCanWriteItem(managerChi2, 'clanPersons', null, pChi2WithTitle),
+        isFalse,
+      );
+      expect(
+        clanCanWriteItem(adminRole, 'clanPersons', null, pChi2WithTitle),
+        isTrue,
+      );
+      expect(
+        clanCanWriteItem(
+            secretaryRole, 'clanPersons', pChi2NoTitle, pChi2WithTitle),
+        isFalse,
+      );
+      expect(
+        clanCanWriteItem(secretaryRole, 'clanPersons', pChi2WithTitle, {
+          ...pChi2WithTitle,
+          'name': 'Giữ nguyên chức danh',
+        }),
+        isTrue,
+      );
+      expect(
+        clanCanWriteItem(managerChi2, 'clanPersons', pChi2NoTitle, {
+          ...pChi2NoTitle,
+          'traditionalTitle': null,
+          'name': 'Rỗng <-> null',
+        }),
+        isTrue,
+      );
+
+      final motherChild = {
+        'id': 'p_mkid',
+        'name': 'Bé Theo Mẹ',
+        'branchKey': 'chi 2',
+        'motherId': 'p_mem',
+        'isAlive': true,
+        'birthYear': 2020,
+      };
+      expect(
+        clanCanWriteItem(memberRole, 'clanPersons', motherChild, {
+          ...motherChild,
+          'phone': '0911000222',
+        }),
+        isTrue,
+      );
+      for (final blockedChild in [
+        {...motherChild, 'isAlive': false},
+        {...motherChild, 'birthYear': 2000},
+        {...motherChild, 'lifecycleStatus': 'claimed'},
+        {...motherChild, 'claimedByAccountId': 'uid_child'},
+      ]) {
+        expect(
+          clanCanWriteItem(memberRole, 'clanPersons', blockedChild, {
+            ...blockedChild,
+            'phone': '0911000222',
+          }),
+          isFalse,
+        );
+      }
+
+      final crossBranchEdge = {
+        'id': 'PC_p_c2_a_p_c3_a',
+        'from': 'p_c2_a',
+        'to': 'p_c3_a',
+        'type': 'PARENT_CHILD',
+      };
+      expect(
+        clanCanWriteItem(managerChi2, 'clanEdges', null, crossBranchEdge,
+            branchOfPerson: branchOf),
+        isFalse,
+      );
+      expect(
+        clanCanWriteItem(managerChi2, 'clanEdges', edgeChi2, {
+          ...edgeChi2,
+          'to': 'p_c2_new',
+        }, branchOfPerson: branchOf),
+        isFalse,
       );
     });
 
@@ -1035,6 +1128,7 @@ void main() {
         'clanPersons': [
           {'id': 'p_shadow_key', 'branchKey': 'chi 2'},
           {'id': 'p_shadow_branch', 'branch': 'Chi 2 (Thứ)'},
+          {'id': 'p_kid', 'branchKey': 'chi 2'},
           {'id': 'p_shadow_chi3', 'branch': 'Chi 3'},
         ],
       });
@@ -1078,6 +1172,15 @@ void main() {
           'type': 'PARENT_CHILD',
         }, null),
         isTrue,
+      );
+      expect(
+        check('clanEdges', null, {
+          'id': 'PC_p_shadow_branch_p_shadow_chi3',
+          'from': 'p_shadow_branch',
+          'to': 'p_shadow_chi3',
+          'type': 'PARENT_CHILD',
+        }),
+        isFalse,
       );
     });
   });

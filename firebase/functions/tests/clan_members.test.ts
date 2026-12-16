@@ -177,4 +177,22 @@ describe('setClanMemberPersonId', () => {
       ),
     ).toBe('failed-precondition');
   });
+
+  test('deceased person cannot be linked to an account', async () => {
+    await db.doc(`clans/${CID}/clanPersons/p_deceased`).set({
+      id: 'p_deceased',
+      name: 'Cụ Đã Mất',
+      isAlive: false,
+    });
+    expect(
+      await codeOf(
+        handleSetClanMemberPersonId({
+          db,
+          uid: 'u_admin',
+          data: { clanId: CID, uid: 'u_b', personId: 'p_deceased' },
+        }),
+      ),
+    ).toBe('failed-precondition');
+    expect(await personIdOf('u_b')).toBe('p_b_stray');
+  });
 });
