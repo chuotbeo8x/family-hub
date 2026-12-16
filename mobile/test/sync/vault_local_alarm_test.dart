@@ -12,13 +12,11 @@ final RegExp _emojiRe = RegExp(
 );
 
 int _expectedVaultId(String docId, int daysBefore) =>
-    1200000000 + ((docId.hashCode ^ daysBefore) & 0x0FFFFFFF);
+    FamilyHubState.vaultAlarmId(docId, daysBefore);
 
-int _expectedTaskId(String taskId) =>
-    700000000 + (taskId.hashCode & 0x0FFFFFFF);
+int _expectedTaskId(String taskId) => FamilyHubState.taskAlarmId(taskId);
 
-int _expectedEventId(String eventId) =>
-    800000000 + (eventId.hashCode & 0x0FFFFFFF);
+int _expectedEventId(String eventId) => FamilyHubState.eventAlarmId(eventId);
 
 String _dmy(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';

@@ -437,11 +437,45 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
   }
 
   bool _canRunNotificationAction(FamilyHubState state, HubNotification item) {
-    if (item.actionType != NotificationActionType.completeTask) return true;
-    final id = item.actionTargetId;
-    if (id == null) return false;
-    final task = state.tasks.where((t) => t.id == id).firstOrNull;
-    return task != null && state.canCompleteTask(task);
+    final now = hubNow();
+    switch (item.actionType) {
+      case NotificationActionType.none:
+        return false;
+      case NotificationActionType.completeTask:
+        final id = item.actionTargetId;
+        if (id == null) return false;
+        final task = state.tasks.where((t) => t.id == id).firstOrNull;
+        return task != null &&
+            !task.isCompletedAt(now) &&
+            state.canCompleteTask(task, now: now);
+      case NotificationActionType.markMedicineTaken:
+        final alarmId = int.tryParse(item.actionTargetId ?? '');
+        if (alarmId == null) return false;
+        final dose =
+            state.medicineDoses.where((d) => d.alarmId == alarmId).firstOrNull;
+        return dose != null &&
+            state.canMarkDose(dose) &&
+            dose.activeOn(now) &&
+            !state.isDoseTakenOn(dose, now);
+      case NotificationActionType.markBillPaid:
+        final id = item.actionTargetId;
+        if (id == null) return false;
+        final bill = state.recurringBills.where((b) => b.id == id).firstOrNull;
+        return bill != null &&
+            state.canEditFinance(bill.spaceOwner) &&
+            !bill.paidIn(now);
+      case NotificationActionType.approveClaim:
+        final reqId = item.actionTargetId;
+        return reqId != null &&
+            state.reviewableClaimRequests.any((c) => c.id == reqId);
+      case NotificationActionType.cancelBreakGlass:
+        return state.emergencyGrant.isValidAt(now) &&
+            state.canManageVaultBreakGlass(AppSpace.family);
+      case NotificationActionType.openRsvp:
+      case NotificationActionType.openMessages:
+      case NotificationActionType.callPerson:
+        return true;
+    }
   }
 
   /// One compact notification line: icon · title/details · one action · ⋮.
@@ -734,17 +768,45 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
   String? _destinationLabelFor(FamilyHubState state, HubNotification item) {
     switch (item.category) {
       case NotificationCategory.message:
+        if (item.actionType == NotificationActionType.openRsvp) {
+          return context.l10n.inboxOpenApprovals;
+        }
         if (item.actionType == NotificationActionType.openMessages) return null;
         return context.l10n.inboxOpenMessages;
       case NotificationCategory.approval:
+        if (item.id.startsWith('live_scholar_')) {
+          return context.l10n.scholarModuleName;
+        }
         return context.l10n.inboxOpenApprovals;
       case NotificationCategory.anniversary:
         return context.l10n.inboxOpenCalendar;
       case NotificationCategory.medicine:
         return context.l10n.inboxOpenHealth;
       case NotificationCategory.finance:
+        if (item.id.startsWith('live_loan_')) {
+          return context.l10n.notebookModuleLoans;
+        }
+        if (item.id.startsWith('live_fund_')) {
+          return context.l10n.inboxOpenFund;
+        }
         return context.l10n.inboxOpenFinance;
       case NotificationCategory.task:
+        if (item.id.startsWith('live_pstep_')) {
+          return context.l10n.notebookPlan;
+        }
+        if (item.id.startsWith('live_event_')) {
+          return context.l10n.inboxOpenCalendar;
+        }
+        if (item.id.startsWith('live_service_') ||
+            item.id.startsWith('live_asset_')) {
+          return context.l10n.notebookModuleVehicles;
+        }
+        if (item.id.startsWith('live_study_')) {
+          return context.l10n.memberProfileStudy;
+        }
+        if (item.id.startsWith('live_scholar_')) {
+          return context.l10n.scholarModuleName;
+        }
         return context.l10n.inboxOpenTasks;
       case NotificationCategory.security:
         if (item.id == 'live_break_glass') {
@@ -759,6 +821,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         if (item.id.startsWith('live_asset_')) return context.l10n.inboxOpenAppliances;
         return null;
       case NotificationCategory.care:
+        if (item.id.startsWith('live_vital_')) {
+          return context.l10n.inboxOpenHealth;
+        }
         return null;
     }
   }
@@ -771,6 +836,14 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     if (!item.isRead) state.markNotificationRead(item.id);
     switch (item.category) {
       case NotificationCategory.message:
+        if (item.actionType == NotificationActionType.openRsvp) {
+          if (state.invitationById(item.actionTargetId) != null) {
+            openInvitation(context, item.actionTargetId!);
+          } else {
+            setState(() => _activeTab = 2);
+          }
+          return;
+        }
         final targetKey = _messageKeyFor(item);
         if (context.hubUsesSplitView) {
           setState(() {
@@ -781,16 +854,45 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           openConversation(context, targetKey);
         }
       case NotificationCategory.approval:
-        setState(() => _activeTab = 2);
+        if (item.id.startsWith('live_scholar_')) {
+          _openModule(context, state, 'scholarship', item);
+        } else {
+          setState(() => _activeTab = 2);
+        }
       case NotificationCategory.anniversary:
         Navigator.of(context).maybePop();
-        state.openCalendarWithIntent(focusDate: hubNow());
+        state.openCalendarWithIntent(
+          focusDate: hubNow(),
+          spaceFilter: AppSpace.clan,
+        );
       case NotificationCategory.medicine:
         _openModule(context, state, 'health', item);
       case NotificationCategory.finance:
-        _openModule(context, state, 'finance', item);
+        _openModule(
+          context,
+          state,
+          item.id.startsWith('live_loan_') ? 'loans' : 'finance',
+          item,
+        );
       case NotificationCategory.task:
-        _openModule(context, state, 'tasks', item);
+        if (item.id.startsWith('live_pstep_')) {
+          _openModule(context, state, 'plans', item);
+        } else if (item.id.startsWith('live_event_')) {
+          Navigator.of(context).maybePop();
+          state.openCalendarWithIntent(
+            focusDate: hubNow(),
+            spaceFilter: item.space,
+          );
+        } else if (item.id.startsWith('live_service_') ||
+            item.id.startsWith('live_asset_')) {
+          _openModule(context, state, 'vehicles', item);
+        } else if (item.id.startsWith('live_study_')) {
+          _openModule(context, state, 'education', item);
+        } else if (item.id.startsWith('live_scholar_')) {
+          _openModule(context, state, 'scholarship', item);
+        } else {
+          _openModule(context, state, 'tasks', item);
+        }
       case NotificationCategory.security:
         if (item.id == 'live_break_glass') {
           if (PlatformCapabilities.canAccessVault &&
@@ -805,7 +907,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           _openModule(context, state, 'appliances', item);
         }
       case NotificationCategory.care:
-        break;
+        if (item.id.startsWith('live_vital_')) {
+          _openModule(context, state, 'health', item);
+        }
     }
   }
 
@@ -973,18 +1077,55 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     if (!item.isRead) state.markNotificationRead(item.id);
     switch (item.category) {
       case NotificationCategory.message:
+        if (item.actionType == NotificationActionType.openRsvp) {
+          if (state.invitationById(item.actionTargetId) != null) {
+            openInvitation(context, item.actionTargetId!);
+          } else {
+            setState(() => _activeTab = 2);
+          }
+          return;
+        }
         setState(() => _activeTab = 1);
       case NotificationCategory.approval:
-        setState(() => _activeTab = 2);
+        if (item.id.startsWith('live_scholar_')) {
+          _openModule(context, state, 'scholarship', item);
+        } else {
+          setState(() => _activeTab = 2);
+        }
       case NotificationCategory.anniversary:
         Navigator.of(context).maybePop();
-        state.openCalendarWithIntent(focusDate: hubNow());
+        state.openCalendarWithIntent(
+          focusDate: hubNow(),
+          spaceFilter: AppSpace.clan,
+        );
       case NotificationCategory.medicine:
         _openModule(context, state, 'health', item);
       case NotificationCategory.finance:
-        _openModule(context, state, 'finance', item);
+        _openModule(
+          context,
+          state,
+          item.id.startsWith('live_loan_') ? 'loans' : 'finance',
+          item,
+        );
       case NotificationCategory.task:
-        _openModule(context, state, 'tasks', item);
+        if (item.id.startsWith('live_pstep_')) {
+          _openModule(context, state, 'plans', item);
+        } else if (item.id.startsWith('live_event_')) {
+          Navigator.of(context).maybePop();
+          state.openCalendarWithIntent(
+            focusDate: hubNow(),
+            spaceFilter: item.space,
+          );
+        } else if (item.id.startsWith('live_service_') ||
+            item.id.startsWith('live_asset_')) {
+          _openModule(context, state, 'vehicles', item);
+        } else if (item.id.startsWith('live_study_')) {
+          _openModule(context, state, 'education', item);
+        } else if (item.id.startsWith('live_scholar_')) {
+          _openModule(context, state, 'scholarship', item);
+        } else {
+          _openModule(context, state, 'tasks', item);
+        }
       case NotificationCategory.security:
         if (item.id == 'live_break_glass') {
           if (PlatformCapabilities.canAccessVault &&
@@ -1000,8 +1141,10 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         } else {
           _showSecuritySosDialog(context, state, item);
         }
-      default:
-        break;
+      case NotificationCategory.care:
+        if (item.id.startsWith('live_vital_')) {
+          _openModule(context, state, 'health', item);
+        }
     }
   }
 
@@ -1089,52 +1232,80 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     HubNotification item,
   ) async {
     HubHaptics.light();
-    state.markNotificationRead(item.id);
     switch (item.actionType) {
       case NotificationActionType.markMedicineTaken:
         final alarmId = int.tryParse(item.actionTargetId ?? '');
-        if (alarmId != null) {
-          await state.toggleMedicineTaken(alarmId);
-          if (context.mounted) {
-            showHubSnackBar(
-              context,
-              context.l10n.inboxMedicineTaken,
-              icon: Icons.medication_rounded,
-            );
-          }
+        if (alarmId == null) return;
+        final dose = state.medicineDoses
+            .where((d) => d.alarmId == alarmId)
+            .firstOrNull;
+        if (dose == null || !state.canMarkDose(dose)) return;
+        final now = hubNow();
+        if (!state.isDoseTakenOn(dose, now)) {
+          if (!dose.activeOn(now)) return;
+          await state.toggleMedicineTaken(alarmId, now: now);
+          final updated = state.medicineDoses
+              .where((d) => d.alarmId == alarmId)
+              .firstOrNull;
+          if (updated == null || !state.isDoseTakenOn(updated, now)) return;
+        }
+        state.markNotificationRead(item.id);
+        if (context.mounted) {
+          showHubSnackBar(
+            context,
+            context.l10n.inboxMedicineTaken,
+            icon: Icons.medication_rounded,
+          );
         }
       case NotificationActionType.markBillPaid:
-        if (item.actionTargetId != null) {
-          state.toggleRecurringBillPaid(item.actionTargetId!);
-          showHubSnackBar(
-            context,
-            context.l10n.inboxBillPaid,
-            icon: Icons.receipt_long_rounded,
-          );
+        final billId = item.actionTargetId;
+        if (billId == null) return;
+        final bill = state.recurringBills
+            .where((b) => b.id == billId)
+            .firstOrNull;
+        if (bill == null || !state.canEditFinance(bill.spaceOwner)) return;
+        final now = hubNow();
+        if (!bill.paidIn(now)) {
+          state.toggleRecurringBillPaid(bill.id, now: now);
+          final updated = state.recurringBills
+              .where((b) => b.id == billId)
+              .firstOrNull;
+          if (updated == null || !updated.paidIn(now)) return;
         }
+        state.markNotificationRead(item.id);
+        showHubSnackBar(
+          context,
+          context.l10n.inboxBillPaid,
+          icon: Icons.receipt_long_rounded,
+        );
       case NotificationActionType.completeTask:
         final taskId = item.actionTargetId;
-        if (taskId != null) {
-          final matches = state.tasks.where((t) => t.id == taskId);
-          if (matches.isEmpty) return;
-          final task = matches.first;
-          if (!state.canCompleteTask(task)) {
-            if (state.isTaskLockedUntilDueDate(task)) {
-              showHubSnackBar(
-                context,
-                context.l10n.taskLockedUntilDueHint,
-                icon: Icons.lock_outline_rounded,
-              );
-            }
-            return;
+        if (taskId == null) return;
+        final matches = state.tasks.where((t) => t.id == taskId);
+        if (matches.isEmpty) return;
+        final task = matches.first;
+        if (!state.canCompleteTask(task)) {
+          if (state.isTaskLockedUntilDueDate(task)) {
+            showHubSnackBar(
+              context,
+              context.l10n.taskLockedUntilDueHint,
+              icon: Icons.lock_outline_rounded,
+            );
           }
-          state.toggleTaskCompleted(taskId);
-          showHubSnackBar(
-            context,
-            context.l10n.inboxTaskDone,
-            icon: Icons.task_alt_rounded,
-          );
+          return;
         }
+        final now = hubNow();
+        if (!task.isCompletedAt(now)) {
+          state.toggleTaskCompleted(taskId);
+          final updated = state.tasks.where((t) => t.id == taskId).firstOrNull;
+          if (updated == null || !updated.isCompletedAt(now)) return;
+        }
+        state.markNotificationRead(item.id);
+        showHubSnackBar(
+          context,
+          context.l10n.inboxTaskDone,
+          icon: Icons.task_alt_rounded,
+        );
       case NotificationActionType.approveClaim:
         final reqId = item.actionTargetId;
         if (reqId != null) {
@@ -1144,8 +1315,8 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           final approved = state.claimRequests.any(
             (c) => c.id == reqId && c.status == ClaimRequestStatus.approved,
           );
-          if (approved &&
-              req != null &&
+          if (!approved) return;
+          if (req != null &&
               req.spaceType == AppSpace.clan &&
               req.requesterAccountId.isNotEmpty &&
               state.isClanCloudBound &&
@@ -1168,6 +1339,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               }
             }
           }
+          state.markNotificationRead(item.id);
           if (context.mounted) {
             showHubSnackBar(
               context,
@@ -1183,6 +1355,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           active: false,
           duration: const Duration(hours: 48),
         );
+        if (ok) {
+          state.markNotificationRead(item.id);
+        }
         showHubSnackBar(
           context,
           ok
@@ -1191,12 +1366,14 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           icon: ok ? Icons.shield_rounded : Icons.lock_rounded,
         );
       case NotificationActionType.openRsvp:
+        state.markNotificationRead(item.id);
         if (state.invitationById(item.actionTargetId) != null) {
           await openInvitation(context, item.actionTargetId!);
         } else {
           setState(() => _activeTab = 2);
         }
       case NotificationActionType.openMessages:
+        state.markNotificationRead(item.id);
         final targetKey = (item.actionTargetId ?? '').isEmpty
             ? MessageChannelType.familyChat.name
             : item.actionTargetId!;
@@ -1210,6 +1387,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         }
       case NotificationActionType.callPerson:
         if (item.secondaryPayload != null && item.secondaryPayload!.isNotEmpty) {
+          state.markNotificationRead(item.id);
           if (!PlatformCapabilities.canCallPhoneDirect) {
             if (context.mounted) {
               showHubSnackBar(
@@ -1226,6 +1404,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           }
         }
       case NotificationActionType.none:
+        state.markNotificationRead(item.id);
         break;
     }
   }

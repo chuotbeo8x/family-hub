@@ -15,11 +15,18 @@ class _RecAlarms extends MockLocalAlarmService {
     required String body,
     required DateTime time,
     bool weekly = false,
+    String? payload,
   }) {
     scheduled.add(id);
     if (failAsync) return Future<void>.error(StateError('alarm error'));
     return super.scheduleMedicineReminder(
-        id: id, title: title, body: body, time: time, weekly: weekly);
+      id: id,
+      title: title,
+      body: body,
+      time: time,
+      weekly: weekly,
+      payload: payload,
+    );
   }
 
   @override
@@ -137,8 +144,8 @@ void main() {
       'customEvents': [..._list(s, 'customEvents'), _event('ex')],
     });
     await _settle();
-    final taskId = 700000000 + ('tx'.hashCode & 0x0FFFFFFF);
-    final eventId = 800000000 + ('ex'.hashCode & 0x0FFFFFFF);
+    final taskId = FamilyHubState.taskAlarmId('tx');
+    final eventId = FamilyHubState.eventAlarmId('ex');
     expect(alarms.scheduled, contains(taskId));
     expect(alarms.scheduled, contains(eventId));
   });
@@ -161,8 +168,8 @@ void main() {
       ],
     });
     await _settle();
-    expect(alarms.cancelled, contains(700000000 + ('tx'.hashCode & 0x0FFFFFFF)));
-    expect(alarms.cancelled, contains(800000000 + ('ex'.hashCode & 0x0FFFFFFF)));
+    expect(alarms.cancelled, contains(FamilyHubState.taskAlarmId('tx')));
+    expect(alarms.cancelled, contains(FamilyHubState.eventAlarmId('ex')));
   });
 
   test('sửa giờ liều từ xa thì đặt lại nhắc', () async {
@@ -253,8 +260,8 @@ void main() {
       ],
     });
     await _settle();
-    final taskId = 700000000 + ('tx'.hashCode & 0x0FFFFFFF);
-    final eventId = 800000000 + ('ex'.hashCode & 0x0FFFFFFF);
+    final taskId = FamilyHubState.taskAlarmId('tx');
+    final eventId = FamilyHubState.eventAlarmId('ex');
     expect(alarms.scheduled, containsAll([taskId, eventId]));
     expect(alarms.cancelled, containsAll([4242, taskId, eventId]));
   });

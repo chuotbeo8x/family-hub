@@ -155,6 +155,19 @@ class FamilyHubState extends ChangeNotifier {
   bool _notificationPermissionRequested = false;
   bool? _lastNotifPermissionGranted;
   String? _lastAlarmRefreshDayKey;
+  Future<void> _alarmRescheduleChain = Future<void>.value();
+
+  static int taskAlarmId(String taskId) =>
+      700000000 + (stableAlarmHash(taskId) % 100000000);
+  static int eventAlarmId(String id) =>
+      800000000 + (stableAlarmHash(id) % 100000000);
+  static int instantNotificationId(String id) =>
+      900000000 + (stableAlarmHash(id) % 100000000);
+  static int foregroundPushNotificationId(String seed) =>
+      1000000000 + (stableAlarmHash(seed) % 100000000);
+  static int vaultAlarmId(String docId, int daysBefore) =>
+      1200000000 + (stableAlarmHash('$docId|$daysBefore') % 200000000);
+
   void Function()? onNotificationPermissionGranted;
   VoidCallback? onAppSettingsChanged;
   CloudMediaService? mediaService;
@@ -2062,7 +2075,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Kiểm tra khi quay lại app: nếu người dùng vừa bật quyền thông báo trong
   /// Cài đặt hệ thống hoặc đã sang ngày mới thì đặt lại các nhắc trên máy.
-  Future<void> refreshDeviceAlarmsOnResume() async {
+  Future<void> refreshDeviceAlarmsOnResume({
+    bool forceDayRefresh = false,
+  }) async {
     if (!_hydrated || isExploreMode || needsOnboarding) return;
     var hasPerm = false;
     try {
@@ -2076,8 +2091,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final permissionNewlyGranted = prevPerm == false && hasPerm;
     final dayChanged =
         _lastAlarmRefreshDayKey != null && _lastAlarmRefreshDayKey != todayKey;
-    if (permissionNewlyGranted || dayChanged) {
+    if (permissionNewlyGranted || dayChanged || forceDayRefresh) {
       await refreshDeviceAlarms();
+    } else {
+      _lastAlarmRefreshDayKey ??= todayKey;
     }
   }
 
@@ -2104,7 +2121,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     await refreshDeviceAlarms();
   }
 
-  Future<void> _rescheduleAllRealAlarms() async {
+  Future<void> _rescheduleAllRealAlarms() {
+    if (isExploreMode) return Future<void>.value();
+    final next = _alarmRescheduleChain.then((_) => _runRescheduleAllRealAlarms());
+    _alarmRescheduleChain = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> _runRescheduleAllRealAlarms() async {
     if (isExploreMode) return;
     _lastAlarmRefreshDayKey = _dayKeyOf(hubNow());
     await _scheduleInitialAlarms();
@@ -2946,8 +2970,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   // ==================== VIỆC NHÀ & VIỆC CẦN LÀM ====================
   final List<HouseholdTask> _tasks = [];
 
-  static int _taskAlarmId(String taskId) =>
-      700000000 + (taskId.hashCode & 0x0FFFFFFF);
+  static int _taskAlarmId(String taskId) => taskAlarmId(taskId);
 
   // ==================== KẾ HOẠCH & DỰ ÁN ====================
   final List<FamilyPlan> _plans = [];
@@ -3474,7 +3497,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   static const List<int> _vaultRemindDays = [...docExpiryRemindDays, 0];
 
   static int _vaultAlarmId(String docId, int daysBefore) =>
-      1200000000 + ((docId.hashCode ^ daysBefore) & 0x0FFFFFFF);
+      vaultAlarmId(docId, daysBefore);
 
   static String _vaultReminderPayload(String docId) => jsonEncode({
         'type': 'vault',
@@ -3670,7 +3693,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return m.deathLunarLeap ? appL10n.lunarShortLeap(dm) : dm;
   }
 
-  static int _eventAlarmId(String id) => 800000000 + (id.hashCode & 0x0FFFFFFF);
+  static int _eventAlarmId(String id) => eventAlarmId(id);
 
   /// My direct line: ancestors, their brothers and sisters (cô dì chú bác),
   /// plus the clan founder (Giỗ Tổ).

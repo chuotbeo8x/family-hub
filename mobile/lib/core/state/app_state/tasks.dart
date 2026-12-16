@@ -239,6 +239,14 @@ extension FamilyHubTasks on FamilyHubState {
     if (!_appSettings.notifyTasks) return;
     final at = taskReminderTime(t);
     if (at == null) return;
+    final payload = jsonEncode({
+      'type': 'task',
+      'space': t.spaceOwner.name,
+      'targetId': t.id,
+      'familyId': '',
+      'clanId': '',
+      'alertId': '',
+    });
     try {
       await alarmService.scheduleOneShotReminder(
         id: id,
@@ -247,6 +255,7 @@ extension FamilyHubTasks on FamilyHubState {
             : appL10n.taskReminderSoon(t.title),
         body: '${t.dueTime} · ${resolveMemberNames(t.assigneeIds, t.assignee)}',
         time: at,
+        payload: payload,
       );
     } catch (_) {}
   }
@@ -280,7 +289,13 @@ extension FamilyHubTasks on FamilyHubState {
 
   void removeTask(String id) {
     _tasks.removeWhere((t) => t.id == id);
-    alarmService.cancelReminder(FamilyHubState._taskAlarmId(id));
+    if (!isExploreMode) {
+      unawaited(
+        alarmService
+            .cancelReminder(FamilyHubState._taskAlarmId(id))
+            .catchError((Object _) {}),
+      );
+    }
     _commit();
   }
 }

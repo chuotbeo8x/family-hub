@@ -55,18 +55,21 @@ enum NotificationActionType {
 
 /// Checks whether [now] falls inside a Quiet Hours window (supports overnight spans like 22:00 -> 06:30).
 bool isWithinQuietHours(DateTime now, String startHhMm, String endHhMm) {
-  int parseMinutes(String hhmm) {
-    final parts = hhmm.split(':');
-    if (parts.length != 2) return 0;
-    final h = int.tryParse(parts[0]) ?? 0;
-    final m = int.tryParse(parts[1]) ?? 0;
+  int? parseMinutes(String hhmm) {
+    final parts = hhmm.trim().split(':');
+    if (parts.length != 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) {
+      return null;
+    }
     return h * 60 + m;
   }
 
   final current = now.hour * 60 + now.minute;
   final start = parseMinutes(startHhMm);
   final end = parseMinutes(endHhMm);
-  if (start == end) return false;
+  if (start == null || end == null || start == end) return false;
   if (start > end) {
     return current >= start || current < end;
   }

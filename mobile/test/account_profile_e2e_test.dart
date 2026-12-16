@@ -30,6 +30,7 @@ class _RecordingAlarmService extends MockLocalAlarmService {
     required String body,
     required DateTime time,
     bool weekly = false,
+    String? payload,
   }) {
     scheduledIds.add(id);
     return super.scheduleMedicineReminder(
@@ -38,6 +39,7 @@ class _RecordingAlarmService extends MockLocalAlarmService {
       body: body,
       time: time,
       weekly: weekly,
+      payload: payload,
     );
   }
 
