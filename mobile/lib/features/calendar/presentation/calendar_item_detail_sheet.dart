@@ -112,7 +112,7 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
         state.canInviteIn(item.space);
 
     final pills = <Widget>[
-      if (!item.isCommon) ...[
+      if (!item.isCommon)
         StatusPill(
           label: item.space.shortLabel,
           backgroundColor: state
@@ -121,13 +121,16 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
               .withValues(alpha: 0.14),
           textColor: state.spaceSettings(item.space).accentColor,
         ),
-        const SizedBox(width: HubSpacing.xs),
-      ],
       StatusPill(
         label: item.sourceType.labelIn(context.l10n),
         backgroundColor: item.sourceType.color.withValues(alpha: 0.14),
         textColor: item.sourceType.color,
       ),
+      if (state.isCalendarItemOverdue(item))
+        StatusPill.role(
+          label: context.l10n.commonOverdue,
+          role: HubColors.danger(context),
+        ),
     ];
 
     // Giỗ và ngày lễ tính theo ngày Việt Nam; máy ở giờ khác thì nói thêm
@@ -137,6 +140,13 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
         ? vnTimeLine(item.date, context.l10n)
         : null;
 
+    final pillWrap = Wrap(
+      spacing: HubSpacing.xs,
+      runSpacing: HubSpacing.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: pills,
+    );
+
     final bodyColumn = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -144,12 +154,13 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
         if (!embedded && !context.hubUsesDialogOverlay) ...[
           const HubSheetHandle(),
           const SizedBox(height: HubSpacing.md),
-          Row(children: pills),
+          pillWrap,
         ] else
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ...pills,
-              const Spacer(),
+              Expanded(child: pillWrap),
+              const SizedBox(width: HubSpacing.xs),
               if (embedded)
                 IconButton(
                   icon: const Icon(Icons.close_rounded, size: 20),

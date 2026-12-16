@@ -170,13 +170,13 @@ extension FamilyHubCalendar on FamilyHubState {
     return false;
   }
 
-  /// Overdue items of the last [days] days, oldest first.
+  /// Overdue items of the last [days] days (including timed tasks past due today), oldest first.
   List<UnifiedCalendarItem> overdueCalendarItems(
       {AppSpace? spaceFilter, int days = 30, DateTime? now}) {
     final t = now ?? hubNow();
     final today = dateOnly(t);
     final out = <UnifiedCalendarItem>[];
-    for (var i = days; i >= 1; i--) {
+    for (var i = days; i >= 0; i--) {
       final d = today.subtract(Duration(days: i));
       for (final it in unifiedEventsForDate(d, spaceFilter: spaceFilter)) {
         if (isCalendarItemOverdue(it, t)) out.add(it);

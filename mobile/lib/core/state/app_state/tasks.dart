@@ -95,7 +95,9 @@ extension FamilyHubTasks on FamilyHubState {
           });
     _tasks.insert(0, t);
     _notifyAssigned(t, t.assigneeIds);
-    if (!isExploreMode && taskReminderTime(t) != null) {
+    if (!isExploreMode &&
+        _appSettings.notifyTasks &&
+        taskReminderTime(t) != null) {
       unawaited(requestNotificationPermissionIfNeeded());
     }
     unawaited(_scheduleTaskReminder(t));
@@ -112,7 +114,9 @@ extension FamilyHubTasks on FamilyHubState {
           updated.assigneeIds
               .where((id) => !before.assigneeIds.contains(id))
               .toList());
-      if (!isExploreMode && taskReminderTime(updated) != null) {
+      if (!isExploreMode &&
+          _appSettings.notifyTasks &&
+          taskReminderTime(updated) != null) {
         unawaited(requestNotificationPermissionIfNeeded());
       }
       unawaited(_scheduleTaskReminder(updated));
@@ -183,6 +187,7 @@ extension FamilyHubTasks on FamilyHubState {
     try {
       await alarmService.cancelReminder(id);
     } catch (_) {}
+    if (!_appSettings.notifyTasks) return;
     final at = taskReminderTime(t);
     if (at == null) return;
     try {

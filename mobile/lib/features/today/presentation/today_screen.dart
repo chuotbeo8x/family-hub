@@ -1885,19 +1885,34 @@ class _TodayScreenState extends State<TodayScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        task.title,
-                                        style: TextStyle(
-                                          fontSize: HubFontSize.body,
-                                          fontWeight: FontWeight.w700,
-                                          height: 1.3,
-                                          decoration: doneNow
-                                              ? TextDecoration.lineThrough
-                                              : null,
-                                          color: doneNow
-                                              ? AppTheme.muted(context)
-                                              : AppTheme.ink(context),
-                                        ),
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              task.title,
+                                              style: TextStyle(
+                                                fontSize: HubFontSize.body,
+                                                fontWeight: FontWeight.w700,
+                                                height: 1.3,
+                                                decoration: doneNow
+                                                    ? TextDecoration.lineThrough
+                                                    : null,
+                                                color: doneNow
+                                                    ? AppTheme.muted(context)
+                                                    : AppTheme.ink(context),
+                                              ),
+                                            ),
+                                          ),
+                                          if (late) ...[
+                                            const SizedBox(width: HubSpacing.xs),
+                                            StatusPill.role(
+                                              label: context.l10n.commonOverdue,
+                                              role: HubColors.danger(context),
+                                            ),
+                                          ],
+                                        ],
                                       ),
                                       const SizedBox(height: HubSpacing.xxs),
                                       Text.rich(
@@ -1912,8 +1927,19 @@ class _TodayScreenState extends State<TodayScreen> {
                                           ),
                                           if (late)
                                             TextSpan(
-                                              text:
-                                                  ' · ${context.l10n.todayOverdue(task.dueDate.length >= 5 ? task.dueDate.substring(0, 5) : task.dueDate)}',
+                                              text: () {
+                                                final shortDate =
+                                                    task.dueDate.length >= 5
+                                                        ? task.dueDate
+                                                            .substring(0, 5)
+                                                        : task.dueDate;
+                                                final hasTime = task.dueTime !=
+                                                        null &&
+                                                    task.dueTime!
+                                                        .trim()
+                                                        .isNotEmpty;
+                                                return ' · ${hasTime ? context.l10n.notebookOverdueOnAt(shortDate, task.dueTime!) : context.l10n.todayOverdue(shortDate)}';
+                                              }(),
                                               style: const TextStyle(
                                                 color: AppTheme.loveRose,
                                                 fontWeight: FontWeight.w700,
@@ -2083,8 +2109,20 @@ class _TodayScreenState extends State<TodayScreen> {
                               ? context.l10n.todayOverdue(step.dueDate.substring(0, 5))
                               : context.l10n.commonToday,
                         ].join(' · '),
-                        trailing: Icon(Icons.chevron_right_rounded,
-                            size: 18, color: AppTheme.muted(context)),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (late) ...[
+                              StatusPill.role(
+                                label: context.l10n.commonOverdue,
+                                role: HubColors.danger(context),
+                              ),
+                              const SizedBox(width: HubSpacing.xs),
+                            ],
+                            Icon(Icons.chevron_right_rounded,
+                                size: 18, color: AppTheme.muted(context)),
+                          ],
+                        ),
                         onTap: () => openPlanDetail(context, state, plan.id),
                       );
                     }),

@@ -127,7 +127,11 @@ void showTaskDetail(
     accent: group == TaskGroup.overdue ? AppTheme.loveRose : AppTheme.accentTeal,
     title: task.title,
     subtitle: doneNow ? context.l10n.adminDone : (group == TaskGroup.overdue ? context.l10n.commonOverdue : null),
-    tags: [task.spaceOwner.shortLabel, task.category],
+    tags: [
+      if (group == TaskGroup.overdue) context.l10n.commonOverdue,
+      task.spaceOwner.shortLabel,
+      task.category,
+    ],
     lines: [
       HubDetailLine(
         Icons.person_outline_rounded,

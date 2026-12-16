@@ -19,6 +19,8 @@ extension FamilyHubSettings on FamilyHubState {
 
   void updateAppSettings(AppSettings updated) {
     final prevBillsAndVehicles = _appSettings.notifyBillsAndVehicles;
+    final prevMedicine = _appSettings.notifyMedicine;
+    final prevTasks = _appSettings.notifyTasks;
     _appSettings = updated;
     if (updated.launchInSeniorMode && !_isSeniorMode) {
       _isSeniorMode = true;
@@ -31,6 +33,20 @@ extension FamilyHubSettings on FamilyHubState {
         } else {
           unawaited(_cancelVaultDocReminders(doc.id));
         }
+      }
+    }
+    if (!isExploreMode && prevMedicine != updated.notifyMedicine) {
+      if (updated.notifyMedicine) {
+        unawaited(_scheduleInitialAlarms());
+      } else {
+        for (final dose in List<MedicineDose>.from(_medicineDoses)) {
+          unawaited(_cancelDoseAlarms(dose.alarmId));
+        }
+      }
+    }
+    if (!isExploreMode && prevTasks != updated.notifyTasks) {
+      for (final t in List<HouseholdTask>.from(_tasks)) {
+        unawaited(_scheduleTaskReminder(t));
       }
     }
     _commit();
