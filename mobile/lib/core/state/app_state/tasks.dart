@@ -63,14 +63,17 @@ extension FamilyHubTasks on FamilyHubState {
     if (t.spaceOwner == AppSpace.clan) {
       return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
     }
+    if (t.spaceOwner == AppSpace.family && isSeniorAccount) return false;
     return lvl != SpaceAccessLevel.viewer;
   }
 
   /// Role/assignee permission to complete [t] (independent of due-date lock).
-  bool hasTaskCompletionPermission(HouseholdTask t) =>
-      canEditTask(t) ||
-      (currentAccessLevel(t.spaceOwner) != SpaceAccessLevel.viewer &&
-          isTaskAssignedToActingMember(t));
+  bool hasTaskCompletionPermission(HouseholdTask t) {
+    if (t.spaceOwner == AppSpace.family && isSeniorAccount) return false;
+    return canEditTask(t) ||
+        (currentAccessLevel(t.spaceOwner) != SpaceAccessLevel.viewer &&
+            isTaskAssignedToActingMember(t));
+  }
 
   /// True when [t] has not yet reached its due day (or [onDate] is not eligible).
   bool isTaskLockedUntilDueDate(
@@ -97,6 +100,7 @@ extension FamilyHubTasks on FamilyHubState {
     final lvl = currentAccessLevel(space);
     if (space == AppSpace.clan)
       return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
+    if (space == AppSpace.family && isSeniorAccount) return false;
     return lvl != SpaceAccessLevel.viewer;
   }
 

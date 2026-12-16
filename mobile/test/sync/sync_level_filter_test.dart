@@ -88,12 +88,16 @@ void main() {
     late _RecordingRemote remote;
     late SyncEngine engine;
 
-    Future<void> startAs(String level) async {
+    Future<void> startAs(
+      String level, {
+      void Function(FamilyHubState)? beforeBind,
+    }) async {
       backend = MemoryBackend();
       final store = MemoryKeyValueStore();
       state = FamilyHubState(storage: store);
       state.completeOnboardingCreateNew(
           fullName: 'Người A', familyName: 'Nhà Thử');
+      beforeBind?.call(state);
       state.bindCloudIdentity(
         uid: 'u1',
         personId: 'p1',
@@ -151,18 +155,30 @@ void main() {
 
     test('ông bà: chỉ gửi tin nhắn, không gửi việc nhà hay cài đặt',
         () async {
-      await startAs('senior');
+      await startAs('senior', beforeBind: (s) {
+        s.addTask(_task('t2'));
+      });
       expect(remote.sentCollections,
           everyElement(isIn(seniorWritableCollections)));
       remote.batches.clear();
-      state.addTask(_task('t2'));
+      state.addTask(_task('t_blocked'));
+      final cur = state.spaceSettings(AppSpace.family);
+      state.updateSpaceSettings(
+        cur.copyWith(
+          enabledModules: Map<OptionalModule, bool>.from(cur.enabledModules)
+            ..[OptionalModule.vehicles] = !(vehiclesOn() ?? false),
+        ),
+      );
       state.sendFamilyMessage(
           channel: MessageChannelType.familyChat, content: 'Ông chào cả nhà');
       await engine.flush();
       await _settle();
       expect(remote.sentCollections, {'familyMessages'});
       expect(state.tasks.map((t) => t.id), contains('t2'));
+      expect(state.tasks.map((t) => t.id), isNot(contains('t_blocked')));
       expect(await remote.fetchAll('families/$_family/tasks'), isEmpty);
+      expect(await remote.fetchAll('families/$_family/spaceSettings'),
+          isEmpty);
     });
 
     test('server từ chối vì thiếu quyền: báo lỗi, không tự thử lại',

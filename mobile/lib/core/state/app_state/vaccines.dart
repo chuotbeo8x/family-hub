@@ -10,7 +10,13 @@ extension FamilyHubVaccines on FamilyHubState {
 
   void addVaccine(VaccineShot shot) {
     if (!canEditHealth(shot.spaceOwner)) return;
-    _vaccines.insert(0, shot);
+    final next = shot.id.trim().isEmpty
+        ? VaccineShot.fromJson({
+            ...shot.toJson(),
+            'id': _newUniqueId('vac', _vaccines.map((v) => v.id)),
+          })
+        : shot;
+    _vaccines.insert(0, next);
     _commit();
   }
 

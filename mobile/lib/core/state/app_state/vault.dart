@@ -72,9 +72,15 @@ extension FamilyHubVault on FamilyHubState {
 
   void addVaultDocument(VaultDocument doc) {
     if (!canEditVault(ownerCodeToSpace(doc.spaceOwner))) return;
-    final normalized = doc.updatedAtIso.isEmpty
-        ? doc.copyWith(updatedAtIso: hubNow().toUtc().toIso8601String())
+    final withId = doc.id.trim().isEmpty
+        ? VaultDocument.fromJson({
+            ...doc.toJson(),
+            'id': _newUniqueId('vdoc', _vaultDocs.map((d) => d.id)),
+          })
         : doc;
+    final normalized = withId.updatedAtIso.isEmpty
+        ? withId.copyWith(updatedAtIso: hubNow().toUtc().toIso8601String())
+        : withId;
     _vaultDocs.insert(0, normalized);
     if (!isExploreMode &&
         _appSettings.notifyBillsAndVehicles &&
