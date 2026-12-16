@@ -21,6 +21,7 @@ void showVaccineEditor(
   String memberName = '',
 }) {
   final targetSpace = existing?.spaceOwner ?? (state.activeSpace == AppSpace.clan ? AppSpace.family : state.activeSpace);
+  if (!state.canEditHealth(targetSpace)) return;
   List<String> ids = existing == null
       ? [...memberIds]
       : HubMemberPicker.resolveInitialIds(state, targetSpace,
@@ -126,6 +127,7 @@ void showMedicineEditor(
       ? const <MedicineDose>[]
       : state.medicineDoses.where((d) => d.groupKey == existing.groupKey).toList();
   final targetSpace = existing?.spaceOwner ?? (state.activeSpace == AppSpace.clan ? AppSpace.family : state.activeSpace);
+  if (!state.canEditHealth(targetSpace)) return;
   final titleCtrl = TextEditingController(text: existing?.title ?? '');
   final dosageCtrl = TextEditingController(text: existing?.dosage ?? note);
   final pillsCtrl = TextEditingController(
@@ -182,6 +184,7 @@ void showMedicineEditor(
         showHubSnackBar(pageCtx, pageCtx.l10n.notebookMedEndAfterStart);
         return false;
       }
+      final parsedPills = double.tryParse(pillsCtrl.text.replaceAll(',', '.'));
       await state.saveMedicine(
         groupKey: existing?.groupKey,
         title: titleCtrl.text,
@@ -195,7 +198,7 @@ void showMedicineEditor(
         repeatDays: everyDay ? const [] : (days.toList()..sort()),
         startDate: startDate,
         endDate: endDate,
-        pillsPerDose: double.tryParse(pillsCtrl.text.replaceAll(',', '.')) ?? 1,
+        pillsPerDose: (parsedPills != null && parsedPills > 0) ? parsedPills : 1,
       );
       return true;
     },

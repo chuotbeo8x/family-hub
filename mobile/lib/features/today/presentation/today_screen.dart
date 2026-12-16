@@ -622,19 +622,20 @@ class _TodayScreenState extends State<TodayScreen> {
                             ],
                           ),
                         ),
-                        IconButton(
-                          tooltip: context.l10n.todayLoveDeleteTooltip,
-                          icon: const Icon(Icons.close_rounded,
-                              size: 18, color: AppTheme.inkMuted),
-                          onPressed: () async {
-                            deleteWithUndo(
-                              ctx,
-                              state: state,
-                              message: context.l10n.todayLoveDeleted,
-                              delete: () => state.deleteLoveMessage(m.id),
-                            );
-                          },
-                        ),
+                        if (state.canDeleteLoveMessage(m))
+                          IconButton(
+                            tooltip: context.l10n.todayLoveDeleteTooltip,
+                            icon: const Icon(Icons.close_rounded,
+                                size: 18, color: AppTheme.inkMuted),
+                            onPressed: () async {
+                              deleteWithUndo(
+                                ctx,
+                                state: state,
+                                message: context.l10n.todayLoveDeleted,
+                                delete: () => state.deleteLoveMessage(m.id),
+                              );
+                            },
+                          ),
                       ],
                     ),
                   ),
@@ -1543,11 +1544,32 @@ class _TodayScreenState extends State<TodayScreen> {
                 title: u.title,
                 subtitle: u.detail,
                 trailing: switch (u.kind) {
-                  'dose' => HubRowAction(
+                  'dose' => () {
+                    final alarmId = int.tryParse(u.id);
+                    final dose = alarmId == null
+                        ? null
+                        : state.medicineDoses
+                            .where((d) => d.alarmId == alarmId)
+                            .firstOrNull;
+                    if (dose == null ||
+                        !state.canMarkDose(dose) ||
+                        state.isDoseTakenOn(dose, now)) {
+                      return const Icon(Icons.chevron_right_rounded);
+                    }
+                    return HubRowAction(
                       label: context.l10n.commonMarkTaken,
-                      onPressed: () =>
-                          state.toggleMedicineTaken(int.parse(u.id)),
-                    ),
+                      onPressed: () {
+                        final latest = state.medicineDoses
+                            .where((d) => d.alarmId == dose.alarmId)
+                            .firstOrNull;
+                        if (latest == null ||
+                            state.isDoseTakenOn(latest, hubNow())) {
+                          return;
+                        }
+                        state.toggleMedicineTaken(latest.alarmId);
+                      },
+                    );
+                  }(),
                   'task' => () {
                     final task =
                         state.tasks.where((t) => t.id == u.id).firstOrNull;

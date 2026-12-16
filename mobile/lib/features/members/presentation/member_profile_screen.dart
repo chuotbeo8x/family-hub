@@ -31,6 +31,18 @@ bool _isSelfPerson(FamilyHubState state, String pid) =>
     (state.myPersonId.isNotEmpty && pid == state.myPersonId) ||
     (state.myClanPersonId.isNotEmpty && pid == state.myClanPersonId);
 
+String _canonicalPersonId(FamilyHubState state, String rawId) {
+  final stripped = rawId.startsWith('gen_') ? rawId.substring(4) : rawId;
+  for (final space in const [AppSpace.family, AppSpace.clan]) {
+    for (final m in state.spaceSettings(space).members) {
+      if (m.id == stripped || m.id == rawId) {
+        return m.effectivePersonId;
+      }
+    }
+  }
+  return stripped;
+}
+
 /// One person in one place: who they are, how to reach them, and what is
 /// going on for them (medicine, vaccines, tasks, study). Everyone in the
 /// space can look; only admins see "Sửa".
@@ -41,7 +53,8 @@ class MemberProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
-    final isSelf = _isSelfPerson(state, personId);
+    final pid = _canonicalPersonId(state, personId);
+    final isSelf = _isSelfPerson(state, pid);
     final canEscPop = context.hubUsesSplitView && Navigator.of(context).canPop();
     return HubEscShortcut(
       enabled: canEscPop,
@@ -56,7 +69,7 @@ class MemberProfileScreen extends StatelessWidget {
                 : context.l10n.genealogyProfile,
           ),
         ),
-        body: MemberProfileBody(personId: personId, embedded: false),
+        body: MemberProfileBody(personId: pid, embedded: false),
       ),
     );
   }
@@ -174,7 +187,7 @@ class MemberProfileBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final l10n = context.l10n;
-    final pid = personId;
+    final pid = _canonicalPersonId(state, personId);
 
     // Where this person is a member, family first.
     final memberships = <(AppSpace, SpaceMember)>[

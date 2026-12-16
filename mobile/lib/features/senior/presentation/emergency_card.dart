@@ -4,6 +4,8 @@ import '../../../core/l10n/app_locale.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/date_format.dart';
+import '../../../core/utils/hub_clock.dart';
 import '../../../core/widgets/hub_components.dart';
 import 'sos_screen.dart';
 
@@ -29,7 +31,16 @@ List<({String label, String value})> emergencyCardLines(FamilyHubState state,
     add(t.emergencyCardMedical, p.medicalNotes);
   }
   if (cfg.cardShowMedicines) {
-    final meds = state.medicinesForPerson(state.actorPersonIdFor(AppSpace.family));
+    final today = dateOnly(hubNow());
+    final seenGroups = <String>{};
+    final meds = [
+      for (final m
+          in state.medicinesForPerson(state.actorPersonIdFor(AppSpace.family)))
+        if (m.spaceOwner != AppSpace.clan &&
+            !(parseDdMmYyyy(m.endDate)?.isBefore(today) ?? false) &&
+            seenGroups.add(m.groupKey))
+          m,
+    ];
     if (meds.isNotEmpty) {
       add(t.emergencyCardMedicines,
           meds.map((m) => m.dosage.isEmpty ? m.title : '${m.title}: ${m.dosage}').join('; '));

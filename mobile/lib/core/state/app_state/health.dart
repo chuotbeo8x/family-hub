@@ -67,6 +67,7 @@ extension FamilyHubHealth on FamilyHubState {
 
   /// Saves a visit; [toFinance] writes its cost to Thu chi ("Y tế") once.
   void saveMedicalVisit(MedicalVisit v, {bool toFinance = false}) {
+    if (!canEditHealth(AppSpace.family)) return;
     final i = _medicalVisits.indexWhere((x) => x.id == v.id);
     final costAdded =
         v.cost > 0 && (i == -1 || _medicalVisits[i].cost != v.cost);
@@ -75,18 +76,29 @@ extension FamilyHubHealth on FamilyHubState {
     } else {
       _medicalVisits[i] = v;
     }
-    if (toFinance && costAdded) {
-      addExpense(ExpenseRecord(
-        id: _newUniqueId('exp_visit_${v.id}', _expenses.map((e) => e.id)),
-        title: v.diagnosis.isNotEmpty
-            ? appL10n.healthVisitExpenseWith(v.personName, v.diagnosis)
-            : appL10n.healthVisitExpense(v.personName),
-        amount: v.cost,
-        category: 'Y tế',
-        isShared: true,
-        date: v.date,
-        spaceOwner: AppSpace.family,
-      ));
+    if (toFinance && costAdded && canEditFinance(AppSpace.family)) {
+      final expId = 'exp_visit_${v.id}';
+      final title = v.diagnosis.isNotEmpty
+          ? appL10n.healthVisitExpenseWith(v.personName, v.diagnosis)
+          : appL10n.healthVisitExpense(v.personName);
+      final expIdx = _expenses.indexWhere((e) => e.id == expId);
+      if (expIdx != -1) {
+        _expenses[expIdx] = _expenses[expIdx].copyWith(
+          title: title,
+          amount: v.cost,
+          date: v.date,
+        );
+      } else {
+        addExpense(ExpenseRecord(
+          id: expId,
+          title: title,
+          amount: v.cost,
+          category: 'Y tế', // l10n-ignore: saved value
+          isShared: true,
+          date: v.date,
+          spaceOwner: AppSpace.family,
+        ));
+      }
     }
     _commit();
   }
@@ -94,16 +106,19 @@ extension FamilyHubHealth on FamilyHubState {
   /// "Đưa … đi tái khám" as a task on the follow-up day.
   HouseholdTask? addRevisitTask(MedicalVisit v,
       {List<String> assigneeIds = const [], String assignee = ''}) {
+    if (!canEditHealth(AppSpace.family) || !canAddTaskIn(AppSpace.family)) {
+      return null;
+    }
     if (parseDdMmYyyy(v.nextVisit) == null) return null;
     final t = HouseholdTask(
       id: _newUniqueId('task_revisit_${v.id}', _tasks.map((t) => t.id)),
       title: v.place.isNotEmpty
           ? appL10n.healthRevisitTaskAt(v.personName, v.place)
           : appL10n.healthRevisitTask(v.personName),
-      assignee: assignee.isEmpty ? 'Chưa giao' : assignee,
+      assignee: assignee.isEmpty ? 'Chưa giao' : assignee, // l10n-ignore: saved value
       assigneeIds: assigneeIds,
       dueDate: v.nextVisit,
-      category: 'Việc nhà',
+      category: 'Việc nhà', // l10n-ignore: saved value
       note: v.diagnosis.isEmpty
           ? appL10n.healthRevisitTaskNote
           : appL10n.healthRevisitTaskNoteWith(v.diagnosis),
@@ -122,6 +137,7 @@ extension FamilyHubHealth on FamilyHubState {
     bool pastGiven = true,
     DateTime? now,
   }) {
+    if (!canEditHealth(AppSpace.family)) return 0;
     final t = now ?? hubNow();
     final today = dateOnly(t);
     var n = 0;
@@ -145,11 +161,12 @@ extension FamilyHubHealth on FamilyHubState {
       ));
       n++;
     }
-    _commit();
+    if (n > 0) _commit();
     return n;
   }
 
   void removeMedicalVisit(String id) {
+    if (!canEditHealth(AppSpace.family)) return;
     _medicalVisits.removeWhere((v) => v.id == id);
     _commit();
   }
@@ -189,10 +206,17 @@ extension FamilyHubHealth on FamilyHubState {
     final st = medicineStockForGroup(groupKey);
     if (st == null) return 0;
     final t = now ?? hubNow();
+    final countedAt = DateTime.tryParse(st.countedAtIso);
     final planned = st.pillsLeft - st.pillsNow(t);
     final ticked = _medTakes
-        .where((m) =>
-            m.groupKey == groupKey && m.atIso.compareTo(st.countedAtIso) >= 0)
+        .where((m) {
+          if (m.groupKey != groupKey) return false;
+          final mt = DateTime.tryParse(m.atIso);
+          if (mt != null && countedAt != null) {
+            return !mt.isBefore(countedAt) && !mt.isAfter(t);
+          }
+          return m.atIso.compareTo(st.countedAtIso) >= 0;
+        })
         .fold<double>(0, (a, m) => a + m.pills);
     final used = ticked > planned ? ticked.round() : planned;
     final left = st.pillsLeft - used;
@@ -211,6 +235,9 @@ extension FamilyHubHealth on FamilyHubState {
   /// takes it from the schedule.
   void setMedicineStock(int alarmId, int pills, double perDay, {DateTime? at}) {
     final dose = _medicineDoses.where((d) => d.alarmId == alarmId).firstOrNull;
+    final targetSpace = dose?.spaceOwner ??
+        (_activeSpace == AppSpace.clan ? AppSpace.family : _activeSpace);
+    if (!canEditHealth(targetSpace)) return;
     final group = dose?.groupKey;
     final ids = group == null
         ? {alarmId}
@@ -232,10 +259,14 @@ extension FamilyHubHealth on FamilyHubState {
   }
 
   /// Medicines lasting [medicineLowDays] days or fewer (one per medicine).
-  List<({MedicineDose dose, int daysLeft})> lowMedicines([DateTime? now]) {
+  List<({MedicineDose dose, int daysLeft})> lowMedicines(
+      [DateTime? now, AppSpace? space]) {
     final at = now ?? hubNow();
+    final today = dateOnly(at);
     final out = <({MedicineDose dose, int daysLeft})>[];
-    for (final g in medicineGroups()) {
+    for (final g in medicineGroups(space)) {
+      final end = parseDdMmYyyy(g.first.endDate);
+      if (end != null && end.isBefore(today)) continue;
       if (medicineStockForGroup(g.first.groupKey) == null) continue;
       final left = medDaysLeft(g.first.groupKey, at);
       if (left <= medicineLowDays) out.add((dose: g.first, daysLeft: left));
@@ -281,7 +312,7 @@ extension FamilyHubHealth on FamilyHubState {
         final list = vitalsFor(p.personId, kind: kind);
         if (list.isEmpty) continue;
         final r = list.first;
-        if (at.difference(r.at).inDays > 3) continue;
+        if (daysBetween(r.at, at) > 3) continue;
         final w = warningFor(r);
         if (w != null) out.add((reading: r, warning: w));
       }
@@ -290,7 +321,7 @@ extension FamilyHubHealth on FamilyHubState {
   }
 
   /// Records a reading; an out-of-range one is announced to the family.
-  VitalReading addVital({
+  VitalReading? addVital({
     required String personId,
     required String personName,
     required String kind,
@@ -299,8 +330,12 @@ extension FamilyHubHealth on FamilyHubState {
     String note = '',
     DateTime? at,
   }) {
+    if (!canEditHealth(AppSpace.family)) return null;
     final r = VitalReading(
-      id: 'vt_${hubNow().microsecondsSinceEpoch}',
+      id: _newUniqueId(
+        'vt_${hubNow().microsecondsSinceEpoch}',
+        _vitals.map((v) => v.id),
+      ),
       personId: personId,
       personName: personName,
       kind: kind,
@@ -331,6 +366,7 @@ extension FamilyHubHealth on FamilyHubState {
   }
 
   void removeVital(String id) {
+    if (!canEditHealth(AppSpace.family)) return;
     _vitals.removeWhere((v) => v.id == id);
     _commit();
   }
@@ -341,6 +377,7 @@ extension FamilyHubHealth on FamilyHubState {
       };
 
   void setDietTags(String personId, List<String> tags) {
+    if (!canEditHealth(AppSpace.family)) return;
     final clean = [
       for (final t in tags)
         if (t.trim().isNotEmpty) t.trim()

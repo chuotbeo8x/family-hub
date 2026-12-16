@@ -35,32 +35,99 @@ extension FamilyHubMedicine on FamilyHubState {
     return null;
   }
 
-  /// Whether [d] is taken on [on], reconciling both `takenOn` on the dose row
-  /// and synced `_medTakes` entries (so Senior Mode confirmations sync across devices).
-  bool isDoseTakenOn(MedicineDose d, [DateTime? on]) {
-    final t = on ?? hubNow();
-    return d.takenOnDay(t) || doseTakeOn(d, t) != null;
-  }
+  /// Whether [d] is taken on [on], using `_medTakes` as the single source of
+  /// truth so cross-device ticks and unticks converge cleanly.
+  bool isDoseTakenOn(MedicineDose d, [DateTime? on]) =>
+      doseTakeOn(d, on ?? hubNow()) != null;
 
   String? doseTakenAtLabelOn(MedicineDose d, [DateTime? on]) {
     final t = on ?? hubNow();
-    final key = MedicineDose.dayKey(t);
-    if (d.takenOn == key && d.takenAtLabel != null) return d.takenAtLabel;
     final take = doseTakeOn(d, t);
-    if (take != null) {
-      final parsed = DateTime.tryParse(take.atIso);
-      if (parsed != null) return formatHhMm(parsed.hour, parsed.minute);
-    }
+    if (take == null) return null;
+    final parsed = DateTime.tryParse(take.atIso);
+    if (parsed != null) return formatHhMm(parsed.hour, parsed.minute);
     return d.takenOnDay(t) ? d.takenAtLabel : null;
   }
 
   String doseTakenByOn(MedicineDose d, [DateTime? on]) {
     final t = on ?? hubNow();
-    final key = MedicineDose.dayKey(t);
-    if (d.takenOn == key && d.takenBy.isNotEmpty) return d.takenBy;
     final take = doseTakeOn(d, t);
-    if (take != null && take.byName.isNotEmpty) return take.byName;
+    if (take == null) return '';
+    if (take.byName.isNotEmpty) return take.byName;
     return d.takenOnDay(t) ? d.takenBy : '';
+  }
+
+  void _backfillMedTakesFromLegacyDoses([DateTime? now]) {
+    final t = now ?? hubNow();
+    for (final d in _medicineDoses) {
+      final day = d.takenOn.isNotEmpty
+          ? d.takenOn
+          : (d.takenOnDay(t) ? MedicineDose.dayKey(t) : '');
+      if (day.isEmpty ||
+          _medTakes.any((m) => m.alarmId == d.alarmId && m.day == day)) {
+        continue;
+      }
+      var at = t;
+      final parts = day.split('-');
+      if (parts.length == 3) {
+        final y = int.tryParse(parts[0]);
+        final m = int.tryParse(parts[1]);
+        final da = int.tryParse(parts[2]);
+        if (y != null && m != null && da != null) {
+          var hh = 0;
+          var mm = 0;
+          final lbl = d.takenAtLabel ?? '';
+          final hm = lbl.split(':');
+          if (hm.length == 2) {
+            hh = int.tryParse(hm[0]) ?? 0;
+            mm = int.tryParse(hm[1]) ?? 0;
+          }
+          at = DateTime(y, m, da, hh, mm);
+        }
+      }
+      _medTakes.add(MedTake(
+        alarmId: d.alarmId,
+        groupKey: d.groupKey,
+        day: day,
+        atIso: at.toIso8601String(),
+        byName: d.takenBy,
+        pills: d.pillsPerDose,
+      ));
+    }
+  }
+
+  void _reconcileMedicineDosesWithTakes([DateTime? now]) {
+    final t = now ?? hubNow();
+    final todayKey = MedicineDose.dayKey(t);
+    for (var i = 0; i < _medicineDoses.length; i++) {
+      final d = _medicineDoses[i];
+      final take = doseTakeOn(d, t);
+      if (take != null) {
+        final parsed = DateTime.tryParse(take.atIso);
+        final label = parsed != null
+            ? formatHhMm(parsed.hour, parsed.minute)
+            : (d.takenOn == todayKey ? d.takenAtLabel : null);
+        final by = take.byName.isNotEmpty
+            ? take.byName
+            : (d.takenOn == todayKey ? d.takenBy : '');
+        if (d.takenOn != todayKey ||
+            d.takenAtLabel != label ||
+            d.takenBy != by) {
+          _medicineDoses[i] = d.copyWith(
+            takenOn: todayKey,
+            takenAtLabel: label,
+            clearTakenAt: label == null,
+            takenBy: by,
+          );
+        }
+      } else if (d.takenOnDay(t)) {
+        _medicineDoses[i] = d.copyWith(
+          takenOn: '',
+          clearTakenAt: true,
+          takenBy: '',
+        );
+      }
+    }
   }
 
   /// Due today, an hour past their time and not ticked.
@@ -76,7 +143,7 @@ extension FamilyHubMedicine on FamilyHubState {
   /// Ticks of a medicine (all its times) in the last [days] days.
   List<MedTake> medLogFor(String groupKey, {int days = 7, DateTime? now}) {
     final t = now ?? hubNow();
-    final from = MedicineDose.dayKey(t.subtract(Duration(days: days - 1)));
+    final from = MedicineDose.dayKey(DateTime(t.year, t.month, t.day - (days - 1)));
     return _medTakes
         .where((m) => m.groupKey == groupKey && m.day.compareTo(from) >= 0)
         .toList()
@@ -91,7 +158,7 @@ extension FamilyHubMedicine on FamilyHubState {
     final doses = _medicineDoses.where((d) => d.groupKey == groupKey).toList();
     var due = 0, taken = 0;
     for (var i = 0; i < days; i++) {
-      final day = dateOnly(t).subtract(Duration(days: i));
+      final day = DateTime(t.year, t.month, t.day - i);
       final key = MedicineDose.dayKey(day);
       for (final d in doses) {
         if (!d.activeOn(day)) continue;
@@ -127,14 +194,24 @@ extension FamilyHubMedicine on FamilyHubState {
     final t = now ?? hubNow();
     final day = SolarDate.fromDateTime(t);
     final me = actingDisplayName.toLowerCase();
+    final famPid = actorPersonIdFor(AppSpace.family);
+    final famMember = actingMemberForSpace(AppSpace.family);
     final out = <({String time, String title, String detail, IconData icon})>[];
     bool mine(List<String> names) =>
         names.isEmpty ||
-        names.any((n) => n.toLowerCase() == me || n == 'Cả nhà');
+        names.any((n) => n.toLowerCase() == me || n == 'Cả nhà'); // l10n-ignore: saved value
+    bool matchesActorIds(List<String> ids) =>
+        (famPid.isNotEmpty && ids.contains(famPid)) ||
+        (famMember != null &&
+            (ids.contains(famMember.id) ||
+                ids.contains(famMember.effectivePersonId)));
     for (final ev in _customEvents) {
+      final attendeeMatch = ev.attendeeIds.isEmpty
+          ? mine(ev.attendeeNames)
+          : (matchesActorIds(ev.attendeeIds) || mine(ev.attendeeNames));
       if (ev.spaceOwner == AppSpace.clan ||
           !ev.occursOn(day) ||
-          !mine(ev.attendeeNames)) continue;
+          !attendeeMatch) continue;
       out.add((
         time: ev.startTime,
         title: ev.title,
@@ -147,7 +224,9 @@ extension FamilyHubMedicine on FamilyHubState {
     }
     final key = formatDdMmYyyy(t);
     for (final v in _medicalVisits) {
-      if (v.nextVisit == key && v.personName.toLowerCase() == me) {
+      if (v.nextVisit == key &&
+          ((v.personId.isNotEmpty && matchesActorIds([v.personId])) ||
+              v.personName.toLowerCase() == me)) {
         out.add((
           time: '',
           title: appL10n.seniorAgendaRecheck,
@@ -157,9 +236,12 @@ extension FamilyHubMedicine on FamilyHubState {
       }
     }
     for (final v in _vaccines) {
-      if (!v.completed &&
-          v.scheduledDate == key &&
-          v.memberName.toLowerCase() == me) {
+      if (v.completed ||
+          v.spaceOwner == AppSpace.clan ||
+          v.scheduledDate != key) {
+        continue;
+      }
+      if (matchesActorIds(v.memberIds) || v.memberName.toLowerCase() == me) {
         out.add((
           time: '',
           title: appL10n.seniorAgendaVaccine(v.name),
@@ -169,8 +251,11 @@ extension FamilyHubMedicine on FamilyHubState {
       }
     }
     for (final task in todayTasks(now: t)) {
-      if (task.isCompletedAt(t) || !isTaskAssignedToActingMember(task))
+      if (task.spaceOwner == AppSpace.clan ||
+          task.isCompletedAt(t) ||
+          !isTaskAssignedToActingMember(task)) {
         continue;
+      }
       out.add((
         time: task.dueTime ?? '',
         title: task.title,
@@ -183,30 +268,44 @@ extension FamilyHubMedicine on FamilyHubState {
     return out;
   }
 
-  /// Senior screen: today's doses of the person using the phone, or all
-  /// of today's doses when none are theirs.
-  List<MedicineDose> seniorDosesToday() {
-    final all = dosesToday();
+  /// Senior screen: today's doses of the person using the phone, or family
+  /// doses when a caregiver is previewing Senior Mode (never leak another
+  /// person's doses to a viewer/senior who has none).
+  List<MedicineDose> seniorDosesToday([DateTime? now]) {
+    final all = dosesToday(now: now)
+        .where((d) => d.spaceOwner != AppSpace.clan)
+        .toList();
     final me = actingDisplayName.toLowerCase();
     final mine = all
         .where((d) {
           final m = actingMemberForSpace(d.spaceOwner);
+          final actorPid = actorPersonIdFor(d.spaceOwner);
           return d.memberName.toLowerCase() == me ||
-              d.memberIds.contains(actorPersonIdFor(d.spaceOwner)) ||
-              (m != null && d.memberIds.contains(m.id));
+              (actorPid.isNotEmpty && d.memberIds.contains(actorPid)) ||
+              (m != null &&
+                  (d.memberIds.contains(m.id) ||
+                      d.memberIds.contains(m.effectivePersonId)));
         })
         .toList();
-    return mine.isEmpty ? all : mine;
+    if (mine.isNotEmpty) return mine;
+    if (!canEditHealth(AppSpace.family)) return <MedicineDose>[];
+    final fam = all.where((d) => d.spaceOwner == AppSpace.family).toList();
+    return fam.isEmpty ? all : fam;
   }
 
-  /// Health editing: anyone above "Cần chăm sóc".
-  bool canEditHealth([AppSpace? space]) =>
-      currentAccessLevel(space ?? _activeSpace) != SpaceAccessLevel.viewer;
+  /// Health editing: anyone above "Cần chăm sóc" (except cloud-bound seniors).
+  bool canEditHealth([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    if (target == AppSpace.family && isSeniorAccount) return false;
+    return currentAccessLevel(target) != SpaceAccessLevel.viewer;
+  }
 
   /// The person being cared for ticks their own doses; family members tick
   /// anyone's.
   bool canMarkDose(MedicineDose d) {
     if (canEditHealth(d.spaceOwner)) return true;
+    final actorPid = actorPersonIdFor(d.spaceOwner);
+    if (actorPid.isNotEmpty && d.memberIds.contains(actorPid)) return true;
     final me = actingMemberForSpace(d.spaceOwner);
     if (me == null) return false;
     return d.memberIds.contains(me.id) ||
@@ -316,7 +415,7 @@ extension FamilyHubMedicine on FamilyHubState {
     List<String> memberIds = const [],
     AppSpace? spaceOwner,
     bool alarmEnabled = true,
-    String mealTiming = 'Sau ăn',
+    String mealTiming = 'Sau ăn', // l10n-ignore: saved value
     List<int> repeatDays = const [],
     String startDate = '',
     String endDate = '',
@@ -325,11 +424,22 @@ extension FamilyHubMedicine on FamilyHubState {
     final old = groupKey == null
         ? <MedicineDose>[]
         : _medicineDoses.where((d) => d.groupKey == groupKey).toList();
+    final rawTarget =
+        old.isNotEmpty ? old.first.spaceOwner : (spaceOwner ?? _activeSpace);
+    final targetSpace =
+        rawTarget == AppSpace.clan ? AppSpace.family : rawTarget;
+    if (!canEditHealth(targetSpace)) {
+      return old.isNotEmpty ? old.first.groupKey : '';
+    }
+    final safePills = pillsPerDose > 0 ? pillsPerDose : 1.0;
     final gid = old.isNotEmpty
         ? (old.first.groupId.isNotEmpty
             ? old.first.groupId
             : 'mg_${old.first.alarmId}')
-        : 'mg_${hubNow().microsecondsSinceEpoch}';
+        : _newUniqueId(
+            'mg_${hubNow().microsecondsSinceEpoch}',
+            _medicineDoses.map((d) => d.groupKey),
+          );
     final uniqueTimes = {for (final t in times) t.trim()}
         .where((t) => t.isNotEmpty)
         .toList()
@@ -351,14 +461,14 @@ extension FamilyHubMedicine on FamilyHubState {
         dosage: dosage.trim(),
         memberName: memberName.trim(),
         memberIds: memberIds,
-        spaceOwner: prev?.spaceOwner ?? spaceOwner ?? _activeSpace,
+        spaceOwner: targetSpace,
         alarmEnabled: alarmEnabled,
         mealTiming: mealTiming,
         repeatDays: repeatDays,
         groupId: gid,
         startDate: startDate,
         endDate: endDate,
-        pillsPerDose: pillsPerDose,
+        pillsPerDose: safePills,
       );
       kept.add(d);
       // Placeholders above take an id the loop must not hand out twice.
@@ -396,15 +506,32 @@ extension FamilyHubMedicine on FamilyHubState {
         }
       }
     }
+    if (groupKey != null && groupKey != gid) {
+      for (var i = 0; i < _medTakes.length; i++) {
+        final m = _medTakes[i];
+        if (m.groupKey == groupKey) {
+          _medTakes[i] = MedTake(
+            alarmId: m.alarmId,
+            groupKey: gid,
+            day: m.day,
+            atIso: m.atIso,
+            byName: m.byName,
+            pills: m.pills,
+          );
+        }
+      }
+    }
     _commit();
     return gid;
   }
 
   Future<void> removeMedicine(String groupKey) async {
-    final ids = _medicineDoses
-        .where((d) => d.groupKey == groupKey)
-        .map((d) => d.alarmId)
-        .toSet();
+    final matches =
+        _medicineDoses.where((d) => d.groupKey == groupKey).toList();
+    if (matches.isEmpty || !matches.every((d) => canEditHealth(d.spaceOwner))) {
+      return;
+    }
+    final ids = matches.map((d) => d.alarmId).toSet();
     // Xoá hết trong một lần (đồng bộ) rồi mới huỷ nhắc: hoàn tác chụp ảnh
     // ngay sau lệnh xoá, nên mọi liều phải biến mất trước lần await đầu tiên.
     _medicineDoses.removeWhere((d) => ids.contains(d.alarmId));
@@ -418,6 +545,10 @@ extension FamilyHubMedicine on FamilyHubState {
   Future<void> updateMedicineDose(MedicineDose updated) async {
     final idx = _medicineDoses.indexWhere((d) => d.alarmId == updated.alarmId);
     if (idx == -1) return;
+    if (!canEditHealth(_medicineDoses[idx].spaceOwner) ||
+        !canEditHealth(updated.spaceOwner)) {
+      return;
+    }
     _medicineDoses[idx] = updated;
     if (!isExploreMode && updated.alarmEnabled && _appSettings.notifyMedicine) {
       await requestNotificationPermissionIfNeeded();
@@ -446,6 +577,8 @@ extension FamilyHubMedicine on FamilyHubState {
   }
 
   Future<void> removeMedicineDose(int alarmId) async {
+    final idx = _medicineDoses.indexWhere((d) => d.alarmId == alarmId);
+    if (idx == -1 || !canEditHealth(_medicineDoses[idx].spaceOwner)) return;
     _medicineDoses.removeWhere((d) => d.alarmId == alarmId);
     _medicineStocks.removeWhere((x) => x.alarmId == alarmId);
     await _cancelDoseAlarms(alarmId);
@@ -484,7 +617,7 @@ extension FamilyHubMedicine on FamilyHubState {
       ));
       // Keep about two months of log.
       final cutoff =
-          MedicineDose.dayKey(t.subtract(const Duration(days: 60)));
+          MedicineDose.dayKey(DateTime(t.year, t.month, t.day - 60));
       _medTakes.removeWhere((m) => m.day.compareTo(cutoff) < 0);
     }
     _commit();
