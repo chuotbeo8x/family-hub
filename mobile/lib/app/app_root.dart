@@ -583,11 +583,22 @@ class _FamilyHubAppState extends State<FamilyHubApp>
   }
 
   Future<void> _verifyCloudSession(CloudServices cloud) async {
+    final expectedUid =
+        cloud.auth.currentUser?.uid ?? _state.authAccount.cloudUid;
     final valid = await cloud.auth.verifySession();
-    if (!valid && mounted && _state.isAnyCloudBound) {
+    if (!mounted) return;
+    final currentUid =
+        cloud.auth.currentUser?.uid ?? _state.authAccount.cloudUid;
+    if (expectedUid != null &&
+        currentUid != null &&
+        currentUid != expectedUid) {
+      return;
+    }
+    if (!valid && _state.isAnyCloudBound) {
       _state.setCloudSessionExpired(true);
       await cloud.sync.stop();
       await cloud.clanSync?.stop();
+      await cloud.personalSync?.stop();
       await cloud.vaultSync?.stop();
     }
   }
@@ -666,12 +677,32 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     unawaited(
       media.flushQueue(
         onItemUploaded: (task, storageRef) {
-          if (!mounted) return;
+          if (!mounted ||
+              _state.isExploreMode ||
+              _state.cloudSessionExpired) {
+            return;
+          }
+          final AppSpace space;
+          if (task.spaceScope == 'clan') {
+            if (!_state.isClanCloudBound ||
+                _state.cloudClanId != task.spaceId) {
+              return;
+            }
+            space = AppSpace.clan;
+          } else if (task.spaceScope == 'family') {
+            if (!_state.isCloudBound ||
+                _state.cloudFamilyId != task.spaceId) {
+              return;
+            }
+            space = AppSpace.family;
+          } else {
+            return;
+          }
           _state.replaceMediaRef(
             toLocalCacheRef(task.mediaId),
             storageRef,
-            onlySpace:
-                task.spaceScope == 'clan' ? AppSpace.clan : AppSpace.family,
+            onlySpace: space,
+            onlyRecordId: task.recordId == 'self' ? null : task.recordId,
           );
         },
       ),

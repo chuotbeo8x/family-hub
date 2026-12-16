@@ -228,9 +228,30 @@ class CloudVaultSyncService {
   /// tải lại: lượt nghe thay đổi đã đưa bản mới về. Mỗi lần tải hết tính một
   /// lượt đọc Firestore cho mỗi giấy tờ.
   static const Duration resumePullInterval = Duration(minutes: 30);
+  static const Duration _defaultOnlineWriteTimeout = Duration(seconds: 8);
   int _gen = 0;
   int _reencryptCounter = 0;
   Future<void> _opChain = Future<void>.value();
+
+  Future<void> _applyConfirmedOnline(
+    List<RemoteOp> ops, {
+    Duration timeout = _defaultOnlineWriteTimeout,
+  }) async {
+    if (ops.isEmpty) return;
+    if (_remote case final TrackedRemoteStore trackedRemote) {
+      final tracked = await trackedRemote.applyTracked(
+        ops,
+        deviceId: _deviceId,
+        timeout: timeout,
+      );
+      if (!tracked.confirmed) {
+        unawaited(tracked.serverAck.then<void>((_) {}, onError: (Object _) {}));
+        throw const RemoteOfflineException();
+      }
+      return;
+    }
+    await _remote.apply(ops, deviceId: _deviceId);
+  }
 
   Future<R> _runPbkdf2<Q, R>(
     ComputeCallback<Q, R> callback,
@@ -566,7 +587,12 @@ class CloudVaultSyncService {
           for (final doc in List<VaultDocument>.from(_state.vaultDocs)) {
             if (gen != _gen) break;
             try {
-              await _pushDocumentInternal(doc, uid: cleanUid, dek: createdDek);
+              await _pushDocumentInternal(
+                doc,
+                uid: cleanUid,
+                dek: createdDek,
+                gen: gen,
+              );
               if (_status.value == VaultSyncStatus.offline) {
                 sawOffline = true;
               }
@@ -791,17 +817,33 @@ class CloudVaultSyncService {
         result['bundle'] as Map<String, dynamic>,
       );
 
-      await _remote.apply([
-        UpsertOp(
-          vaultMetaCollection(cleanUid),
-          keyBundleDocId,
-          {
-            ...updatedBundle.toJson(),
-            'updatedAtIso': _now().toUtc().toIso8601String(),
-          },
-        ),
-      ], deviceId: _deviceId);
-      if (gen != _gen) return;
+      try {
+        await _applyConfirmedOnline([
+          UpsertOp(
+            vaultMetaCollection(cleanUid),
+            keyBundleDocId,
+            {
+              ...updatedBundle.toJson(),
+              'updatedAtIso': _now().toUtc().toIso8601String(),
+            },
+          ),
+        ]);
+        if (gen != _gen) return;
+        final confirmed = await fetchRemoteKeyBundle(cleanUid);
+        if (gen != _gen) return;
+        if (confirmed == null ||
+            confirmed.saltBase64 != updatedBundle.saltBase64 ||
+            confirmed.wrappedByPassphrase.cipherBase64 !=
+                updatedBundle.wrappedByPassphrase.cipherBase64) {
+          throw const RemoteOfflineException();
+        }
+      } on RemoteOfflineException {
+        if (gen == _gen) {
+          _lastError.value = null;
+          _status.value = VaultSyncStatus.offline;
+        }
+        rethrow;
+      }
 
       final previousLocalDek =
           _crypto.activeDek ?? await _crypto.restoreDekFromStorage();
@@ -822,10 +864,16 @@ class CloudVaultSyncService {
       _syncEnabled = true;
       _remoteVaultExists = true;
       final manifest = await _loadManifest(cleanUid);
+      if (gen != _gen) return;
       manifest.enabled = true;
       await _saveManifest(cleanUid, manifest);
+      if (gen != _gen) return;
       _lastSyncedAt = _now();
       _lastError.value = null;
+      _status.value = VaultSyncStatus.synced;
+      if (_watchingUid != cleanUid || _watchSub == null || _watchFailed) {
+        await _pullAllInternal(uid: cleanUid, dek: dek, gen: gen);
+      }
     });
   }
 
@@ -878,17 +926,33 @@ class CloudVaultSyncService {
         result['bundle'] as Map<String, dynamic>,
       );
 
-      await _remote.apply([
-        UpsertOp(
-          vaultMetaCollection(cleanUid),
-          keyBundleDocId,
-          {
-            ...updatedBundle.toJson(),
-            'updatedAtIso': _now().toUtc().toIso8601String(),
-          },
-        ),
-      ], deviceId: _deviceId);
-      if (gen != _gen) return;
+      try {
+        await _applyConfirmedOnline([
+          UpsertOp(
+            vaultMetaCollection(cleanUid),
+            keyBundleDocId,
+            {
+              ...updatedBundle.toJson(),
+              'updatedAtIso': _now().toUtc().toIso8601String(),
+            },
+          ),
+        ]);
+        if (gen != _gen) return;
+        final confirmed = await fetchRemoteKeyBundle(cleanUid);
+        if (gen != _gen) return;
+        if (confirmed == null ||
+            confirmed.saltBase64 != updatedBundle.saltBase64 ||
+            confirmed.wrappedByPassphrase.cipherBase64 !=
+                updatedBundle.wrappedByPassphrase.cipherBase64) {
+          throw const RemoteOfflineException();
+        }
+      } on RemoteOfflineException {
+        if (gen == _gen) {
+          _lastError.value = null;
+          _status.value = VaultSyncStatus.offline;
+        }
+        rethrow;
+      }
 
       final previousLocalDek =
           _crypto.activeDek ?? await _crypto.restoreDekFromStorage();
@@ -909,11 +973,16 @@ class CloudVaultSyncService {
       _syncEnabled = true;
       _remoteVaultExists = true;
       final manifest = await _loadManifest(cleanUid);
+      if (gen != _gen) return;
       manifest.enabled = true;
       await _saveManifest(cleanUid, manifest);
+      if (gen != _gen) return;
       _lastSyncedAt = _now();
       _lastError.value = null;
       _status.value = VaultSyncStatus.synced;
+      if (_watchingUid != cleanUid || _watchSub == null || _watchFailed) {
+        await _pullAllInternal(uid: cleanUid, dek: dek, gen: gen);
+      }
     });
   }
 
@@ -943,7 +1012,7 @@ class CloudVaultSyncService {
         _status.value = VaultSyncStatus.needsUnlock;
         return;
       }
-      await _pushDocumentInternal(doc, uid: resolvedUid, dek: dek);
+      await _pushDocumentInternal(doc, uid: resolvedUid, dek: dek, gen: gen);
     });
   }
 
@@ -951,8 +1020,11 @@ class CloudVaultSyncService {
     VaultDocument doc, {
     required String uid,
     required Uint8List dek,
+    int? gen,
   }) async {
+    bool isStale() => gen != null && gen != _gen;
     final manifest = await _loadManifest(uid);
+    if (isStale()) return;
     final entry = manifest.docs[doc.id] ?? _VaultDocManifest.empty();
     final oldRemotePaths = entry.allRemotePaths();
 
@@ -963,6 +1035,7 @@ class CloudVaultSyncService {
           dek: dek,
           persistDekToKeyStorage: true,
         );
+        if (isStale()) return;
         effectiveDoc =
             _state.vaultDocs.where((d) => d.id == doc.id).firstOrNull ?? doc;
       }
@@ -983,6 +1056,7 @@ class CloudVaultSyncService {
           slotTag: 'cover',
           existingRemote: entry.localToRemote[localCover],
         );
+        if (isStale()) return;
         if (remoteCoverPath != null) {
           nextLocalToRemote[localCover] = remoteCoverPath;
         }
@@ -1002,6 +1076,7 @@ class CloudVaultSyncService {
           slotTag: 'p$i',
           existingRemote: entry.localToRemote[localPage],
         );
+        if (isStale()) return;
         if (remotePage != null) {
           remotePagePaths.add(remotePage);
           uploadedPageIvs.add(pageIv);
@@ -1041,7 +1116,7 @@ class CloudVaultSyncService {
         aad: docEnvelopeAad(uid, effectiveDoc.id),
       );
 
-      await _remote.apply([
+      await _applyConfirmedOnline([
         UpsertOp(
           vaultDocsCollection(uid),
           effectiveDoc.id,
@@ -1055,7 +1130,8 @@ class CloudVaultSyncService {
             'envelopeTagBase64': encryptedEnvelope.tagBase64,
           },
         ),
-      ], deviceId: _deviceId);
+      ]);
+      if (isStale()) return;
 
       // Chỉ dọn các tệp Storage cũ sau khi metadata mới trên Firestore đã ghi thành công.
       for (final oldPath in oldRemotePaths) {
@@ -1065,6 +1141,7 @@ class CloudVaultSyncService {
           } on StorageNetworkException {
             // Bỏ qua nếu mất mạng tức thời ngay sau khi Firestore đã ghi; không làm hỏng trạng thái.
           }
+          if (isStale()) return;
         }
       }
 
@@ -1078,25 +1155,32 @@ class CloudVaultSyncService {
       manifest.pendingPushIds.remove(effectiveDoc.id);
       manifest.pendingDeletes.remove(effectiveDoc.id);
       await _saveManifest(uid, manifest);
+      if (isStale()) return;
 
       _lastSyncedAt = _now();
       _lastError.value = null;
       _status.value = VaultSyncStatus.synced;
     } on RemoteOfflineException {
+      if (isStale()) return;
       manifest.pendingPushIds.add(doc.id);
       manifest.pendingDeletes.remove(doc.id);
       await _saveManifest(uid, manifest);
+      if (isStale()) return;
       _lastError.value = null;
       _status.value = VaultSyncStatus.offline;
     } on StorageNetworkException {
+      if (isStale()) return;
       manifest.pendingPushIds.add(doc.id);
       manifest.pendingDeletes.remove(doc.id);
       await _saveManifest(uid, manifest);
+      if (isStale()) return;
       _lastError.value = null;
       _status.value = VaultSyncStatus.offline;
     } catch (e) {
-      _lastError.value = e;
-      _status.value = VaultSyncStatus.error;
+      if (!isStale()) {
+        _lastError.value = e;
+        _status.value = VaultSyncStatus.error;
+      }
       rethrow;
     }
   }
@@ -1147,7 +1231,7 @@ class CloudVaultSyncService {
       if (gen != _gen) return;
       final resolvedUid = _resolveCurrentUid(uid);
       if (resolvedUid == null || !_syncEnabled) return;
-      await _deleteDocumentInternal(docId, uid: resolvedUid);
+      await _deleteDocumentInternal(docId, uid: resolvedUid, gen: gen);
     });
   }
 
@@ -1155,8 +1239,11 @@ class CloudVaultSyncService {
     String docId, {
     required String uid,
     List<String>? extraKnownRemotePaths,
+    int? gen,
   }) async {
+    bool isStale() => gen != null && gen != _gen;
     final manifest = await _loadManifest(uid);
+    if (isStale()) return;
     final entry = manifest.docs[docId];
     final existingPending = manifest.pendingDeletes[docId];
     final pathsToDelete = <String>{
@@ -1174,8 +1261,10 @@ class CloudVaultSyncService {
       // Nếu máy này chưa biết paths trên Storage (doc tạo từ máy khác),
       // thử lấy từ metadata trên Firestore nếu còn tồn tại và đang có DEK.
       final dek = _crypto.activeDek ?? await _crypto.restoreDekFromStorage();
+      if (isStale()) return;
       if (!alreadyTombstoned && dek != null) {
         final remoteDoc = await _remote.getDoc(vaultDocsCollection(uid), docId);
+        if (isStale()) return;
         if (remoteDoc != null && remoteDoc['deleted'] != true) {
           final plain = _tryDecryptEnvelope(
             uid: uid,
@@ -1200,7 +1289,7 @@ class CloudVaultSyncService {
 
       // Bước 1: Ghi tombstone `deleted: true` (không kèm envelopeCipherBase64) lên Firestore TRƯỚC.
       if (!alreadyTombstoned) {
-        await _remote.apply([
+        await _applyConfirmedOnline([
           UpsertOp(
             vaultDocsCollection(uid),
             docId,
@@ -1211,7 +1300,8 @@ class CloudVaultSyncService {
               'deleted': true,
             },
           ),
-        ], deviceId: _deviceId);
+        ]);
+        if (isStale()) return;
       }
 
       // Bước 2: Sau khi tombstone đã ghi thành công mới dọn tệp trên Cloud Storage;
@@ -1233,6 +1323,7 @@ class CloudVaultSyncService {
           firstStorageError ??= e;
           remainingPaths.add(path);
         }
+        if (isStale()) return;
       }
 
       manifest.pendingPushIds.remove(docId);
@@ -1243,6 +1334,7 @@ class CloudVaultSyncService {
       if (remainingPaths.isEmpty) {
         manifest.pendingDeletes.remove(docId);
         await _saveManifest(uid, manifest);
+        if (isStale()) return;
         _lastSyncedAt = _now();
         _lastError.value = null;
         _status.value = VaultSyncStatus.synced;
@@ -1253,6 +1345,7 @@ class CloudVaultSyncService {
           tombstoneWritten: true,
         );
         await _saveManifest(uid, manifest);
+        if (isStale()) return;
         if (sawStorageNetworkError) {
           _lastError.value = null;
           _status.value = VaultSyncStatus.offline;
@@ -1263,6 +1356,7 @@ class CloudVaultSyncService {
         }
       }
     } on RemoteOfflineException {
+      if (isStale()) return;
       manifest.pendingPushIds.remove(docId);
       manifest.pendingDeletes[docId] = _PendingVaultDelete(
         deletedAtIso: deletedAtIso,
@@ -1270,9 +1364,11 @@ class CloudVaultSyncService {
         tombstoneWritten: alreadyTombstoned,
       );
       await _saveManifest(uid, manifest);
+      if (isStale()) return;
       _lastError.value = null;
       _status.value = VaultSyncStatus.offline;
     } on StorageNetworkException {
+      if (isStale()) return;
       manifest.pendingPushIds.remove(docId);
       manifest.pendingDeletes[docId] = _PendingVaultDelete(
         deletedAtIso: deletedAtIso,
@@ -1280,11 +1376,14 @@ class CloudVaultSyncService {
         tombstoneWritten: alreadyTombstoned,
       );
       await _saveManifest(uid, manifest);
+      if (isStale()) return;
       _lastError.value = null;
       _status.value = VaultSyncStatus.offline;
     } catch (e) {
-      _lastError.value = e;
-      _status.value = VaultSyncStatus.error;
+      if (!isStale()) {
+        _lastError.value = e;
+        _status.value = VaultSyncStatus.error;
+      }
       rethrow;
     }
   }
@@ -1299,33 +1398,50 @@ class CloudVaultSyncService {
       if (resolvedUid == null || !_syncEnabled) return;
       final dek = _crypto.activeDek ?? await _crypto.restoreDekFromStorage();
       if (gen != _gen || dek == null) return;
-      await _flushPendingInternal(uid: resolvedUid, dek: dek);
+      await _flushPendingInternal(uid: resolvedUid, dek: dek, gen: gen);
     });
   }
 
-  Future<void> _flushPendingInternal({
+  Future<Object?> _flushPendingInternal({
     required String uid,
     required Uint8List dek,
+    int? gen,
   }) async {
+    bool isStale() => gen != null && gen != _gen;
     final manifest = await _loadManifest(uid);
+    if (isStale()) return null;
+    Object? firstError;
     for (final entry in manifest.pendingDeletes.entries.toList()) {
-      await _deleteDocumentInternal(
-        entry.key,
-        uid: uid,
-        extraKnownRemotePaths: entry.value.paths,
-      );
+      if (isStale()) return null;
+      try {
+        await _deleteDocumentInternal(
+          entry.key,
+          uid: uid,
+          extraKnownRemotePaths: entry.value.paths,
+          gen: gen,
+        );
+      } catch (e) {
+        firstError ??= e;
+      }
     }
     for (final docId in manifest.pendingPushIds.toList()) {
+      if (isStale()) return null;
       final localDoc =
           _state.vaultDocs.where((d) => d.id == docId).firstOrNull;
       if (localDoc == null) {
         final refreshed = await _loadManifest(uid);
+        if (isStale()) return null;
         refreshed.pendingPushIds.remove(docId);
         await _saveManifest(uid, refreshed);
         continue;
       }
-      await _pushDocumentInternal(localDoc, uid: uid, dek: dek);
+      try {
+        await _pushDocumentInternal(localDoc, uid: uid, dek: dek, gen: gen);
+      } catch (e) {
+        firstError ??= e;
+      }
     }
+    return firstError;
   }
 
   /// Kéo toàn bộ giấy tờ Két từ Firestore + tệp `.enc` từ Storage về máy.
@@ -1357,7 +1473,8 @@ class CloudVaultSyncService {
   }) async {
     _status.value = VaultSyncStatus.syncing;
     try {
-      await _flushPendingInternal(uid: uid, dek: dek);
+      Object? firstDocError =
+          await _flushPendingInternal(uid: uid, dek: dek, gen: gen);
       if (gen != _gen) return;
 
       final remoteDocs = await _remote.fetchAll(
@@ -1367,6 +1484,7 @@ class CloudVaultSyncService {
       if (gen != _gen) return;
 
       final manifest = await _loadManifest(uid);
+      if (gen != _gen) return;
       final serverDeletedIds = <String>{};
 
       for (final entry in remoteDocs.entries) {
@@ -1377,27 +1495,37 @@ class CloudVaultSyncService {
           continue;
         }
         final data = _strip(entry.value);
-        if (data['deleted'] == true) {
-          serverDeletedIds.add(docId);
-          await _applyRemoteTombstone(
+        try {
+          if (data['deleted'] == true) {
+            serverDeletedIds.add(docId);
+            await _applyRemoteTombstone(
+              uid: uid,
+              docId: docId,
+              remoteUpdatedAtIso: data['updatedAtIso'] as String? ?? '',
+              manifest: manifest,
+            );
+            continue;
+          }
+          await _applyRemoteUpsert(
             uid: uid,
             docId: docId,
-            remoteUpdatedAtIso: data['updatedAtIso'] as String? ?? '',
+            raw: data,
+            dek: dek,
             manifest: manifest,
           );
-          continue;
+        } on RemoteOfflineException {
+          rethrow;
+        } on StorageNetworkException {
+          rethrow;
+        } catch (e) {
+          firstDocError ??= e;
         }
-        await _applyRemoteUpsert(
-          uid: uid,
-          docId: docId,
-          raw: data,
-          dek: dek,
-          manifest: manifest,
-        );
       }
 
+      if (gen != _gen) return;
       manifest.enabled = true;
       await _saveManifest(uid, manifest);
+      if (gen != _gen) return;
 
       // Đẩy các giấy tờ cục bộ chưa từng có trên server (nhưng không hồi sinh bản đã xoá).
       final localDocsSnapshot = List<VaultDocument>.from(_state.vaultDocs);
@@ -1407,7 +1535,11 @@ class CloudVaultSyncService {
             !serverDeletedIds.contains(localDoc.id) &&
             !manifest.pendingDeletes.containsKey(localDoc.id) &&
             !(manifest.docs[localDoc.id]?.deleted ?? false)) {
-          await _pushDocumentInternal(localDoc, uid: uid, dek: dek);
+          try {
+            await _pushDocumentInternal(localDoc, uid: uid, dek: dek, gen: gen);
+          } catch (e) {
+            firstDocError ??= e;
+          }
         }
       }
 
@@ -1417,7 +1549,10 @@ class CloudVaultSyncService {
         await _startWatchingInternal(uid, gen);
         final latestManifest = await _loadManifest(uid);
         if (gen != _gen) return;
-        if (latestManifest.pendingPushIds.isEmpty &&
+        if (firstDocError != null) {
+          _lastError.value = firstDocError;
+          _status.value = VaultSyncStatus.error;
+        } else if (latestManifest.pendingPushIds.isEmpty &&
             latestManifest.pendingDeletes.isEmpty) {
           _lastSyncedAt = _now();
           _lastFullPullAt = _lastSyncedAt;
@@ -1570,6 +1705,7 @@ class CloudVaultSyncService {
     final manifest = await _loadManifest(uid);
     if (gen != _gen) return;
     var changed = false;
+    Object? firstDocError;
     for (final c in changes) {
       if (gen != _gen) return;
       if (c.fromThisDevice) continue;
@@ -1578,28 +1714,57 @@ class CloudVaultSyncService {
         continue;
       }
       final data = c.data == null ? null : _strip(c.data!);
-      if (data == null || data['deleted'] == true) {
-        final applied = await _applyRemoteTombstone(
-          uid: uid,
-          docId: c.id,
-          remoteUpdatedAtIso: (data?['updatedAtIso'] as String?) ?? '',
-          manifest: manifest,
-        );
-        if (applied) changed = true;
-      } else {
-        final applied = await _applyRemoteUpsert(
-          uid: uid,
-          docId: c.id,
-          raw: data,
-          dek: dek,
-          manifest: manifest,
-        );
-        if (applied) changed = true;
+      try {
+        if (data == null || data['deleted'] == true) {
+          final applied = await _applyRemoteTombstone(
+            uid: uid,
+            docId: c.id,
+            remoteUpdatedAtIso: (data?['updatedAtIso'] as String?) ?? '',
+            manifest: manifest,
+          );
+          if (applied) changed = true;
+        } else {
+          final applied = await _applyRemoteUpsert(
+            uid: uid,
+            docId: c.id,
+            raw: data,
+            dek: dek,
+            manifest: manifest,
+          );
+          if (applied) changed = true;
+        }
+      } on RemoteOfflineException {
+        if (gen == _gen) {
+          if (changed) await _saveManifest(uid, manifest);
+          if (gen == _gen) {
+            _lastError.value = null;
+            _status.value = VaultSyncStatus.offline;
+          }
+        }
+        return;
+      } on StorageNetworkException {
+        if (gen == _gen) {
+          if (changed) await _saveManifest(uid, manifest);
+          if (gen == _gen) {
+            _lastError.value = null;
+            _status.value = VaultSyncStatus.offline;
+          }
+        }
+        return;
+      } catch (e) {
+        firstDocError ??= e;
       }
     }
     if (changed && gen == _gen) {
       await _saveManifest(uid, manifest);
+    }
+    if (gen != _gen) return;
+    if (firstDocError != null) {
+      _lastError.value = firstDocError;
+      _status.value = VaultSyncStatus.error;
+    } else if (changed) {
       _lastSyncedAt = _now();
+      _lastError.value = null;
       _status.value = VaultSyncStatus.synced;
     }
   }
@@ -1630,7 +1795,7 @@ class CloudVaultSyncService {
     _watchFailed = false;
     _lastFullPullAt = null;
     if (_inFlightOps > 0) {
-      await _opChain;
+      await _opChain.timeout(const Duration(seconds: 2), onTimeout: () {});
     }
     _opChain = Future<void>.value();
     await _clearAllLocalManifests();

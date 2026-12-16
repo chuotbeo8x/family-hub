@@ -92,6 +92,7 @@ extension FamilyHubScholarshipReview on FamilyHubState {
     required String clanId,
     required CloudMediaService media,
   }) async {
+    final epoch = _accountEpoch;
     try {
       final copiedRef = await media.copyOrReuploadRef(
         sourceRef,
@@ -102,6 +103,12 @@ extension FamilyHubScholarshipReview on FamilyHubState {
         fieldName: 'photoPath',
         isExploreMode: isExploreMode,
       );
+      if (epoch != _accountEpoch ||
+          isExploreMode ||
+          !isClanCloudBound ||
+          cloudClanId != clanId) {
+        return;
+      }
       if (copiedRef == sourceRef) return;
       final idx = _scholarshipAwards.indexWhere((a) => a.id == awardId);
       if (idx == -1) return;

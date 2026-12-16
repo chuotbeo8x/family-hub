@@ -104,6 +104,15 @@
   "@syncEditedElsewhereNoName": {
     "description": "Như syncEditedElsewhere khi mục không có tên"
   },
+  "syncEditedElsewhereMany": "{count} mục vừa được người khác sửa. Bạn xem lại giúp nhé.",
+  "@syncEditedElsewhereMany": {
+    "description": "Báo ngắn khi nhiều mục đồng thời bị người khác sửa trên máy khác",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "syncDeletedElsewhereTitle": "Người khác đã xoá mục này",
   "@syncDeletedElsewhereTitle": {
     "description": "Tiêu đề hộp hỏi khi máy khác xoá mục bạn đang sửa"

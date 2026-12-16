@@ -806,6 +806,7 @@ void main() {
           storage: slowStorage,
           cache: cache,
           queue: queue,
+          now: () => DateTime.utc(2026, 12, 6, 9),
         );
 
         final rawPng = _makeSamplePng(width: 200, height: 150);
@@ -949,6 +950,7 @@ void main() {
           storage: slowStorage,
           cache: cache,
           queue: queue,
+          now: () => DateTime.utc(2026, 12, 6, 9),
         );
 
         final rawPng = _makeSamplePng(width: 100, height: 80);

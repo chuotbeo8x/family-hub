@@ -1219,9 +1219,9 @@ class CloudFamilyService {
     _cancelBackgroundSwitch();
     _activeInvite.value = null;
     // Gửi nốt thay đổi nếu kịp; mất mạng thì không giữ người dùng lại.
-    await _flush().timeout(cloudSignOutStepLimit, onTimeout: () {});
+    await _flush().timeout(const Duration(seconds: 4), onTimeout: () {});
     final fid = _state.cloudFamilyId;
-    await _sync.stop();
+    await _sync.stop(maxInFlightWait: const Duration(seconds: 1));
     if (fid != null) await _sync.forgetShadow(fid);
     await _sync.forgetAllLocalCopies();
     _familyNames.clear();

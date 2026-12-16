@@ -227,6 +227,26 @@ class _SyncMarks {
   }
 }
 
+class _PendingQueuedBatch {
+  const _PendingQueuedBatch({
+    required this.routeKeys,
+    required this.opKeys,
+    required this.editAt,
+    required this.baseline,
+  });
+
+  const _PendingQueuedBatch.empty()
+      : routeKeys = const {},
+        opKeys = const [],
+        editAt = const {},
+        baseline = const {};
+
+  final Set<String> routeKeys;
+  final List<String> opKeys;
+  final Map<String, DateTime> editAt;
+  final Map<String, Object?> baseline;
+}
+
 class SyncEngine {
   /// [space]: cấu hình không gian (mặc định là Gia đình).
   /// [canWrite]: collection nào máy này được gửi lên. Mặc định theo cấu hình
@@ -602,7 +622,7 @@ class SyncEngine {
     } catch (_) {}
   }
 
-  Future<void> stop() async {
+  Future<void> stop({Duration? maxInFlightWait}) async {
     _gen++;
     _debounceTimer?.cancel();
     _debounceTimer = null;
@@ -620,8 +640,15 @@ class SyncEngine {
     for (final s in subs) {
       await s.cancel();
     }
-    await _pushChain;
-    await _saveChain;
+    if (maxInFlightWait != null) {
+      await _pushChain.timeout(maxInFlightWait, onTimeout: () {});
+      await _saveChain.timeout(maxInFlightWait, onTimeout: () {});
+      _pushChain = Future.value();
+      _saveChain = Future.value();
+    } else {
+      await _pushChain;
+      await _saveChain;
+    }
     _held.clear();
     _hold = 0;
     _spaceId = null;
@@ -646,6 +673,9 @@ class SyncEngine {
     _syncedMemberAvatar = null;
     _hasSyncedMemberAvatar = false;
     _queued = 0;
+    _pendingBatches.clear();
+    _confirmedShadowBase = null;
+    _hadLateError = false;
     _lastError.value = null;
     _status.value = SyncStatus.off;
   }
@@ -902,6 +932,18 @@ class SyncEngine {
     unawaited(_applyDeleteLog(changes, _gen));
   }
 
+  bool _shadowHasDoc(SyncRoute r, String docId) {
+    final sv = _shadow[r.jsonKey];
+    switch (r.shape) {
+      case RouteShape.list:
+        return sv is List && sv.any((item) => _idOf(r, item) == docId);
+      case RouteShape.mapOfDocs:
+        return sv is Map && sv.containsKey(docId);
+      case RouteShape.singleDoc:
+        return docId == _singleDocId && sv != null;
+    }
+  }
+
   /// Áp các dòng sổ xoá. Bản ghi có thể đã được tạo lại cùng mã sau lần xoá
   /// (lượt nghe của route tới trước sổ xoá): hỏi server trước, bản đang có
   /// mới hơn dòng sổ thì bỏ qua dòng đó.
@@ -919,42 +961,69 @@ class SyncEngine {
       entries.add((r, docId, at is String ? at : null, c.fromThisDevice));
     }
     final byRoute = <SyncRoute, List<RemoteChange>>{};
-    try {
-      for (final (r, docId, at, mine) in entries) {
-        final path = '$_base/${r.collection}';
-        final remote = _remote;
-        final doc = remote is ServerReadableRemoteStore
+    var allResolved = true;
+    for (final (r, docId, at, mine) in entries) {
+      final isFiltered = r.requiresFilter || _filterFor(r) != null;
+      if (isFiltered && _pulled && !_shadowHasDoc(r, docId)) {
+        continue;
+      }
+      final path = '$_base/${r.collection}';
+      final remote = _remote;
+      Map<String, dynamic>? doc;
+      try {
+        doc = remote is ServerReadableRemoteStore
             ? await (remote as ServerReadableRemoteStore)
                 .getDocServerOnly(path, docId)
             : await remote.getDoc(path, docId);
+      } on RemotePermissionException {
         if (gen != _gen || _spaceId == null) return;
-        final docAt = doc?['_at'];
-        if (doc != null &&
-            (at == null || (docAt is String && docAt.compareTo(at) > 0))) {
-          continue; // đã tạo lại sau lần xoá
+        if (isFiltered) {
+          byRoute.putIfAbsent(r, () => []).add(RemoteChange(
+                path: path,
+                id: docId,
+                data: null,
+                fromThisDevice: mine,
+              ));
+        } else {
+          allResolved = false;
         }
-        byRoute.putIfAbsent(r, () => []).add(RemoteChange(
-              path: path,
-              id: docId,
-              data: null,
-              fromThisDevice: mine,
-            ));
+        continue;
+      } on RemoteOfflineException {
+        if (gen != _gen || _spaceId == null) return;
+        allResolved = false;
+        break;
+      } catch (_) {
+        if (gen != _gen || _spaceId == null) return;
+        allResolved = false;
+        continue;
       }
-    } catch (_) {
-      // Không hỏi được server: để lần tải sau (mốc sổ xoá chưa dời) lo.
-      return;
+      if (gen != _gen || _spaceId == null) return;
+      final docAt = doc?['_at'];
+      if (doc != null &&
+          (at == null || (docAt is String && docAt.compareTo(at) > 0))) {
+        continue; // đã tạo lại sau lần xoá
+      }
+      byRoute.putIfAbsent(r, () => []).add(RemoteChange(
+            path: path,
+            id: docId,
+            data: null,
+            fromThisDevice: mine,
+          ));
     }
     if (gen != _gen || _spaceId == null) return;
     // Chỉ dời mốc sổ xoá khi các lệnh xoá được áp ngay (không phải chờ hay
     // bị bỏ để tải lại).
     final appliesNow = _hold == 0 && _pulled;
-    byRoute.forEach(_onRemote);
+    if (byRoute.isNotEmpty) {
+      byRoute.forEach(_onRemote);
+    }
     final m = _marks;
     final at = _maxAt([
       for (final c in changes)
         if (c.data != null) c.data!,
     ]);
-    if (appliesNow &&
+    if (allResolved &&
+        appliesNow &&
         m != null &&
         at != null &&
         (m.deletes == null || at.compareTo(m.deletes!) > 0)) {
@@ -994,6 +1063,9 @@ class SyncEngine {
   /// Số lô đã coi là gửi (quá hạn chờ, đang nằm trong hàng đợi trên máy)
   /// mà server chưa xác nhận.
   int _queued = 0;
+  final List<_PendingQueuedBatch> _pendingBatches = [];
+  Map<String, dynamic>? _confirmedShadowBase;
+  bool _hadLateError = false;
 
   /// Một lô quá hạn chờ: đã xếp hàng trên máy, sẽ tự gửi khi có mạng. Trạng
   /// thái báo đang chờ mạng thay vì "đã đồng bộ".
@@ -1008,7 +1080,26 @@ class SyncEngine {
   void reportLateDone() {
     if (_spaceId == null || _queued == 0) return;
     _queued--;
+    if (_pendingBatches.isNotEmpty) {
+      final done = _pendingBatches.removeAt(0);
+      final stillPendingOpKeys = <String>{
+        for (final b in _pendingBatches) ...b.opKeys,
+      };
+      for (final k in done.opKeys) {
+        if (!stillPendingOpKeys.contains(k)) {
+          _editAt.remove(k);
+          _baseline.remove(k);
+        }
+      }
+    }
     if (_queued == 0) {
+      if (_hadLateError) {
+        _marks = null;
+        _hadLateError = false;
+      }
+      _pendingBatches.clear();
+      _confirmedShadowBase = null;
+      _saveAll();
       if (_pulled) {
         if (_status.value == SyncStatus.offline) {
           _lastSyncedAt = DateTime.now();
@@ -1027,6 +1118,40 @@ class SyncEngine {
   void reportLateError(Object error) {
     if (_spaceId == null) return;
     if (_queued > 0) _queued--;
+    _hadLateError = true;
+    final base = _confirmedShadowBase;
+    if (base != null) {
+      final keysToRestore = _pendingBatches.isNotEmpty
+          ? <String>{
+              for (final b in _pendingBatches) ...b.routeKeys,
+            }
+          : <String>{...base.keys, ..._shadow.keys};
+      for (final k in keysToRestore) {
+        if (base.containsKey(k)) {
+          _shadow[k] = _deepCopy(base[k]);
+        } else {
+          _shadow.remove(k);
+        }
+      }
+      for (final b in _pendingBatches) {
+        for (final e in b.editAt.entries) {
+          _editAt.putIfAbsent(e.key, () => e.value);
+        }
+        for (final e in b.baseline.entries) {
+          _baseline.putIfAbsent(e.key, () => _deepCopy(e.value));
+        }
+      }
+    }
+    if (_pendingBatches.isNotEmpty) {
+      _pendingBatches.removeAt(0);
+    }
+    _marks = null;
+    if (_queued == 0) {
+      _pendingBatches.clear();
+      _confirmedShadowBase = null;
+      _hadLateError = false;
+    }
+    _saveAll();
     _lastError.value = error;
     _status.value = SyncStatus.error;
   }
@@ -1069,22 +1194,22 @@ class SyncEngine {
   }
 
   Future<void> _pushNow() async {
-    if (_spaceId == null) return;
+    final pushGen = _gen;
+    final pushSpaceId = _spaceId;
+    if (pushSpaceId == null) return;
     // Dữ liệu mẫu (dùng thử) không bao giờ gửi lên.
     if (_state.isExploreMode) return;
     if (!_pulled) {
-      final gen = _gen;
-      final sid = _spaceId!;
       _hold++;
       try {
         await _pull();
       } finally {
-        _release();
+        if (pushGen == _gen) _release();
       }
-      if (_spaceId == null || gen != _gen || _spaceId != sid) return;
+      if (_spaceId != pushSpaceId || pushGen != _gen) return;
       if (_pulled) {
-        await _runProvinceMigrationIfNeeded(gen, sid);
-        if (gen != _gen || _spaceId != sid) return;
+        await _runProvinceMigrationIfNeeded(pushGen, pushSpaceId);
+        if (pushGen != _gen || _spaceId != pushSpaceId) return;
       }
       if (!_pulled &&
           (!_shadowFromDisk || _status.value != SyncStatus.offline)) {
@@ -1157,17 +1282,66 @@ class SyncEngine {
       // được gửi lại (ghi đè y hệt; chỉ ô đếm của route đó có thể bị cộng
       // lặp, mà route có ô đếm thì không bao giờ lớn tới vậy).
       for (final (chunk, doneKeys) in _chunks(ops)) {
+        final queuedBefore = _queued;
+        final preChunkShadow =
+            _queued == 0 ? _deepCopy(_shadow) as Map<String, dynamic> : null;
+        final chunkOpKeys = <String>[
+          for (final op in chunk) '${op.path}|${op.id}',
+        ];
+        final chunkEditAt = <String, DateTime>{
+          for (final k in chunkOpKeys)
+            if (_editAt[k] case final dt?) k: dt,
+        };
+        final chunkBaseline = <String, Object?>{
+          for (final k in chunkOpKeys)
+            if (_baseline.containsKey(k)) k: _deepCopy(_baseline[k]),
+        };
         await _remote.apply(chunk, deviceId: _deviceId);
-        for (final op in chunk) {
-          _editAt.remove('${op.path}|${op.id}');
-          _baseline.remove('${op.path}|${op.id}');
+        if (pushGen != _gen || _spaceId != pushSpaceId) return;
+        final chunkQueued = _queued > queuedBefore;
+        if (chunkQueued) {
+          _confirmedShadowBase ??=
+              preChunkShadow ?? (_deepCopy(_shadow) as Map<String, dynamic>);
+          final touchedKeys = <String>{...doneKeys};
+          final prefix = '$_base/';
+          for (final op in chunk) {
+            if (op.path.startsWith(prefix)) {
+              final coll = op.path.substring(prefix.length);
+              if (_routeByCollection[coll] case final r?) {
+                touchedKeys.add(r.jsonKey);
+              }
+            }
+          }
+          _pendingBatches.add(_PendingQueuedBatch(
+            routeKeys: touchedKeys,
+            opKeys: chunkOpKeys,
+            editAt: chunkEditAt,
+            baseline: chunkBaseline,
+          ));
+        } else {
+          for (final k in chunkOpKeys) {
+            _editAt.remove(k);
+            _baseline.remove(k);
+          }
         }
         sentSome = true;
         pushedAny = true;
+        final queuedBeforeLog = _queued;
         await _logDeletes(chunk);
+        if (pushGen != _gen || _spaceId != pushSpaceId) return;
+        if (_queued > queuedBeforeLog) {
+          for (var q = queuedBeforeLog; q < _queued; q++) {
+            _pendingBatches.add(const _PendingQueuedBatch.empty());
+          }
+        }
         for (final key in doneKeys) {
           if (after.containsKey(key)) {
             _shadow[key] = _sentShadow(key, _shadow[key], after[key]);
+            if (!chunkQueued &&
+                _confirmedShadowBase != null &&
+                !_pendingBatches.any((b) => b.routeKeys.contains(key))) {
+              _confirmedShadowBase![key] = _deepCopy(_shadow[key]);
+            }
           }
         }
       }
@@ -1175,16 +1349,22 @@ class SyncEngine {
       // shadow kịp lưu thì lần mở sau gửi lại cùng thao tác; IncrementOp khi
       // đó bị cộng hai lần. Chấp nhận ở giai đoạn này.
       if (ops.isNotEmpty) {
-        _shadow = {
-          for (final e in after.entries)
-            e.key: _sentShadow(e.key, before[e.key], e.value),
+        final queuedKeys = <String>{
+          for (final b in _pendingBatches) ...b.routeKeys,
         };
+        for (final e in after.entries) {
+          _shadow[e.key] = _sentShadow(e.key, before[e.key], e.value);
+          if (_confirmedShadowBase != null && !queuedKeys.contains(e.key)) {
+            _confirmedShadowBase![e.key] = _deepCopy(_shadow[e.key]);
+          }
+        }
       }
       if (needsMemberNamePush || needsMemberAvatarPush) {
         final memberPatch = <String, dynamic>{
           if (needsMemberNamePush) 'name': localName,
           if (needsMemberAvatarPush) 'avatarPath': localAvatar,
         };
+        final queuedBeforeMember = _queued;
         await _remote.apply([
           UpsertOp(
             '$_base/$_membersWatch',
@@ -1193,6 +1373,12 @@ class SyncEngine {
             merge: true,
           ),
         ], deviceId: _deviceId);
+        if (pushGen != _gen || _spaceId != pushSpaceId) return;
+        if (_queued > queuedBeforeMember) {
+          for (var q = queuedBeforeMember; q < _queued; q++) {
+            _pendingBatches.add(const _PendingQueuedBatch.empty());
+          }
+        }
         pushedAny = true;
         if (needsMemberNamePush) _syncedMemberName = localName;
         if (needsMemberAvatarPush) {
@@ -1218,6 +1404,7 @@ class SyncEngine {
       }
       sentSome = false;
       await _persistThenSaveShadow();
+      if (pushGen != _gen || _spaceId != pushSpaceId) return;
       if (_pulled) {
         _markSent(pushed: pushedAny);
       } else {
@@ -1226,6 +1413,7 @@ class SyncEngine {
         _status.value = SyncStatus.offline;
       }
     } on RemoteOfflineException {
+      if (pushGen != _gen || _spaceId != pushSpaceId) return;
       _lastError.value = null;
       _status.value = SyncStatus.offline;
     } on RemotePermissionException catch (e) {
@@ -1236,14 +1424,18 @@ class SyncEngine {
       // của bản ghi đó bị ghi đè (mất). Thường xảy ra khi quyền vừa bị hạ
       // mà máy chưa biết: app chưa theo dõi bản ghi thành viên của mình để
       // cập nhật quyền (bộ lọc [_writable] dùng mức đã lưu trên máy).
+      if (pushGen != _gen || _spaceId != pushSpaceId) return;
       _lastError.value = e;
       _status.value = SyncStatus.error;
     } catch (e) {
+      if (pushGen != _gen || _spaceId != pushSpaceId) return;
       _lastError.value = e;
       _status.value = SyncStatus.error;
     } finally {
-      if (sentSome) await _persistThenSaveShadow();
-      _release();
+      if (sentSome && pushGen == _gen && _spaceId == pushSpaceId) {
+        await _persistThenSaveShadow();
+      }
+      if (pushGen == _gen) _release();
     }
   }
 
@@ -1443,12 +1635,18 @@ class SyncEngine {
     // Chụp mốc cùng lúc với shadow: mốc không bao giờ được mới hơn shadow
     // đã lưu (lỡ tắt app giữa hai lần ghi).
     final marks = _marks?.toJson();
+    final shadowToSave =
+        _deepCopy(_confirmedShadowBase ?? _shadow) as Map<String, dynamic>;
     try {
-      await _local.writeJson('sync_shadow_$id', _shadow);
+      await _local.writeJson('sync_shadow_$id', shadowToSave);
     } catch (_) {}
     if (marks != null) {
       try {
         await _local.writeJson('sync_marks_$id', marks);
+      } catch (_) {}
+    } else {
+      try {
+        await _local.deleteKey('sync_marks_$id');
       } catch (_) {}
     }
     final memberName = _syncedMemberName;
