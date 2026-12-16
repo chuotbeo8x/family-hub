@@ -1,0 +1,95 @@
+# Kế hoạch kiểm thử nâng cao (sau Wave 13)
+
+Đến mốc **`08c10cc` (PR #152)**, toàn bộ 13 wave kiểm tra và gia cố cốt lõi đã được gộp vào `main`:
+- **Waves 1–12B (Hướng 2):** rà soát và vá toàn bộ phân hệ app Flutter lẫn Firebase (`firestore.rules`, `storage.rules`, Cloud Functions).
+- **Wave 13 (Hướng 1):** đưa vào CI 7 kiểm tra bất biến tự động (`mobile/tool/check_invariants.dart`, chạy trong `.github/workflows/ci.yml`), bộ ma trận quyền × không gian và fuzzer trạng thái / sao lưu trên 1 máy đơn lẻ (`mobile/test/wave13_permission_matrix_and_fuzz_test.dart`).
+
+Tài liệu này ghi lại **6 hạng mục kiểm thử nâng cao còn lại** nhằm bịt nốt các lớp lỗi đồng bộ nhiều máy, giao diện đa màn hình, chỉ mục Firestore, dữ liệu đời cũ, hiệu năng quy mô lớn và trình duyệt Web thật.
+
+---
+
+## Tổng quan lộ trình & độ ưu tiên
+
+| Gói | Hạng mục | Trọng tâm phát hiện lỗi | Thư mục / Tệp đích dự kiến |
+|---|---|---|---|
+| **Gói A (Thực chiến nhất)** | 1. Fuzzer đồng bộ nhiều máy (`Sync Chaos`) | Hồi sinh bản ghi đã xoá, kẹt sync, lệch hội tụ giữa các máy | `mobile/test/sync/` |
+| **Gói A (Thực chiến nhất)** | 2. Quét giao diện đa kích cỡ × ngôn ngữ (`UI Monkey Sweep`) | Tràn viền (`RenderFlex overflow`), cắt chữ tiếng Anh, màn trống | `mobile/test/ui_audit/` |
+| **Gói A (Thực chiến nhất)** | 3. Chỉ mục Firestore (Invariant #8) & Idempotency Functions | Lỗi `FAILED_PRECONDITION` ở production, gửi trùng push / đếm sai quota | `mobile/tool/check_invariants.dart`, `firebase/functions/tests/` |
+| **Gói B (Hoàn thiện dài hạn)** | 4. Dữ liệu đời cũ (`Schema Migration Fixtures`) | Crash hoặc mất dữ liệu / mở nhầm Két khi nạp dữ liệu phiên bản cũ | `test-fixtures/`, `mobile/test/` |
+| **Gói B (Hoàn thiện dài hạn)** | 5. Stress test quy mô lớn & hiệu năng | Vòng lặp `O(n²)` khi gia phả 500 người / 1.000 khoản thu chi | `mobile/test/` |
+| **Gói C (Phát hành & Bảo mật)** | 6. Web build thật (Browser E2E) & Mutation Check bảo mật | Lỗi IndexedDB/reload, rò `dart:io`, test bảo mật "giả xanh" | `mobile/web/`, `firebase/tests/` |
+
+---
+
+## Chi tiết 6 hạng mục
+
+### 1. Fuzzer đồng bộ nhiều máy (Multi-device Sync Chaos / Convergence Fuzzer)
+Wave 13 hiện mới fuzz trên một instance `FamilyHubState` đơn lẻ. Với kiến trúc đồng bộ offline-first qua `SyncEngine`, lớp lỗi khó thấy nhất xảy ra khi nhiều thiết bị thao tác đồng thời:
+- **Kịch bản mô phỏng:**
+  - Khởi tạo **2–3 máy** (`admin`, `member`, `senior` hoặc `clan viewer`) dùng chung một `MemoryBackend`.
+  - Cho các máy **tạm mất mạng / sửa offline song song**: thêm, sửa, xoá bản ghi cùng ID hoặc khác ID, đổi vai trò thành viên, hoặc rời nhà / rời họ giữa chừng.
+  - Gọi `flush()` và pull theo **nhiều thứ tự đảo lộn ngẫu nhiên** (có thể kèm lỗi mạng tạm thời giữa chừng).
+- **Bất biến bắt buộc:**
+  1. Khi mạng thông và cả 3 máy `flush()` + pull đủ vòng, trạng thái đồng bộ chia sẻ phải **hội tụ khớp nhau**.
+  2. Bản ghi đã bị xoá qua `syncDeletes` **tuyệt đối không hồi sinh** trên máy khác.
+  3. Không phát sinh vòng lặp đẩy-kéo vô tận (`remote.batches` dừng tăng khi không có sửa đổi mới).
+  4. Dữ liệu `Personal` và `localOnly` (`vaultDocs`, `vaultAuditLogs`, `emergencyGrant`, `sosLog`) **không bao giờ rò** từ máy này sang máy khác.
+
+### 2. Quét toàn màn hình × kích cỡ × ngôn ngữ × chế độ Người cao tuổi (UI Monkey Sweep)
+Dù logic state đã vững, lỗi thực tế trên thiết bị hay nằm ở bố cục giao diện:
+- **Ma trận kiểm tra:**
+  - **3 kích cỡ màn hình:** hẹp `360×640`, phổ thông `390×844`, Web/Desktop `1280×800`.
+  - **2 ngôn ngữ:** Tiếng Việt (`vi`) và Tiếng Anh (`en` — chuỗi thường dài hơn tiếng Việt).
+  - **2 cỡ chữ:** bình thường (`1.0`) và chế độ Người cao tuổi (`textScale 1.6`).
+  - **2 trạng thái dữ liệu:** trạng thái rỗng (`0` mục sau onboarding sạch) và trạng thái có dữ liệu mẫu đầy đủ.
+- **Điều kiện đạt:**
+  - Mở lần lượt mọi tab chính, màn hình con và sheet/dialog phổ biến.
+  - **Không phát sinh** `FlutterError`, không lỗi `RenderFlex overflow`, không cắt cụt chữ nút bấm, và không có màn hình trắng do null/index out-of-range khi danh sách trống.
+
+### 3. Đối chiếu truy vấn Firestore ↔ `firebase/firestore.indexes.json` (Invariant #8) & Idempotency cho Cloud Functions
+- **Invariant #8 (bổ sung vào `mobile/tool/check_invariants.dart`):**
+  - Quét các truy vấn Firestore có kết hợp `.where(...)` trên nhiều trường hoặc `.where(...)` + `.orderBy(...)` trong cả `mobile/lib/` lẫn `firebase/functions/src/`.
+  - Đối chiếu tự động với `firebase/firestore.indexes.json` để chặn lỗi kinh điển: emulator chạy xanh nhưng production báo `FAILED_PRECONDITION: The query requires an index`.
+- **Kiểm thử chạy lặp (Idempotency) trong `firebase/functions/tests/`:**
+  - Cloud Functions kích hoạt theo mô hình *at-least-once* (một event hoặc yêu cầu mạng có thể được giao lặp lại).
+  - Bổ sung test gọi lặp **2 lần liên tiếp cùng sự kiện / cùng tham số** cho các trigger thông báo đẩy, hàm dùng mã mời (`uses`, `maxUses`), và hàm cập nhật bộ đếm `userUsage` — đảm bảo không gửi trùng push, không trừ quá giới hạn hoặc làm âm bộ đếm.
+
+### 4. Kiểm thử tương thích dữ liệu đời cũ (Schema Migration Fixtures)
+Thư mục `test-fixtures/` hiện mới có `lunar_anniversary_cases.json`; cần lưu thêm các bản chụp JSON đại diện cho dữ liệu thực tế qua các phiên bản app cũ:
+- Dữ liệu dùng cờ cũ (`paidThisMonth` chưa có `paidMonth`).
+- Bản sao lưu `exportBackupJson` từ các wave trước Wave 11 / Wave 12 (thiếu các trường mới như `vaultMeta` hoặc cấu trúc nhánh/mẹ cũ).
+- Dữ liệu tài khoản đang dở onboarding hoặc chỉ mới gia nhập Dòng họ mà chưa gắn Gia đình cloud.
+- **Khẳng định:** nạp qua `importBackupJson` và khởi tạo storage không crash, giữ nguyên dữ liệu cũ hợp lệ, không tự mở khoá AppLock / Két, và không ghi đè mất cloud identity.
+
+### 5. Stress test quy mô lớn & hiệu năng (Scale & Performance)
+Tạo bộ test đo thời gian chạy ở quy mô gia đình / dòng họ lớn dùng nhiều năm:
+- **Quy mô thử:** 500 thành viên gia phả (8–10 đời, có hôn nhân nhiều lần và nhánh phụ), 1.000 khoản thu chi, 500 công việc, 300 thông báo.
+- **Chỉ số cần đo & ngưỡng chặn `O(n²)`:**
+  - Thời gian `toJson()` / `fromJson()`, `computeInboxNotifications()`, `tasksGrouped()`, dựng bố cục cây gia phả (`PatrilinealTree` / `EgoNetworkGraph`), và tra cứu xưng hô (`RelativeKinshipResolver`).
+  - Bảo đảm không xảy ra đệ quy vòng lặp vô hạn hoặc suy giảm bậc bình phương/mũ làm giật trên máy Android tầm trung và Web IndexedDB.
+
+### 6. Chạy thử Web build thật (Browser E2E) & Mutation Check bảo mật
+- **Web Build thật:**
+  - Chạy `flutter build web` và mở bản build thật trong trình duyệt (headless Chrome/Playwright hoặc kiểm thủ công có kịch bản).
+  - Kiểm chứng những điểm VM test không bao phủ: `IndexedDbKeyValueStore` lưu & đọc lại qua F5/reload, không gọi nhầm `dart:io`, chặn Két an toàn trên Web, và bố cục responsive khi kéo co cửa sổ trình duyệt.
+- **Mutation Check cho luật bảo mật:**
+  - Định kỳ kiểm chứng chất lượng bộ test bằng cách thử nới lỏng từng điều kiện quan trọng trong `firebase/firestore.rules` (ví dụ: bỏ kiểm `seniorWritable`, mở đọc `vaultDocs`, bỏ `serverStampedOrDelete`) và `governance.dart`, chạy `npm test` + `flutter test` để chắc chắn **100% đột biến bảo mật đều làm test nổ đỏ ngay** (tránh "test giả xanh").
+
+---
+
+## Lệnh kiểm chứng chuẩn khi triển khai các gói trên
+
+```bash
+# 1. Kiểm tra tĩnh từ mobile/
+dart run tool/check_l10n.dart --base origin/main
+dart run tool/check_invariants.dart
+flutter analyze --no-fatal-infos
+
+# 2. Chạy test Flutter theo nhóm tương ứng hoặc toàn bộ
+flutter test test/sync/
+flutter test test/ui_audit/
+flutter test
+
+# 3. Chạy kiểm thử Rules & Cloud Functions từ firebase/
+npm test
+```
