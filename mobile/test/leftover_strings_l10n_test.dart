@@ -40,7 +40,7 @@ void main() {
       expect(dose(days: const [3, 1]).repeatLabel, 'T2, T4');
       expect(dose().repeatLabel, 'Hằng ngày');
       final s = FamilyHubState.sample();
-      expect(s.addSplit(title: ' ', total: 100000, names: ['A', 'B']).title,
+      expect(s.addSplit(title: ' ', total: 100000, names: ['A', 'B'])!.title,
           'Chia tiền');
     });
   });
@@ -74,7 +74,7 @@ void main() {
 
     test('tên chia tiền mặc định', () {
       final s = FamilyHubState.sample();
-      expect(s.addSplit(title: '', total: 100000, names: ['A', 'B']).title,
+      expect(s.addSplit(title: '', total: 100000, names: ['A', 'B'])!.title,
           'Split the bill');
     });
   });

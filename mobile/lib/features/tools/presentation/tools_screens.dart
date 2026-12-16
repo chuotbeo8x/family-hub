@@ -174,130 +174,134 @@ class SplitDetailScreen extends StatelessWidget {
     final transfers = r.transfers;
     final danger = HubColors.danger(context);
     final ok = HubColors.success(context);
-    return Scaffold(
-      backgroundColor: AppTheme.canvasColor(context),
-      appBar: AppBar(title: Text(r.title)),
-      body: ListView(
-        physics: AppTheme.scrollPhysics,
-        padding: hubPagePadding(context, top: 8, bottom: HubSpacing.xl),
-        children: [
-          SoftSurfaceCard(
-            padding: const EdgeInsets.all(HubSpacing.md),
-            onTap: () => _editTotal(context, state, r),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(state.maskedVnd(r.total), style: HubText.display(context)),
-                      Text(
-                        r.missing > 0
-                            ? context.l10n.toolsSummaryLineMissing(
-                                formatDdMmYyyy(r.at), state.maskedVnd(r.advancedTotal), state.maskedVnd(r.missing))
-                            : context.l10n.toolsSummaryLine(formatDdMmYyyy(r.at), state.maskedVnd(r.advancedTotal)),
-                        style: HubText.caption(context),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.edit_outlined, size: 18, color: AppTheme.muted(context)),
-              ],
-            ),
-          ),
-          HubGap.md,
-          SectionHeader(title: context.l10n.toolsEachPerson),
-          HubGap.xxs,
-          Text(context.l10n.toolsAdvancedHint, style: HubText.caption(context)),
-          HubGap.xs,
-          for (var i = 0; i < r.shares.length; i++) ...[
+    return PopScope(
+      onPopInvokedWithResult: (_, result) =>
+          FocusManager.instance.primaryFocus?.unfocus(),
+      child: Scaffold(
+        backgroundColor: AppTheme.canvasColor(context),
+        appBar: AppBar(title: Text(r.title)),
+        body: ListView(
+          physics: AppTheme.scrollPhysics,
+          padding: hubPagePadding(context, top: 8, bottom: HubSpacing.xl),
+          children: [
             SoftSurfaceCard(
-              padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.sm, HubSpacing.sm, HubSpacing.sm),
+              padding: const EdgeInsets.all(HubSpacing.md),
+              onTap: () => _editTotal(context, state, r),
               child: Row(
                 children: [
                   Expanded(
-                    child: InkWell(
-                      onTap: () => _editWeight(context, state, r, i),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            r.shares[i].weight == 1
-                                ? r.shares[i].name
-                                : context.l10n.toolsNameShares(r.shares[i].name, _w(r.shares[i].weight)),
-                            style: HubText.title(context).copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          Text(context.l10n.toolsMustPay(state.maskedVnd(r.shares[i].amount)), style: HubText.caption(context)),
-                          Builder(builder: (_) {
-                            final b = r.shares[i].balance;
-                            if (b == 0) {
-                              return Text(r.shares[i].advanced > 0 ? context.l10n.toolsSettled : '',
-                                  style: HubText.caption(context).copyWith(color: ok.fg));
-                            }
-                            return Text(
-                              b > 0 ? context.l10n.toolsGetsBack(state.maskedVnd(b)) : context.l10n.toolsPayMore(state.maskedVnd(-b)),
-                              style: HubText.bodySmall(context).copyWith(
-                                  fontWeight: FontWeight.w700, color: b > 0 ? ok.fg : danger.fg),
-                            );
-                          }),
-                        ],
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(state.maskedVnd(r.total), style: HubText.display(context)),
+                        Text(
+                          r.missing > 0
+                              ? context.l10n.toolsSummaryLineMissing(
+                                  formatDdMmYyyy(r.at), state.maskedVnd(r.advancedTotal), state.maskedVnd(r.missing))
+                              : context.l10n.toolsSummaryLine(formatDdMmYyyy(r.at), state.maskedVnd(r.advancedTotal)),
+                          style: HubText.caption(context),
+                        ),
+                      ],
                     ),
                   ),
-                  SizedBox(
-                    width: 130,
-                    child: _AdvancedField(
-                      key: ValueKey('${r.id}_$i'),
-                      initial: r.shares[i].advanced,
-                      onDone: (v) => state.setSplitAdvanced(r.id, i, v),
-                    ),
-                  ),
+                  Icon(Icons.edit_outlined, size: 18, color: AppTheme.muted(context)),
                 ],
               ),
             ),
+            HubGap.md,
+            SectionHeader(title: context.l10n.toolsEachPerson),
+            HubGap.xxs,
+            Text(context.l10n.toolsAdvancedHint, style: HubText.caption(context)),
             HubGap.xs,
-          ],
-          HubGap.sm,
-          SectionHeader(title: context.l10n.toolsTransfers),
-          HubGap.xs,
-          if (r.advancedTotal == 0)
-            Text(context.l10n.toolsEnterAdvanced, style: HubText.bodySmall(context))
-          else if (r.overpaid > 0)
-            Text(
-                context.l10n.toolsOverpaid(state.maskedVnd(r.overpaid)),
-                style: HubText.bodySmall(context).copyWith(color: HubColors.danger(context).fg))
-          else if (transfers.isEmpty)
-            Text(r.missing > 0 ? context.l10n.toolsNoTransfersYet : context.l10n.toolsAllSettled,
-                style: HubText.bodySmall(context))
-          else
-            HubListGroup(children: [
-              for (final t in transfers)
-                HubListRow(
-                  icon: Icons.east_rounded,
-                  iconColor: AppTheme.primaryEmerald,
-                  title: context.l10n.toolsTransferLine(t.from, t.to),
-                  trailing: Text(state.maskedVnd(t.amount),
-                      style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
+            for (var i = 0; i < r.shares.length; i++) ...[
+              SoftSurfaceCard(
+                padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.sm, HubSpacing.sm, HubSpacing.sm),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => _editWeight(context, state, r, i),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              r.shares[i].weight == 1
+                                  ? r.shares[i].name
+                                  : context.l10n.toolsNameShares(r.shares[i].name, _w(r.shares[i].weight)),
+                              style: HubText.title(context).copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            Text(context.l10n.toolsMustPay(state.maskedVnd(r.shares[i].amount)), style: HubText.caption(context)),
+                            Builder(builder: (_) {
+                              final b = r.shares[i].balance;
+                              if (b == 0) {
+                                return Text(r.shares[i].advanced > 0 ? context.l10n.toolsSettled : '',
+                                    style: HubText.caption(context).copyWith(color: ok.fg));
+                              }
+                              return Text(
+                                b > 0 ? context.l10n.toolsGetsBack(state.maskedVnd(b)) : context.l10n.toolsPayMore(state.maskedVnd(-b)),
+                                style: HubText.bodySmall(context).copyWith(
+                                    fontWeight: FontWeight.w700, color: b > 0 ? ok.fg : danger.fg),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 130,
+                      child: _AdvancedField(
+                        key: ValueKey('${r.id}_$i'),
+                        initial: r.shares[i].advanced,
+                        onDone: (v) => state.setSplitAdvanced(r.id, i, v),
+                      ),
+                    ),
+                  ],
                 ),
-            ]),
-          if (r.missing > 0 && r.advancedTotal > 0) ...[
+              ),
+              HubGap.xs,
+            ],
+            HubGap.sm,
+            SectionHeader(title: context.l10n.toolsTransfers),
             HubGap.xs,
-            Text(context.l10n.toolsMissingHint(state.maskedVnd(r.missing)),
-                style: HubText.caption(context)),
+            if (r.advancedTotal == 0)
+              Text(context.l10n.toolsEnterAdvanced, style: HubText.bodySmall(context))
+            else if (r.overpaid > 0)
+              Text(
+                  context.l10n.toolsOverpaid(state.maskedVnd(r.overpaid)),
+                  style: HubText.bodySmall(context).copyWith(color: HubColors.danger(context).fg))
+            else if (transfers.isEmpty)
+              Text(r.missing > 0 ? context.l10n.toolsNoTransfersYet : context.l10n.toolsAllSettled,
+                  style: HubText.bodySmall(context))
+            else
+              HubListGroup(children: [
+                for (final t in transfers)
+                  HubListRow(
+                    icon: Icons.east_rounded,
+                    iconColor: AppTheme.primaryEmerald,
+                    title: context.l10n.toolsTransferLine(t.from, t.to),
+                    trailing: Text(state.maskedVnd(t.amount),
+                        style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
+                  ),
+              ]),
+            if (r.missing > 0 && r.advancedTotal > 0) ...[
+              HubGap.xs,
+              Text(context.l10n.toolsMissingHint(state.maskedVnd(r.missing)),
+                  style: HubText.caption(context)),
+            ],
+            HubGap.lg,
+            OutlinedButton.icon(
+              style: hubDangerOutlinedStyle(context).copyWith(
+                  minimumSize: const WidgetStatePropertyAll(Size(double.infinity, 48))),
+              icon: const Icon(Icons.delete_outline_rounded),
+              label: Text(context.l10n.commonRemoveFromHistory),
+              onPressed: () {
+                Navigator.pop(context);
+                deleteWithUndo(context,
+                    state: state, message: context.l10n.commonDeleted, delete: () => state.removeSplit(r.id));
+              },
+            ),
           ],
-          HubGap.lg,
-          OutlinedButton.icon(
-            style: hubDangerOutlinedStyle(context).copyWith(
-                minimumSize: const WidgetStatePropertyAll(Size(double.infinity, 48))),
-            icon: const Icon(Icons.delete_outline_rounded),
-            label: Text(context.l10n.commonRemoveFromHistory),
-            onPressed: () {
-              Navigator.pop(context);
-              deleteWithUndo(context,
-                  state: state, message: context.l10n.commonDeleted, delete: () => state.removeSplit(r.id));
-            },
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -419,6 +423,20 @@ class _AdvancedFieldState extends State<_AdvancedField> {
     });
   }
 
+  @override
+  void didUpdateWidget(covariant _AdvancedField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initial != widget.initial && !_focus.hasFocus) {
+      final next = widget.initial == 0 ? '' : '${widget.initial}';
+      if (_ctrl.text != next) {
+        _ctrl.value = TextEditingValue(
+          text: next,
+          selection: TextSelection.collapsed(offset: next.length),
+        );
+      }
+    }
+  }
+
   void _save() {
     final v = parseMoney(_ctrl.text);
     if (v != widget.initial) widget.onDone(v);
@@ -463,6 +481,10 @@ Future<void> showSplitForm(BuildContext context) {
         return false;
       }
       final r = state.addSplit(title: titleCtrl.text, total: total, names: names);
+      if (r == null) {
+        showHubSnackBar(pageCtx, pageCtx.l10n.toolsNeedTotalAndNames);
+        return false;
+      }
       Navigator.pop(pageCtx);
       openSplitDetail(context, r.id);
       return false;
@@ -499,7 +521,10 @@ Future<void> showSplitForm(BuildContext context) {
               HubGap.xs,
               Text(
                 total > 0
-                    ? ctx.l10n.toolsPerPerson(names.length, formatVnd((total / names.length / 1000).round() * 1000))
+                    ? ctx.l10n.toolsPerPerson(
+                        names.length,
+                        formatVnd(splitAmounts(total, List.filled(names.length, 1.0)).first),
+                      )
                     : ctx.l10n.toolsPeopleList(names.length, names.join(', ')),
                 style: HubText.caption(ctx),
               ),
@@ -573,6 +598,7 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
   double get _angle => _from + (_to - _from) * Curves.easeOutCubic.transform(_spin.value);
 
   void _sync() {
+    if (_spin.isAnimating) return;
     setState(() {
       _options = _fields
           .map((c) => c.text.trim())
@@ -585,11 +611,12 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
   }
 
   void _addField() {
-    if (_fields.length >= _maxOptions) return;
+    if (_spin.isAnimating || _fields.length >= _maxOptions) return;
     setState(() => _fields.add(TextEditingController()));
   }
 
   void _removeField(int i) {
+    if (_spin.isAnimating) return;
     final c = _fields.removeAt(i);
     c.dispose();
     if (_fields.length < 2) _fields.add(TextEditingController());
@@ -601,6 +628,7 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
     if (_options.length < 2 || _spin.isAnimating) return;
     final n = _options.length;
     final pick = _rnd.nextInt(n);
+    final winner = _options[pick];
     final seg = 2 * math.pi / n;
     // Pointer is at the top: land the middle of [pick] under it.
     final target = -(pick + 0.5) * seg;
@@ -613,7 +641,7 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
     setState(() => _result = null);
     HubHaptics.light();
     _spin.forward(from: 0).then((_) {
-      if (mounted) setState(() => _result = _options[pick]);
+      if (mounted) setState(() => _result = winner);
       HubHaptics.medium();
     });
   }
@@ -722,6 +750,7 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
                       child: TextField(
                         key: ValueKey('wheel_option_$i'),
                         controller: _fields[i],
+                        enabled: !_spin.isAnimating,
                         textCapitalization: TextCapitalization.sentences,
                         textInputAction: TextInputAction.next,
                         onChanged: (_) => _sync(),
@@ -738,7 +767,7 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
                       tooltip: context.l10n.toolsRemoveOption,
                       icon: const Icon(Icons.close_rounded, size: 20),
                       color: AppTheme.muted(context),
-                      onPressed: () => _removeField(i),
+                      onPressed: _spin.isAnimating ? null : () => _removeField(i),
                     ),
                   ],
                 ),
@@ -754,17 +783,19 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
                 OutlinedButton.icon(
                   icon: const Icon(Icons.add_rounded, size: 20),
                   label: Text(context.l10n.toolsAddOption),
-                  onPressed: _fields.length >= _maxOptions ? null : _addField,
+                  onPressed: (_spin.isAnimating || _fields.length >= _maxOptions) ? null : _addField,
                 ),
                 if (dishes.length >= 2)
                   OutlinedButton.icon(
                     icon: const Icon(Icons.restaurant_rounded, size: 18),
                     label: Text(context.l10n.toolsWhatToEat),
-                    onPressed: () {
-                      final pick = ([...dishes]..shuffle()).take(8).toList();
-                      setState(() => _resetFields(pick));
-                      _sync();
-                    },
+                    onPressed: _spin.isAnimating
+                        ? null
+                        : () {
+                            final pick = ([...dishes]..shuffle()).take(8).toList();
+                            setState(() => _resetFields(pick));
+                            _sync();
+                          },
                   ),
               ],
             ),
@@ -936,7 +967,7 @@ class TuViScreen extends StatefulWidget {
 
 class _TuViScreenState extends State<TuViScreen> {
   int _tab = 0;
-  DateTime _day = hubNow();
+  DateTime _day = dateOnly(hubNow());
   final List<TuViPerson> _extra = [];
   int? _a;
   int? _b;
@@ -1124,7 +1155,9 @@ class _TuViScreenState extends State<TuViScreen> {
           IconButton(
             tooltip: context.l10n.toolsPrevDay,
             icon: const Icon(Icons.chevron_left_rounded),
-            onPressed: () => setState(() => _day = _day.subtract(const Duration(days: 1))),
+            onPressed: () => setState(
+              () => _day = DateTime(_day.year, _day.month, _day.day - 1),
+            ),
           ),
           Expanded(
             child: InkWell(
@@ -1135,7 +1168,7 @@ class _TuViScreenState extends State<TuViScreen> {
                   lastDate: DateTime(2100),
                   initialDate: _day,
                 );
-                if (p != null) setState(() => _day = p);
+                if (p != null) setState(() => _day = dateOnly(p));
               },
               child: Column(
                 children: [
@@ -1154,7 +1187,9 @@ class _TuViScreenState extends State<TuViScreen> {
           IconButton(
             tooltip: context.l10n.toolsNextDay,
             icon: const Icon(Icons.chevron_right_rounded),
-            onPressed: () => setState(() => _day = _day.add(const Duration(days: 1))),
+            onPressed: () => setState(
+              () => _day = DateTime(_day.year, _day.month, _day.day + 1),
+            ),
           ),
         ],
       ),
@@ -1203,7 +1238,7 @@ class _TuViScreenState extends State<TuViScreen> {
       saveLabel: context.l10n.commonView,
       onSave: (pageCtx, _) {
         final y = int.tryParse(yearCtrl.text.trim());
-        if (y == null || y < 1900 || y > hubNow().year) {
+        if (y == null || y < 1900 || y > _lunarYear) {
           showHubSnackBar(pageCtx, pageCtx.l10n.toolsNeedLunarYear);
           return false;
         }

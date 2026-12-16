@@ -276,6 +276,21 @@ extension FamilyHubGovernance on FamilyHubState {
     return currentAccessLevel(target) != SpaceAccessLevel.viewer;
   }
 
+  bool canEditKitchen() =>
+      !isSeniorAccount &&
+      currentAccessLevel(AppSpace.family) != SpaceAccessLevel.viewer;
+
+  bool canEditSharedNotes([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    if (target == AppSpace.personal) return true;
+    final lvl = currentAccessLevel(target);
+    if (target == AppSpace.clan) {
+      return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
+    }
+    if (isSeniorAccount) return false;
+    return lvl != SpaceAccessLevel.viewer;
+  }
+
   /// Shows the tree editing tools at all: admins, the secretary and
   /// branch editors (who are then limited by [canEditTreePerson]).
   bool get canEditGenealogy {

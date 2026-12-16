@@ -1161,7 +1161,7 @@ void main() {
           total: 100000,
           names: const ['A', 'B'],
           at: lateEvening,
-        );
+        )!;
         splitIds.add(r.id);
       }
       expect(splitIds.length, 10);

@@ -5,8 +5,10 @@ extension FamilyHubSharedNotes on FamilyHubState {
   List<SharedNote> get sharedNotes => List.unmodifiable(_sharedNotes);
 
   List<SharedNote> notesForSpace([AppSpace? space]) {
-    final code = spaceToOwnerCode(space ?? _activeSpace);
-    final filtered = _sharedNotes.where((n) => n.spaceOwner == code).toList();
+    final target = space ?? _activeSpace;
+    final filtered = _sharedNotes
+        .where((n) => ownerCodeToSpace(n.spaceOwner) == target)
+        .toList();
     // Pinned first, then the latest saved; old notes keep their order.
     final order = {for (var i = 0; i < filtered.length; i++) filtered[i].id: i};
     filtered.sort((a, b) {
@@ -29,6 +31,9 @@ extension FamilyHubSharedNotes on FamilyHubState {
     String wifiPassword = '',
     String wifiSecurity = 'WPA',
   }) {
+    final targetSpace =
+        spaceOwner == null ? _activeSpace : ownerCodeToSpace(spaceOwner);
+    if (!canEditSharedNotes(targetSpace)) return;
     if (title.trim().isEmpty ||
         (content.trim().isEmpty && wifiSsid.trim().isEmpty)) return;
     _sharedNotes.insert(
@@ -38,7 +43,7 @@ extension FamilyHubSharedNotes on FamilyHubState {
         title: title.trim(),
         content: content.trim(),
         updatedBy: actingDisplayName,
-        spaceOwner: spaceOwner ?? spaceToOwnerCode(_activeSpace),
+        spaceOwner: spaceToOwnerCode(targetSpace),
         isSensitive: isSensitive,
         wifiSsid: wifiSsid.trim(),
         wifiPassword: wifiPassword,
@@ -52,25 +57,43 @@ extension FamilyHubSharedNotes on FamilyHubState {
   /// Saves an edit; the note shows who changed it last, and when.
   void updateSharedNote(SharedNote updated) {
     final idx = _sharedNotes.indexWhere((n) => n.id == updated.id);
-    if (idx != -1) {
-      _sharedNotes[idx] = updated.copyWith(
-          updatedBy: actingDisplayName,
-          updatedAtIso: hubNow().toIso8601String());
-      _commit();
+    if (idx == -1) return;
+    if (updated.title.trim().isEmpty ||
+        (updated.content.trim().isEmpty && updated.wifiSsid.trim().isEmpty)) {
+      return;
     }
+    final oldSpace = ownerCodeToSpace(_sharedNotes[idx].spaceOwner);
+    final newSpace = ownerCodeToSpace(updated.spaceOwner);
+    if (!canEditSharedNotes(oldSpace) || !canEditSharedNotes(newSpace)) return;
+    _sharedNotes[idx] = updated.copyWith(
+      title: updated.title.trim(),
+      content: updated.content.trim(),
+      wifiSsid: updated.wifiSsid.trim(),
+      spaceOwner: spaceToOwnerCode(newSpace),
+      updatedBy: actingDisplayName,
+      updatedAtIso: hubNow().toIso8601String(),
+    );
+    _commit();
   }
 
   void togglePinNote(String id) {
     final idx = _sharedNotes.indexWhere((n) => n.id == id);
-    if (idx != -1) {
-      _sharedNotes[idx] =
-          _sharedNotes[idx].copyWith(pinned: !_sharedNotes[idx].pinned);
-      _commit();
+    if (idx == -1) return;
+    if (!canEditSharedNotes(ownerCodeToSpace(_sharedNotes[idx].spaceOwner))) {
+      return;
     }
+    _sharedNotes[idx] =
+        _sharedNotes[idx].copyWith(pinned: !_sharedNotes[idx].pinned);
+    _commit();
   }
 
   void removeSharedNote(String id) {
-    _sharedNotes.removeWhere((n) => n.id == id);
+    final idx = _sharedNotes.indexWhere((n) => n.id == id);
+    if (idx == -1) return;
+    if (!canEditSharedNotes(ownerCodeToSpace(_sharedNotes[idx].spaceOwner))) {
+      return;
+    }
+    _sharedNotes.removeAt(idx);
     _commit();
   }
 }

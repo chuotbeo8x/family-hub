@@ -40,7 +40,7 @@ void main() {
   test('split: advances, weights, total, saved; not in Thu chi', () {
     final s = FamilyHubState();
     final expenses = s.expenses.length;
-    final r = s.addSplit(title: 'Ăn lẩu', total: 600000, names: ['Hùng', 'Mai', 'An']);
+    final r = s.addSplit(title: 'Ăn lẩu', total: 600000, names: ['Hùng', 'Mai', 'An'])!;
     expect(r.shares.map((x) => x.amount), [200000, 200000, 200000]);
     expect(r.missing, 600000);
     s.setSplitAdvanced(r.id, 0, 600000);
@@ -128,7 +128,7 @@ void main() {
     expect(b.reduce((x, y) => x + y), 100000);
     expect(b.every((x) => x % 1000 == 0 || x == b.first), isTrue);
     final s = FamilyHubState();
-    final r = s.addSplit(title: 'Ăn', total: 300000, names: ['A', 'B']);
+    final r = s.addSplit(title: 'Ăn', total: 300000, names: ['A', 'B'])!;
     s.setSplitAdvanced(r.id, 0, 400000);
     expect(s.splits.first.overpaid, 100000);
   });
