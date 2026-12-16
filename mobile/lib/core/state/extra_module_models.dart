@@ -126,6 +126,35 @@ class HouseholdTask {
         DateTime(day.year, day.month, day.day, time.hour, time.minute));
   }
 
+  /// Whether this task may be marked completed at [now] (or for a specific
+  /// calendar occurrence [onDate]). Future / not-yet-due tasks are locked
+  /// until their due day; overdue, no-due, and already-completed tasks remain
+  /// toggleable (except future calendar dates or non-today recurring dates).
+  bool canToggleCompletedAt(
+    DateTime now,
+    DateTime? parsedDue, {
+    DateTime? onDate,
+  }) {
+    final today = dateOnly(now);
+    if (onDate != null) {
+      final occDay = dateOnly(onDate);
+      if (occDay.isAfter(today)) return false;
+      if (recurrence != 'Một lần' && !isSameDay(occDay, today)) { // l10n-ignore: saved value
+        return false;
+      }
+    }
+    if (isCompletedAt(now)) return true;
+    if (recurrence == 'Một lần') { // l10n-ignore: saved value
+      return parsedDue == null || !dateOnly(parsedDue).isAfter(today);
+    }
+    if (recurrence == 'Hằng tháng' && // l10n-ignore: saved value
+        parsedDue != null &&
+        dateOnly(parsedDue).isAfter(today)) {
+      return false;
+    }
+    return occursOnDate(today, parsedDue);
+  }
+
   /// Next day (from [from], inclusive) the task comes up, within ~2 months.
   DateTime? nextOccurrence(DateTime from, DateTime? parsedDue) {
     final start = dateOnly(from);
@@ -200,6 +229,7 @@ class HouseholdTask {
     if (parsedDueDate == null) return false;
     if (recurrence == 'Hằng tuần') return parsedDueDate.weekday == date.weekday; // l10n-ignore: saved value
     if (recurrence == 'Hằng tháng') { // l10n-ignore: saved value
+      if (dateOnly(date).isBefore(dateOnly(parsedDueDate))) return false;
       return clampedMonthDay(date.year, date.month, parsedDueDate.day).day == date.day;
     }
     return isSameDay(parsedDueDate, date);

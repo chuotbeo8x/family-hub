@@ -17953,6 +17953,19 @@
   "@taskGroupDone": {
     "description": "Task list group"
   },
+  "taskLockedUntilDueHint": "Chỉ mở đánh dấu hoàn thành vào ngày có hạn",
+  "@taskLockedUntilDueHint": {
+    "description": "Hint shown when trying to complete a task before its due date"
+  },
+  "taskLockedUntilDueDate": "Mở đánh dấu hoàn thành vào ngày {date}",
+  "@taskLockedUntilDueDate": {
+    "description": "Hint with unlock date for a task locked until its due day",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "taskEveryHours": "Mỗi {hours}h ({start}h–{end}h)",
   "@taskEveryHours": {
     "description": "Hourly task schedule",

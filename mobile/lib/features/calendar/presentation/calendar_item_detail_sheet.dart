@@ -97,7 +97,13 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
     final task = isTask
         ? state.tasks.where((t) => t.id == item.sourceId).firstOrNull
         : null;
-    final canToggleTask = isTask && task != null && state.canCompleteTask(task);
+    final canToggleTask = isTask &&
+        task != null &&
+        state.canCompleteTask(task, now: now, onDate: item.date);
+    final taskLockedUntilDue = isTask &&
+        task != null &&
+        state.hasTaskCompletionPermission(task) &&
+        state.isTaskLockedUntilDueDate(task, now: now, onDate: item.date);
     final canToggleBill = isBill && state.canEditFinance(item.space);
     final canToggleLoan = isLoan && state.canEditFinance(item.space);
     final canToggleVaccine = isVaccine && state.canEditHealth(item.space);
@@ -317,9 +323,41 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                     : context.l10n.calendarMarkDone),
                 onPressed: () {
                   HubHaptics.light();
-                  state.toggleTaskCompleted(item.sourceId);
+                  state.toggleTaskCompleted(
+                    item.sourceId,
+                    now: now,
+                    onDate: item.date,
+                  );
                   if (!embedded) onClose?.call();
                 },
+              ),
+            if (!canToggleTask && taskLockedUntilDue)
+              Container(
+                padding: const EdgeInsets.all(HubSpacing.sm),
+                decoration: BoxDecoration(
+                  color: AppTheme.subtleBg(context),
+                  borderRadius: HubRadius.smAll,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.lock_outline_rounded,
+                      size: 18,
+                      color: AppTheme.muted(context),
+                    ),
+                    const SizedBox(width: HubSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        dateOnly(item.date).isAfter(dateOnly(now))
+                            ? context.l10n.taskLockedUntilDueDate(
+                                formatDdMm(item.date))
+                            : context.l10n.taskLockedUntilDueHint,
+                        style: HubText.bodySmall(context)
+                            .copyWith(color: AppTheme.muted(context)),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             if (canToggleBill)
               FilledButton.icon(

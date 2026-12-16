@@ -436,6 +436,14 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     ];
   }
 
+  bool _canRunNotificationAction(FamilyHubState state, HubNotification item) {
+    if (item.actionType != NotificationActionType.completeTask) return true;
+    final id = item.actionTargetId;
+    if (id == null) return false;
+    final task = state.tasks.where((t) => t.id == id).firstOrNull;
+    return task != null && state.canCompleteTask(task);
+  }
+
   /// One compact notification line: icon · title/details · one action · ⋮.
   Widget _buildNotificationRow(
     BuildContext context,
@@ -450,7 +458,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     // else is shown by its section.
     final emergency =
         item.priority == NotificationPriority.p0Emergency && !item.isRead;
-    final action = item.actionType.shortLabelIn(context.l10n);
+    final action = _canRunNotificationAction(state, item)
+        ? item.actionType.shortLabelIn(context.l10n)
+        : null;
     final role = HubColors.accent(context, color);
 
     return HubListRow(
@@ -824,7 +834,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     final metaText = notificationMetaLine(item);
     final isEmergency = item.priority == NotificationPriority.p0Emergency;
     final detailBody = _detailBodyFor(state, item);
-    final actionLabel = item.actionType.shortLabel;
+    final actionLabel = _canRunNotificationAction(state, item)
+        ? item.actionType.shortLabelIn(context.l10n)
+        : null;
     final destLabel = _destinationLabelFor(state, item);
     final muteLabel = state.muteLabelFor(item.category);
 
@@ -1101,8 +1113,22 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           );
         }
       case NotificationActionType.completeTask:
-        if (item.actionTargetId != null) {
-          state.toggleTaskCompleted(item.actionTargetId!);
+        final taskId = item.actionTargetId;
+        if (taskId != null) {
+          final matches = state.tasks.where((t) => t.id == taskId);
+          if (matches.isEmpty) return;
+          final task = matches.first;
+          if (!state.canCompleteTask(task)) {
+            if (state.isTaskLockedUntilDueDate(task)) {
+              showHubSnackBar(
+                context,
+                context.l10n.taskLockedUntilDueHint,
+                icon: Icons.lock_outline_rounded,
+              );
+            }
+            return;
+          }
+          state.toggleTaskCompleted(taskId);
           showHubSnackBar(
             context,
             context.l10n.inboxTaskDone,

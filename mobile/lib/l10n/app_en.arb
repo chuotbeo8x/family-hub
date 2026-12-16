@@ -3478,6 +3478,8 @@
   "vitalWarnWeightDown": "Fast weight loss",
   "taskGroupUpcoming": "Upcoming",
   "taskGroupDone": "Done",
+  "taskLockedUntilDueHint": "Can only be marked done on its due date",
+  "taskLockedUntilDueDate": "Unlocks for completion on {date}",
   "taskEveryHours": "Every {hours}h ({start}h–{end}h)",
   "taskLunarDays": "{days} of the lunar month",
   "prayerOccasionAnniversary": "Death anniversaries, grave visits",

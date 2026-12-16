@@ -66,11 +66,32 @@ extension FamilyHubTasks on FamilyHubState {
     return lvl != SpaceAccessLevel.viewer;
   }
 
-  /// Clan members may tick off tasks given to them.
-  bool canCompleteTask(HouseholdTask t) =>
+  /// Role/assignee permission to complete [t] (independent of due-date lock).
+  bool hasTaskCompletionPermission(HouseholdTask t) =>
       canEditTask(t) ||
       (currentAccessLevel(t.spaceOwner) != SpaceAccessLevel.viewer &&
           isTaskAssignedToActingMember(t));
+
+  /// True when [t] has not yet reached its due day (or [onDate] is not eligible).
+  bool isTaskLockedUntilDueDate(
+    HouseholdTask t, {
+    DateTime? now,
+    DateTime? onDate,
+  }) =>
+      !t.canToggleCompletedAt(
+        now ?? hubNow(),
+        parseDdMmYyyy(t.dueDate),
+        onDate: onDate,
+      );
+
+  /// Clan members may tick off tasks given to them, once due.
+  bool canCompleteTask(
+    HouseholdTask t, {
+    DateTime? now,
+    DateTime? onDate,
+  }) =>
+      hasTaskCompletionPermission(t) &&
+      !isTaskLockedUntilDueDate(t, now: now, onDate: onDate);
 
   bool canAddTaskIn(AppSpace space) {
     final lvl = currentAccessLevel(space);
@@ -202,25 +223,25 @@ extension FamilyHubTasks on FamilyHubState {
     } catch (_) {}
   }
 
-  void toggleTaskCompleted(String id) {
+  void toggleTaskCompleted(String id, {DateTime? now, DateTime? onDate}) {
     final idx = _tasks.indexWhere((t) => t.id == id);
     if (idx != -1) {
       final t = _tasks[idx];
-      if (!canCompleteTask(t)) return;
-      final nowDone = !t.isCompletedAt();
-      final now = hubNow();
+      final t0 = now ?? hubNow();
+      if (!canCompleteTask(t, now: t0, onDate: onDate)) return;
+      final nowDone = !t.isCompletedAt(t0);
       final history = nowDone
           ? [
               TaskDone(
                   byId: actorPersonIdFor(t.spaceOwner),
                   byName: actingDisplayName,
-                  atIso: now.toIso8601String()),
+                  atIso: t0.toIso8601String()),
               ...t.history,
             ].take(20).toList()
           : (t.history.isNotEmpty ? t.history.sublist(1) : t.history);
       _tasks[idx] = t.copyWith(
         completed: nowDone,
-        lastCompletedAt: nowDone ? now.toIso8601String() : null,
+        lastCompletedAt: nowDone ? t0.toIso8601String() : null,
         clearLastCompletedAt: !nowDone,
         history: history,
       );

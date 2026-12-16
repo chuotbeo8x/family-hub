@@ -467,7 +467,7 @@ extension FamilyHubCalendar on FamilyHubState {
           date: date,
           title: task.title,
           subtitle: '$assigneeLabel • ${task.scheduleSummary}',
-          isCompleted: task.isCompletedAt(),
+          isCompleted: task.isCompletedAt(date),
         ));
       }
     }
