@@ -397,7 +397,7 @@ void main() {
       title: 'Ăn trưa văn phòng',
       total: 300000,
       names: const ['Hùng', 'An'],
-    );
+    )!;
 
     await cloud.sync.flush();
     await cloud.personalSync!.flush();

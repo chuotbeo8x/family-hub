@@ -153,10 +153,17 @@ class SplitRecord {
 /// (10.500 đ for 3 → 3.500 each, not 4.500 / 3.000 / 3.000).
 List<int> splitAmounts(int total, List<double> weights) {
   if (weights.isEmpty) return const [];
-  final sum = weights.fold<double>(0, (a, w) => a + (w > 0 ? w : 0));
-  if (sum <= 0 || total <= 0) return List.filled(weights.length, 0);
-  final exact = [for (final w in weights) w > 0 ? total * w / sum : 0.0];
-  final smallest = exact.where((e) => e > 0).reduce(math.min);
+  final safeWeights = [
+    for (final w in weights) (w.isFinite && w > 0) ? w : 0.0,
+  ];
+  final sum = safeWeights.fold<double>(0, (a, w) => a + w);
+  if (!sum.isFinite || sum <= 0 || total <= 0) {
+    return List.filled(weights.length, 0);
+  }
+  final exact = [for (final w in safeWeights) w > 0 ? total * w / sum : 0.0];
+  final positive = exact.where((e) => e.isFinite && e > 0);
+  if (positive.isEmpty) return List.filled(weights.length, 0);
+  final smallest = positive.reduce(math.min);
   var unit = 1;
   for (final step in const [1000, 500, 100]) {
     if (total % step == 0 && smallest >= step * 10) {
@@ -174,7 +181,10 @@ List<int> splitAmounts(int total, List<double> weights) {
     out[i] += unit;
     left -= unit;
   }
-  out[0] += left;
+  if (left != 0) {
+    final firstPos = exact.indexWhere((e) => e > 0);
+    if (firstPos != -1) out[firstPos] += left;
+  }
   return out;
 }
 

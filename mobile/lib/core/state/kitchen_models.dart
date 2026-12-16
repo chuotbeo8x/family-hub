@@ -59,7 +59,7 @@ String menuDayKey(DateTime d) =>
 /// Monday of the week [d] is in.
 DateTime weekStartOf(DateTime d) {
   final day = dateOnly(d);
-  return day.subtract(Duration(days: day.weekday - 1));
+  return DateTime(day.year, day.month, day.day - (day.weekday - 1));
 }
 
 /// Groups on the shopping list, in shop order, with words that place an
@@ -121,7 +121,7 @@ const _units =
 /// Reads "cà chua 1kg, 300g thịt bò, hành" into names and quantities.
 List<({String name, String quantity})> parseShoppingInput(String raw) {
   final out = <({String name, String quantity})>[];
-  for (final part in raw.split(RegExp(r'[,;\n]'))) {
+  for (final part in raw.split(RegExp(r'(?<![0-9]),|,(?![0-9])|[;\n]'))) {
     final t = part.trim();
     if (t.isEmpty) continue;
     final lead = RegExp('^(\\d+(?:[.,]\\d+)?\\s*(?:$_units)?)\\s+(.+)\$',

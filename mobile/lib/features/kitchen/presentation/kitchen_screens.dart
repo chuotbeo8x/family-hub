@@ -53,8 +53,12 @@ class _MealPlanViewState extends State<MealPlanView> {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
+    final canEdit = state.canEditKitchen();
     final today = hubNow();
-    final days = [for (var i = 0; i < 7; i++) _monday.add(Duration(days: i))];
+    final days = [
+      for (var i = 0; i < 7; i++)
+        DateTime(_monday.year, _monday.month, _monday.day + i),
+    ];
     final sunday = days.last;
     final todayKey = menuDayKey(today);
     final isThisWeek = menuDayKey(_monday) == menuDayKey(weekStartOf(today));
@@ -91,7 +95,7 @@ class _MealPlanViewState extends State<MealPlanView> {
                     tooltip: listCtx.l10n.commonPrevWeek,
                     icon: const Icon(Icons.chevron_left_rounded),
                     onPressed: () => setState(() {
-                      _monday = _monday.subtract(const Duration(days: 7));
+                      _monday = DateTime(_monday.year, _monday.month, _monday.day - 7);
                       _selectedDayKey = null;
                     }),
                   ),
@@ -112,7 +116,7 @@ class _MealPlanViewState extends State<MealPlanView> {
                     tooltip: listCtx.l10n.commonNextWeek,
                     icon: const Icon(Icons.chevron_right_rounded),
                     onPressed: () => setState(() {
-                      _monday = _monday.add(const Duration(days: 7));
+                      _monday = DateTime(_monday.year, _monday.month, _monday.day + 7);
                       _selectedDayKey = null;
                     }),
                   ),
@@ -121,17 +125,20 @@ class _MealPlanViewState extends State<MealPlanView> {
               HubGap.xs,
               Row(
                 children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      icon: const Icon(Icons.shopping_cart_outlined, size: 18),
-                      label: hubButtonLabel(listCtx.l10n.kitchenShopForWeek),
-                      onPressed: weekEmpty
-                          ? null
-                          : () => showShoppingFromMenu(listCtx, days,
-                              title: listCtx.l10n.kitchenShopForWeekTitle(_dm(_monday), _dm(sunday))),
+                  if (canEdit) ...[
+                    Expanded(
+                      child: FilledButton.icon(
+                        icon: const Icon(Icons.shopping_cart_outlined, size: 18),
+                        label: hubButtonLabel(listCtx.l10n.kitchenShopForWeek),
+                        onPressed: weekEmpty
+                            ? null
+                            : () => showShoppingFromMenu(listCtx, days,
+                                title: listCtx.l10n.kitchenShopForWeekTitle(_dm(_monday), _dm(sunday))),
+                      ),
                     ),
-                  ),
-                  HubGap.xs,
+                    HubGap.xs,
+                  ] else
+                    const Spacer(),
                   IconButton.outlined(
                     tooltip: listCtx.l10n.commonMore,
                     icon: const Icon(Icons.more_horiz_rounded),
@@ -175,17 +182,21 @@ class _MealPlanViewState extends State<MealPlanView> {
   }
 
   Future<void> _menu(BuildContext context, FamilyHubState state) async {
+    final canEdit = state.canEditKitchen();
     final pick = await showHubActionSheet<String>(
       context: context,
       actions: [
-        HubSheetAction('copy', context.l10n.kitchenCopyLastWeek, Icons.content_copy_rounded),
+        if (canEdit)
+          HubSheetAction('copy', context.l10n.kitchenCopyLastWeek, Icons.content_copy_rounded),
         HubSheetAction('dishes', context.l10n.kitchenFamilyDishes, Icons.menu_book_rounded),
-        HubSheetAction('slots', context.l10n.kitchenChooseMeals, Icons.view_agenda_outlined),
+        if (canEdit)
+          HubSheetAction('slots', context.l10n.kitchenChooseMeals, Icons.view_agenda_outlined),
       ],
     );
     if (!context.mounted) return;
     switch (pick) {
       case 'copy':
+        if (!state.canEditKitchen()) return;
         final n = state.copyLastWeekMenu(_monday);
         showHubSnackBar(context,
             n == 0 ? context.l10n.kitchenNothingToCopy : context.l10n.kitchenCopiedDays(n),
@@ -206,6 +217,7 @@ class _DayMealDetailPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
+    final canEdit = state.canEditKitchen();
     final dishesOfDay = state.dishesOfDay(day);
     final conflicts = state.dietConflictsForDishes(dishesOfDay);
 
@@ -276,38 +288,43 @@ class _DayMealDetailPane extends StatelessWidget {
                     for (final d in state.dishesFor(day, slot))
                       InputChip(
                         label: Text(d),
-                        onDeleted: () {
-                          state.setDishes(day, slot, [...state.dishesFor(day, slot)]..remove(d));
+                        onDeleted: canEdit
+                            ? () {
+                                state.setDishes(day, slot, [...state.dishesFor(day, slot)]..remove(d));
+                              }
+                            : null,
+                      ),
+                    if (canEdit)
+                      ActionChip(
+                        avatar: const Icon(Icons.add_rounded, size: 18),
+                        label: Text(context.l10n.kitchenAddDish),
+                        onPressed: () async {
+                          final name = await pickDish(context);
+                          if (name == null) return;
+                          state.setDishes(day, slot, [...state.dishesFor(day, slot), name]);
                         },
                       ),
-                    ActionChip(
-                      avatar: const Icon(Icons.add_rounded, size: 18),
-                      label: Text(context.l10n.kitchenAddDish),
-                      onPressed: () async {
-                        final name = await pickDish(context);
-                        if (name == null) return;
-                        state.setDishes(day, slot, [...state.dishesFor(day, slot), name]);
-                      },
-                    ),
                   ],
                 ),
               ],
             ),
           ),
         ],
-        HubGap.lg,
-        FilledButton.icon(
-          style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
-          icon: const Icon(Icons.shopping_cart_outlined),
-          label: hubButtonLabel(context.l10n.kitchenShopForDay),
-          onPressed: dishesOfDay.isEmpty
-              ? null
-              : () => showShoppingFromMenu(
-                    context,
-                    [day],
-                    title: _shopDayTitle(context.l10n, day),
-                  ),
-        ),
+        if (canEdit) ...[
+          HubGap.lg,
+          FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
+            icon: const Icon(Icons.shopping_cart_outlined),
+            label: hubButtonLabel(context.l10n.kitchenShopForDay),
+            onPressed: dishesOfDay.isEmpty
+                ? null
+                : () => showShoppingFromMenu(
+                      context,
+                      [day],
+                      title: _shopDayTitle(context.l10n, day),
+                    ),
+          ),
+        ],
       ],
     );
   }
@@ -378,6 +395,7 @@ Future<void> showDayMenuSheet(BuildContext context, DateTime day) {
   return showHubAdaptiveSheet<void>(
     context: context,
     builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
+      final canEdit = state.canEditKitchen();
       final conflicts = state.dietConflictsForDishes(state.dishesOfDay(day));
       final isDialog = ctx.hubUsesDialogOverlay;
       return ConstrainedBox(
@@ -433,36 +451,42 @@ Future<void> showDayMenuSheet(BuildContext context, DateTime day) {
                       for (final d in state.dishesFor(day, slot))
                         InputChip(
                           label: Text(d),
-                          onDeleted: () {
-                            state.setDishes(day, slot, [...state.dishesFor(day, slot)]..remove(d));
+                          onDeleted: canEdit
+                              ? () {
+                                  state.setDishes(day, slot, [...state.dishesFor(day, slot)]..remove(d));
+                                  setSheet(() {});
+                                }
+                              : null,
+                        ),
+                      if (canEdit)
+                        ActionChip(
+                          avatar: const Icon(Icons.add_rounded, size: 18),
+                          label: Text(ctx.l10n.kitchenAddDish),
+                          onPressed: () async {
+                            final name = await pickDish(ctx);
+                            if (name == null) return;
+                            state.setDishes(day, slot, [...state.dishesFor(day, slot), name]);
+                            if (!ctx.mounted) return;
                             setSheet(() {});
                           },
                         ),
-                      ActionChip(
-                        avatar: const Icon(Icons.add_rounded, size: 18),
-                        label: Text(ctx.l10n.kitchenAddDish),
-                        onPressed: () async {
-                          final name = await pickDish(ctx);
-                          if (name == null) return;
-                          state.setDishes(day, slot, [...state.dishesFor(day, slot), name]);
-                          setSheet(() {});
-                        },
-                      ),
                     ],
                   ),
                 ],
-                HubGap.lg,
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
-                  icon: const Icon(Icons.shopping_cart_outlined),
-                  label: Text(ctx.l10n.kitchenShopForDay),
-                  onPressed: state.dishesOfDay(day).isEmpty
-                      ? null
-                      : () {
-                          Navigator.pop(ctx);
-                          showShoppingFromMenu(context, [day], title: _shopDayTitle(ctx.l10n, day));
-                        },
-                ),
+                if (canEdit) ...[
+                  HubGap.lg,
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
+                    icon: const Icon(Icons.shopping_cart_outlined),
+                    label: Text(ctx.l10n.kitchenShopForDay),
+                    onPressed: state.dishesOfDay(day).isEmpty
+                        ? null
+                        : () {
+                            Navigator.pop(ctx);
+                            showShoppingFromMenu(context, [day], title: _shopDayTitle(ctx.l10n, day));
+                          },
+                  ),
+                ],
               ],
             ),
           ),
@@ -540,6 +564,7 @@ Future<String?> pickDish(BuildContext context) async {
 
 Future<void> showMealSlotsForm(BuildContext context) {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditKitchen()) return Future.value();
   final slots = <String>{...state.mealSlots};
   return openFullScreenForm(
     context: context,
@@ -572,6 +597,7 @@ Future<void> showMealSlotsForm(BuildContext context) {
 /// Preview of ingredients from the menu, tick what to buy, then add.
 Future<void> showShoppingFromMenu(BuildContext context, List<DateTime> days, {required String title}) {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditKitchen()) return Future.value();
   final needs = state.shoppingNeedsFor(days);
   final chosen = <String>{...needs.toBuy};
   return openFullScreenForm(
@@ -584,7 +610,7 @@ Future<void> showShoppingFromMenu(BuildContext context, List<DateTime> days, {re
         return false;
       }
       final n = state.addShoppingFromMenu(needs.toBuy.where(chosen.contains).toList());
-      showHubSnackBar(context, context.l10n.kitchenAddedToShopping(n), icon: Icons.shopping_cart_outlined);
+      showHubSnackBar(pageCtx, pageCtx.l10n.kitchenAddedToShopping(n), icon: Icons.shopping_cart_outlined);
       return true;
     },
     builder: (ctx, setForm) => [
@@ -622,7 +648,7 @@ Future<void> showShoppingFromMenu(BuildContext context, List<DateTime> days, {re
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   final dish = state.dishByName(d);
-                  if (dish != null) showDishForm(ctx, existing: dish);
+                  showDishForm(ctx, existing: dish, initialName: dish == null ? d : '');
                 },
               ),
           ],
@@ -647,14 +673,15 @@ class _DishLibraryScreenState extends State<DishLibraryScreen> {
   String? _selectedDishId;
 
   Widget _buildDishDetailPane(BuildContext context, FamilyHubState state, KitchenDish? dish) {
+    final canEdit = state.canEditKitchen();
     if (dish == null) {
       return HubEmptyState(
         icon: Icons.menu_book_rounded,
         color: AppTheme.accentTeal,
         title: context.l10n.kitchenNoDishes,
         subtitle: context.l10n.kitchenNoDishesHint,
-        actionLabel: context.l10n.kitchenAddDish,
-        onAction: () => showDishForm(context),
+        actionLabel: canEdit ? context.l10n.kitchenAddDish : null,
+        onAction: canEdit ? () => showDishForm(context) : null,
       );
     }
     return ListView(
@@ -706,32 +733,34 @@ class _DishLibraryScreenState extends State<DishLibraryScreen> {
             ],
           ),
         ),
-        HubGap.md,
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: hubButtonLabel(context.l10n.commonEdit),
-                onPressed: () => showDishForm(context, existing: dish),
-              ),
-            ),
-            HubGap.xs,
-            Expanded(
-              child: OutlinedButton.icon(
-                style: hubDangerOutlinedStyle(context),
-                icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                label: hubButtonLabel(context.l10n.kitchenDeleteDish),
-                onPressed: () => deleteWithUndo(
-                  context,
-                  state: state,
-                  message: context.l10n.kitchenDishDeleted,
-                  delete: () => state.removeDish(dish.id),
+        if (canEdit) ...[
+          HubGap.md,
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: hubButtonLabel(context.l10n.commonEdit),
+                  onPressed: () => showDishForm(context, existing: dish),
                 ),
               ),
-            ),
-          ],
-        ),
+              HubGap.xs,
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: hubDangerOutlinedStyle(context),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  label: hubButtonLabel(context.l10n.kitchenDeleteDish),
+                  onPressed: () => deleteWithUndo(
+                    context,
+                    state: state,
+                    message: context.l10n.kitchenDishDeleted,
+                    delete: () => state.removeDish(dish.id),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -749,8 +778,9 @@ class _DishLibraryScreenState extends State<DishLibraryScreen> {
             ? constraints.maxWidth
             : HubLayoutScope.availableWidthOf(context);
         final isWide = availableWidth >= HubBreakpoints.expanded;
-        final showFab = !isWide;
-        final showInlineAdd = isWide;
+        final canEdit = state.canEditKitchen();
+        final showFab = canEdit && !isWide;
+        final showInlineAdd = canEdit && isWide;
 
         return Scaffold(
           backgroundColor: AppTheme.canvasColor(context),
@@ -815,10 +845,18 @@ class _DishLibraryScreenState extends State<DishLibraryScreen> {
                                   note: d.ingredients.isEmpty
                                       ? listCtx.l10n.kitchenNoIngredientsDot
                                       : d.ingredients.join('\n'),
-                                  onEdit: () => showDishForm(listCtx, existing: d),
+                                  onEdit: canEdit
+                                      ? () => showDishForm(listCtx, existing: d)
+                                      : null,
                                   deleteLabel: listCtx.l10n.kitchenDeleteDish,
-                                  onDelete: () => deleteWithUndo(listCtx,
-                                      state: state, message: listCtx.l10n.kitchenDishDeleted, delete: () => state.removeDish(d.id)),
+                                  onDelete: canEdit
+                                      ? () => deleteWithUndo(
+                                            listCtx,
+                                            state: state,
+                                            message: listCtx.l10n.kitchenDishDeleted,
+                                            delete: () => state.removeDish(d.id),
+                                          )
+                                      : null,
                                 ),
                       ),
                   ]),
@@ -834,9 +872,14 @@ class _DishLibraryScreenState extends State<DishLibraryScreen> {
   }
 }
 
-Future<void> showDishForm(BuildContext context, {KitchenDish? existing}) {
+Future<void> showDishForm(
+  BuildContext context, {
+  KitchenDish? existing,
+  String initialName = '',
+}) {
   final state = FamilyHubScope.of(context);
-  final nameCtrl = TextEditingController(text: existing?.name ?? '');
+  if (!state.canEditKitchen()) return Future.value();
+  final nameCtrl = TextEditingController(text: existing?.name ?? initialName);
   final ingCtrl = TextEditingController(text: existing?.ingredients.join(', ') ?? '');
   return openFullScreenForm(
     context: context,
@@ -854,8 +897,11 @@ Future<void> showDishForm(BuildContext context, {KitchenDish? existing}) {
         for (final p in ingCtrl.text.split(RegExp(r'[,;\n]')))
           if (p.trim().isNotEmpty) p.trim()[0].toUpperCase() + p.trim().substring(1),
       ];
-      state.saveDish((existing ?? KitchenDish(id: 'd_${hubNow().microsecondsSinceEpoch}', name: ''))
-          .copyWith(name: nameCtrl.text.trim(), ingredients: ings));
+      final saved = state.saveDish(
+        (existing ?? KitchenDish(id: '', name: ''))
+            .copyWith(name: nameCtrl.text.trim(), ingredients: ings),
+      );
+      if (saved == null) return false;
       return true;
     },
     builder: (ctx, setForm) => [
@@ -906,10 +952,8 @@ class _ShoppingListViewState extends State<ShoppingListView> {
   }
 
   void _add(FamilyHubState state) {
-    if (_ctrl.text.trim().isEmpty) return;
-    final before = state.pendingShopping.length;
-    state.addShoppingText(_ctrl.text);
-    final added = state.pendingShopping.length - before;
+    if (!state.canEditKitchen() || _ctrl.text.trim().isEmpty) return;
+    final added = state.addShoppingText(_ctrl.text);
     _ctrl.clear();
     HubHaptics.light();
     if (added == 0) {
@@ -920,6 +964,8 @@ class _ShoppingListViewState extends State<ShoppingListView> {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
+    final canEdit = state.canEditKitchen();
+    final canCheckout = canEdit && state.canEditFinance(AppSpace.family);
     final groups = state.shoppingByCategory;
     final bought = state.boughtShoppingItems;
     return LayoutBuilder(
@@ -937,39 +983,41 @@ class _ShoppingListViewState extends State<ShoppingListView> {
             maxWidth: HubSpacing.maxContentWidth,
           ),
           children: [
-        SoftSurfaceCard(
-          padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.xxs, HubSpacing.xs, HubSpacing.xxs),
-          borderRadius: HubRadius.pillAll,
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _ctrl,
-                  textCapitalization: TextCapitalization.sentences,
-                  onSubmitted: (_) => _add(state),
-                  decoration: InputDecoration(
-                    filled: false,
-                    border: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    isDense: true,
-                    labelText: context.l10n.kitchenAddItemsField,
+        if (canEdit) ...[
+          SoftSurfaceCard(
+            padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.xxs, HubSpacing.xs, HubSpacing.xxs),
+            borderRadius: HubRadius.pillAll,
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _ctrl,
+                    textCapitalization: TextCapitalization.sentences,
+                    onSubmitted: (_) => _add(state),
+                    decoration: InputDecoration(
+                      filled: false,
+                      border: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      isDense: true,
+                      labelText: context.l10n.kitchenAddItemsField,
+                    ),
                   ),
                 ),
-              ),
-              IconButton.filled(
-                tooltip: context.l10n.commonAdd,
-                icon: const Icon(Icons.add_rounded),
-                onPressed: () => _add(state),
-              ),
-            ],
+                IconButton.filled(
+                  tooltip: context.l10n.commonAdd,
+                  icon: const Icon(Icons.add_rounded),
+                  onPressed: () => _add(state),
+                ),
+              ],
+            ),
           ),
-        ),
-        HubGap.xxs,
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
-          child: Text(context.l10n.kitchenInputExample, style: HubText.caption(context)),
-        ),
-        HubGap.md,
+          HubGap.xxs,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
+            child: Text(context.l10n.kitchenInputExample, style: HubText.caption(context)),
+          ),
+          HubGap.md,
+        ],
         if (groups.isEmpty && bought.isEmpty)
           HubEmptyState(
             icon: Icons.shopping_cart_outlined,
@@ -986,26 +1034,30 @@ class _ShoppingListViewState extends State<ShoppingListView> {
           Text(context.l10n.kitchenBoughtTitle(bought.length), style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
           HubGap.xs,
           HubListGroup(children: [for (final i in bought) _ShoppingRow(item: i)]),
-          HubGap.sm,
-          FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
-            icon: const Icon(Icons.receipt_long_rounded),
-            label: hubButtonLabel(context.l10n.kitchenCheckout),
-            onPressed: () => showShoppingCheckout(context),
-          ),
-          HubGap.xs,
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
-            onPressed: () {
-              final snap = state.takeUndoSnapshot();
-              state.clearBoughtShopping();
-              final after = state.takeUndoSnapshot();
-              showHubSnackBar(context, context.l10n.kitchenClearedBought(bought.length),
-                  icon: Icons.cleaning_services_outlined,
-                  onUndo: () => state.restoreUndoSnapshot(snap, after: after));
-            },
-            child: Text(context.l10n.kitchenClearOnly),
-          ),
+          if (canCheckout) ...[
+            HubGap.sm,
+            FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
+              icon: const Icon(Icons.receipt_long_rounded),
+              label: hubButtonLabel(context.l10n.kitchenCheckout),
+              onPressed: () => showShoppingCheckout(context),
+            ),
+          ],
+          if (canEdit) ...[
+            HubGap.xs,
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
+              onPressed: () {
+                final snap = state.takeUndoSnapshot();
+                state.clearBoughtShopping();
+                final after = state.takeUndoSnapshot();
+                showHubSnackBar(context, context.l10n.kitchenClearedBought(bought.length),
+                    icon: Icons.cleaning_services_outlined,
+                    onUndo: () => state.restoreUndoSnapshot(snap, after: after));
+              },
+              child: Text(context.l10n.kitchenClearOnly),
+            ),
+          ],
         ],
           ],
         );
@@ -1021,6 +1073,7 @@ class _ShoppingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
+    final canEdit = state.canEditKitchen();
     final i = item;
     return HubListRow(
       leading: IconButton(
@@ -1029,10 +1082,12 @@ class _ShoppingRow extends StatelessWidget {
           i.bought ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
           color: i.bought ? AppTheme.primaryEmerald : AppTheme.muted(context),
         ),
-        onPressed: () {
-          HubHaptics.light();
-          state.toggleShoppingItem(i.id);
-        },
+        onPressed: canEdit
+            ? () {
+                HubHaptics.light();
+                state.toggleShoppingItem(i.id);
+              }
+            : null,
       ),
       title: i.quantity.isEmpty ? i.name : '${i.name} · ${i.quantity}',
       subtitle: [
@@ -1047,6 +1102,7 @@ class _ShoppingRow extends StatelessWidget {
 
 void showShoppingItemDetail(BuildContext context, ShoppingItem i) {
   final state = FamilyHubScope.of(context);
+  final canEdit = state.canEditKitchen();
   final t = context.l10n;
   showHubDetailSheet(
     context,
@@ -1062,23 +1118,36 @@ void showShoppingItemDetail(BuildContext context, ShoppingItem i) {
       if (i.price > 0) HubDetailLine(Icons.payments_outlined, t.kitchenPrice, state.maskedVnd(i.price)),
     ],
     note: i.note.isEmpty ? null : i.note,
-    primaryLabel: i.bought ? t.kitchenUnmarkBought : t.kitchenMarkBought,
-    primaryIcon: i.bought ? Icons.undo_rounded : Icons.check_rounded,
-    onPrimary: () => state.toggleShoppingItem(i.id),
-    onEdit: () => showShoppingItemForm(context, i),
+    primaryLabel: canEdit ? (i.bought ? t.kitchenUnmarkBought : t.kitchenMarkBought) : null,
+    primaryIcon: canEdit ? (i.bought ? Icons.undo_rounded : Icons.check_rounded) : null,
+    onPrimary: canEdit ? () => state.toggleShoppingItem(i.id) : null,
+    onEdit: canEdit ? () => showShoppingItemForm(context, i) : null,
     deleteLabel: t.kitchenRemoveFromList,
-    onDelete: () => deleteWithUndo(context,
-        state: state, message: t.kitchenItemDeleted, delete: () => state.removeShoppingItem(i.id)),
+    onDelete: canEdit
+        ? () => deleteWithUndo(
+              context,
+              state: state,
+              message: t.kitchenItemDeleted,
+              delete: () => state.removeShoppingItem(i.id),
+            )
+        : null,
   );
 }
 
 Future<void> showShoppingItemForm(BuildContext context, ShoppingItem i) {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditKitchen()) return Future.value();
   final nameCtrl = TextEditingController(text: i.name);
   final qtyCtrl = TextEditingController(text: i.quantity);
   final noteCtrl = TextEditingController(text: i.note);
   final priceCtrl = TextEditingController(text: i.price > 0 ? '${i.price}' : '');
   var category = i.category.isEmpty ? shoppingCategoryFor(i.name) : i.category;
+  final categoryKeys = [
+    ...shoppingCategories.keys,
+    shoppingOtherCategory,
+    if (!shoppingCategories.containsKey(category) && category != shoppingOtherCategory)
+      category,
+  ];
   return openFullScreenForm(
     context: context,
     title: context.l10n.kitchenEditItem,
@@ -1108,7 +1177,7 @@ Future<void> showShoppingItemForm(BuildContext context, ShoppingItem i) {
             label: ctx.l10n.kitchenGroup,
             value: category,
             options: [
-              for (final c in [...shoppingCategories.keys, shoppingOtherCategory])
+              for (final c in categoryKeys)
                 HubSelectOption(value: c, label: shoppingCategoryLabel(c, ctx.l10n)),
             ],
             onChanged: (v) => setForm(() => category = v ?? category),
@@ -1135,6 +1204,9 @@ Future<void> showShoppingItemForm(BuildContext context, ShoppingItem i) {
 /// are summed as the starting total.
 Future<void> showShoppingCheckout(BuildContext context) {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditKitchen() || !state.canEditFinance(AppSpace.family)) {
+    return Future.value();
+  }
   final bought = state.boughtShoppingItems;
   final sum = bought.fold<int>(0, (a, b) => a + b.price);
   final totalCtrl = TextEditingController(text: sum > 0 ? '$sum' : '');
@@ -1150,7 +1222,8 @@ Future<void> showShoppingCheckout(BuildContext context) {
         return false;
       }
       final snap = state.takeUndoSnapshot();
-      state.checkoutShopping(total: total, note: noteCtrl.text);
+      final rec = state.checkoutShopping(total: total, note: noteCtrl.text);
+      if (rec == null) return false;
       final after = state.takeUndoSnapshot();
       showHubSnackBar(context, context.l10n.kitchenLoggedTotal(formatVnd(total)),
           icon: Icons.check_rounded,
@@ -1198,14 +1271,15 @@ class DietTagsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
+    final canEdit = state.canEditHealth(AppSpace.family);
     final tags = state.dietTags;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeader(
           title: context.l10n.commonDietTitle,
-          actionLabel: context.l10n.commonEdit,
-          onAction: () => showDietTagsForm(context),
+          actionLabel: canEdit ? context.l10n.commonEdit : null,
+          onAction: canEdit ? () => showDietTagsForm(context) : null,
         ),
         HubGap.xs,
         if (tags.isEmpty)
@@ -1218,7 +1292,7 @@ class DietTagsSection extends StatelessWidget {
                 iconColor: AppTheme.primaryAmber,
                 title: state.spaceMemberNameById(e.key),
                 subtitle: e.value.join(' · '),
-                onTap: () => showDietTagsForm(context, personId: e.key),
+                onTap: canEdit ? () => showDietTagsForm(context, personId: e.key) : null,
               ),
           ]),
         HubGap.xxs,

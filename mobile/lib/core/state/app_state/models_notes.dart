@@ -86,7 +86,7 @@ class SharedNote {
         title: j['title'] as String,
         content: j['content'] as String,
         updatedBy: j['updatedBy'] as String,
-        spaceOwner: j['spaceOwner'] as String? ?? 'FAMILY',
+        spaceOwner: spaceToOwnerCode(ownerCodeToSpace(j['spaceOwner'] as String? ?? 'FAMILY')),
         pinned: j['pinned'] as bool? ?? false,
         isSensitive: j['isSensitive'] as bool? ?? false,
         wifiSsid: j['wifiSsid'] as String? ?? '',

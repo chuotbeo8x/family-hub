@@ -127,6 +127,7 @@ void showExamDetail(
   FamilyHubState state,
   ExamSchedule exam,
 ) {
+  final canEdit = state.canEditStudy(exam.spaceOwner);
   showHubDetailSheet(
     context,
     icon: Icons.school_rounded,
@@ -138,13 +139,15 @@ void showExamDetail(
       HubDetailLine(Icons.event_outlined, context.l10n.eduExamDate, exam.examDate),
     ],
     note: exam.notes,
-    onEdit: () => showExamForm(context, existing: exam),
-    onDelete: () => deleteWithUndo(
-      context,
-      state: state,
-      message: context.l10n.notebookExamDeleted,
-      delete: () => state.removeExamSchedule(exam.id),
-    ),
+    onEdit: canEdit ? () => showExamForm(context, existing: exam) : null,
+    onDelete: canEdit
+        ? () => deleteWithUndo(
+              context,
+              state: state,
+              message: context.l10n.notebookExamDeleted,
+              delete: () => state.removeExamSchedule(exam.id),
+            )
+        : null,
   );
 }
 

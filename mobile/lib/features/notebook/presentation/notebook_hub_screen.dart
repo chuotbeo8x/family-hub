@@ -1266,7 +1266,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       case 'vehicles':
         return VehiclesView(embedded: embedded);
       case 'notes':
-        return _NotesModuleView(state: state, embedded: embedded);
+        return NotesModuleView(state: state, embedded: embedded);
       case 'meals':
         return _buildMealsView(context, state, embedded: embedded);
       case 'shopping':
@@ -2261,21 +2261,31 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
 }
 
 // ==================== 5. SHARED NOTES (SPACE ISOLATED + PIN + SENSITIVE LOCK + FULL CRUD) ====================
-class _NotesModuleView extends StatefulWidget {
+class NotesModuleView extends StatefulWidget {
   final FamilyHubState state;
   final bool embedded;
 
-  const _NotesModuleView({
+  const NotesModuleView({
+    super.key,
     required this.state,
     this.embedded = false,
   });
 
   @override
-  State<_NotesModuleView> createState() => _NotesModuleViewState();
+  State<NotesModuleView> createState() => _NotesModuleViewState();
 }
 
-class _NotesModuleViewState extends State<_NotesModuleView> {
+class _NotesModuleViewState extends State<NotesModuleView> {
   String? _selectedNoteId;
+  String? _unlockedNoteId;
+  AppSpace? _lastSpace;
+
+  String _noteSpaceLabel(BuildContext context, String rawSpaceOwner) =>
+      switch (ownerCodeToSpace(rawSpaceOwner)) {
+        AppSpace.personal => context.l10n.commonPersonal,
+        AppSpace.clan => context.l10n.commonClan,
+        AppSpace.family => context.l10n.commonFamily,
+      };
 
   Future<void> _handleOpenNote(
     BuildContext context,
@@ -2283,7 +2293,9 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
     SharedNote note, {
     required bool isSplit,
   }) async {
-    if (note.isSensitive && !state.isSecuritySessionUnlocked) {
+    if (note.isSensitive &&
+        !state.isSecuritySessionUnlocked &&
+        (!isSplit || _unlockedNoteId != note.id)) {
       final verified = await verifySensitiveAccess(
         context,
         state,
@@ -2291,6 +2303,11 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
         subtitle: context.l10n.notebookNoteEnterPin(note.title),
       );
       if (!verified || !context.mounted) return;
+      if (isSplit) {
+        setState(() => _unlockedNoteId = note.id);
+      }
+    } else if (isSplit && _unlockedNoteId != note.id) {
+      setState(() => _unlockedNoteId = null);
     }
     if (isSplit) {
       setState(() => _selectedNoteId = note.id);
@@ -2304,162 +2321,178 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
     FamilyHubState state,
     SharedNote note,
   ) {
+    final canEdit = state.canEditSharedNotes(ownerCodeToSpace(note.spaceOwner));
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(HubSpacing.lg, HubSpacing.md, HubSpacing.lg, HubSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      note.title,
-                      style: const TextStyle(
-                        fontSize: HubFontSize.title,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: ctx.l10n.notebookNoteCopyContent,
-                    icon: const Icon(Icons.copy_rounded, size: 20),
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(
-                          text: note.isWifi
-                              ? [
-                                  'Wi-Fi: ${note.wifiSsid}',
-                                  if (note.wifiSecurity != 'nopass') ctx.l10n.notebookWifiPasswordLine(note.wifiPassword),
-                                  if (note.content.trim().isNotEmpty) note.content.trim(),
-                                ].join('\n')
-                              : note.content));
-                      if (!ctx.mounted) return;
-                      showHubSnackBar(ctx, ctx.l10n.notebookNoteCopied);
-                    },
-                  ),
-                  IconButton(
-                    tooltip: ctx.l10n.notebookNotePinToggle,
-                    icon: Icon(
-                      note.pinned
-                          ? Icons.push_pin_rounded
-                          : Icons.push_pin_outlined,
-                      color: note.pinned
-                          ? AppTheme.accentViolet
-                          : AppTheme.inkMuted,
-                    ),
-                    onPressed: () {
-                      state.togglePinNote(note.id);
-                      Navigator.pop(ctx);
-                    },
-                  ),
-                ],
-              ),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    '${note.updatedBy} • ${note.spaceOwner == 'PERSONAL' ? ctx.l10n.commonPersonal : ctx.l10n.commonFamily}',
-                    style:
-                        const TextStyle(fontSize: HubFontSize.caption, color: AppTheme.inkMuted),
-                  ),
-                  if (note.isSensitive)
-                    StatusPill(
-                      label: ctx.l10n.notebookNoteUnlocked,
-                      icon: Icons.lock_open_rounded,
-                      backgroundColor: HubColors.accent(context, HubColors.accent(context, AppTheme.accentIndigo).onTint).tint,
-                      textColor: HubColors.accent(context, AppTheme.accentIndigo).onTint,
-                      fontSize: HubFontSize.caption,
-                    ),
-                ],
-              ),
-              const Divider(height: 22, color: AppTheme.borderNeutral),
-              if (note.isWifi) ...[
-                Center(
-                  child: Container(
-                    padding: const EdgeInsets.all(HubSpacing.sm),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: HubRadius.mdAll),
-                    child: QrImageView(
-                      data: wifiQrPayload(note.wifiSsid, note.wifiPassword, security: note.wifiSecurity),
-                      size: 180,
-                      backgroundColor: Colors.white,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: HubSpacing.xs),
-                Center(
-                  child: Text(ctx.l10n.notebookWifiScanHint(note.wifiSsid),
-                      textAlign: TextAlign.center, style: HubText.caption(ctx)),
-                ),
-                const SizedBox(height: HubSpacing.xs),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.9,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              HubSpacing.lg,
+              HubSpacing.md,
+              HubSpacing.lg,
+              HubSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
                       child: Text(
-                        note.wifiSecurity == 'nopass'
-                            ? ctx.l10n.notebookWifiOpenNetwork(note.wifiSsid)
-                            : ctx.l10n.notebookWifiNetworkPassword(note.wifiSsid, note.wifiPassword),
-                        style: const TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w600),
+                        note.title,
+                        style: const TextStyle(
+                          fontSize: HubFontSize.title,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     IconButton(
-                      tooltip: ctx.l10n.notebookWifiShare,
-                      icon: const Icon(Icons.share_rounded, size: 20),
-                      onPressed: () => NativeActionsService.shareTextContent(
-                        subject: 'Wi-Fi ${note.wifiSsid}',
-                        text: note.wifiSecurity == 'nopass'
-                            ? ctx.l10n.notebookWifiShareOpen(note.wifiSsid)
-                            : ctx.l10n.notebookWifiShareText(note.wifiSsid, note.wifiPassword),
-                      ),
+                      tooltip: ctx.l10n.notebookNoteCopyContent,
+                      icon: const Icon(Icons.copy_rounded, size: 20),
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(
+                            text: note.isWifi
+                                ? [
+                                    'Wi-Fi: ${note.wifiSsid}',
+                                    if (note.wifiSecurity != 'nopass') ctx.l10n.notebookWifiPasswordLine(note.wifiPassword),
+                                    if (note.content.trim().isNotEmpty) note.content.trim(),
+                                  ].join('\n')
+                                : note.content));
+                        if (!ctx.mounted) return;
+                        showHubSnackBar(ctx, ctx.l10n.notebookNoteCopied);
+                      },
                     ),
+                    if (canEdit)
+                      IconButton(
+                        tooltip: ctx.l10n.notebookNotePinToggle,
+                        icon: Icon(
+                          note.pinned
+                              ? Icons.push_pin_rounded
+                              : Icons.push_pin_outlined,
+                          color: note.pinned
+                              ? AppTheme.accentViolet
+                              : AppTheme.inkMuted,
+                        ),
+                        onPressed: () {
+                          state.togglePinNote(note.id);
+                          Navigator.pop(ctx);
+                        },
+                      ),
                   ],
                 ),
-                if (note.content.trim().isNotEmpty) const SizedBox(height: HubSpacing.sm),
-              ],
-              if (note.content.trim().isNotEmpty)
-                SelectableText(
-                  note.content,
-                  style: const TextStyle(fontSize: HubFontSize.small, height: 1.55),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      '${note.updatedBy} • ${_noteSpaceLabel(ctx, note.spaceOwner)}',
+                      style: const TextStyle(
+                        fontSize: HubFontSize.caption,
+                        color: AppTheme.inkMuted,
+                      ),
+                    ),
+                    if (note.isSensitive)
+                      StatusPill(
+                        label: ctx.l10n.notebookNoteUnlocked,
+                        icon: Icons.lock_open_rounded,
+                        backgroundColor: HubColors.accent(context, HubColors.accent(context, AppTheme.accentIndigo).onTint).tint,
+                        textColor: HubColors.accent(context, AppTheme.accentIndigo).onTint,
+                        fontSize: HubFontSize.caption,
+                      ),
+                  ],
                 ),
-              const SizedBox(height: HubSpacing.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: hubButtonLabel(ctx.l10n.notebookNoteEdit),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _showNoteEditorDialog(context, state, existing: note);
-                      },
+                const Divider(height: 22, color: AppTheme.borderNeutral),
+                if (note.isWifi) ...[
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(HubSpacing.sm),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: HubRadius.mdAll),
+                      child: QrImageView(
+                        data: wifiQrPayload(note.wifiSsid, note.wifiPassword, security: note.wifiSecurity),
+                        size: 180,
+                        backgroundColor: Colors.white,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: HubSpacing.xs),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: hubDangerOutlinedStyle(ctx),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: hubButtonLabel(ctx.l10n.commonDelete),
-                      onPressed: () async {
-                        deleteWithUndo(
-                          ctx,
-                          state: state,
-                          message: ctx.l10n.notebookNoteDeleted,
-                          delete: () => state.removeSharedNote(note.id),
-                        );
-                        if (ctx.mounted) Navigator.pop(ctx);
-                      },
-                    ),
+                  const SizedBox(height: HubSpacing.xs),
+                  Center(
+                    child: Text(ctx.l10n.notebookWifiScanHint(note.wifiSsid),
+                        textAlign: TextAlign.center, style: HubText.caption(ctx)),
+                  ),
+                  const SizedBox(height: HubSpacing.xs),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          note.wifiSecurity == 'nopass'
+                              ? ctx.l10n.notebookWifiOpenNetwork(note.wifiSsid)
+                              : ctx.l10n.notebookWifiNetworkPassword(note.wifiSsid, note.wifiPassword),
+                          style: const TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: ctx.l10n.notebookWifiShare,
+                        icon: const Icon(Icons.share_rounded, size: 20),
+                        onPressed: () => NativeActionsService.shareTextContent(
+                          subject: 'Wi-Fi ${note.wifiSsid}',
+                          text: note.wifiSecurity == 'nopass'
+                              ? ctx.l10n.notebookWifiShareOpen(note.wifiSsid)
+                              : ctx.l10n.notebookWifiShareText(note.wifiSsid, note.wifiPassword),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (note.content.trim().isNotEmpty) const SizedBox(height: HubSpacing.sm),
+                ],
+                if (note.content.trim().isNotEmpty)
+                  SelectableText(
+                    note.content,
+                    style: const TextStyle(fontSize: HubFontSize.small, height: 1.55),
+                  ),
+                if (canEdit) ...[
+                  const SizedBox(height: HubSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          label: hubButtonLabel(ctx.l10n.notebookNoteEdit),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _showNoteEditorDialog(context, state, existing: note);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: HubSpacing.xs),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: hubDangerOutlinedStyle(ctx),
+                          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                          label: hubButtonLabel(ctx.l10n.commonDelete),
+                          onPressed: () async {
+                            deleteWithUndo(
+                              ctx,
+                              state: state,
+                              message: ctx.l10n.notebookNoteDeleted,
+                              delete: () => state.removeSharedNote(note.id),
+                            );
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                 ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -2471,10 +2504,42 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
     FamilyHubState state, {
     SharedNote? existing,
   }) {
+    final entrySpace = existing == null
+        ? state.activeSpace
+        : ownerCodeToSpace(existing.spaceOwner);
+    if (!state.canEditSharedNotes(entrySpace)) return;
+
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final bodyCtrl = TextEditingController(text: existing?.content ?? '');
-    String spaceOwner = existing?.spaceOwner ??
-        (state.activeSpace == AppSpace.personal ? 'PERSONAL' : 'FAMILY');
+    String spaceOwner = existing != null
+        ? spaceToOwnerCode(ownerCodeToSpace(existing.spaceOwner))
+        : spaceToOwnerCode(state.activeSpace);
+    final spaceOptions = <HubSelectOption<String>>[
+      if (state.canEditSharedNotes(AppSpace.family))
+        HubSelectOption(
+          value: 'FAMILY',
+          label: context.l10n.commonFamily,
+          icon: Icons.home_rounded,
+          color: AppTheme.primaryEmerald,
+        ),
+      HubSelectOption(
+        value: 'PERSONAL',
+        label: context.l10n.commonPersonal,
+        icon: Icons.person_rounded,
+        color: AppTheme.accentIndigo,
+      ),
+      if ((state.hasClan && state.canEditSharedNotes(AppSpace.clan)) ||
+          spaceOwner == 'CLAN')
+        HubSelectOption(
+          value: 'CLAN',
+          label: context.l10n.commonClan,
+          icon: Icons.account_tree_rounded,
+          color: AppTheme.accentViolet,
+        ),
+    ];
+    if (!spaceOptions.any((o) => o.value == spaceOwner)) {
+      spaceOwner = spaceOptions.first.value;
+    }
     bool isSensitive = existing?.isSensitive ?? false;
     bool isWifi = existing?.isWifi ?? false;
     final ssidCtrl = TextEditingController(text: existing?.wifiSsid ?? '');
@@ -2487,9 +2552,10 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
       saveLabel: context.l10n.notebookNoteSave,
       accentColor: AppTheme.accentViolet,
       deleteLabel: context.l10n.notebookNoteDeleteThis,
-      onDelete: existing == null
-          ? null
-          : () => state.removeSharedNote(existing.id),
+      onDelete: existing != null &&
+              state.canEditSharedNotes(ownerCodeToSpace(existing.spaceOwner))
+          ? () => state.removeSharedNote(existing.id)
+          : null,
       onSave: (pageCtx, setFormState) {
         if (isWifi && ssidCtrl.text.trim().isEmpty) {
           showHubSnackBar(pageCtx, pageCtx.l10n.notebookWifiEnterSsid);
@@ -2540,26 +2606,15 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
               controller: titleCtrl,
               decoration: InputDecoration(labelText: pageCtx.l10n.notebookNoteTitle),
             ),
-            const SizedBox(height: HubSpacing.sm),
-            HubChoiceChips<String>(
-              label: pageCtx.l10n.vaultStorageSpace,
-              value: spaceOwner,
-              options: [
-                HubSelectOption(
-                  value: 'FAMILY',
-                  label: pageCtx.l10n.commonFamily,
-                  icon: Icons.home_rounded,
-                  color: AppTheme.primaryEmerald,
-                ),
-                HubSelectOption(
-                  value: 'PERSONAL',
-                  label: pageCtx.l10n.commonPersonal,
-                  icon: Icons.person_rounded,
-                  color: AppTheme.accentIndigo,
-                ),
-              ],
-              onChanged: (v) => setFormState(() => spaceOwner = v),
-            ),
+            if (spaceOptions.length > 1) ...[
+              const SizedBox(height: HubSpacing.sm),
+              HubChoiceChips<String>(
+                label: pageCtx.l10n.vaultStorageSpace,
+                value: spaceOwner,
+                options: spaceOptions,
+                onChanged: (v) => setFormState(() => spaceOwner = v),
+              ),
+            ],
             const SizedBox(height: HubSpacing.xs),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
@@ -2648,18 +2703,22 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
     FamilyHubState state,
     SharedNote? note,
   ) {
+    final canAdd = state.canEditSharedNotes(state.activeSpace);
     if (note == null) {
       return HubEmptyState(
         icon: Icons.sticky_note_2_rounded,
         color: AppTheme.accentViolet,
         title: context.l10n.notebookNoteEmptyTitle,
         subtitle: context.l10n.notebookNoteEmptyHint,
-        actionLabel: context.l10n.notebookNoteAdd,
-        onAction: () => _showNoteEditorDialog(context, state),
+        actionLabel: canAdd ? context.l10n.notebookNoteAdd : null,
+        onAction: canAdd ? () => _showNoteEditorDialog(context, state) : null,
       );
     }
 
-    final locked = note.isSensitive && !state.isSecuritySessionUnlocked;
+    final locked = note.isSensitive &&
+        !state.isSecuritySessionUnlocked &&
+        _unlockedNoteId != note.id;
+    final canEdit = state.canEditSharedNotes(ownerCodeToSpace(note.spaceOwner));
     return ListView(
       padding: hubPagePadding(
         context,
@@ -2699,14 +2758,15 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                         showHubSnackBar(context, context.l10n.notebookNoteCopied);
                       },
                     ),
-                  IconButton(
-                    tooltip: context.l10n.notebookNotePinToggle,
-                    icon: Icon(
-                      note.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                      color: note.pinned ? AppTheme.accentViolet : AppTheme.muted(context),
+                  if (!locked && canEdit)
+                    IconButton(
+                      tooltip: context.l10n.notebookNotePinToggle,
+                      icon: Icon(
+                        note.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+                        color: note.pinned ? AppTheme.accentViolet : AppTheme.muted(context),
+                      ),
+                      onPressed: () => state.togglePinNote(note.id),
                     ),
-                    onPressed: () => state.togglePinNote(note.id),
-                  ),
                 ],
               ),
               Wrap(
@@ -2715,7 +2775,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    '${note.updatedBy} • ${note.spaceOwner == 'PERSONAL' ? context.l10n.commonPersonal : context.l10n.commonFamily}',
+                    '${note.updatedBy} • ${_noteSpaceLabel(context, note.spaceOwner)}',
                     style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
                   ),
                   if (note.isSensitive)
@@ -2808,7 +2868,7 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
             ],
           ),
         ),
-        if (!locked) ...[
+        if (!locked && canEdit) ...[
           HubGap.md,
           Row(
             children: [
@@ -2846,6 +2906,11 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
     return AnimatedBuilder(
       animation: state,
       builder: (context, _) {
+        if (_lastSpace != state.activeSpace) {
+          _lastSpace = state.activeSpace;
+          _unlockedNoteId = null;
+        }
+        final canAdd = state.canEditSharedNotes(state.activeSpace);
         final notes = state.visibleNotes;
         final selectedNote =
             notes.where((n) => n.id == _selectedNoteId).firstOrNull ?? notes.firstOrNull;
@@ -2857,8 +2922,8 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                 : HubLayoutScope.availableWidthOf(context);
             final isWide = availableWidth >= HubBreakpoints.expanded;
             final isSplit = !widget.embedded && isWide;
-            final showFab = !widget.embedded && !isWide;
-            final showInlineAdd = widget.embedded || isWide;
+            final showFab = canAdd && !widget.embedded && !isWide;
+            final showInlineAdd = canAdd && (widget.embedded || isWide);
 
             return Scaffold(
               backgroundColor: Colors.transparent,
@@ -2909,25 +2974,32 @@ class _NotesModuleViewState extends State<_NotesModuleView> {
                     else
                       ...notes.map((note) {
                         final isSelected = split && selectedNote?.id == note.id;
+                        final noteCanEdit = state.canEditSharedNotes(
+                            ownerCodeToSpace(note.spaceOwner));
+                        final noteLocked = note.isSensitive &&
+                            !state.isSecuritySessionUnlocked &&
+                            _unlockedNoteId != note.id;
                         return Padding(
                           padding: const EdgeInsets.only(bottom: HubSpacing.sm),
                           child: HubSwipeRow(
                           swipeId: 'note-${note.id}',
                           menuTitle: note.title,
-                          swipeRight: HubRowSwipe(
-                            label: note.pinned ? listCtx.l10n.rowSwipeUnpin : listCtx.l10n.rowSwipePin,
-                            icon: note.pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
-                            onAction: () => state.togglePinNote(note.id),
-                          ),
+                          swipeRight: noteCanEdit && !noteLocked
+                              ? HubRowSwipe(
+                                  label: note.pinned ? listCtx.l10n.rowSwipeUnpin : listCtx.l10n.rowSwipePin,
+                                  icon: note.pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
+                                  onAction: () => state.togglePinNote(note.id),
+                                )
+                              : null,
                           // Ghi chú có khoá phải mở khoá trước, nên không xoá bằng vuốt.
-                          swipeLeft: note.isSensitive
-                              ? null
-                              : hubSwipeDelete(
+                          swipeLeft: noteCanEdit && !note.isSensitive
+                              ? hubSwipeDelete(
                                   listCtx,
                                   state: state,
                                   message: listCtx.l10n.notebookNoteDeleted,
                                   delete: () => state.removeSharedNote(note.id),
-                                ),
+                                )
+                              : null,
                           child: SoftSurfaceCard(
                             padding: const EdgeInsets.all(HubSpacing.md),
                             color: isSelected

@@ -977,7 +977,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       ..addAll({
         for (var i = 0; i < 7; i++)
           if (week[i].isNotEmpty)
-            menuDayKey(monday.add(Duration(days: i))): {
+            menuDayKey(DateTime(monday.year, monday.month, monday.day + i)): {
               'toi': [...week[i]]
             },
       });
@@ -4150,7 +4150,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             if (p.trim().isNotEmpty) p.trim()
         ];
         if (names.isNotEmpty) {
-          _menu[menuDayKey(monday.add(Duration(days: i)))] = {'toi': names};
+          _menu[menuDayKey(DateTime(monday.year, monday.month, monday.day + i))] = {'toi': names};
         }
       }
     }
