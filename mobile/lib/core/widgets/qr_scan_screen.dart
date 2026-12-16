@@ -15,9 +15,22 @@ String inviteQrPayload(String code) => 'giaky://join?code=$code';
 /// code typed into another QR maker). Null when it holds no code.
 String? inviteCodeFromQr(String raw) {
   final t = raw.trim();
-  final fromLink = RegExp(r'[?&]code=([A-Za-z0-9-]+)').firstMatch(t);
-  if (fromLink != null) return fromLink.group(1)!.toUpperCase();
-  if (RegExp(r'^[A-Za-z]{2}-?[A-Za-z0-9]{4,8}$').hasMatch(t)) return t.toUpperCase();
+  if (t.isEmpty) return null;
+  if (t.contains('://')) {
+    final uri = Uri.tryParse(t);
+    if (uri == null ||
+        uri.scheme.toLowerCase() != 'giaky' ||
+        uri.host.toLowerCase() != 'join') {
+      return null;
+    }
+    final code = uri.queryParameters['code']?.trim() ?? '';
+    if (!RegExp(r'^[A-Za-z0-9-]{4,16}$').hasMatch(code)) return null;
+    return code.toUpperCase();
+  }
+  if (RegExp(r'^(?:[A-Za-z]{2}-?[A-Za-z0-9]{4,8}|[A-Za-z0-9]{6})$')
+      .hasMatch(t)) {
+    return t.toUpperCase();
+  }
   return null;
 }
 
@@ -29,8 +42,18 @@ String vaultRecoveryQrPayload(String code) =>
 String? parseVaultRecoveryCode(String raw) {
   final trimmed = raw.trim();
   if (trimmed.isEmpty) return null;
-  final fromLink = RegExp(r'[?&]code=([A-Za-z0-9\-_\s]+)').firstMatch(trimmed);
-  final candidate = fromLink != null ? fromLink.group(1)! : trimmed;
+  String candidate;
+  if (trimmed.contains('://')) {
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null ||
+        uri.scheme.toLowerCase() != 'giaky' ||
+        uri.host.toLowerCase() != 'vault-recovery') {
+      return null;
+    }
+    candidate = uri.queryParameters['code'] ?? '';
+  } else {
+    candidate = trimmed;
+  }
   if (!VaultCryptoV2.isValidRecoveryCode(candidate)) return null;
   return VaultCryptoV2.formatRecoveryCode(candidate);
 }
@@ -99,18 +122,23 @@ class _QrScanScreenState extends State<QrScanScreen> {
   }
 
   void _onDetect(BarcodeCapture capture) {
-    if (_done) return;
+    if (_done || !mounted) return;
+    var hasAnyRaw = false;
     for (final b in capture.barcodes) {
       final raw = b.rawValue;
       if (raw == null) continue;
+      hasAnyRaw = true;
       final code = widget.parser(raw);
       if (code != null) {
         _done = true;
         Navigator.of(context).pop(code);
         return;
       }
-      setState(() =>
-          _wrong = widget.invalidMessage ?? context.l10n.qrScanInviteInvalid);
+    }
+    final nextWrong =
+        widget.invalidMessage ?? context.l10n.qrScanInviteInvalid;
+    if (hasAnyRaw && _wrong != nextWrong) {
+      setState(() => _wrong = nextWrong);
     }
   }
 

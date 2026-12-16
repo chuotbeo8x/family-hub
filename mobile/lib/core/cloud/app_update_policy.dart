@@ -76,7 +76,16 @@ class AppUpdatePolicy {
       config: db.doc(updateConfigDoc).snapshots().map((s) => s.data()),
       openUpdate: switch (platform) {
         UpdatePlatform.android => () async {
-            await launchUrl(storeUri, mode: LaunchMode.externalApplication);
+            try {
+              final opened = await launchUrl(
+                storeUri,
+                mode: LaunchMode.externalApplication,
+              );
+              if (opened) return;
+            } catch (_) {}
+            try {
+              await launchUrl(storeUri, mode: LaunchMode.platformDefault);
+            } catch (_) {}
           },
         UpdatePlatform.web => () async => reloadPage(),
       },

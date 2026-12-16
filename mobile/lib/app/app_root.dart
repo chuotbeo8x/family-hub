@@ -289,7 +289,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     final user = cloud!.auth.currentUser;
     if (user == null) return null;
     final expectedUid = _state.authAccount.cloudUid;
-    if (_state.isAnyCloudBound &&
+    if ((_state.isAnyCloudBound || !_state.needsOnboarding) &&
         expectedUid != null &&
         expectedUid.isNotEmpty &&
         user.uid != expectedUid) {
@@ -325,7 +325,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     final user = cloud!.auth.currentUser;
     if (user == null) return null;
     final expectedUid = _state.authAccount.cloudUid;
-    if (_state.isAnyCloudBound &&
+    if ((_state.isAnyCloudBound || !_state.needsOnboarding) &&
         expectedUid != null &&
         expectedUid.isNotEmpty &&
         user.uid != expectedUid) {
@@ -400,9 +400,15 @@ class _FamilyHubAppState extends State<FamilyHubApp>
   }
 
   void _handleForegroundPush(Map<String, dynamic> msg) {
-    if (!mounted || _state.needsOnboarding || _state.isExploreMode) return;
+    if (!mounted ||
+        _state.needsOnboarding ||
+        _state.isExploreMode ||
+        _state.cloudSessionExpired) {
+      return;
+    }
     final link = NotificationDeepLink.fromPayloadMap(msg);
     if (link.type.isEmpty) return;
+    if (!NotificationDeepLinkRouter.matchesBoundSpaces(_state, link)) return;
 
     final rawMsgId = msg['messageId'] is String
         ? (msg['messageId'] as String).trim()
@@ -412,8 +418,8 @@ class _FamilyHubAppState extends State<FamilyHubApp>
         : (rawMsgId.isNotEmpty ? 'msg:$rawMsgId' : '');
     if (dedupKey.isNotEmpty) {
       if (_seenForegroundIds.contains(dedupKey)) return;
-      if (_seenForegroundIds.length >= 64) {
-        _seenForegroundIds.clear();
+      while (_seenForegroundIds.length >= 64) {
+        _seenForegroundIds.remove(_seenForegroundIds.first);
       }
       _seenForegroundIds.add(dedupKey);
     }
@@ -564,8 +570,15 @@ class _FamilyHubAppState extends State<FamilyHubApp>
       _lastSyncedPushPrefs = null;
       return;
     }
-    final uid = cloud!.auth.currentUser?.uid ?? _state.authAccount.cloudUid;
-    if (uid == null || uid.isEmpty) return;
+    final user = cloud!.auth.currentUser;
+    if (user == null || user.uid.isEmpty) return;
+    final expectedUid = _state.authAccount.cloudUid;
+    if (expectedUid != null &&
+        expectedUid.isNotEmpty &&
+        user.uid != expectedUid) {
+      return;
+    }
+    final uid = user.uid;
     final settings = _state.appSettings;
     final prefs = DeviceNotificationPrefs.fromAppSettings(settings);
     if (!force &&
@@ -589,17 +602,32 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     }
     final latestSettings = _state.appSettings;
     final latestPrefs = DeviceNotificationPrefs.fromAppSettings(latestSettings);
-    final latestUid =
-        cloud.auth.currentUser?.uid ?? _state.authAccount.cloudUid;
-    if (latestUid == null || latestUid.isEmpty) return;
+    final latestUser = cloud.auth.currentUser;
+    final latestExpectedUid = _state.authAccount.cloudUid;
+    if (latestUser == null ||
+        latestUser.uid.isEmpty ||
+        (latestExpectedUid != null &&
+            latestExpectedUid.isNotEmpty &&
+            latestUser.uid != latestExpectedUid)) {
+      return;
+    }
+    final latestUid = latestUser.uid;
     if (!force &&
         _lastSyncedPushUid == latestUid &&
         _lastSyncedPushPrefs == latestPrefs) {
       return;
     }
-    _lastSyncedPushUid = latestUid;
-    _lastSyncedPushPrefs = latestPrefs;
-    await push.syncIfPermitted(uid: latestUid, settings: latestSettings);
+    final ok = await push.syncIfPermitted(
+      uid: latestUid,
+      settings: latestSettings,
+    );
+    if (ok &&
+        mounted &&
+        !_state.cloudSessionExpired &&
+        !_state.isExploreMode) {
+      _lastSyncedPushUid = latestUid;
+      _lastSyncedPushPrefs = latestPrefs;
+    }
   }
 
   Future<void> _verifyCloudSession(CloudServices cloud) async {
@@ -614,12 +642,18 @@ class _FamilyHubAppState extends State<FamilyHubApp>
         currentUid != expectedUid) {
       return;
     }
-    if (!valid && _state.isAnyCloudBound) {
-      _state.setCloudSessionExpired(true);
-      await cloud.sync.stop();
-      await cloud.clanSync?.stop();
-      await cloud.personalSync?.stop();
-      await cloud.vaultSync?.stop();
+    if (!valid) {
+      final hasLockedUid =
+          (_state.isAnyCloudBound || !_state.needsOnboarding) &&
+          (_state.authAccount.cloudUid ?? '').isNotEmpty;
+      if (_state.isAnyCloudBound || hasLockedUid) {
+        _state.setCloudSessionExpired(true);
+        _state.lockSecurityNow();
+        await cloud.sync.stop();
+        await cloud.clanSync?.stop();
+        await cloud.personalSync?.stop();
+        await cloud.vaultSync?.stop();
+      }
     }
   }
 
@@ -800,6 +834,8 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     if (personalSync != null) unawaited(personalSync.stop());
     final push = widget.cloud?.push;
     if (push != null) unawaited(push.dispose());
+    final webSessions = widget.cloud?.webSessions;
+    if (webSessions != null) unawaited(webSessions.detach());
     if (widget.initialState == null) {
       _state.dispose();
     }

@@ -458,6 +458,7 @@ class _WebQrLoginPanelState extends State<WebQrLoginPanel> {
   bool _signingIn = false;
   bool _stopped = false;
   int _renewed = 0;
+  int _sessionGen = 0;
   String? _error;
 
   @override
@@ -468,11 +469,13 @@ class _WebQrLoginPanelState extends State<WebQrLoginPanel> {
 
   @override
   void dispose() {
+    _sessionGen++;
     _timer?.cancel();
     super.dispose();
   }
 
   Future<void> _newSession({bool byUser = false}) async {
+    final gen = ++_sessionGen;
     _timer?.cancel();
     if (byUser) _renewed = 0;
     setState(() {
@@ -482,30 +485,33 @@ class _WebQrLoginPanelState extends State<WebQrLoginPanel> {
     });
     try {
       final s = await widget.client.start();
-      if (!mounted) return;
+      if (!mounted || gen != _sessionGen) return;
       setState(() => _session = s);
       _timer = Timer.periodic(widget.pollEvery, (_) => _poll());
     } on WebLoginFailure catch (e) {
-      if (mounted) setState(() => _error = e.messageVi);
+      if (mounted && gen == _sessionGen) setState(() => _error = e.messageVi);
     } catch (_) {
-      if (mounted) setState(() => _error = context.l10n.webQrCreateFailed);
+      if (mounted && gen == _sessionGen) {
+        setState(() => _error = context.l10n.webQrCreateFailed);
+      }
     }
   }
 
   Future<void> _poll() async {
     final s = _session;
+    final gen = _sessionGen;
     if (s == null || _busy || _signingIn) return;
     _busy = true;
     try {
       final claim = await widget.client.claim(s);
-      if (!mounted) return;
+      if (!mounted || gen != _sessionGen) return;
       switch (claim.status) {
         case WebLoginStatus.pending:
-          if (DateTime.now().isAfter(s.expiresAt)) await _expired();
+          if (DateTime.now().isAfter(s.expiresAt)) await _expired(gen);
         case WebLoginStatus.approved:
           final token = claim.token;
           if (token == null) {
-            await _expired();
+            await _expired(gen);
             return;
           }
           _timer?.cancel();
@@ -515,19 +521,27 @@ class _WebQrLoginPanelState extends State<WebQrLoginPanel> {
               ?.markNextSignInMethod(WebSessionMethod.qr);
           try {
             final user = await widget.auth.signInWithCustomToken(token);
-            if (mounted) widget.onSignedIn(user);
+            if (mounted && gen == _sessionGen) widget.onSignedIn(user);
           } on AuthFailure catch (e) {
-            if (mounted) {
+            if (mounted && gen == _sessionGen) {
               setState(() {
                 _signingIn = false;
                 _error = e.messageVi;
                 _stopped = true;
               });
             }
+          } catch (_) {
+            if (mounted && gen == _sessionGen) {
+              setState(() {
+                _signingIn = false;
+                _error = context.l10n.signInError;
+                _stopped = true;
+              });
+            }
           }
         case WebLoginStatus.expired:
         case WebLoginStatus.notFound:
-          await _expired();
+          await _expired(gen);
       }
     } catch (_) {
       // Mất mạng một nhịp: lần hỏi sau thử lại.
@@ -536,7 +550,8 @@ class _WebQrLoginPanelState extends State<WebQrLoginPanel> {
     }
   }
 
-  Future<void> _expired() async {
+  Future<void> _expired(int gen) async {
+    if (!mounted || gen != _sessionGen) return;
     _timer?.cancel();
     if (_renewed < widget.maxAutoRenew) {
       _renewed++;
@@ -775,5 +790,7 @@ Future<void> approveWebLoginId(
     );
   } on WebLoginFailure catch (e) {
     if (context.mounted) showHubSnackBar(context, e.messageVi);
+  } catch (_) {
+    if (context.mounted) showHubSnackBar(context, context.l10n.cloudErrNoNetwork);
   }
 }

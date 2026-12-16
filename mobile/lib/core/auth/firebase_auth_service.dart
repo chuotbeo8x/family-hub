@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flutter/foundation.dart'
     show debugPrint, kIsWeb, visibleForTesting;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../cloud/firebase_bootstrap.dart';
@@ -34,6 +35,7 @@ class FirebaseAuthService implements AuthService {
   final fb.FirebaseAuth? _firebaseAuthOverride;
   final bool? _isWebOverride;
   bool _googleInitialized = false;
+  Future<void>? _googleInitFuture;
 
   bool get _isWeb => _isWebOverride ?? (kIsWeb || PlatformCapabilities.isWeb);
 
@@ -96,14 +98,30 @@ class FirebaseAuthService implements AuthService {
       }
       debugPrint('Đăng nhập Google lỗi: ${e.code.name} ${e.description}'); // l10n-ignore: developer message
       throw AuthFailure(mapFirebaseAuthCode('unknown'));
+    } on PlatformException catch (e) {
+      debugPrint('Đăng nhập lỗi nền tảng: ${e.code} ${e.message}'); // l10n-ignore: developer message
+      throw AuthFailure(mapFirebaseAuthCode('unknown'));
     }
   }
 
   Future<GoogleSignIn> _ensureGoogleInitialized() async {
     final gsi = GoogleSignIn.instance;
     if (!_googleInitialized) {
-      await gsi.initialize(serverClientId: kGoogleServerClientId);
-      _googleInitialized = true;
+      final pending = _googleInitFuture;
+      if (pending != null) {
+        await pending;
+      } else {
+        final f = gsi
+            .initialize(serverClientId: kGoogleServerClientId)
+            .then((_) {
+          _googleInitialized = true;
+        }).catchError((Object e) {
+          _googleInitFuture = null;
+          throw e;
+        });
+        _googleInitFuture = f;
+        await f;
+      }
     }
     return gsi;
   }

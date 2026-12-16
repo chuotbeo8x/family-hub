@@ -97,7 +97,7 @@ String _sizeLabel(int mb) {
   return '$mb MB';
 }
 
-int _intOf(Object? v) => v is num ? v.toInt() : 0;
+int _intOf(Object? v) => (v is num && v.isFinite) ? v.toInt() : 0;
 
 class UsageLimitsService {
   UsageLimitsService({
@@ -228,9 +228,10 @@ class UsageLimitsService {
         final bytesLimit = _intOf(usage?['vaultLimitBytes']);
         final bytesUsed = _intOf(usage?['vaultBytes']);
         if (bytesLimit > 0 && bytesUsed >= bytesLimit) {
-          final mb = (await _limits()).of('account', 'vaultStorageMb');
+          final mbFromLimit = (bytesLimit / (1024 * 1024)).ceil();
+          final displayMb = mbFromLimit > 0 ? mbFromLimit : 1;
           return LimitHit(
-            title: appL10n.limitVaultSizeTitle(_sizeLabel(mb)),
+            title: appL10n.limitVaultSizeTitle(_sizeLabel(displayMb)),
             message: '${appL10n.limitVaultSizeBody} $limitContactHint',
           );
         }

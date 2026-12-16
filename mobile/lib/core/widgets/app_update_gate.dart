@@ -36,7 +36,8 @@ class _AppUpdateGateState extends State<AppUpdateGate> {
   void didUpdateWidget(AppUpdateGate old) {
     super.didUpdateWidget(old);
     if (old.policy != widget.policy) {
-      _sub?.cancel();
+      unawaited(_sub?.cancel());
+      _sub = null;
       _required = false;
       _listen();
     }
@@ -86,49 +87,56 @@ class UpdateRequiredScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final web = platform == UpdatePlatform.web;
     final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      key: const ValueKey('update_required_screen'),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(HubSpacing.lg),
-            child: ConstrainedBox(
-              constraints:
-                  const BoxConstraints(maxWidth: HubBreakpoints.maxFormWidth),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Icon(
-                    Icons.system_update_rounded,
-                    size: 56,
-                    color: scheme.primary,
-                  ),
-                  HubGap.lg,
-                  Text(
-                    web ? context.l10n.updateTitleWeb : context.l10n.updateTitleApp,
-                    style: HubText.display(context),
-                    textAlign: TextAlign.center,
-                  ),
-                  HubGap.sm,
-                  Text(
-                    web
-                        ? context.l10n.updateBodyWeb
-                        : context.l10n.updateBodyApp,
-                    style: HubText.body(context),
-                    textAlign: TextAlign.center,
-                  ),
-                  HubGap.xl,
-                  HubButton(
-                    key: const ValueKey('update_required_action'),
-                    label: web ? context.l10n.updateReloadPage : context.l10n.updateOpenPlay,
-                    icon: web
-                        ? Icons.refresh_rounded
-                        : Icons.open_in_new_rounded,
-                    expand: true,
-                    size: HubButtonSize.lg,
-                    onPressed: onUpdate,
-                  ),
-                ],
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        key: const ValueKey('update_required_screen'),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(HubSpacing.lg),
+              child: ConstrainedBox(
+                constraints:
+                    const BoxConstraints(maxWidth: HubBreakpoints.maxFormWidth),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Icon(
+                      Icons.system_update_rounded,
+                      size: 56,
+                      color: scheme.primary,
+                    ),
+                    HubGap.lg,
+                    Text(
+                      web
+                          ? context.l10n.updateTitleWeb
+                          : context.l10n.updateTitleApp,
+                      style: HubText.display(context),
+                      textAlign: TextAlign.center,
+                    ),
+                    HubGap.sm,
+                    Text(
+                      web
+                          ? context.l10n.updateBodyWeb
+                          : context.l10n.updateBodyApp,
+                      style: HubText.body(context),
+                      textAlign: TextAlign.center,
+                    ),
+                    HubGap.xl,
+                    HubButton(
+                      key: const ValueKey('update_required_action'),
+                      label: web
+                          ? context.l10n.updateReloadPage
+                          : context.l10n.updateOpenPlay,
+                      icon: web
+                          ? Icons.refresh_rounded
+                          : Icons.open_in_new_rounded,
+                      expand: true,
+                      size: HubButtonSize.lg,
+                      onPressed: onUpdate,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
