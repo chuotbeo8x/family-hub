@@ -26,19 +26,68 @@ extension FamilyHubLoans on FamilyHubState {
     _commit();
   }
 
+  int effectiveLoanDueDay(LoanRecord l) =>
+      l.dueDay > 0 ? l.dueDay : (parseDdMmYyyy(l.dueDate)?.day ?? 0);
+
+  bool isLoanPaidOnDate(
+    LoanRecord loan,
+    DateTime onDate, {
+    DateTime? now,
+  }) {
+    if (loan.paidIn(onDate)) return true;
+    if (loan.dueDay > 0) return false;
+    final t = now ?? hubNow();
+    return RecurringBill.monthKey(onDate)
+                .compareTo(RecurringBill.monthKey(t)) <=
+            0 &&
+        loan.paidIn(t);
+  }
+
+  bool isLoanLockedForDate(
+    LoanRecord loan, {
+    DateTime? now,
+    DateTime? onDate,
+  }) {
+    if (onDate == null) return false;
+    final targetKey = RecurringBill.monthKey(onDate);
+    final nowKey = RecurringBill.monthKey(now ?? hubNow());
+    final cmp = targetKey.compareTo(nowKey);
+    if (cmp > 0) return true;
+    if (cmp < 0) return loan.dueDay > 0;
+    return false;
+  }
+
+  bool canToggleLoan(
+    LoanRecord loan, {
+    DateTime? now,
+    DateTime? onDate,
+  }) {
+    if (!canEditFinance(loan.spaceOwner)) return false;
+    final t = now ?? hubNow();
+    if (isLoanLockedForDate(loan, now: t, onDate: onDate)) return false;
+    if (loan.paidIn(t)) return true;
+    return !loan.isSettled && loan.monthlyPayment > 0;
+  }
+
   /// "Đóng kỳ tháng này" (DEC-011): one installment off the balance and one
   /// expense in Thu chi. Tapping again undoes both.
-  void toggleLoanPaid(String id, {DateTime? now, int? amount}) {
+  void toggleLoanPaid(String id,
+      {DateTime? now, int? amount, DateTime? onDate}) {
     final idx = _loans.indexWhere((l) => l.id == id);
     if (idx == -1) return;
     final current = _loans[idx];
     if (!canEditFinance(current.spaceOwner)) return;
     final at = now ?? hubNow();
+    if (onDate != null && isLoanLockedForDate(current, now: at, onDate: onDate)) {
+      return;
+    }
     final key = RecurringBill.monthKey(at);
     final expenseId =
         'loan_exp_${current.id}_${at.year}${at.month.toString().padLeft(2, '0')}';
     if (!current.paidIn(at)) {
+      if (current.isSettled) return;
       final want = amount ?? current.monthlyPayment;
+      if (want <= 0) return;
       // Only the part above the month's interest lowers the balance.
       final split = current.splitPayment(want);
       final pay = split.interest + split.principal;
@@ -89,8 +138,9 @@ extension FamilyHubLoans on FamilyHubState {
     final today = dateOnly(t);
     final out = <({LoanRecord loan, int daysLeft})>[];
     for (final l in _loans) {
-      if (l.isSettled || l.paidIn(t) || l.dueDay <= 0) continue;
-      final due = clampedMonthDay(t.year, t.month, l.dueDay);
+      final dueDay = effectiveLoanDueDay(l);
+      if (l.isSettled || l.paidIn(t) || dueDay <= 0) continue;
+      final due = clampedMonthDay(t.year, t.month, dueDay);
       final left = daysBetween(today, due);
       if (left <= days) out.add((loan: l, daysLeft: left));
     }

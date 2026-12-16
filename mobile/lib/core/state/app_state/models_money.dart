@@ -223,8 +223,9 @@ class RecurringBill {
   static String monthKey(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}';
 
-  bool paidIn(DateTime d) =>
-      paidMonth.isNotEmpty ? paidMonth == monthKey(d) : _seedPaid;
+  bool paidIn(DateTime d) => paidMonth.isNotEmpty
+      ? paidMonth == monthKey(d)
+      : (_seedPaid && monthKey(d) == monthKey(hubNow()));
   bool get paidThisMonth => paidIn(hubNow());
   String get _storedPaidMonth =>
       paidMonth.isNotEmpty ? paidMonth : (_seedPaid ? monthKey(hubNow()) : '');
@@ -333,8 +334,10 @@ class LoanRecord {
 
   bool get isLend => direction == 'lend';
   bool get isSettled => remainingAmount <= 0;
-  bool paidIn(DateTime d) =>
-      paidMonth.isNotEmpty ? paidMonth == RecurringBill.monthKey(d) : _seedPaid;
+  bool paidIn(DateTime d) => paidMonth.isNotEmpty
+      ? paidMonth == RecurringBill.monthKey(d)
+      : (_seedPaid &&
+          RecurringBill.monthKey(d) == RecurringBill.monthKey(hubNow()));
   bool get paidThisMonth => paidIn(hubNow());
   String get _storedPaidMonth => paidMonth.isNotEmpty
       ? paidMonth

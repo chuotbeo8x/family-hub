@@ -210,14 +210,32 @@ extension FamilyHubFinances on FamilyHubState {
     _commit();
   }
 
+  bool isBillLockedForDate(
+    RecurringBill bill,
+    DateTime onDate, {
+    DateTime? now,
+  }) =>
+      RecurringBill.monthKey(onDate) !=
+      RecurringBill.monthKey(now ?? hubNow());
+
+  bool canToggleBillOnDate(
+    RecurringBill bill,
+    DateTime onDate, {
+    DateTime? now,
+  }) =>
+      canEditFinance(bill.spaceOwner) &&
+      !isBillLockedForDate(bill, onDate, now: now);
+
   /// Pays this month's bill with the real [amount] (default: the estimate,
   /// or last month's) into Thu chi; tapping again takes it back.
-  void toggleRecurringBillPaid(String id, {int? amount, DateTime? now}) {
+  void toggleRecurringBillPaid(String id,
+      {int? amount, DateTime? now, DateTime? onDate}) {
     final idx = _recurringBills.indexWhere((b) => b.id == id);
     if (idx == -1) return;
     final bill = _recurringBills[idx];
     if (!canEditFinance(bill.spaceOwner)) return;
     final at = now ?? hubNow();
+    if (onDate != null && isBillLockedForDate(bill, onDate, now: at)) return;
     final key = RecurringBill.monthKey(at);
     final expenseId = 'bill_exp_${bill.id}_$key';
     if (bill.paidIn(at)) {

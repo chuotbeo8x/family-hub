@@ -29,14 +29,17 @@ void showUnifiedCalendarItemDetailSheet(
     builder: (ctx) => SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, HubSpacing.md, 20, 28),
-        child: UnifiedCalendarItemDetailBody(
-          state: state,
-          item: item,
-          embedded: false,
-          onEditCustomEvent: onEditCustomEvent,
-          onJumpToDateOnCalendar: onJumpToDateOnCalendar,
-          onClose: () => Navigator.of(ctx).pop(),
-          parentContext: context,
+        child: AnimatedBuilder(
+          animation: state,
+          builder: (_, __) => UnifiedCalendarItemDetailBody(
+            state: state,
+            item: item,
+            embedded: false,
+            onEditCustomEvent: onEditCustomEvent,
+            onJumpToDateOnCalendar: onJumpToDateOnCalendar,
+            onClose: () => Navigator.of(ctx).pop(),
+            parentContext: context,
+          ),
         ),
       ),
     ),
@@ -97,6 +100,10 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
     final task = isTask
         ? state.tasks.where((t) => t.id == item.sourceId).firstOrNull
         : null;
+    final taskDone = isTask
+        ? (task?.isCompletedAt(isSameDay(item.date, now) ? now : item.date) ??
+            item.isCompleted)
+        : item.isCompleted;
     final canToggleTask = isTask &&
         task != null &&
         state.canCompleteTask(task, now: now, onDate: item.date);
@@ -104,9 +111,41 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
         task != null &&
         state.hasTaskCompletionPermission(task) &&
         state.isTaskLockedUntilDueDate(task, now: now, onDate: item.date);
-    final canToggleBill = isBill && state.canEditFinance(item.space);
-    final canToggleLoan = isLoan && state.canEditFinance(item.space);
-    final canToggleVaccine = isVaccine && state.canEditHealth(item.space);
+    final bill = isBill
+        ? state.recurringBills.where((b) => b.id == item.sourceId).firstOrNull
+        : null;
+    final billPaid = bill?.paidIn(item.date) ?? item.isCompleted;
+    final canToggleBill = isBill &&
+        bill != null &&
+        state.canToggleBillOnDate(bill, item.date, now: now);
+    final billLocked = isBill &&
+        bill != null &&
+        state.canEditFinance(bill.spaceOwner) &&
+        state.isBillLockedForDate(bill, item.date, now: now);
+    final loan = isLoan
+        ? state.loans.where((l) => l.id == item.sourceId).firstOrNull
+        : null;
+    final loanPaid = loan != null
+        ? state.isLoanPaidOnDate(loan, item.date, now: now)
+        : item.isCompleted;
+    final canToggleLoan = isLoan &&
+        loan != null &&
+        state.canToggleLoan(loan, now: now, onDate: item.date);
+    final loanLocked = isLoan &&
+        loan != null &&
+        state.canEditFinance(loan.spaceOwner) &&
+        state.isLoanLockedForDate(loan, now: now, onDate: item.date);
+    final vaccine = isVaccine
+        ? state.vaccines.where((v) => v.id == item.sourceId).firstOrNull
+        : null;
+    final vaccineDone = vaccine?.completed ?? item.isCompleted;
+    final canToggleVaccine = isVaccine &&
+        vaccine != null &&
+        state.canToggleVaccine(vaccine, now: now);
+    final vaccineLocked = isVaccine &&
+        vaccine != null &&
+        state.canEditHealth(vaccine.spaceOwner) &&
+        state.isVaccineLockedUntilDueDate(vaccine, now: now);
     final editablePrayers = state
         .allPrayerArticles()
         .where((a) => state.canEditHeritage(a.spaceOwner))
@@ -310,102 +349,145 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
           ),
         ],
         const SizedBox(height: HubSpacing.md),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (canToggleTask)
-              FilledButton.icon(
-                icon: Icon(item.isCompleted
-                    ? Icons.undo_rounded
-                    : Icons.check_circle_rounded),
-                label: Text(item.isCompleted
-                    ? context.l10n.calendarMarkNotDone
-                    : context.l10n.calendarMarkDone),
-                onPressed: () {
-                  HubHaptics.light();
-                  state.toggleTaskCompleted(
-                    item.sourceId,
-                    now: now,
-                    onDate: item.date,
-                  );
-                  if (!embedded) onClose?.call();
-                },
-              ),
-            if (!canToggleTask && taskLockedUntilDue)
-              Container(
-                padding: const EdgeInsets.all(HubSpacing.sm),
-                decoration: BoxDecoration(
-                  color: AppTheme.subtleBg(context),
-                  borderRadius: HubRadius.smAll,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.lock_outline_rounded,
-                      size: 18,
-                      color: AppTheme.muted(context),
-                    ),
-                    const SizedBox(width: HubSpacing.xs),
-                    Expanded(
-                      child: Text(
-                        dateOnly(item.date).isAfter(dateOnly(now))
-                            ? context.l10n.taskLockedUntilDueDate(
-                                formatDdMm(item.date))
-                            : context.l10n.taskLockedUntilDueHint,
-                        style: HubText.bodySmall(context)
-                            .copyWith(color: AppTheme.muted(context)),
+        Builder(builder: (btnCtx) {
+          Widget lockedNotice(String message) => Padding(
+                padding: const EdgeInsets.only(bottom: HubSpacing.xs),
+                child: Container(
+                  padding: const EdgeInsets.all(HubSpacing.sm),
+                  decoration: BoxDecoration(
+                    color: AppTheme.subtleBg(btnCtx),
+                    borderRadius: HubRadius.smAll,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.lock_outline_rounded,
+                        size: 18,
+                        color: AppTheme.muted(btnCtx),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: HubSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          message,
+                          style: HubText.bodySmall(btnCtx)
+                              .copyWith(color: AppTheme.muted(btnCtx)),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            if (canToggleBill)
-              FilledButton.icon(
-                icon: Icon(item.isCompleted
-                    ? Icons.undo_rounded
-                    : Icons.check_circle_rounded),
-                label: Text(item.isCompleted
-                    ? context.l10n.calendarMarkUnpaid
-                    : context.l10n.calendarMarkPaid),
-                onPressed: () {
-                  HubHaptics.light();
-                  state.toggleRecurringBillPaid(item.sourceId);
-                  if (!embedded) onClose?.call();
-                },
-              ),
-            if (canToggleLoan)
-              FilledButton.icon(
-                icon: const Icon(Icons.check_circle_rounded),
-                label: Text(item.isCompleted
-                    ? context.l10n.calendarUndoThisPeriod
-                    : context.l10n.calendarConfirmPaidThisPeriod),
-                onPressed: () {
-                  HubHaptics.light();
-                  state.toggleLoanPaid(item.sourceId);
-                  if (!embedded) onClose?.call();
-                },
-              ),
-            if (canToggleVaccine)
-              FilledButton.icon(
-                icon: const Icon(Icons.vaccines_rounded),
-                label: Text(item.isCompleted
-                    ? context.l10n.calendarMarkNotVaccinated
-                    : context.l10n.calendarMarkVaccinated),
-                onPressed: () {
-                  HubHaptics.light();
-                  state.toggleVaccine(item.sourceId);
-                  if (!embedded) onClose?.call();
-                },
-              ),
-            if (isVehicleInsp)
-              FilledButton.icon(
-                icon: const Icon(Icons.directions_car_outlined),
-                label: Text(context.l10n.calendarViewVehicle),
-                onPressed: () {
-                  if (!embedded) onClose?.call();
-                  openVehicle(hostContext, item.sourceId);
-                },
-              ),
+              );
+
+          final isFutureMonth = item.date.year > now.year ||
+              (item.date.year == now.year && item.date.month > now.month);
+          final nextMonthUnlock =
+              formatDdMm(DateTime(item.date.year, item.date.month, 1));
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (canToggleTask)
+                FilledButton.icon(
+                  icon: Icon(taskDone
+                      ? Icons.undo_rounded
+                      : Icons.check_circle_rounded),
+                  label: Text(taskDone
+                      ? btnCtx.l10n.calendarMarkNotDone
+                      : btnCtx.l10n.calendarMarkDone),
+                  onPressed: () {
+                    HubHaptics.light();
+                    state.toggleTaskCompleted(
+                      item.sourceId,
+                      now: hubNow(),
+                      onDate: item.date,
+                    );
+                    if (!embedded) onClose?.call();
+                  },
+                ),
+              if (!canToggleTask && taskLockedUntilDue)
+                lockedNotice(
+                  dateOnly(item.date).isAfter(dateOnly(now))
+                      ? btnCtx.l10n.taskLockedUntilDueDate(
+                          formatDdMm(item.date))
+                      : btnCtx.l10n.taskLockedUntilDueHint,
+                ),
+              if (canToggleBill)
+                FilledButton.icon(
+                  icon: Icon(billPaid
+                      ? Icons.undo_rounded
+                      : Icons.check_circle_rounded),
+                  label: Text(billPaid
+                      ? btnCtx.l10n.calendarMarkUnpaid
+                      : btnCtx.l10n.calendarMarkPaid),
+                  onPressed: () {
+                    HubHaptics.light();
+                    state.toggleRecurringBillPaid(
+                      item.sourceId,
+                      now: hubNow(),
+                      onDate: item.date,
+                    );
+                    if (!embedded) onClose?.call();
+                  },
+                ),
+              if (!canToggleBill && billLocked)
+                lockedNotice(
+                  isFutureMonth
+                      ? btnCtx.l10n.taskLockedUntilDueDate(nextMonthUnlock)
+                      : btnCtx.l10n.taskLockedUntilDueHint,
+                ),
+              if (canToggleLoan)
+                FilledButton.icon(
+                  icon: Icon(loanPaid
+                      ? Icons.undo_rounded
+                      : Icons.check_circle_rounded),
+                  label: Text(loanPaid
+                      ? btnCtx.l10n.calendarUndoThisPeriod
+                      : btnCtx.l10n.calendarConfirmPaidThisPeriod),
+                  onPressed: () {
+                    HubHaptics.light();
+                    state.toggleLoanPaid(
+                      item.sourceId,
+                      now: hubNow(),
+                      onDate: item.date,
+                    );
+                    if (!embedded) onClose?.call();
+                  },
+                ),
+              if (!canToggleLoan && loanLocked)
+                lockedNotice(
+                  isFutureMonth
+                      ? btnCtx.l10n.taskLockedUntilDueDate(nextMonthUnlock)
+                      : btnCtx.l10n.taskLockedUntilDueHint,
+                ),
+              if (canToggleVaccine)
+                FilledButton.icon(
+                  icon: Icon(vaccineDone
+                      ? Icons.undo_rounded
+                      : Icons.vaccines_rounded),
+                  label: Text(vaccineDone
+                      ? btnCtx.l10n.calendarMarkNotVaccinated
+                      : btnCtx.l10n.calendarMarkVaccinated),
+                  onPressed: () {
+                    HubHaptics.light();
+                    state.toggleVaccine(item.sourceId, now: hubNow());
+                    if (!embedded) onClose?.call();
+                  },
+                ),
+              if (!canToggleVaccine && vaccineLocked)
+                lockedNotice(
+                  dateOnly(item.date).isAfter(dateOnly(now))
+                      ? btnCtx.l10n.taskLockedUntilDueDate(
+                          formatDdMm(item.date))
+                      : btnCtx.l10n.taskLockedUntilDueHint,
+                ),
+              if (isVehicleInsp)
+                FilledButton.icon(
+                  icon: const Icon(Icons.directions_car_outlined),
+                  label: Text(btnCtx.l10n.calendarViewVehicle),
+                  onPressed: () {
+                    if (!embedded) onClose?.call();
+                    openVehicle(hostContext, item.sourceId);
+                  },
+                ),
             if (hasBurialRoute) ...[
               const SizedBox(height: HubSpacing.xs),
               FilledButton.icon(
@@ -550,8 +632,9 @@ class UnifiedCalendarItemDetailBody extends StatelessWidget {
                 },
               ),
             ],
-          ],
-        ),
+            ],
+          );
+        }),
       ],
     );
 

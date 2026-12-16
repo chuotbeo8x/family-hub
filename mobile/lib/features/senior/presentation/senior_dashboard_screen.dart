@@ -710,23 +710,26 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                     return ma != mb ? ma - mb : a.minuteOfDay.compareTo(b.minuteOfDay);
                   }))
                 .map((dose) {
+              final taken = state.isDoseTakenOn(dose);
+              final takenAt = state.doseTakenAtLabelOn(dose) ?? '';
+              final canMark = state.canMarkDose(dose);
               final missed = state.missedDoses().any((d) => d.alarmId == dose.alarmId);
               return Padding(
                   padding: const EdgeInsets.only(bottom: HubSpacing.md),
                   child: SoftSurfaceCard(
                     padding: const EdgeInsets.all(20),
                     border: missed ? Border.all(color: AppTheme.loveRose, width: 2) : null,
-                    color: dose.taken ? const Color(0xFFF0FDF8) : Colors.white,
+                    color: taken ? const Color(0xFFF0FDF8) : Colors.white,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
                             SoftIconBadge(
-                              icon: dose.taken
+                              icon: taken
                                   ? Icons.check_circle_rounded
                                   : Icons.medication_rounded,
-                              color: dose.taken
+                              color: taken
                                   ? AppTheme.primaryEmerald
                                   : AppTheme.primaryAmber,
                               size: 50,
@@ -747,8 +750,8 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                   ),
                                   const SizedBox(height: HubSpacing.xxs),
                                   Text(
-                                    dose.taken
-                                        ? l10n.seniorDoseTakenAt(dose.takenAtLabel ?? '')
+                                    taken
+                                        ? l10n.seniorDoseTakenAt(takenAt)
                                         : (missed
                                             ? l10n.seniorDoseMissed(dose.timeLabel)
                                             : '${dose.partOfDay} ${dose.timeLabel} · ${mealTimingLabel(dose.mealTiming, l10n)}'),
@@ -757,7 +760,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                     style: TextStyle(
                                       fontSize: HubFontSize.body,
                                       fontWeight: missed ? FontWeight.w700 : FontWeight.w400,
-                                      color: dose.taken
+                                      color: taken
                                           ? AppTheme.primaryEmeraldDark
                                           : (missed ? AppTheme.loveRoseDark : AppTheme.inkSecondary),
                                     ),
@@ -773,17 +776,18 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                           height: 58,
                           child: FilledButton.icon(
                             style: FilledButton.styleFrom(
-                              backgroundColor: dose.taken
+                              backgroundColor: taken
                                   ? AppTheme.primaryEmeraldDark
                                   : AppTheme.primaryEmerald,
                               shape: RoundedRectangleBorder(
                                 borderRadius: HubRadius.mdAll,
                               ),
                             ),
-                            onPressed: () =>
-                                state.toggleMedicineTaken(dose.alarmId),
+                            onPressed: canMark
+                                ? () => state.toggleMedicineTaken(dose.alarmId)
+                                : null,
                             icon: Icon(
-                              dose.taken
+                              taken
                                   ? Icons.check_circle_rounded
                                   : Icons.check_rounded,
                               size: 26,
@@ -791,7 +795,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                             label: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                dose.taken
+                                taken
                                     ? l10n.seniorDoseConfirmed
                                     : l10n.seniorDoseConfirm,
                                 maxLines: 1,

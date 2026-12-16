@@ -230,7 +230,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     final spacePlans = state.plansForSpace(space);
 
     final spaceMeds = state.dosesToday(space: space);
-    final takenMeds = spaceMeds.where((m) => m.taken).length;
+    final takenMeds = spaceMeds.where((m) => state.isDoseTakenOn(m, now)).length;
     final spaceVaccines = state.vaccinesForSpace(space);
     final pendingVaccines = spaceVaccines.where((v) => !v.completed).length;
     final spaceExams = state.examsForSpace(space);
@@ -1446,16 +1446,17 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
           if (!loan.isSettled) (loan.isLend ? context.l10n.notebookLoanCollectedPct(pct) : context.l10n.notebookLoanRepaidPct(pct)),
           if (!loan.isSettled && loan.dueDay > 0) context.l10n.notebookLoanDueDayShort(loan.dueDay),
         ].join(' · '),
-        trailing: loan.isSettled || loan.monthlyPayment <= 0 || !state.canEditFinance(loan.spaceOwner)
+        trailing: !state.canToggleLoan(loan)
             ? const Icon(Icons.chevron_right_rounded)
             : HubRowAction(
                 label: loan.paidThisMonth ? context.l10n.notebookLoanPeriodDone : (loan.isLend ? context.l10n.notebookLoanReceived : context.l10n.notebookLoanPayPeriod),
                 outlined: loan.paidThisMonth,
                 onPressed: () {
+                  final wasPaid = loan.paidThisMonth;
                   state.toggleLoanPaid(loan.id);
                   showHubSnackBar(
                     context,
-                    loan.paidThisMonth
+                    wasPaid
                         ? context.l10n.notebookLoanPeriodUndone
                         : (loan.isLend
                             ? context.l10n.notebookLoanIncomeLogged
@@ -1465,7 +1466,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
               ),
         onTap: () => open(loan),
         swipeId: 'loan-${loan.id}',
-        swipeRight: loan.isSettled || loan.monthlyPayment <= 0 || !state.canEditFinance(loan.spaceOwner)
+        swipeRight: !state.canToggleLoan(loan)
             ? null
             : HubRowSwipe(
                 label: loan.paidThisMonth
@@ -1705,13 +1706,13 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
               context.l10n.notebookLoanInterestLine('${loan.interestRate}', state.maskedVnd(loan.monthInterest))),
       ],
       note: loan.note,
-      primaryLabel: canEdit && !loan.isSettled
+      primaryLabel: state.canToggleLoan(loan)
           ? (loan.paidThisMonth
               ? context.l10n.notebookLoanUndoThisMonth
               : (loan.isLend ? context.l10n.notebookLoanMarkReceived : context.l10n.notebookLoanPayThisMonth))
           : null,
       primaryIcon: Icons.payments_rounded,
-      onPrimary: canEdit && !loan.isSettled ? () => state.toggleLoanPaid(loan.id) : null,
+      onPrimary: state.canToggleLoan(loan) ? () => state.toggleLoanPaid(loan.id) : null,
       onEdit: canEdit ? () => _showLoanEditorDialog(context, state, existing: loan) : null,
       onDelete: canEdit
           ? () => deleteWithUndo(context,
@@ -2030,7 +2031,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
           ),
         ),
         HubGap.md,
-        if (canEdit && !loan.isSettled) ...[
+        if (state.canToggleLoan(loan)) ...[
           HubButton(
             label: loan.paidThisMonth
                 ? context.l10n.notebookLoanUndoThisMonth
@@ -2119,16 +2120,17 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                   if (!loan.isSettled) (loan.isLend ? context.l10n.notebookLoanCollectedPct(pct) : context.l10n.notebookLoanRepaidPct(pct)),
                   if (!loan.isSettled && loan.dueDay > 0) context.l10n.notebookLoanDueDayShort(loan.dueDay),
                 ].join(' · '),
-                trailing: loan.isSettled || loan.monthlyPayment <= 0 || !state.canEditFinance(loan.spaceOwner)
+                trailing: !state.canToggleLoan(loan)
                     ? const Icon(Icons.chevron_right_rounded)
                     : HubRowAction(
                         label: loan.paidThisMonth ? context.l10n.notebookLoanPeriodDone : (loan.isLend ? context.l10n.notebookLoanReceived : context.l10n.notebookLoanPayPeriod),
                         outlined: loan.paidThisMonth,
                         onPressed: () {
+                          final wasPaid = loan.paidThisMonth;
                           state.toggleLoanPaid(loan.id);
                           showHubSnackBar(
                             context,
-                            loan.paidThisMonth
+                            wasPaid
                                 ? context.l10n.notebookLoanPeriodUndone
                                 : (loan.isLend
                                     ? context.l10n.notebookLoanIncomeLogged
@@ -2138,7 +2140,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                       ),
                 onTap: () => _showLoanDetailSheet(context, state, loan),
                 swipeId: 'loan-${loan.id}',
-                swipeRight: loan.isSettled || loan.monthlyPayment <= 0 || !state.canEditFinance(loan.spaceOwner)
+                swipeRight: !state.canToggleLoan(loan)
                     ? null
                     : HubRowSwipe(
                         label: loan.paidThisMonth

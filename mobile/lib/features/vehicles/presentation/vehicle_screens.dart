@@ -403,22 +403,45 @@ class VehicleDetailBody extends StatelessWidget {
           SectionHeader(title: context.l10n.vehicleBattery),
           HubGap.xs,
           HubListGroup(children: [
-            if (v.rentsBattery)
-              HubListRow(
-                icon: Icons.battery_charging_full_rounded,
-                iconColor: rentDue == null
-                    ? AppTheme.muted(context)
-                    : _dueColor(context, daysBetween(today, rentDue), soon: 5),
-                title: context.l10n.vehicleBatteryRentLine(state.maskedVnd(v.batteryRent)),
-                subtitle: rentDue == null
-                    ? ''
-                    : context.l10n.vehicleRentDueLine(formatDdMmYyyy(rentDue), '${v.batteryRentDay}'),
-                trailing: TextButton(
-                  onPressed: () => _payRent(context, state, v),
-                  child: Text(context.l10n.commonPaid),
-                ),
-              )
-            else
+            if (v.rentsBattery) ...[
+              Builder(builder: (ctx) {
+                final canPay = state.canPayBatteryRent(v, now: today);
+                final unlockDate = rentDue ?? DateTime(today.year, today.month + 1, 1);
+                final lockMsg = ctx.l10n.taskLockedUntilDueDate(
+                  formatDdMm(DateTime(unlockDate.year, unlockDate.month, 1)),
+                );
+                return HubListRow(
+                  icon: Icons.battery_charging_full_rounded,
+                  iconColor: rentDue == null
+                      ? AppTheme.muted(ctx)
+                      : _dueColor(ctx, daysBetween(today, rentDue), soon: 5),
+                  title: ctx.l10n.vehicleBatteryRentLine(state.maskedVnd(v.batteryRent)),
+                  subtitle: rentDue == null
+                      ? ''
+                      : ctx.l10n.vehicleRentDueLine(formatDdMmYyyy(rentDue), '${v.batteryRentDay}'),
+                  trailing: canPay
+                      ? TextButton(
+                          onPressed: () => _payRent(ctx, state, v),
+                          child: Text(ctx.l10n.commonPaid),
+                        )
+                      : Tooltip(
+                          message: lockMsg,
+                          child: IconButton(
+                            icon: Icon(
+                              Icons.lock_outline_rounded,
+                              size: 18,
+                              color: AppTheme.muted(ctx),
+                            ),
+                            onPressed: () => showHubSnackBar(
+                              ctx,
+                              lockMsg,
+                              icon: Icons.lock_outline_rounded,
+                            ),
+                          ),
+                        ),
+                );
+              }),
+            ] else
               dateRow(context.l10n.vehicleBatteryWarranty, v.batteryWarrantyUntil, Icons.battery_full_rounded),
             if (!v.rentsBattery && v.batteryWarrantyKm > 0)
               HubListRow(

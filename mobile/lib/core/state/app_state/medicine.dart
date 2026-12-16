@@ -25,13 +25,51 @@ extension FamilyHubMedicine on FamilyHubState {
   List<MedicineDose> dosesToday({AppSpace? space, DateTime? now}) =>
       dosesOn(now ?? hubNow(), space: space);
 
+  /// Latest [MedTake] log for [d] on [on]'s calendar day, if any.
+  MedTake? doseTakeOn(MedicineDose d, [DateTime? on]) {
+    final key = MedicineDose.dayKey(on ?? hubNow());
+    for (var i = _medTakes.length - 1; i >= 0; i--) {
+      final m = _medTakes[i];
+      if (m.alarmId == d.alarmId && m.day == key) return m;
+    }
+    return null;
+  }
+
+  /// Whether [d] is taken on [on], reconciling both `takenOn` on the dose row
+  /// and synced `_medTakes` entries (so Senior Mode confirmations sync across devices).
+  bool isDoseTakenOn(MedicineDose d, [DateTime? on]) {
+    final t = on ?? hubNow();
+    return d.takenOnDay(t) || doseTakeOn(d, t) != null;
+  }
+
+  String? doseTakenAtLabelOn(MedicineDose d, [DateTime? on]) {
+    final t = on ?? hubNow();
+    final key = MedicineDose.dayKey(t);
+    if (d.takenOn == key && d.takenAtLabel != null) return d.takenAtLabel;
+    final take = doseTakeOn(d, t);
+    if (take != null) {
+      final parsed = DateTime.tryParse(take.atIso);
+      if (parsed != null) return formatHhMm(parsed.hour, parsed.minute);
+    }
+    return d.takenOnDay(t) ? d.takenAtLabel : null;
+  }
+
+  String doseTakenByOn(MedicineDose d, [DateTime? on]) {
+    final t = on ?? hubNow();
+    final key = MedicineDose.dayKey(t);
+    if (d.takenOn == key && d.takenBy.isNotEmpty) return d.takenBy;
+    final take = doseTakeOn(d, t);
+    if (take != null && take.byName.isNotEmpty) return take.byName;
+    return d.takenOnDay(t) ? d.takenBy : '';
+  }
+
   /// Due today, an hour past their time and not ticked.
   List<MedicineDose> missedDoses({DateTime? now, AppSpace? space}) {
     final t = now ?? hubNow();
     final minute = t.hour * 60 + t.minute;
     return dosesOn(t, space: space)
         .where((d) =>
-            !d.takenOnDay(t) && minute >= d.minuteOfDay + FamilyHubState.medMissedAfterMinutes)
+            !isDoseTakenOn(d, t) && minute >= d.minuteOfDay + FamilyHubState.medMissedAfterMinutes)
         .toList();
   }
 
@@ -151,9 +189,12 @@ extension FamilyHubMedicine on FamilyHubState {
     final all = dosesToday();
     final me = actingDisplayName.toLowerCase();
     final mine = all
-        .where((d) =>
-            d.memberName.toLowerCase() == me ||
-            d.memberIds.contains(actorPersonIdFor(d.spaceOwner)))
+        .where((d) {
+          final m = actingMemberForSpace(d.spaceOwner);
+          return d.memberName.toLowerCase() == me ||
+              d.memberIds.contains(actorPersonIdFor(d.spaceOwner)) ||
+              (m != null && d.memberIds.contains(m.id));
+        })
         .toList();
     return mine.isEmpty ? all : mine;
   }
@@ -372,6 +413,7 @@ extension FamilyHubMedicine on FamilyHubState {
     final idx = _medicineDoses.indexWhere((d) => d.alarmId == alarmId);
     if (idx == -1) return;
     final current = _medicineDoses[idx];
+    if (!canEditHealth(current.spaceOwner)) return;
     // Muting or unmuting a medicine applies to all its times.
     final next = !current.alarmEnabled;
     if (!isExploreMode && next && _appSettings.notifyMedicine) {
@@ -395,16 +437,17 @@ extension FamilyHubMedicine on FamilyHubState {
 
   /// Ticks today's dose (logged with who and when) or takes the tick back.
   /// The daily alarm stays: it is for tomorrow too.
-  Future<void> toggleMedicineTaken(int alarmId) async {
+  Future<void> toggleMedicineTaken(int alarmId, {DateTime? now}) async {
     final idx = _medicineDoses.indexWhere((d) => d.alarmId == alarmId);
     if (idx == -1) return;
     final current = _medicineDoses[idx];
     if (!canMarkDose(current)) return;
-    final now = hubNow();
-    final today = MedicineDose.dayKey(now);
-    final nextTaken = !current.taken;
-    final hh = now.hour.toString().padLeft(2, '0');
-    final mm = now.minute.toString().padLeft(2, '0');
+    final t = now ?? hubNow();
+    final today = MedicineDose.dayKey(t);
+    final nextTaken = !isDoseTakenOn(current, t);
+    if (nextTaken && !current.activeOn(t)) return;
+    final hh = t.hour.toString().padLeft(2, '0');
+    final mm = t.minute.toString().padLeft(2, '0');
 
     _medicineDoses[idx] = current.copyWith(
       takenOn: nextTaken ? today : '',
@@ -412,21 +455,20 @@ extension FamilyHubMedicine on FamilyHubState {
       clearTakenAt: !nextTaken,
       takenBy: nextTaken ? actingDisplayName : '',
     );
+    _medTakes.removeWhere((m) => m.alarmId == alarmId && m.day == today);
     if (nextTaken) {
       _medTakes.add(MedTake(
         alarmId: alarmId,
         groupKey: current.groupKey,
         day: today,
-        atIso: now.toIso8601String(),
+        atIso: t.toIso8601String(),
         byName: actingDisplayName,
         pills: current.pillsPerDose,
       ));
       // Keep about two months of log.
       final cutoff =
-          MedicineDose.dayKey(now.subtract(const Duration(days: 60)));
+          MedicineDose.dayKey(t.subtract(const Duration(days: 60)));
       _medTakes.removeWhere((m) => m.day.compareTo(cutoff) < 0);
-    } else {
-      _medTakes.removeWhere((m) => m.alarmId == alarmId && m.day == today);
     }
     _commit();
   }

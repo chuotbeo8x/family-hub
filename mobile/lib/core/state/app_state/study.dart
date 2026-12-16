@@ -117,13 +117,31 @@ extension FamilyHubStudy on FamilyHubState {
     _commit();
   }
 
+  bool isSchoolFeeLockedUntilDueDate(SchoolFee f, {DateTime? now}) {
+    if (f.paid) return false;
+    final due = parseDdMmYyyy(f.dueDate);
+    if (due == null) return false;
+    final today = dateOnly(now ?? hubNow());
+    if (f.repeat == 'monthly' || f.repeat == 'term') {
+      return due.year > today.year ||
+          (due.year == today.year && due.month > today.month);
+    }
+    return dateOnly(due).isAfter(today);
+  }
+
+  bool canPaySchoolFee(SchoolFee f, {DateTime? now}) =>
+      !f.paid &&
+      canEditFinance(AppSpace.family) &&
+      !isSchoolFeeLockedUntilDueDate(f, now: now);
+
   /// Pays a fee: logged in Thu chi ("Học tập") when [toFinance]; a monthly
   /// or per-term fee moves its due date on instead of being closed.
-  void paySchoolFee(String id, {bool toFinance = true}) {
+  void paySchoolFee(String id, {bool toFinance = true, DateTime? now}) {
     final i = _schoolFees.indexWhere((f) => f.id == id);
     if (i == -1) return;
     final f = _schoolFees[i];
-    if (f.paid) return;
+    final t = now ?? hubNow();
+    if (!canPaySchoolFee(f, now: t)) return;
     var expenseId = '';
     if (toFinance && f.amount > 0) {
       final who = spaceMemberNameById(f.personId);
@@ -131,11 +149,11 @@ extension FamilyHubStudy on FamilyHubState {
               f.amount, AppSpace.family, 'Học tập')
           .id;
     }
-    final due = parseDdMmYyyy(f.dueDate) ?? hubNow();
+    final due = parseDdMmYyyy(f.dueDate) ?? t;
     final paidFee = f.copyWith(
         prevDueDate: f.dueDate,
         lastExpenseId: expenseId,
-        lastPaidOn: formatDdMmYyyy(hubNow()));
+        lastPaidOn: formatDdMmYyyy(t));
     _schoolFees[i] = switch (f.repeat) {
       'monthly' => paidFee.copyWith(dueDate: formatDdMmYyyy(FamilyHubState.addMonths(due, 1))),
       'term' => paidFee.copyWith(dueDate: formatDdMmYyyy(FamilyHubState.addMonths(due, 5))),
@@ -146,6 +164,7 @@ extension FamilyHubStudy on FamilyHubState {
 
   /// Takes back the last "Đã đóng": due date back, Thu chi line removed.
   bool undoSchoolFee(String id) {
+    if (!canEditFinance(AppSpace.family)) return false;
     final i = _schoolFees.indexWhere((f) => f.id == id);
     if (i == -1 || _schoolFees[i].prevDueDate.isEmpty) return false;
     final f = _schoolFees[i];

@@ -127,7 +127,7 @@ extension FamilyHubInbox on FamilyHubState {
       if (_appSettings.notifyMedicine) {
         final missed = missedDoses(now: now).map((d) => d.alarmId).toSet();
         for (final dose in dosesToday(now: now)) {
-          if (dose.takenOnDay(now)) continue;
+          if (isDoseTakenOn(dose, now)) continue;
           final late = missed.contains(dose.alarmId);
           if (late) lateIds.add('live_med_${dose.alarmId}');
           addItem(HubNotification(

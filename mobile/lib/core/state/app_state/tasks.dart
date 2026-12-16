@@ -129,18 +129,45 @@ extension FamilyHubTasks on FamilyHubState {
     final idx = _tasks.indexWhere((t) => t.id == updated.id);
     if (idx != -1) {
       final before = _tasks[idx];
-      _tasks[idx] = updated;
+      final now = hubNow();
+      final today = dateOnly(now);
+      final newDue = parseDdMmYyyy(updated.dueDate);
+      final isOneTime = updated.recurrence == 'Một lần'; // l10n-ignore: saved value
+      final movedToFuture = isOneTime
+          ? (newDue != null && dateOnly(newDue).isAfter(today))
+          : !updated.occursOnDate(today, newDue);
+      final recurrenceChanged = before.recurrence != updated.recurrence;
+      final dueChanged = before.dueDate != updated.dueDate;
+      bool sameInts(List<int> a, List<int> b) {
+        if (a.length != b.length) return false;
+        for (var i = 0; i < a.length; i++) {
+          if (a[i] != b[i]) return false;
+        }
+        return true;
+      }
+
+      final patternChanged =
+          !sameInts(updated.repeatWeekdays, before.repeatWeekdays) ||
+          !sameInts(updated.lunarDays, before.lunarDays);
+      final shouldResetCompletion = (recurrenceChanged &&
+              (!before.isCompletedAt(now) || movedToFuture)) ||
+          (dueChanged && movedToFuture) ||
+          (patternChanged && !updated.occursOnDate(today, newDue));
+      final normalized = shouldResetCompletion
+          ? updated.copyWith(completed: false, clearLastCompletedAt: true)
+          : updated;
+      _tasks[idx] = normalized;
       _notifyAssigned(
-          updated,
-          updated.assigneeIds
+          normalized,
+          normalized.assigneeIds
               .where((id) => !before.assigneeIds.contains(id))
               .toList());
       if (!isExploreMode &&
           _appSettings.notifyTasks &&
-          taskReminderTime(updated) != null) {
+          taskReminderTime(normalized) != null) {
         unawaited(requestNotificationPermissionIfNeeded());
       }
-      unawaited(_scheduleTaskReminder(updated));
+      unawaited(_scheduleTaskReminder(normalized));
       _commit();
     }
   }
@@ -179,10 +206,11 @@ extension FamilyHubTasks on FamilyHubState {
   /// When the next reminder of [t] fires, or null (no time, no reminder,
   /// done for this round).
   DateTime? taskReminderTime(HouseholdTask t, [DateTime? now]) {
+    if (t.recurrence == 'Một lần' && t.completed) return null; // l10n-ignore: saved value
     final t0 = now ?? hubNow();
     if (t.remindBefore == null ||
         t.dueTime == null ||
-        t.recurrence == 'Theo giờ') return null;
+        t.recurrence == 'Theo giờ') return null; // l10n-ignore: saved value
     final parts = t.dueTime!.split(':');
     final h = int.tryParse(parts.first);
     final m = parts.length > 1 ? int.tryParse(parts[1]) : 0;

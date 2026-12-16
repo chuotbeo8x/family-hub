@@ -147,7 +147,7 @@ class HouseholdTask {
     if (recurrence == 'Một lần') { // l10n-ignore: saved value
       return parsedDue == null || !dateOnly(parsedDue).isAfter(today);
     }
-    if (recurrence == 'Hằng tháng' && // l10n-ignore: saved value
+    if ((recurrence == 'Hằng tháng' || recurrence == 'Hằng tuần') && // l10n-ignore: saved value
         parsedDue != null &&
         dateOnly(parsedDue).isAfter(today)) {
       return false;
@@ -159,8 +159,14 @@ class HouseholdTask {
   DateTime? nextOccurrence(DateTime from, DateTime? parsedDue) {
     final start = dateOnly(from);
     if (recurrence == 'Một lần') return parsedDue; // l10n-ignore: saved value
+    var scanStart = start;
+    if ((recurrence == 'Hằng tháng' || recurrence == 'Hằng tuần') && // l10n-ignore: saved value
+        parsedDue != null &&
+        dateOnly(parsedDue).isAfter(start)) {
+      scanStart = dateOnly(parsedDue);
+    }
     for (var i = 0; i <= 62; i++) {
-      final d = start.add(Duration(days: i));
+      final d = DateTime(scanStart.year, scanStart.month, scanStart.day + i);
       if (occursOnDate(d, parsedDue)) return d;
     }
     return null;
@@ -224,10 +230,17 @@ class HouseholdTask {
       if (repeatWeekdays.isNotEmpty) {
         return repeatWeekdays.contains(date.weekday);
       }
-      return parsedDueDate != null && parsedDueDate.weekday == date.weekday;
+      if (parsedDueDate == null ||
+          dateOnly(date).isBefore(dateOnly(parsedDueDate))) {
+        return false;
+      }
+      return parsedDueDate.weekday == date.weekday;
     }
     if (parsedDueDate == null) return false;
-    if (recurrence == 'Hằng tuần') return parsedDueDate.weekday == date.weekday; // l10n-ignore: saved value
+    if (recurrence == 'Hằng tuần') { // l10n-ignore: saved value
+      if (dateOnly(date).isBefore(dateOnly(parsedDueDate))) return false;
+      return parsedDueDate.weekday == date.weekday;
+    }
     if (recurrence == 'Hằng tháng') { // l10n-ignore: saved value
       if (dateOnly(date).isBefore(dateOnly(parsedDueDate))) return false;
       return clampedMonthDay(date.year, date.month, parsedDueDate.day).day == date.day;
@@ -245,7 +258,8 @@ class HouseholdTask {
     final now = reference ?? hubNow();
     if (recurrence == 'Theo giờ') { // l10n-ignore: saved value
       final hrs = repeatIntervalHours ?? 2;
-      return now.difference(last).inMinutes < hrs * 60;
+      final diff = now.difference(last).inMinutes;
+      return isSameDay(last, now) && diff >= 0 && diff < hrs * 60;
     }
     return isSameDay(last, now);
   }
