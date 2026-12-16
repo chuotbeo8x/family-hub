@@ -45,156 +45,215 @@ Future<void> showHubDetailSheet(
     sheetMaxWidth: HubBreakpoints.maxFormWidth,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (sheetCtx) {
-      final isDialog = sheetCtx.hubUsesDialogOverlay;
-      final muted = AppTheme.muted(sheetCtx);
-      return ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.9,
+    builder: (_) => HubDetailSheetContent(
+      icon: icon,
+      accent: accent,
+      title: title,
+      subtitle: subtitle,
+      tags: tags,
+      lines: lines,
+      note: note,
+      primaryLabel: primaryLabel,
+      primaryIcon: primaryIcon,
+      onPrimary: onPrimary,
+      secondaryLabel: secondaryLabel,
+      secondaryIcon: secondaryIcon,
+      onSecondary: onSecondary,
+      onEdit: onEdit,
+      onDelete: onDelete,
+      deleteLabel: deleteLabel,
+    ),
+  );
+}
+
+class HubDetailSheetContent extends StatelessWidget {
+  final IconData icon;
+  final Color accent;
+  final String title;
+  final String? subtitle;
+  final List<String> tags;
+  final List<HubDetailLine> lines;
+  final String? note;
+  final String? primaryLabel;
+  final IconData? primaryIcon;
+  final VoidCallback? onPrimary;
+  final String? secondaryLabel;
+  final IconData? secondaryIcon;
+  final VoidCallback? onSecondary;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+  final String? deleteLabel;
+
+  const HubDetailSheetContent({
+    super.key,
+    required this.icon,
+    required this.accent,
+    required this.title,
+    this.subtitle,
+    this.tags = const [],
+    this.lines = const [],
+    this.note,
+    this.primaryLabel,
+    this.primaryIcon,
+    this.onPrimary,
+    this.secondaryLabel,
+    this.secondaryIcon,
+    this.onSecondary,
+    this.onEdit,
+    this.onDelete,
+    this.deleteLabel,
+  });
+
+  @override
+  Widget build(BuildContext sheetCtx) {
+    final isDialog = sheetCtx.hubUsesDialogOverlay;
+    final muted = AppTheme.muted(sheetCtx);
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.9,
+      ),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          HubSpacing.md,
+          isDialog ? HubSpacing.md : HubSpacing.sm,
+          HubSpacing.md,
+          HubSpacing.lg,
         ),
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            HubSpacing.md,
-            isDialog ? HubSpacing.md : HubSpacing.sm,
-            HubSpacing.md,
-            HubSpacing.lg,
-          ),
-          child: SafeArea(
-            top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!isDialog) ...[
-                  const HubSheetHandle(),
-                  HubGap.md,
-                ],
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SoftIconBadge(icon: icon, color: accent, size: 44),
-                    HubGap.sm,
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(title, style: HubText.heading(sheetCtx)),
-                          if (subtitle != null && subtitle.isNotEmpty) ...[
-                            HubGap.xxs,
-                            Text(
-                              subtitle,
-                              style: HubText.bodySmall(sheetCtx)
-                                  .copyWith(color: muted),
-                            ),
-                          ],
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!isDialog) ...[
+                const HubSheetHandle(),
+                HubGap.md,
+              ],
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SoftIconBadge(icon: icon, color: accent, size: 44),
+                  HubGap.sm,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: HubText.heading(sheetCtx)),
+                        if (subtitle != null && subtitle!.isNotEmpty) ...[
+                          HubGap.xxs,
+                          Text(
+                            subtitle!,
+                            style: HubText.bodySmall(sheetCtx)
+                                .copyWith(color: muted),
+                          ),
                         ],
-                      ),
+                      ],
                     ),
-                    if (isDialog)
-                      CloseButton(onPressed: () => Navigator.of(sheetCtx).pop()),
+                  ),
+                  if (isDialog)
+                    CloseButton(onPressed: () => Navigator.of(sheetCtx).pop()),
+                ],
+              ),
+              if (tags.isNotEmpty) ...[
+                HubGap.sm,
+                Wrap(
+                  spacing: HubSpacing.xs,
+                  runSpacing: HubSpacing.xs,
+                  children: [
+                    for (final t in tags)
+                      StatusPill(
+                        label: t,
+                        backgroundColor:
+                            AppTheme.tintSurface(sheetCtx, accent),
+                        textColor: AppTheme.accentText(sheetCtx, accent),
+                      ),
                   ],
                 ),
-                if (tags.isNotEmpty) ...[
-                  HubGap.sm,
-                  Wrap(
-                    spacing: HubSpacing.xs,
-                    runSpacing: HubSpacing.xs,
-                    children: [
-                      for (final t in tags)
-                        StatusPill(
-                          label: t,
-                          backgroundColor:
-                              AppTheme.tintSurface(sheetCtx, accent),
-                          textColor: AppTheme.accentText(sheetCtx, accent),
-                        ),
-                    ],
-                  ),
-                ],
-                if (lines.isNotEmpty) ...[
-                  HubGap.sm,
-                  for (final l in lines) _DetailLineRow(line: l),
-                ],
-                if (note != null && note.trim().isNotEmpty) ...[
-                  HubGap.sm,
-                  Container(
-                    padding: const EdgeInsets.all(HubSpacing.sm),
-                    decoration: BoxDecoration(
-                      color: AppTheme.subtleBg(sheetCtx),
-                      borderRadius: HubRadius.smAll,
-                    ),
-                    child: Text(
-                      note.trim(),
-                      style: HubText.bodySmall(sheetCtx)
-                          .copyWith(color: AppTheme.ink(sheetCtx), height: 1.45),
-                    ),
-                  ),
-                ],
-                if (primaryLabel != null && onPrimary != null) ...[
-                  HubGap.md,
-                  HubButton(
-                    label: primaryLabel,
-                    icon: primaryIcon,
-                    expand: true,
-                    size: HubButtonSize.lg,
-                    onPressed: () {
-                      HubHaptics.light();
-                      Navigator.pop(sheetCtx);
-                      onPrimary();
-                    },
-                  ),
-                ],
-                if (secondaryLabel != null && onSecondary != null) ...[
-                  HubGap.sm,
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(double.infinity, 48)),
-                    icon: Icon(secondaryIcon ?? Icons.arrow_forward_rounded, size: 18),
-                    label: hubButtonLabel(secondaryLabel),
-                    onPressed: () {
-                      Navigator.pop(sheetCtx);
-                      onSecondary();
-                    },
-                  ),
-                ],
-                if (onEdit != null || onDelete != null) ...[
-                  HubGap.sm,
-                  Row(
-                    children: [
-                      if (onEdit != null)
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            icon: const Icon(Icons.edit_outlined, size: 18),
-                            label: hubButtonLabel(sheetCtx.l10n.commonEdit),
-                            onPressed: () {
-                              Navigator.pop(sheetCtx);
-                              onEdit();
-                            },
-                          ),
-                        ),
-                      if (onEdit != null && onDelete != null) HubGap.xs,
-                      if (onDelete != null)
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            style: hubDangerOutlinedStyle(sheetCtx),
-                            icon: const Icon(Icons.delete_outline_rounded,
-                                size: 18),
-                            label: hubButtonLabel(deleteLabel ?? sheetCtx.l10n.commonDelete),
-                            onPressed: () {
-                              Navigator.pop(sheetCtx);
-                              onDelete();
-                            },
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
               ],
-            ),
+              if (lines.isNotEmpty) ...[
+                HubGap.sm,
+                for (final l in lines) _DetailLineRow(line: l),
+              ],
+              if (note != null && note!.trim().isNotEmpty) ...[
+                HubGap.sm,
+                Container(
+                  padding: const EdgeInsets.all(HubSpacing.sm),
+                  decoration: BoxDecoration(
+                    color: AppTheme.subtleBg(sheetCtx),
+                    borderRadius: HubRadius.smAll,
+                  ),
+                  child: Text(
+                    note!.trim(),
+                    style: HubText.bodySmall(sheetCtx)
+                        .copyWith(color: AppTheme.ink(sheetCtx), height: 1.45),
+                  ),
+                ),
+              ],
+              if (primaryLabel != null && onPrimary != null) ...[
+                HubGap.md,
+                HubButton(
+                  label: primaryLabel!,
+                  icon: primaryIcon,
+                  expand: true,
+                  size: HubButtonSize.lg,
+                  onPressed: () {
+                    HubHaptics.light();
+                    Navigator.pop(sheetCtx);
+                    onPrimary!();
+                  },
+                ),
+              ],
+              if (secondaryLabel != null && onSecondary != null) ...[
+                HubGap.sm,
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 48)),
+                  icon: Icon(secondaryIcon ?? Icons.arrow_forward_rounded, size: 18),
+                  label: hubButtonLabel(secondaryLabel!),
+                  onPressed: () {
+                    Navigator.pop(sheetCtx);
+                    onSecondary!();
+                  },
+                ),
+              ],
+              if (onEdit != null || onDelete != null) ...[
+                HubGap.sm,
+                Row(
+                  children: [
+                    if (onEdit != null)
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          label: hubButtonLabel(sheetCtx.l10n.commonEdit),
+                          onPressed: () {
+                            Navigator.pop(sheetCtx);
+                            onEdit!();
+                          },
+                        ),
+                      ),
+                    if (onEdit != null && onDelete != null) HubGap.xs,
+                    if (onDelete != null)
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: hubDangerOutlinedStyle(sheetCtx),
+                          icon: const Icon(Icons.delete_outline_rounded,
+                              size: 18),
+                          label: hubButtonLabel(deleteLabel ?? sheetCtx.l10n.commonDelete),
+                          onPressed: () {
+                            Navigator.pop(sheetCtx);
+                            onDelete!();
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ],
           ),
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 }
 
 class _DetailLineRow extends StatelessWidget {

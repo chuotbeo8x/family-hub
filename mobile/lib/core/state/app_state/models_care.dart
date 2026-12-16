@@ -231,8 +231,9 @@ class MedicineDose {
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   /// Taken today (or on [on]).
-  bool takenOnDay(DateTime on) =>
-      takenOn.isNotEmpty ? takenOn == dayKey(on) : _seedTaken;
+  bool takenOnDay(DateTime on) => takenOn.isNotEmpty
+      ? takenOn == dayKey(on)
+      : (_seedTaken && isSameDay(on, hubNow()));
 
   bool get taken => takenOnDay(hubNow());
 

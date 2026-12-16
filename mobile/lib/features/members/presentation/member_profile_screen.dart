@@ -456,7 +456,7 @@ class MemberProfileBody extends StatelessWidget {
                       iconColor: AppTheme.loveRose,
                       title: d.title,
                       subtitle: d.scheduleSummary,
-                      trailing: d.taken ? const _DoneMark() : null,
+                      trailing: state.isDoseTakenOn(d) ? const _DoneMark() : null,
                       onTap: () => showMedicineDetail(context, state, d),
                     ),
                   for (final v in vaccines)

@@ -370,9 +370,11 @@ extension FamilyHubCareEngine on FamilyHubState {
       }
 
       // 6. Pending Medicine Doses for this member
-      final pendingMedsForPerson = _medicineDoses
-          .where(
-              (d) => !d.taken && matchesVietnameseQuery(d.memberName, p.name))
+      final pendingMedsForPerson = dosesOn(now)
+          .where((d) =>
+              !isDoseTakenOn(d, now) &&
+              (d.memberIds.contains(p.id) ||
+                  matchesVietnameseQuery(d.memberName, p.name)))
           .toList();
       if (pendingMedsForPerson.isNotEmpty) {
         score += 32;

@@ -50,10 +50,12 @@ List<String> healthPeople(FamilyHubState state, AppSpace space) {
 
 /// Status of a dose today: taken (when, by whom), forgotten, or later.
 ({String text, Color? color}) _doseStatus(BuildContext context, FamilyHubState state, MedicineDose d, DateTime now) {
-  if (d.takenOnDay(now)) {
+  if (state.isDoseTakenOn(d, now)) {
     final l10n = context.l10n;
-    final by = d.takenBy.isNotEmpty && d.takenBy != d.memberName ? ' · ${l10n.healthMarkedBy(d.takenBy)}' : '';
-    return (text: '${l10n.healthTakenAt(d.takenAtLabel ?? '').trim()}$by', color: HubColors.success(context).fg);
+    final byName = state.doseTakenByOn(d, now);
+    final atLabel = state.doseTakenAtLabelOn(d, now) ?? '';
+    final by = byName.isNotEmpty && byName != d.memberName ? ' · ${l10n.healthMarkedBy(byName)}' : '';
+    return (text: '${l10n.healthTakenAt(atLabel).trim()}$by', color: HubColors.success(context).fg);
   }
   final minute = now.hour * 60 + now.minute;
   if (minute >= d.minuteOfDay + FamilyHubState.medMissedAfterMinutes) {
@@ -72,7 +74,7 @@ class _DoseRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final st = _doseStatus(context, state, dose, now);
-    final taken = dose.takenOnDay(now);
+    final taken = state.isDoseTakenOn(dose, now);
     return HubSwipeRow(
       swipeId: 'dose-${dose.alarmId}',
       menuTitle: dose.title,
@@ -200,7 +202,7 @@ class _HealthViewState extends State<HealthView> {
     final space = state.activeSpace == AppSpace.clan ? AppSpace.family : state.activeSpace;
     final now = hubNow();
     final today = state.dosesToday(space: space, now: now);
-    final takenCount = today.where((d) => d.takenOnDay(now)).length;
+    final takenCount = today.where((d) => state.isDoseTakenOn(d, now)).length;
     final upcoming = state.upcomingHealth(now: now, days: 30)
         .where((u) => u.space == space)
         .toList();
@@ -432,9 +434,11 @@ void showMedicineGroupDetail(BuildContext context, FamilyHubState state, Medicin
         ? l10n.healthDoseLine(
             dose.memberName,
             dose.timeLabel,
-            !dose.takenOnDay(now)
+            !state.isDoseTakenOn(dose, now)
                 ? l10n.healthStatusNotTaken
-                : (dose.takenAtLabel != null ? l10n.healthStatusTakenAt(dose.takenAtLabel!) : l10n.healthStatusTaken),
+                : (state.doseTakenAtLabelOn(dose, now) != null
+                    ? l10n.healthStatusTakenAt(state.doseTakenAtLabelOn(dose, now)!)
+                    : l10n.healthStatusTaken),
           )
         : dose.memberName,
     tags: [dose.repeatLabel, mealTimingLabel(dose.mealTiming, l10n), if (!dose.alarmEnabled) l10n.healthAlarmOff],
@@ -463,9 +467,9 @@ void showMedicineGroupDetail(BuildContext context, FamilyHubState state, Medicin
     ],
     // Due today: tick this time from here; otherwise the count comes first.
     primaryLabel: dueToday && state.canMarkDose(dose)
-        ? (dose.takenOnDay(now) ? l10n.healthMarkNotTaken : l10n.commonMarkTaken)
+        ? (state.isDoseTakenOn(dose, now) ? l10n.healthMarkNotTaken : l10n.commonMarkTaken)
         : (canEdit ? (hasStock ? l10n.healthRecount : l10n.careCountPills) : null),
-    primaryIcon: dueToday ? (dose.takenOnDay(now) ? Icons.undo_rounded : Icons.check_circle_outline_rounded) : Icons.inventory_2_outlined,
+    primaryIcon: dueToday ? (state.isDoseTakenOn(dose, now) ? Icons.undo_rounded : Icons.check_circle_outline_rounded) : Icons.inventory_2_outlined,
     onPrimary: dueToday && state.canMarkDose(dose)
         ? () => state.toggleMedicineTaken(dose.alarmId)
         : (canEdit ? () => showMedicineStockForm(context, dose) : null),

@@ -161,8 +161,14 @@ extension FamilyHubCalendar on FamilyHubState {
     if (it.id.startsWith('u_bill_')) {
       return it.date.year == today.year && it.date.month == today.month;
     }
-    if (it.id.startsWith('u_loan_') ||
-        it.id.startsWith('u_vac_') ||
+    if (it.id.startsWith('u_loan_')) {
+      final loan = _loans.where((l) => l.id == it.sourceId).firstOrNull;
+      if (loan != null && loan.dueDay > 0) {
+        return it.date.year == today.year && it.date.month == today.month;
+      }
+      return true;
+    }
+    if (it.id.startsWith('u_vac_') ||
         it.id.startsWith('u_veh_insp_') ||
         it.id.startsWith('u_pstep_')) {
       return true;
@@ -190,9 +196,13 @@ extension FamilyHubCalendar on FamilyHubState {
     AppSpace? spaceFilter,
     CalendarSourceType? typeFilter,
   }) {
+    final now = hubNow();
     final date = dateOnly(rawDate);
+    final clockPart = isSameDay(date, now)
+        ? '${now.hour}:${now.minute}'
+        : '${now.year}-${now.month}-${now.day}';
     final cacheKey =
-        '${date.year}-${date.month}-${date.day}-${spaceFilter?.name ?? 'all'}-${typeFilter?.name ?? 'all'}-${PlatformCapabilities.canAccessVault}';
+        '${date.year}-${date.month}-${date.day}-$clockPart-${spaceFilter?.name ?? 'all'}-${typeFilter?.name ?? 'all'}-${PlatformCapabilities.canAccessVault}';
     if (_calendarCacheRevision != _stateRevision) {
       _calendarCache.clear();
       _calendarCacheRevision = _stateRevision;
@@ -298,6 +308,7 @@ extension FamilyHubCalendar on FamilyHubState {
       final effectiveDay = bill.dueDayOfMonth.clamp(1, lastDayOfMonth);
       if (date.day == effectiveDay &&
           matches(bill.spaceOwner, CalendarSourceType.finance)) {
+        final paid = bill.paidIn(date);
         items.add(UnifiedCalendarItem(
           id: 'u_bill_${bill.id}_${date.year}_${date.month}',
           sourceId: bill.id,
@@ -305,10 +316,10 @@ extension FamilyHubCalendar on FamilyHubState {
           space: bill.spaceOwner,
           date: date,
           title: appL10n.calItemBillDue(bill.title),
-          subtitle: bill.paidThisMonth
+          subtitle: paid
               ? appL10n.calItemBillPaidThisMonth
               : appL10n.calItemBillMonthlyOn(bill.dueDayOfMonth),
-          isCompleted: bill.paidThisMonth,
+          isCompleted: paid,
           amountVnd: bill.estimatedAmount.toDouble(),
         ));
       }
@@ -316,19 +327,22 @@ extension FamilyHubCalendar on FamilyHubState {
 
     // 5. Loan Payment Deadlines
     for (final loan in _loans) {
-      final due = parseDdMmYyyy(loan.dueDate);
-      if (due != null &&
-          isSameDay(due, date) &&
-          matches(loan.spaceOwner, CalendarSourceType.finance)) {
+      final paid = isLoanPaidOnDate(loan, date, now: now);
+      if (loan.isSettled && !paid) continue;
+      final parsedDue = parseDdMmYyyy(loan.dueDate);
+      final dueDayMatch = loan.dueDay > 0
+          ? date.day == loan.dueDay.clamp(1, lastDayOfMonth)
+          : (parsedDue != null && isSameDay(parsedDue, date));
+      if (dueDayMatch && matches(loan.spaceOwner, CalendarSourceType.finance)) {
         items.add(UnifiedCalendarItem(
-          id: 'u_loan_${loan.id}',
+          id: 'u_loan_${loan.id}_${date.year}_${date.month}',
           sourceId: loan.id,
           sourceType: CalendarSourceType.finance,
           space: loan.spaceOwner,
           date: date,
           title: appL10n.calItemInstallment(loan.title),
           subtitle: loan.lender,
-          isCompleted: loan.paidThisMonth,
+          isCompleted: paid,
           amountVnd: loan.monthlyPayment.toDouble(),
         ));
       }
@@ -413,7 +427,7 @@ extension FamilyHubCalendar on FamilyHubState {
           isSameDay(rent, date) &&
           matches(v.spaceOwner, CalendarSourceType.vehicle)) {
         items.add(UnifiedCalendarItem(
-          id: 'u_veh_rent_${v.id}',
+          id: 'u_veh_rent_${v.id}_${date.year}_${date.month}',
           sourceId: v.id,
           sourceType: CalendarSourceType.vehicle,
           space: v.spaceOwner,
@@ -467,7 +481,7 @@ extension FamilyHubCalendar on FamilyHubState {
           date: date,
           title: task.title,
           subtitle: '$assigneeLabel • ${task.scheduleSummary}',
-          isCompleted: task.isCompletedAt(date),
+          isCompleted: task.isCompletedAt(isSameDay(date, now) ? now : date),
         ));
       }
     }

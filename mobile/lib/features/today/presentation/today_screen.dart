@@ -802,71 +802,79 @@ class _TodayScreenState extends State<TodayScreen> {
                     )
                   else
                     for (final d in liveDoses) ...[
-                      SoftSurfaceCard(
-                        padding: const EdgeInsets.fromLTRB(HubSpacing.sm,
-                            HubSpacing.sm, HubSpacing.xs, HubSpacing.sm),
-                        onTap: () {
-                          Navigator.pop(ctx);
-                          showMedicineDetail(context, state, d);
-                        },
-                        child: Row(
-                          children: [
-                            Checkbox(
-                              activeColor: AppTheme.primaryEmerald,
-                              value: d.taken,
-                              onChanged: (_) {
-                                HubHaptics.light();
-                                state.toggleMedicineTaken(d.alarmId);
-                              },
-                            ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${d.title} (${d.memberName})',
-                                    style: TextStyle(
-                                      fontSize: HubFontSize.small,
-                                      fontWeight: FontWeight.w700,
-                                      decoration: d.taken
-                                          ? TextDecoration.lineThrough
-                                          : null,
-                                      color: AppTheme.ink(ctx),
-                                    ),
-                                  ),
-                                  const SizedBox(height: HubSpacing.xxs),
-                                  Text(
-                                    '${d.scheduleSummary} • ${d.dosage}',
-                                    style: TextStyle(
-                                      fontSize: HubFontSize.caption,
-                                      color: AppTheme.muted(ctx),
-                                    ),
-                                  ),
-                                ],
+                      Builder(builder: (itemCtx) {
+                        final taken = state.isDoseTakenOn(d);
+                        final canMark = state.canMarkDose(d);
+                        final canEditAlarm = state.canEditHealth(d.spaceOwner);
+                        return SoftSurfaceCard(
+                          padding: const EdgeInsets.fromLTRB(HubSpacing.sm,
+                              HubSpacing.sm, HubSpacing.xs, HubSpacing.sm),
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            showMedicineDetail(context, state, d);
+                          },
+                          child: Row(
+                            children: [
+                              Checkbox(
+                                activeColor: AppTheme.primaryEmerald,
+                                value: taken,
+                                onChanged: canMark
+                                    ? (_) {
+                                        HubHaptics.light();
+                                        state.toggleMedicineTaken(d.alarmId);
+                                      }
+                                    : null,
                               ),
-                            ),
-                            if (PlatformCapabilities.canScheduleLocalAlarms)
-                              IconButton(
-                                tooltip: d.alarmEnabled
-                                    ? context.l10n.todayMedicineAlarmOff
-                                    : context.l10n.todayMedicineAlarmOn,
-                                icon: Icon(
-                                  d.alarmEnabled
-                                      ? Icons.notifications_active_rounded
-                                      : Icons.notifications_off_outlined,
-                                  size: 20,
-                                  color: d.alarmEnabled
-                                      ? AppTheme.primaryEmerald
-                                      : AppTheme.muted(ctx),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${d.title} (${d.memberName})',
+                                      style: TextStyle(
+                                        fontSize: HubFontSize.small,
+                                        fontWeight: FontWeight.w700,
+                                        decoration: taken
+                                            ? TextDecoration.lineThrough
+                                            : null,
+                                        color: AppTheme.ink(ctx),
+                                      ),
+                                    ),
+                                    const SizedBox(height: HubSpacing.xxs),
+                                    Text(
+                                      '${d.scheduleSummary} • ${d.dosage}',
+                                      style: TextStyle(
+                                        fontSize: HubFontSize.caption,
+                                        color: AppTheme.muted(ctx),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                onPressed: () {
-                                  HubHaptics.selection();
-                                  state.toggleMedicineAlarmEnabled(d.alarmId);
-                                },
                               ),
-                          ],
-                        ),
-                      ),
+                              if (PlatformCapabilities.canScheduleLocalAlarms &&
+                                  canEditAlarm)
+                                IconButton(
+                                  tooltip: d.alarmEnabled
+                                      ? context.l10n.todayMedicineAlarmOff
+                                      : context.l10n.todayMedicineAlarmOn,
+                                  icon: Icon(
+                                    d.alarmEnabled
+                                        ? Icons.notifications_active_rounded
+                                        : Icons.notifications_off_outlined,
+                                    size: 20,
+                                    color: d.alarmEnabled
+                                        ? AppTheme.primaryEmerald
+                                        : AppTheme.muted(ctx),
+                                  ),
+                                  onPressed: () {
+                                    HubHaptics.selection();
+                                    state.toggleMedicineAlarmEnabled(d.alarmId);
+                                  },
+                                ),
+                            ],
+                          ),
+                        );
+                      }),
                       const SizedBox(height: HubSpacing.xs),
                     ],
                   const SizedBox(height: HubSpacing.xs),
@@ -1043,7 +1051,8 @@ class _TodayScreenState extends State<TodayScreen> {
             ? state.getNextAnniversary(now)
             : null;
     final totalMeds = filteredMeds.length;
-    final takenMeds = filteredMeds.where((d) => d.taken).length;
+    final takenMeds =
+        filteredMeds.where((d) => state.isDoseTakenOn(d, now)).length;
     final pendingCare = filteredCare.where((c) => !c.contacted).length;
     final pendingCount = (totalMeds - takenMeds) +
         pendingCare +
@@ -1544,10 +1553,27 @@ class _TodayScreenState extends State<TodayScreen> {
                       label: context.l10n.commonPaid,
                       onPressed: () => state.toggleRecurringBillPaid(u.id),
                     ),
-                  'fee' => HubRowAction(
+                  'fee' => () {
+                    final fee = state
+                        .schoolFeesFor()
+                        .where((f) => f.id == u.id)
+                        .firstOrNull;
+                    if (fee == null || !state.canPaySchoolFee(fee)) {
+                      return const Icon(Icons.chevron_right_rounded);
+                    }
+                    return HubRowAction(
                       label: context.l10n.commonPaid,
-                      onPressed: () => state.paySchoolFee(u.id),
-                    ),
+                      onPressed: () {
+                        state.paySchoolFee(u.id);
+                        showHubSnackBar(
+                          context,
+                          context.l10n.eduAddedToMoney(fee.title),
+                          icon: Icons.check_rounded,
+                          onUndo: () => state.undoSchoolFee(u.id),
+                        );
+                      },
+                    );
+                  }(),
                   _ => const Icon(Icons.chevron_right_rounded),
                 },
                 onTap: switch (u.kind) {
@@ -2002,12 +2028,17 @@ class _TodayScreenState extends State<TodayScreen> {
                       ),
                     _MedicineRow(
                       dose: filteredMeds[i],
+                      taken: state.isDoseTakenOn(filteredMeds[i], now),
+                      takenAtLabel:
+                          state.doseTakenAtLabelOn(filteredMeds[i], now) ?? '',
                       onTapDetail: () =>
                           showMedicineDetail(context, state, filteredMeds[i]),
-                      onToggle: () {
-                        HubHaptics.light();
-                        state.toggleMedicineTaken(filteredMeds[i].alarmId);
-                      },
+                      onToggle: state.canMarkDose(filteredMeds[i])
+                          ? () {
+                              HubHaptics.light();
+                              state.toggleMedicineTaken(filteredMeds[i].alarmId);
+                            }
+                          : null,
                     ),
                   ],
                 ],
@@ -2731,11 +2762,15 @@ class _TodayScreenState extends State<TodayScreen> {
 
 class _MedicineRow extends StatelessWidget {
   final MedicineDose dose;
+  final bool taken;
+  final String takenAtLabel;
   final VoidCallback onTapDetail;
-  final VoidCallback onToggle;
+  final VoidCallback? onToggle;
 
   const _MedicineRow({
     required this.dose,
+    required this.taken,
+    required this.takenAtLabel,
     required this.onTapDetail,
     required this.onToggle,
   });
@@ -2750,10 +2785,10 @@ class _MedicineRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SoftIconBadge(
-              icon: dose.taken
+              icon: taken
                   ? Icons.check_circle_rounded
                   : Icons.medication_rounded,
-              color: dose.taken ? AppTheme.primaryEmerald : AppTheme.loveRose,
+              color: taken ? AppTheme.primaryEmerald : AppTheme.loveRose,
             ),
             const SizedBox(width: HubSpacing.sm),
             Expanded(
@@ -2775,25 +2810,29 @@ class _MedicineRow extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          dose.taken
-                              ? context.l10n.todayMedicineTakenAt(dose.takenAtLabel ?? '')
+                          taken
+                              ? context.l10n.todayMedicineTakenAt(takenAtLabel)
                               : '${dose.memberName} • ${dose.dosage}',
                           style: TextStyle(
                             fontSize: HubFontSize.caption,
-                            color: dose.taken
+                            color: taken
                                 ? AppTheme.onTintEmerald(context)
                                 : AppTheme.muted(context),
                           ),
                         ),
                       ),
-                      const SizedBox(width: HubSpacing.xs),
-                      // Cùng kiểu nút với việc cần làm: chưa uống thì nút
-                      // nhạt "Đã uống"; uống rồi thì nút viền để hoàn tác.
-                      HubRowAction(
-                        label: dose.taken ? context.l10n.commonUndo : context.l10n.commonMarkTaken,
-                        outlined: dose.taken,
-                        onPressed: onToggle,
-                      ),
+                      if (onToggle != null) ...[
+                        const SizedBox(width: HubSpacing.xs),
+                        // Cùng kiểu nút với việc cần làm: chưa uống thì nút
+                        // nhạt "Đã uống"; uống rồi thì nút viền để hoàn tác.
+                        HubRowAction(
+                          label: taken
+                              ? context.l10n.commonUndo
+                              : context.l10n.commonMarkTaken,
+                          outlined: taken,
+                          onPressed: onToggle!,
+                        ),
+                      ],
                     ],
                   ),
                 ],

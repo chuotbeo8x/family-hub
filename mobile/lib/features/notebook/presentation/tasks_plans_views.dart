@@ -890,7 +890,7 @@ class _TaskCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (lockedUntilDue && !doneNow)
+            if (lockedUntilDue && !doneNow && state.hasTaskCompletionPermission(task))
               Tooltip(
                 message: lockedHint,
                 child: InkWell(

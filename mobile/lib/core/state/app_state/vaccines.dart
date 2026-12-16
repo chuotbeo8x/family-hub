@@ -26,10 +26,21 @@ extension FamilyHubVaccines on FamilyHubState {
     _commit();
   }
 
-  void toggleVaccine(String id) {
+  bool isVaccineLockedUntilDueDate(VaccineShot shot, {DateTime? now}) {
+    if (shot.completed) return false;
+    final due = parseDdMmYyyy(shot.scheduledDate);
+    if (due == null) return false;
+    return dateOnly(due).isAfter(dateOnly(now ?? hubNow()));
+  }
+
+  bool canToggleVaccine(VaccineShot shot, {DateTime? now}) =>
+      canEditHealth(shot.spaceOwner) &&
+      !isVaccineLockedUntilDueDate(shot, now: now);
+
+  void toggleVaccine(String id, {DateTime? now}) {
     final idx = _vaccines.indexWhere((v) => v.id == id);
     if (idx != -1) {
-      if (!canEditHealth(_vaccines[idx].spaceOwner)) return;
+      if (!canToggleVaccine(_vaccines[idx], now: now)) return;
       _vaccines[idx] =
           _vaccines[idx].copyWith(completed: !_vaccines[idx].completed);
       _commit();

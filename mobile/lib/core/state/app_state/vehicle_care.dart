@@ -6,7 +6,7 @@ extension FamilyHubVehicleCare on FamilyHubState {
   VehicleRecord? vehicleById(String id) =>
       _vehicles.where((v) => v.id == id).firstOrNull;
 
-  /// Newest first (by date, then km).
+  /// Newest first (by date, km, then insertion order).
   List<MaintenanceLog> maintenanceFor(String vehicleId) {
     final list =
         _maintenanceLogs.where((m) => m.vehicleId == vehicleId).toList()
@@ -14,7 +14,12 @@ extension FamilyHubVehicleCare on FamilyHubState {
             final da = parseDdMmYyyy(a.date) ?? DateTime(2000);
             final db = parseDdMmYyyy(b.date) ?? DateTime(2000);
             final c = db.compareTo(da);
-            return c != 0 ? c : b.km.compareTo(a.km);
+            if (c != 0) return c;
+            final k = b.km.compareTo(a.km);
+            if (k != 0) return k;
+            return _maintenanceLogs
+                .indexOf(a)
+                .compareTo(_maintenanceLogs.indexOf(b));
           });
     return list;
   }
@@ -78,8 +83,20 @@ extension FamilyHubVehicleCare on FamilyHubState {
     final key = '${today.year}-${today.month.toString().padLeft(2, '0')}';
     final day = v.batteryRentDay.clamp(1, 28);
     final thisMonth = DateTime(today.year, today.month, day);
-    return v.batteryRentPaidMonth == key ? FamilyHubState.addMonths(thisMonth, 1) : thisMonth;
+    return v.batteryRentPaidMonth.compareTo(key) >= 0
+        ? FamilyHubState.addMonths(thisMonth, 1)
+        : thisMonth;
   }
+
+  bool isBatteryRentPaidForMonth(VehicleRecord v, {DateTime? now}) {
+    if (!v.rentsBattery) return false;
+    final today = dateOnly(now ?? hubNow());
+    final key = '${today.year}-${today.month.toString().padLeft(2, '0')}';
+    return v.batteryRentPaidMonth.compareTo(key) >= 0;
+  }
+
+  bool canPayBatteryRent(VehicleRecord v, {DateTime? now}) =>
+      v.rentsBattery && !isBatteryRentPaidForMonth(v, now: now);
 
   /// Dates coming up for vehicles: inspection, insurance, road fee, battery
   /// warranty (owned) and battery rent. [withinDays] ahead, plus overdue.
@@ -226,7 +243,7 @@ extension FamilyHubVehicleCare on FamilyHubState {
   String? payBatteryRent(String vehicleId,
       {bool toFinance = true, DateTime? now}) {
     final v = vehicleById(vehicleId);
-    if (v == null || !v.rentsBattery) return null;
+    if (v == null || !canPayBatteryRent(v, now: now)) return null;
     final due = batteryRentDue(v, now: now)!;
     addMaintenance(
       vehicleId: vehicleId,

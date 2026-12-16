@@ -46,31 +46,79 @@ void showVaccineDetail(
   FamilyHubState state,
   VaccineShot shot,
 ) {
-  showHubDetailSheet(
-    context,
-    icon: Icons.vaccines_rounded,
-    accent: AppTheme.primaryEmerald,
-    title: shot.name,
-    subtitle: shot.completed ? context.l10n.notebookVaccinated : context.l10n.notebookNotVaccinated,
-    lines: [
-      _personLine(context, state, Icons.person_outline_rounded, context.l10n.notebookVaccinee,
-          shot.memberName),
-      HubDetailLine(Icons.event_outlined, context.l10n.notebookVaccineDate, shot.scheduledDate),
-    ],
-    note: shot.clinicNote,
-    primaryLabel: shot.completed ? context.l10n.calendarMarkNotVaccinated : context.l10n.notebookVaccinated,
-    primaryIcon:
-        shot.completed ? Icons.undo_rounded : Icons.check_circle_outline_rounded,
-    onPrimary: state.canEditHealth(shot.spaceOwner) ? () => state.toggleVaccine(shot.id) : null,
-    onEdit: state.canEditHealth(shot.spaceOwner) ? () => showVaccineEditor(context, state, existing: shot) : null,
-    onDelete: !state.canEditHealth(shot.spaceOwner)
-        ? null
-        : () => deleteWithUndo(
+  showHubAdaptiveSheet<void>(
+    context: context,
+    dialogMaxWidth: 520,
+    sheetMaxWidth: HubBreakpoints.maxFormWidth,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (sheetCtx) => AnimatedBuilder(
+      animation: state,
+      builder: (liveCtx, _) {
+        final current =
+            state.vaccines.where((v) => v.id == shot.id).firstOrNull;
+        if (current == null) return const SizedBox.shrink();
+        final now = hubNow();
+        final canToggle = state.canToggleVaccine(current, now: now);
+        final lockedUntilDue =
+            state.isVaccineLockedUntilDueDate(current, now: now);
+        final due = parseDdMmYyyy(current.scheduledDate);
+        final canEdit = state.canEditHealth(current.spaceOwner);
+        return HubDetailSheetContent(
+          icon: Icons.vaccines_rounded,
+          accent: AppTheme.primaryEmerald,
+          title: current.name,
+          subtitle: current.completed
+              ? liveCtx.l10n.notebookVaccinated
+              : liveCtx.l10n.notebookNotVaccinated,
+          lines: [
+            _personLine(
               context,
-              state: state,
-              message: context.l10n.notebookVaccineDeleted,
-              delete: () => state.removeVaccine(shot.id),
+              state,
+              Icons.person_outline_rounded,
+              liveCtx.l10n.notebookVaccinee,
+              current.memberName,
             ),
+            HubDetailLine(
+              Icons.event_outlined,
+              liveCtx.l10n.notebookVaccineDate,
+              current.scheduledDate,
+            ),
+            if (!canToggle && lockedUntilDue && canEdit)
+              HubDetailLine(
+                Icons.lock_outline_rounded,
+                liveCtx.l10n.taskGroupUpcoming,
+                due != null
+                    ? liveCtx.l10n.taskLockedUntilDueDate(formatDdMm(due))
+                    : liveCtx.l10n.taskLockedUntilDueHint,
+              ),
+          ],
+          note: current.clinicNote,
+          primaryLabel: !canToggle
+              ? null
+              : (current.completed
+                  ? liveCtx.l10n.calendarMarkNotVaccinated
+                  : liveCtx.l10n.notebookVaccinated),
+          primaryIcon: current.completed
+              ? Icons.undo_rounded
+              : Icons.check_circle_outline_rounded,
+          onPrimary: canToggle
+              ? () => state.toggleVaccine(current.id, now: hubNow())
+              : null,
+          onEdit: canEdit
+              ? () => showVaccineEditor(context, state, existing: current)
+              : null,
+          onDelete: !canEdit
+              ? null
+              : () => deleteWithUndo(
+                    context,
+                    state: state,
+                    message: context.l10n.notebookVaccineDeleted,
+                    delete: () => state.removeVaccine(current.id),
+                  ),
+        );
+      },
+    ),
   );
 }
 
@@ -105,91 +153,148 @@ void showTaskDetail(
   FamilyHubState state,
   HouseholdTask task,
 ) {
-  final now = hubNow();
-  final doneNow = task.isCompletedAt(now);
-  final group = state.taskGroup(task, now);
-  final assignees = state.resolveMemberNames(task.assigneeIds, task.assignee);
-  final firstAssigneeId =
-      task.assigneeIds.isEmpty ? null : task.assigneeIds.first;
-  final firstPid = firstAssigneeId == null
-      ? state.personIdForName(task.assignee)
-      : (state.spaceMemberForPerson(firstAssigneeId)?.effectivePersonId ??
-          state.personIdForName(assignees));
   String when(String iso) {
     final d = DateTime.tryParse(iso);
     if (d == null) return '';
     return '${formatDdMm(d)} ${formatHhMm(d.hour, d.minute)}';
   }
-  final canEdit = state.canEditTask(task);
-  final canComplete = state.canCompleteTask(task, now: now);
-  final lockedUntilDue = state.isTaskLockedUntilDueDate(task, now: now);
-  final nextDue = task.nextOccurrence(now, parseDdMmYyyy(task.dueDate));
-  showHubDetailSheet(
-    context,
-    icon: Icons.task_alt_rounded,
-    accent: group == TaskGroup.overdue ? AppTheme.loveRose : AppTheme.accentTeal,
-    title: task.title,
-    subtitle: doneNow ? context.l10n.adminDone : (group == TaskGroup.overdue ? context.l10n.commonOverdue : null),
-    tags: [
-      if (group == TaskGroup.overdue) context.l10n.commonOverdue,
-      task.spaceOwner.shortLabel,
-      task.category,
-    ],
-    lines: [
-      HubDetailLine(
-        Icons.person_outline_rounded,
-        context.l10n.notebookAssignee,
-        assignees.isEmpty ? context.l10n.commonUnassigned : assignees,
-        onTap: firstPid == null
-            ? null
-            : () => openMemberProfile(context, firstPid),
-      ),
-      if (task.recurrence == 'Một lần') // l10n-ignore: saved value
-        HubDetailLine(Icons.event_rounded, context.l10n.financeBillDue,
-            task.hasDue
-                ? (task.dueTime != null ? context.l10n.notebookDueAt(task.dueDate, task.dueTime!) : task.dueDate)
-                : context.l10n.commonNoDue)
-      else
-        HubDetailLine(Icons.event_repeat_rounded, context.l10n.eduRepeat, task.scheduleSummary),
-      if (task.remindBefore != null && task.dueTime != null)
-        HubDetailLine(Icons.notifications_active_outlined, context.l10n.commonRemind,
-            task.remindBefore == 0 ? context.l10n.commonOnTime : context.l10n.commonRemindBeforeDuration(remindLabel(task.remindBefore!, context.l10n))),
-      if (!canComplete &&
-          lockedUntilDue &&
-          state.hasTaskCompletionPermission(task))
-        HubDetailLine(
-          Icons.lock_outline_rounded,
-          context.l10n.taskGroupUpcoming,
-          nextDue != null
-              ? context.l10n.taskLockedUntilDueDate(formatDdMm(nextDue))
-              : context.l10n.taskLockedUntilDueHint,
-        ),
-      if (task.createdByName.isNotEmpty)
-        HubDetailLine(Icons.assignment_ind_outlined, context.l10n.notebookAssigner, task.createdByName),
-      for (final h in task.history.take(5))
-        HubDetailLine(Icons.check_rounded, context.l10n.applianceDidIt, '${h.byName} · ${when(h.atIso)}'),
-    ],
-    note: task.note,
-    primaryLabel: !canComplete ? null : (doneNow ? context.l10n.calendarMarkNotDone : context.l10n.commonMarkDone),
-    primaryIcon: doneNow ? Icons.undo_rounded : Icons.check_circle_rounded,
-    onPrimary: canComplete ? () => state.toggleTaskCompleted(task.id) : null,
-    secondaryLabel: context.l10n.commonInviteJoin,
-    secondaryIcon: Icons.group_add_rounded,
-    onSecondary: () => startInvitation(
-      context,
-      space: task.spaceOwner == AppSpace.clan ? AppSpace.clan : AppSpace.family,
-      title: task.title,
-      date: parseDdMmYyyy(task.dueDate),
-    ),
-    onEdit: canEdit ? () => openTaskForm(context, state, existing: task) : null,
-    onDelete: !(canEdit && state.canDeleteRecords(task.spaceOwner))
-        ? null
-        : () => deleteWithUndo(
-              context,
-              state: state,
-              message: context.l10n.notebookTaskDeleted,
-              delete: () => state.removeTask(task.id),
+
+  showHubAdaptiveSheet<void>(
+    context: context,
+    dialogMaxWidth: 520,
+    sheetMaxWidth: HubBreakpoints.maxFormWidth,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (sheetCtx) => AnimatedBuilder(
+      animation: state,
+      builder: (liveCtx, _) {
+        final current =
+            state.tasks.where((t) => t.id == task.id).firstOrNull;
+        if (current == null) return const SizedBox.shrink();
+        final now = hubNow();
+        final doneNow = current.isCompletedAt(now);
+        final group = state.taskGroup(current, now);
+        final assignees =
+            state.resolveMemberNames(current.assigneeIds, current.assignee);
+        final firstAssigneeId =
+            current.assigneeIds.isEmpty ? null : current.assigneeIds.first;
+        final firstPid = firstAssigneeId == null
+            ? state.personIdForName(current.assignee)
+            : (state.spaceMemberForPerson(firstAssigneeId)?.effectivePersonId ??
+                state.personIdForName(assignees));
+        final canEdit = state.canEditTask(current);
+        final canComplete = state.canCompleteTask(current, now: now);
+        final lockedUntilDue =
+            state.isTaskLockedUntilDueDate(current, now: now);
+        final nextDue =
+            current.nextOccurrence(now, parseDdMmYyyy(current.dueDate));
+        return HubDetailSheetContent(
+          icon: Icons.task_alt_rounded,
+          accent: group == TaskGroup.overdue
+              ? AppTheme.loveRose
+              : AppTheme.accentTeal,
+          title: current.title,
+          subtitle: doneNow
+              ? liveCtx.l10n.adminDone
+              : (group == TaskGroup.overdue ? liveCtx.l10n.commonOverdue : null),
+          tags: [
+            if (group == TaskGroup.overdue) liveCtx.l10n.commonOverdue,
+            current.spaceOwner.shortLabel,
+            current.category,
+          ],
+          lines: [
+            HubDetailLine(
+              Icons.person_outline_rounded,
+              liveCtx.l10n.notebookAssignee,
+              assignees.isEmpty ? liveCtx.l10n.commonUnassigned : assignees,
+              onTap: firstPid == null
+                  ? null
+                  : () => openMemberProfile(context, firstPid),
             ),
+            if (current.recurrence == 'Một lần') // l10n-ignore: saved value
+              HubDetailLine(
+                Icons.event_rounded,
+                liveCtx.l10n.financeBillDue,
+                current.hasDue
+                    ? (current.dueTime != null
+                        ? liveCtx.l10n.notebookDueAt(
+                            current.dueDate, current.dueTime!)
+                        : current.dueDate)
+                    : liveCtx.l10n.commonNoDue,
+              )
+            else
+              HubDetailLine(
+                Icons.event_repeat_rounded,
+                liveCtx.l10n.eduRepeat,
+                current.scheduleSummary,
+              ),
+            if (current.remindBefore != null && current.dueTime != null)
+              HubDetailLine(
+                Icons.notifications_active_outlined,
+                liveCtx.l10n.commonRemind,
+                current.remindBefore == 0
+                    ? liveCtx.l10n.commonOnTime
+                    : liveCtx.l10n.commonRemindBeforeDuration(
+                        remindLabel(current.remindBefore!, liveCtx.l10n)),
+              ),
+            if (!canComplete &&
+                lockedUntilDue &&
+                state.hasTaskCompletionPermission(current))
+              HubDetailLine(
+                Icons.lock_outline_rounded,
+                liveCtx.l10n.taskGroupUpcoming,
+                nextDue != null
+                    ? liveCtx.l10n.taskLockedUntilDueDate(formatDdMm(nextDue))
+                    : liveCtx.l10n.taskLockedUntilDueHint,
+              ),
+            if (current.createdByName.isNotEmpty)
+              HubDetailLine(
+                Icons.assignment_ind_outlined,
+                liveCtx.l10n.notebookAssigner,
+                current.createdByName,
+              ),
+            for (final h in current.history.take(5))
+              HubDetailLine(
+                Icons.check_rounded,
+                liveCtx.l10n.applianceDidIt,
+                '${h.byName} · ${when(h.atIso)}',
+              ),
+          ],
+          note: current.note,
+          primaryLabel: !canComplete
+              ? null
+              : (doneNow
+                  ? liveCtx.l10n.calendarMarkNotDone
+                  : liveCtx.l10n.commonMarkDone),
+          primaryIcon:
+              doneNow ? Icons.undo_rounded : Icons.check_circle_rounded,
+          onPrimary: canComplete
+              ? () => state.toggleTaskCompleted(current.id, now: hubNow())
+              : null,
+          secondaryLabel: liveCtx.l10n.commonInviteJoin,
+          secondaryIcon: Icons.group_add_rounded,
+          onSecondary: () => startInvitation(
+            context,
+            space: current.spaceOwner == AppSpace.clan
+                ? AppSpace.clan
+                : AppSpace.family,
+            title: current.title,
+            date: parseDdMmYyyy(current.dueDate),
+          ),
+          onEdit: canEdit
+              ? () => openTaskForm(context, state, existing: current)
+              : null,
+          onDelete: !(canEdit && state.canDeleteRecords(current.spaceOwner))
+              ? null
+              : () => deleteWithUndo(
+                    context,
+                    state: state,
+                    message: context.l10n.notebookTaskDeleted,
+                    delete: () => state.removeTask(current.id),
+                  ),
+        );
+      },
+    ),
   );
 }
 

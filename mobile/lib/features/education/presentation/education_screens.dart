@@ -278,6 +278,14 @@ class _EducationViewState extends State<EducationView> {
       final id = key.substring(4);
       final f = fees.where((x) => x.id == id).firstOrNull;
       if (f == null) return null;
+      final canPay = state.canPaySchoolFee(f, now: today);
+      final lockedUntilDue = !f.paid &&
+          state.canEditFinance(AppSpace.family) &&
+          state.isSchoolFeeLockedUntilDueDate(f, now: today);
+      final due = parseDdMmYyyy(f.dueDate);
+      final unlockTarget = due != null && (f.repeat == 'monthly' || f.repeat == 'term')
+          ? DateTime(due.year, due.month, 1)
+          : due;
       return _detailCard(
         context,
         icon: Icons.payments_outlined,
@@ -292,12 +300,19 @@ class _EducationViewState extends State<EducationView> {
             context.l10n.eduRepeat,
             _feeRepeatLabel(context.l10n, f.repeat),
           ),
+          if (lockedUntilDue)
+            HubDetailLine(
+              Icons.lock_outline_rounded,
+              context.l10n.taskGroupUpcoming,
+              unlockTarget != null
+                  ? context.l10n.taskLockedUntilDueDate(formatDdMm(unlockTarget))
+                  : context.l10n.taskLockedUntilDueHint,
+            ),
         ],
-        primaryLabel: f.paid ? null : context.l10n.eduPaidToMoney,
+        primaryLabel: canPay ? context.l10n.eduPaidToMoney : null,
         primaryIcon: Icons.check_rounded,
-        onPrimary: f.paid
-            ? null
-            : () {
+        onPrimary: canPay
+            ? () {
                 state.paySchoolFee(f.id);
                 showHubSnackBar(
                   context,
@@ -305,7 +320,8 @@ class _EducationViewState extends State<EducationView> {
                   icon: Icons.check_rounded,
                   onUndo: () => state.undoSchoolFee(f.id),
                 );
-              },
+              }
+            : null,
         onEdit: () => showFeeForm(context, existing: f),
         onDelete: () => deleteWithUndo(
           context,
@@ -613,16 +629,48 @@ class _EducationViewState extends State<EducationView> {
                           highlight: split && effectiveKey == 'fee:${f.id}'
                               ? HubColors.accent(listCtx, AppTheme.primaryEmerald)
                               : null,
-                          trailing: f.paid
-                              ? null
-                              : HubRowAction(
-                                  label: listCtx.l10n.commonPaid,
-                                  onPressed: () {
-                                    state.paySchoolFee(f.id);
-                                    showHubSnackBar(listCtx, listCtx.l10n.eduAddedToMoney(f.title),
-                                        icon: Icons.check_rounded, onUndo: () => state.undoSchoolFee(f.id));
-                                  },
+                          trailing: () {
+                            final canPay = state.canPaySchoolFee(f, now: today);
+                            final lockedUntilDue = !f.paid &&
+                                state.canEditFinance(AppSpace.family) &&
+                                state.isSchoolFeeLockedUntilDueDate(f, now: today);
+                            if (canPay) {
+                              return HubRowAction(
+                                label: listCtx.l10n.commonPaid,
+                                onPressed: () {
+                                  state.paySchoolFee(f.id);
+                                  showHubSnackBar(listCtx, listCtx.l10n.eduAddedToMoney(f.title),
+                                      icon: Icons.check_rounded, onUndo: () => state.undoSchoolFee(f.id));
+                                },
+                              );
+                            }
+                            if (lockedUntilDue) {
+                              final due = parseDdMmYyyy(f.dueDate);
+                              final unlockTarget = due != null &&
+                                      (f.repeat == 'monthly' || f.repeat == 'term')
+                                  ? DateTime(due.year, due.month, 1)
+                                  : due;
+                              final lockMsg = unlockTarget != null
+                                  ? listCtx.l10n.taskLockedUntilDueDate(formatDdMm(unlockTarget))
+                                  : listCtx.l10n.taskLockedUntilDueHint;
+                              return Tooltip(
+                                message: lockMsg,
+                                child: IconButton(
+                                  icon: Icon(
+                                    Icons.lock_outline_rounded,
+                                    size: 18,
+                                    color: AppTheme.muted(listCtx),
+                                  ),
+                                  onPressed: () => showHubSnackBar(
+                                    listCtx,
+                                    lockMsg,
+                                    icon: Icons.lock_outline_rounded,
+                                  ),
                                 ),
+                              );
+                            }
+                            return null;
+                          }(),
                           onTap: split
                               ? () => setState(() => _selectedKey = 'fee:${f.id}')
                               : () => _feeDetail(listCtx, f),
@@ -633,7 +681,7 @@ class _EducationViewState extends State<EducationView> {
                             message: listCtx.l10n.eduFeeDeleted,
                             delete: () => state.removeSchoolFee(f.id),
                           ),
-                          swipeRight: f.paid
+                          swipeRight: !state.canPaySchoolFee(f, now: today)
                               ? null
                               : HubRowSwipe(
                                   label: listCtx.l10n.commonPaid,
@@ -988,6 +1036,15 @@ void _classDetail(BuildContext context, ClassSchedule c) {
 
 void _feeDetail(BuildContext context, SchoolFee f) {
   final state = FamilyHubScope.of(context);
+  final today = dateOnly(hubNow());
+  final canPay = state.canPaySchoolFee(f, now: today);
+  final lockedUntilDue = !f.paid &&
+      state.canEditFinance(AppSpace.family) &&
+      state.isSchoolFeeLockedUntilDueDate(f, now: today);
+  final due = parseDdMmYyyy(f.dueDate);
+  final unlockTarget = due != null && (f.repeat == 'monthly' || f.repeat == 'term')
+      ? DateTime(due.year, due.month, 1)
+      : due;
   showHubDetailSheet(
     context,
     icon: Icons.payments_outlined,
@@ -998,14 +1055,24 @@ void _feeDetail(BuildContext context, SchoolFee f) {
       HubDetailLine(Icons.payments_outlined, context.l10n.commonAmount, state.maskedVnd(f.amount)),
       HubDetailLine(Icons.event_outlined, f.paid ? context.l10n.commonPaid : context.l10n.eduDueDate, f.dueDate),
       HubDetailLine(Icons.event_repeat_outlined, context.l10n.eduRepeat, _feeRepeatLabel(context.l10n, f.repeat)),
+      if (lockedUntilDue)
+        HubDetailLine(
+          Icons.lock_outline_rounded,
+          context.l10n.taskGroupUpcoming,
+          unlockTarget != null
+              ? context.l10n.taskLockedUntilDueDate(formatDdMm(unlockTarget))
+              : context.l10n.taskLockedUntilDueHint,
+        ),
     ],
-    primaryLabel: f.paid ? null : context.l10n.eduPaidToMoney,
+    primaryLabel: canPay ? context.l10n.eduPaidToMoney : null,
     primaryIcon: Icons.check_rounded,
-    onPrimary: () {
-      state.paySchoolFee(f.id);
-      showHubSnackBar(context, context.l10n.eduAddedToMoney(f.title),
-          icon: Icons.check_rounded, onUndo: () => state.undoSchoolFee(f.id));
-    },
+    onPrimary: canPay
+        ? () {
+            state.paySchoolFee(f.id);
+            showHubSnackBar(context, context.l10n.eduAddedToMoney(f.title),
+                icon: Icons.check_rounded, onUndo: () => state.undoSchoolFee(f.id));
+          }
+        : null,
     onEdit: () => showFeeForm(context, existing: f),
     onDelete: () => deleteWithUndo(context,
         state: state, message: context.l10n.eduFeeDeleted, delete: () => state.removeSchoolFee(f.id)),
@@ -1343,6 +1410,9 @@ Future<void> showFeeForm(BuildContext context, {SchoolFee? existing, String pers
         dueDate: due,
         repeat: repeat,
         paid: existing?.paid ?? false,
+        prevDueDate: existing?.prevDueDate ?? '',
+        lastExpenseId: existing?.lastExpenseId ?? '',
+        lastPaidOn: existing?.lastPaidOn ?? '',
       ));
       return true;
     },
