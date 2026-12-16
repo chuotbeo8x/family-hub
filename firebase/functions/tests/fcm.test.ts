@@ -8,6 +8,7 @@ import type { Firestore } from 'firebase-admin/firestore';
 import type { BatchResponse, MulticastMessage } from 'firebase-admin/messaging';
 import { describe, expect, test } from 'vitest';
 import {
+  buildMulticast,
   parseClockMinutes,
   sendPushToUids,
   shouldSuppressByQuietHours,
@@ -483,5 +484,41 @@ describe('sendPushToUids', () => {
     expect(res.removedTokenCount).toBe(1);
     expect(refs[1000].updates).toHaveLength(1);
     expect(refs[0].updates).toEqual([]);
+  });
+
+  test('buildMulticast gắn apns sound và time-sensitive cho tin khẩn cấp', () => {
+    const emergency = buildMulticast({
+      tokens: ['tok_ios'],
+      title: 'SOS',
+      body: 'Khẩn',
+      data: { type: 'sos' },
+      channelId: 'family_hub_emergency',
+      isEmergency: true,
+    });
+    expect(emergency.apns?.headers).toEqual({
+      'apns-priority': '10',
+    });
+    expect(emergency.apns?.payload?.aps).toMatchObject({
+      sound: 'default',
+      'interruption-level': 'time-sensitive',
+    });
+
+    const normal = buildMulticast({
+      tokens: ['tok_ios'],
+      title: 'Nhắc',
+      body: 'Việc',
+      data: { type: 'anniversary' },
+      channelId: 'family_hub_reminders',
+      isEmergency: false,
+    });
+    expect(normal.apns?.headers).toEqual({
+      'apns-priority': '5',
+    });
+    expect(normal.apns?.payload?.aps).toMatchObject({
+      sound: 'default',
+    });
+    expect(
+      (normal.apns?.payload?.aps as Record<string, unknown>)['interruption-level'],
+    ).toBeUndefined();
   });
 });

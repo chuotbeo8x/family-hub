@@ -641,13 +641,13 @@ test('ảnh Khuyến học: hồ sơ nộp chỉ người nộp và ban khuyến
   await assertSucceeds(readObj(con, 'clans/C1/media/heritage/ha_1/seed.jpg'));
 });
 
-test('thủ quỹ tải được ảnh hoá đơn quỹ lên clans/{cid}/media/fund nhưng KHÔNG xoá được; lễ nghi ghi/xoá được heritage', async () => {
-  // Quỹ họ: thủ quỹ, khuyến học và admin tải lên/ghi đè được nhưng KHÔNG ai xoá được.
+test('thủ quỹ tải được ảnh hoá đơn quỹ lên clans/{cid}/media/fund nhưng KHÔNG ghi đè hay xoá được; lễ nghi ghi/xoá được heritage', async () => {
+  // Quỹ họ: thủ quỹ, khuyến học và admin tải mới được nhưng KHÔNG ai ghi đè hay xoá được.
   for (const uid of ['tres', 'sch', 'admin']) {
     const s = storageFor(uid);
     const p = `clans/C1/media/fund/fe_${uid}/receipt.jpg`;
     await assertSucceeds(upload(s, p));
-    await assertSucceeds(upload(s, p, SMALL_IMG, WEBP_META));
+    await assertFails(upload(s, p, SMALL_IMG, WEBP_META));
     await assertFails(removeObj(s, p));
     await assertFails(removeObj(s, 'clans/C1/media/fund/fe_1/seed.jpg'));
   }
@@ -778,4 +778,65 @@ test('users/{uid}/vault chỉ chủ tài khoản đọc ghi xoá được tệp 
     await assertFails(upload(s, 'users/dual/vault/doc9/hack.enc', SMALL_BIN, VAULT_META));
     await assertFails(removeObj(s, seedPath));
   }
+}, 20000);
+
+test('Wave 9: ảnh gia phả cho phép motherId sửa con nhỏ còn sống chưa claim; ảnh chứng từ quỹ không cho ghi đè', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const f = ctx.firestore() as unknown as Firestore;
+    await setDoc(doc(f, 'clans/C1/clanPersons/p_st_mother_kid'), {
+      id: 'p_st_mother_kid',
+      branchKey: 'chi 2',
+      motherId: 'p_mem',
+      isAlive: true,
+      birthYear: 2020,
+    });
+    await setDoc(doc(f, 'clans/C1/clanPersons/p_st_dead_kid'), {
+      id: 'p_st_dead_kid',
+      branchKey: 'chi 2',
+      parentId: 'p_mem',
+      isAlive: false,
+      birthYear: 2020,
+    });
+    await setDoc(doc(f, 'clans/C1/clanPersons/p_st_adult_kid'), {
+      id: 'p_st_adult_kid',
+      branchKey: 'chi 2',
+      parentId: 'p_mem',
+      isAlive: true,
+      birthYear: 2000,
+    });
+    await setDoc(doc(f, 'clans/C1/clanPersons/p_st_claimed_kid'), {
+      id: 'p_st_claimed_kid',
+      branchKey: 'chi 2',
+      parentId: 'p_mem',
+      isAlive: true,
+      birthYear: 2020,
+      lifecycleStatus: 'claimed',
+    });
+    await setDoc(doc(f, 'clans/C1/clanPersons/p_st_uid_kid'), {
+      id: 'p_st_uid_kid',
+      branchKey: 'chi 2',
+      parentId: 'p_mem',
+      isAlive: true,
+      birthYear: 2020,
+      claimedByAccountId: 'u_other',
+    });
+  });
+
+  const mem = storageFor('member');
+  await assertSucceeds(upload(mem, 'clans/C1/media/genealogy/p_st_mother_kid/ok.jpg'));
+  for (const blocked of [
+    'p_st_dead_kid',
+    'p_st_adult_kid',
+    'p_st_claimed_kid',
+    'p_st_uid_kid',
+    'p_st_nonexistent',
+  ]) {
+    await assertFails(upload(mem, `clans/C1/media/genealogy/${blocked}/blocked.jpg`));
+  }
+
+  // Chứng từ quỹ: thủ quỹ tạo mới được nhưng ghi đè (update) cùng đường dẫn bị chặn.
+  const tres = storageFor('tres');
+  const receiptPath = 'clans/C1/media/fund/fe_w9/receipt.jpg';
+  await assertSucceeds(upload(tres, receiptPath));
+  await assertFails(upload(tres, receiptPath));
 }, 20000);

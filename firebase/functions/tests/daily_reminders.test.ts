@@ -65,6 +65,7 @@ function expectValidStandardData(
     targetId: string;
     familyId: string;
     clanId: string;
+    focusDate?: string;
   },
 ): void {
   expect(data).toEqual({
@@ -74,6 +75,7 @@ function expectValidStandardData(
     familyId: expected.familyId,
     clanId: expected.clanId,
     alertId: '',
+    ...(expected.focusDate !== undefined ? { focusDate: expected.focusDate } : {}),
   });
   for (const val of Object.values(data ?? {})) {
     expect(typeof val).toBe('string');
@@ -177,6 +179,7 @@ describe('Cloud Functions daily_reminders.ts', () => {
       targetId: 'p_cu',
       familyId: '',
       clanId: 'C1',
+      focusDate: '03/12/2026',
     });
     expect(msg5.sent[0].notification?.title).toContain('Nguyễn Văn Cụ');
     expectNoEmoji(msg5.sent[0]);
@@ -197,6 +200,7 @@ describe('Cloud Functions daily_reminders.ts', () => {
       targetId: 'p_ba',
       familyId: '',
       clanId: 'C2',
+      focusDate: '03/12/2026',
     });
     expectNoEmoji(msg3.sent[0]);
 
@@ -472,6 +476,7 @@ describe('Cloud Functions daily_reminders.ts', () => {
       targetId: 'ev_clan_no_alarm',
       familyId: '',
       clanId: 'C1',
+      focusDate: '03/12/2026',
     });
     expectNoEmoji(clanMsg!);
 
@@ -486,6 +491,7 @@ describe('Cloud Functions daily_reminders.ts', () => {
       targetId: 'ev_fam_no_alarm',
       familyId: 'F1',
       clanId: '',
+      focusDate: '03/12/2026',
     });
     expectNoEmoji(famMsg!);
   });
@@ -1210,5 +1216,174 @@ describe('Cloud Functions daily_reminders.ts', () => {
     expect(res.dropped).toBe(1);
     expect(later.sent.flatMap((m) => m.tokens)).toEqual(['tok_u_stay']);
     expect((await db.collection('users/u_left/pendingPushes').get()).size).toBe(0);
+  });
+
+  test('pendingPushes tôn trọng mảng categoryKeys, xoá token chết và thử lại lỗi tạm thời tối đa 5 lần', async () => {
+    const due = new Date('2026-12-03T06:00:00.000Z');
+    await db.doc('clans/C7/members/u_p').set({ level: 'member' });
+
+    // Tắt cả 2 loại trong categoryKeys -> dropped, không gửi.
+    await db.doc('users/u_p/devices/d_off').set({
+      fcmToken: 'tok_off',
+      notifyAnniversary: false,
+      notifyVehicle: false,
+    });
+    await db.doc('users/u_p/pendingPushes/p_off').set({
+      deviceId: 'd_off',
+      dueAt: due,
+      title: 'T',
+      body: 'B',
+      data: { type: 'anniversary', space: 'clan', clanId: 'C7' },
+      spaces: ['clan:C7'],
+      categoryKeys: ['notifyAnniversary', 'notifyVehicle'],
+    });
+
+    // Chỉ tắt 1 trong 2 loại -> vẫn gửi.
+    await db.doc('users/u_p/devices/d_partial').set({
+      fcmToken: 'tok_partial',
+      notifyAnniversary: false,
+      notifyVehicle: true,
+    });
+    await db.doc('users/u_p/pendingPushes/p_partial').set({
+      deviceId: 'd_partial',
+      dueAt: due,
+      title: 'Gửi phần còn lại',
+      body: 'B',
+      data: { type: 'anniversary', space: 'clan', clanId: 'C7' },
+      spaces: ['clan:C7'],
+      categoryKeys: ['notifyAnniversary', 'notifyVehicle'],
+    });
+
+    // Token hỏng -> xoá fcmToken khỏi device và xoá pendingPush.
+    await db.doc('users/u_p/devices/d_dead').set({ fcmToken: 'tok_dead' });
+    await db.doc('users/u_p/pendingPushes/p_dead').set({
+      deviceId: 'd_dead',
+      dueAt: due,
+      title: 'Token hỏng',
+      body: 'B',
+      data: { type: 'anniversary', space: 'clan', clanId: 'C7' },
+      spaces: ['clan:C7'],
+    });
+
+    // Lỗi tạm thời: lần 0..3 hẹn lại +15 phút; lần thứ 5 thì bỏ.
+    await db.doc('users/u_p/devices/d_retry').set({ fcmToken: 'tok_retry' });
+    await db.doc('users/u_p/pendingPushes/p_retry').set({
+      deviceId: 'd_retry',
+      dueAt: due,
+      attempts: 0,
+      title: 'Lỗi tạm',
+      body: 'B',
+      data: { type: 'anniversary', space: 'clan', clanId: 'C7' },
+      spaces: ['clan:C7'],
+    });
+    await db.doc('users/u_p/pendingPushes/p_giveup').set({
+      deviceId: 'd_retry',
+      dueAt: due,
+      attempts: 4,
+      title: 'Quá số lần',
+      body: 'B',
+      data: { type: 'anniversary', space: 'clan', clanId: 'C7' },
+      spaces: ['clan:C7'],
+    });
+
+    const fcm: MessagingLike = {
+      async sendEachForMulticast(msg: MulticastMessage): Promise<BatchResponse> {
+        const tok = msg.tokens[0];
+        if (tok === 'tok_dead') {
+          return {
+            successCount: 0,
+            failureCount: 1,
+            responses: [
+              {
+                success: false,
+                error: { code: 'messaging/registration-token-not-registered', message: 'dead' } as never,
+              },
+            ],
+          };
+        }
+        if (tok === 'tok_retry') {
+          return {
+            successCount: 0,
+            failureCount: 1,
+            responses: [
+              {
+                success: false,
+                error: { code: 'messaging/internal-error', message: 'busy' } as never,
+              },
+            ],
+          };
+        }
+        return {
+          successCount: 1,
+          failureCount: 0,
+          responses: [{ success: true, messageId: 'ok' }],
+        };
+      },
+    };
+
+    const res = await runDuePendingPushes(db, fcm, due);
+    expect(res).toEqual({ sent: 1, rescheduled: 1, dropped: 3 });
+
+    expect((await db.doc('users/u_p/pendingPushes/p_off').get()).exists).toBe(false);
+    expect((await db.doc('users/u_p/pendingPushes/p_partial').get()).exists).toBe(false);
+    expect((await db.doc('users/u_p/pendingPushes/p_dead').get()).exists).toBe(false);
+    expect((await db.doc('users/u_p/pendingPushes/p_giveup').get()).exists).toBe(false);
+
+    expect((await db.doc('users/u_p/devices/d_dead').get()).data()?.fcmToken).toBeUndefined();
+    const retryDoc = (await db.doc('users/u_p/pendingPushes/p_retry').get()).data();
+    expect(retryDoc?.attempts).toBe(1);
+    expect(retryDoc?.dueAt.toMillis()).toBe(due.getTime() + 15 * 60 * 1000);
+  });
+
+  test('daily_reminders gỡ dấu sentReminders khi không gửi được để lần sau thử lại', async () => {
+    await db.doc('clans/CR/spaceSettings/value').set({
+      value: { anniversaryRemindDaysBefore: 0, anniversaryScope: 3 },
+    });
+    await db.doc('clans/CR/members/u_fail').set({ level: 'member' });
+    await db.doc('users/u_fail/devices/d1').set({
+      fcmToken: 'tok_fail',
+      platform: 'android',
+      notifyAnniversary: true,
+    });
+    await db.doc('clans/CR/clanPersons/p1').set({
+      id: 'p1',
+      name: 'Cụ Năm',
+      isAlive: false,
+      deathLunarDay: 25,
+      deathLunarMonth: 10,
+    });
+
+    const brokenFcm: MessagingLike = {
+      async sendEachForMulticast(): Promise<BatchResponse> {
+        return {
+          successCount: 0,
+          failureCount: 1,
+          responses: [
+            {
+              success: false,
+              error: { code: 'messaging/internal-error', message: 'down' } as never,
+            },
+          ],
+        };
+      },
+    };
+
+    const first = await runDailyRemindersForDate(
+      db,
+      brokenFcm,
+      new Date('2026-12-03T00:30:00.000Z'),
+    );
+    expect(first.sent).toBe(0);
+    const markersAfterFail = await db.collection('clans/CR/sentReminders').get();
+    expect(markersAfterFail.empty).toBe(true);
+
+    const okFcm = new FakeMessaging();
+    const second = await runDailyRemindersForDate(
+      db,
+      okFcm,
+      new Date('2026-12-03T00:30:00.000Z'),
+    );
+    expect(second.sent).toBe(1);
+    expect(okFcm.sent).toHaveLength(1);
   });
 });

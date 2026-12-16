@@ -485,6 +485,7 @@ export async function runDailyRemindersForDate(
         familyId: '',
         clanId: cid,
         alertId: '',
+        focusDate: solarStr,
       },
     });
   }
@@ -590,6 +591,7 @@ export async function runDailyRemindersForDate(
         familyId: space === 'family' ? spaceId : '',
         clanId: space === 'clan' ? spaceId : '',
         alertId: '',
+        focusDate: solarStr,
       },
     });
   }
@@ -727,7 +729,6 @@ export async function runDailyRemindersForDate(
   }
 
   // Bước 2: mỗi người một thông báo gom mọi việc của người đó trong ngày.
-  const touched = new Set<number>();
   const reached = new Set<number>();
   try {
     for (const [uid, indexes] of itemsByUid) {
@@ -752,7 +753,6 @@ export async function runDailyRemindersForDate(
           );
         },
       });
-      for (const i of included) touched.add(i);
       if (pushRes.successCount > 0 || (pushRes.deferredTokens ?? 0) > 0) {
         for (const i of included) reached.add(i);
       }
@@ -764,10 +764,10 @@ export async function runDailyRemindersForDate(
     throw err;
   }
 
-  // Việc không tới được máy nào (mọi máy tắt loại này, chưa có máy) thì bỏ
-  // dấu, để lần chạy sau còn gửi được.
+  // Việc không tới hay hẹn gửi được cho máy nào (tắt loại này, chưa có máy,
+  // hoặc FCM lỗi tạm thời) thì bỏ dấu để lần chạy sau còn gửi lại.
   await releaseMarkers(
-    claimed.filter((_, i) => !touched.has(i)).map((x) => x.markerRef),
+    claimed.filter((_, i) => !reached.has(i)).map((x) => x.markerRef),
   );
 
   return { sent: reached.size, skippedDuplicates };
@@ -822,6 +822,7 @@ function buildReminderPush(
       alertId: '',
     },
     categoryKey: categories.size === 1 ? items[0].categoryKey : '',
+    categoryKeys: [...categories],
     spaces: [...new Set(items.map((c) => `${c.space}:${c.spaceId}`))],
   };
 }

@@ -11,7 +11,6 @@ import {
   type MessagingLike,
   type SendPushResult,
 } from './fcm';
-import { isAlreadyExistsError } from './firestore_errors';
 import { DEFAULT_LANG, t, type Lang } from './messages';
 
 /**
@@ -181,6 +180,8 @@ export async function handleSosAlertCreated(params: {
         familyId,
         clanId: '',
         alertId,
+        senderName: cleanText(params.alert.senderName),
+        atIso: cleanText(params.alert.atIso),
       },
     });
   } catch (err) {
@@ -302,17 +303,36 @@ export async function handleSosAckCreated(params: {
   const markerRef = params.db.doc(
     `families/${familyId}/sentReminders/sosack_${alertId}_${ackUid}`,
   );
-  try {
-    await markerRef.create({
+  const claim = await params.db.runTransaction<{
+    claimed: boolean;
+    senderDone: boolean;
+  }>(async (tx) => {
+    const marker = await tx.get(markerRef);
+    let senderDone = false;
+    if (marker.exists) {
+      const mData = marker.data() ?? {};
+      if (mData.status === 'sent') {
+        return { claimed: false, senderDone: true };
+      }
+      const claimedAtMs =
+        typeof mData.claimedAtMs === 'number' ? mData.claimedAtMs : 0;
+      if (now.getTime() - claimedAtMs < SOS_CLAIM_STALE_MS) {
+        return { claimed: false, senderDone: mData.senderDone === true };
+      }
+      senderDone = mData.senderDone === true;
+    }
+    tx.set(markerRef, {
       type: 'sosAck',
       targetId: alertId,
       ackUid,
+      status: 'sending',
+      claimedAtMs: now.getTime(),
+      senderDone,
       createdAt: FieldValue.serverTimestamp(),
     });
-  } catch (err) {
-    if (isAlreadyExistsError(err)) return EMPTY_RESULT;
-    throw err;
-  }
+    return { claimed: true, senderDone };
+  });
+  if (!claim.claimed) return EMPTY_RESULT;
 
   const data = {
     type: 'sos',
@@ -322,24 +342,33 @@ export async function handleSosAckCreated(params: {
     clanId: '',
     alertId,
     ackUid,
+    senderName: cleanText(alert.senderName),
+    atIso: cleanText(alert.atIso),
   };
   const othersUids = memberIds.filter(
     (uid) => uid.length > 0 && uid !== senderUid && uid !== ackUid,
   );
 
-  let result: SendPushResult;
+  let toSender: SendPushResult = EMPTY_RESULT;
+  let senderDone = claim.senderDone;
   try {
-    const toSender = await sendPushToUids(params.db, params.messaging, {
-      uids: memberIds.includes(senderUid) ? [senderUid] : [],
-      text: (lang) => ({
-        title: t('sosAckSenderTitle', { name: ackName(lang) }, lang),
-        body: t('sosAckSenderBody', { name: ackName(lang) }, lang),
-      }),
-      channelId: 'family_hub_emergency',
-      isEmergency: true,
-      nowDate: now,
-      data,
-    });
+    if (!senderDone) {
+      toSender = await sendPushToUids(params.db, params.messaging, {
+        uids: memberIds.includes(senderUid) ? [senderUid] : [],
+        text: (lang) => ({
+          title: t('sosAckSenderTitle', { name: ackName(lang) }, lang),
+          body: t('sosAckSenderBody', { name: ackName(lang) }, lang),
+        }),
+        channelId: 'family_hub_emergency',
+        isEmergency: true,
+        nowDate: now,
+        data,
+      });
+      if (toSender.successCount > 0) {
+        senderDone = true;
+        await markerRef.update({ senderDone: true }).catch(() => {});
+      }
+    }
     const toOthers = await sendPushToUids(params.db, params.messaging, {
       uids: othersUids,
       text: (lang) => ({
@@ -355,24 +384,39 @@ export async function handleSosAckCreated(params: {
       nowDate: now,
       data,
     });
-    result = addResults(toSender, toOthers);
+    const result = addResults(toSender, toOthers);
+    const transientFailures = result.failureCount - result.removedTokenCount;
+    const toOthersTransient =
+      toOthers.failureCount - toOthers.removedTokenCount;
+    const allFailedTransiently =
+      result.attemptedTokens > 0 &&
+      result.successCount === 0 &&
+      transientFailures > 0;
+    const othersFailedTransiently =
+      toOthers.attemptedTokens > 0 &&
+      toOthers.successCount === 0 &&
+      toOthersTransient > 0;
+    if (allFailedTransiently || othersFailedTransiently) {
+      if (senderDone) {
+        await markerRef.update({ claimedAtMs: 0, senderDone: true }).catch(() => {});
+      } else {
+        await markerRef.delete().catch(() => {});
+      }
+      throw new SosRetryableError(
+        `Chưa gửi được báo "đang xử lý" của SOS ${alertId}, sẽ thử lại.`,
+      );
+    }
+    await markerRef.update({ status: 'sent' });
+    return result;
   } catch (err) {
-    await markerRef.delete().catch(() => {});
+    if (err instanceof SosRetryableError) throw err;
+    if (senderDone) {
+      await markerRef.update({ claimedAtMs: 0, senderDone: true }).catch(() => {});
+    } else {
+      await markerRef.delete().catch(() => {});
+    }
     throw err;
   }
-
-  const transientFailures = result.failureCount - result.removedTokenCount;
-  if (
-    result.attemptedTokens > 0 &&
-    result.successCount === 0 &&
-    transientFailures > 0
-  ) {
-    await markerRef.delete().catch(() => {});
-    throw new SosRetryableError(
-      `Chưa gửi được báo "đang xử lý" của SOS ${alertId}, sẽ thử lại.`,
-    );
-  }
-  return result;
 }
 
 export const onSosAckCreated = onDocumentCreated(

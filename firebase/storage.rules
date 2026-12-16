@@ -114,12 +114,22 @@ service firebase.storage {
         && firestore.get(clanPersonPath(cid, pid)).data.get('branchKey', '') == b;
     }
 
+    function isLivingMinorUnclaimedChild(child, me) {
+      return (child.get('parentId', null) == me || child.get('motherId', null) == me)
+        && child.get('isAlive', true) != false
+        && child.get('lifecycleStatus', '') != 'claimed'
+        && (child.get('claimedByAccountId', '') in ['', null])
+        && (child.get('birthYear', null) == null
+            || !(child.get('birthYear', null) is int)
+            || request.time.year() - child.get('birthYear', 0) < 16);
+    }
+
     function isChildOfMyClanPerson(cid, pid) {
       let me = clanPersonId(cid);
       return me is string
         && me != ''
         && firestore.exists(clanPersonPath(cid, pid))
-        && firestore.get(clanPersonPath(cid, pid)).data.get('parentId', null) == me;
+        && isLivingMinorUnclaimedChild(firestore.get(clanPersonPath(cid, pid)).data, me);
     }
 
     function isSelfOrChildClanPerson(cid, pid) {
@@ -250,14 +260,23 @@ service firebase.storage {
         && ((category == 'scholarship' && canReadClanScholarship(cid, recordId))
             || (category != 'scholarship' && isClanMember(cid)));
 
-      allow create, update: if validClanMediaCategory(category)
+      allow create: if validClanMediaCategory(category)
         && isImageUpload()
         && ((category == 'genealogy' && canWriteClanGenealogy(cid, recordId))
             || (category == 'scholarship' && canWriteClanScholarship(cid, recordId))
             || (category == 'heritage' && hasClanDuty(cid, 'rites'))
             || (category == 'fund'
+                && resource == null
                 && (hasClanDuty(cid, 'treasurer')
                     || hasClanDuty(cid, 'scholarship'))));
+
+      // Không cho ghi đè ảnh chứng từ quỹ đã chốt (khớp fundEntries bất biến).
+      allow update: if validClanMediaCategory(category)
+        && category != 'fund'
+        && isImageUpload()
+        && ((category == 'genealogy' && canWriteClanGenealogy(cid, recordId))
+            || (category == 'scholarship' && canWriteClanScholarship(cid, recordId))
+            || (category == 'heritage' && hasClanDuty(cid, 'rites')));
 
       // Lưu ý: category == 'fund' tuyệt đối không cho xoá (khớp fundEntries trong firestore.rules).
       allow delete: if validClanMediaCategory(category)

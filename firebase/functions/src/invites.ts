@@ -414,32 +414,11 @@ export const redeemFamilyInvite = onCall<
         tx.get(membersColRef),
       ]);
 
-      const existingFamilyId = cleanString(userSnap.data()?.familyId);
-      const rawFamilyIds = Array.isArray(userSnap.data()?.familyIds)
-        ? (userSnap.data()!.familyIds as unknown[])
-        : [];
-      const otherFamilyIds = Array.from(
-        new Set(
-          [existingFamilyId, ...rawFamilyIds.map((v) => cleanString(v))].filter(
-            (id) => isValidDocId(id) && id !== familyId,
-          ),
-        ),
-      );
-      if (otherFamilyIds.length > 0) {
-        const otherMemberSnaps = await Promise.all(
-          otherFamilyIds.map((otherFid) =>
-            tx.get(db.doc(`families/${otherFid}/members/${uid}`)),
-          ),
-        );
-        if (otherMemberSnaps.some((snap) => snap.exists)) {
-          throw userError('failed-precondition', 'inviteInOtherFamily');
-        }
-      }
-
       if (!familySnap.exists) {
         return { status: 'notFound' };
       }
 
+      const existingFamilyId = cleanString(userSnap.data()?.familyId);
       const rawFamilyName = cleanString(familySnap.data()?.name);
       const familyName = rawFamilyName.length > 0 ? rawFamilyName : 'Gia đình';
 
@@ -470,6 +449,27 @@ export const redeemFamilyInvite = onCall<
           level: normalizeFamilyLevel(mData.level),
           memberName: cleanString(mData.name) || memberName,
         };
+      }
+
+      const rawFamilyIds = Array.isArray(userSnap.data()?.familyIds)
+        ? (userSnap.data()!.familyIds as unknown[])
+        : [];
+      const otherFamilyIds = Array.from(
+        new Set(
+          [existingFamilyId, ...rawFamilyIds.map((v) => cleanString(v))].filter(
+            (id) => isValidDocId(id) && id !== familyId,
+          ),
+        ),
+      );
+      if (otherFamilyIds.length > 0) {
+        const otherMemberSnaps = await Promise.all(
+          otherFamilyIds.map((otherFid) =>
+            tx.get(db.doc(`families/${otherFid}/members/${uid}`)),
+          ),
+        );
+        if (otherMemberSnaps.some((snap) => snap.exists)) {
+          throw userError('failed-precondition', 'inviteInOtherFamily');
+        }
       }
 
       if (invite.presetLevel === 'senior') {
@@ -660,8 +660,30 @@ export const redeemClanInvite = onCall<
       const membersSnap = await tx.get(db.collection(`clans/${clanId}/members`));
       const takenPersonIds = personIdsOfOtherMembers(membersSnap.docs, uid);
       const rawTarget = cleanString(invite.targetPersonId);
-      const targetPersonId =
-        isValidDocId(rawTarget) && !takenPersonIds.has(rawTarget) ? rawTarget : null;
+      let targetPersonId: string | null = null;
+      if (isValidDocId(rawTarget) && !takenPersonIds.has(rawTarget)) {
+        const targetPersonSnap = await tx.get(
+          db.doc(`clans/${clanId}/clanPersons/${rawTarget}`),
+        );
+        const targetPersonData = targetPersonSnap.data();
+        if (targetPersonSnap.exists && targetPersonData?.isAlive !== false) {
+          const creatorUid = cleanString(invite.createdBy);
+          const creatorDoc = membersSnap.docs
+            .find((d) => d.id === creatorUid)
+            ?.data();
+          const creatorLevel = cleanString(creatorDoc?.level);
+          const creatorBranch = cleanString(creatorDoc?.branchKey);
+          const targetBranch = cleanString(targetPersonData?.branchKey);
+          const creatorCanAssign =
+            creatorLevel === 'admin' ||
+            (creatorLevel === 'manager' &&
+              creatorBranch.length > 0 &&
+              targetBranch === creatorBranch);
+          if (creatorCanAssign) {
+            targetPersonId = rawTarget;
+          }
+        }
+      }
       let ownPersonId = '';
       if (fallbackPersonId.length > 0 && !takenPersonIds.has(fallbackPersonId)) {
         const inTree = await tx.get(
@@ -773,6 +795,26 @@ export const redeemSeniorInvite = onCall<
         ? sanitizeUid(`senior_${familyId}_${personId}`)
         : sanitizeUid(`senior_${familyId}_${suffix}`);
 
+      const memberRef = db.doc(`families/${familyId}/members/${seniorUid}`);
+      const [membersSnap, memberSnap] = await Promise.all([
+        tx.get(db.collection(`families/${familyId}/members`)),
+        tx.get(memberRef),
+      ]);
+      if (
+        hasTarget &&
+        membersSnap.docs.some(
+          (d) => d.id !== seniorUid && cleanString(d.data()?.personId) === rawTarget,
+        )
+      ) {
+        throw userError('failed-precondition', 'inviteSeniorPersonTaken');
+      }
+      if (
+        memberSnap.exists &&
+        cleanString(memberSnap.data()?.level) !== 'senior'
+      ) {
+        throw userError('failed-precondition', 'inviteSeniorAlreadyMember');
+      }
+
       let memberName = cleanString(invite.targetName);
       if (memberName.length === 0 && hasTarget) {
         const personSnap = await tx.get(
@@ -787,7 +829,6 @@ export const redeemSeniorInvite = onCall<
       const rawFamilyName = cleanString(familySnap.data()?.name);
       const familyName = rawFamilyName.length > 0 ? rawFamilyName : 'Gia đình';
 
-      const memberRef = db.doc(`families/${familyId}/members/${seniorUid}`);
       const userRef = db.doc(`users/${seniorUid}`);
 
       tx.update(inviteRef, {

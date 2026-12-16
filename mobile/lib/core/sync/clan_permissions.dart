@@ -2,6 +2,7 @@
 /// Thuần Dart, không phụ thuộc Flutter hay Firebase.
 library;
 
+import '../utils/hub_clock.dart';
 import 'genealogy_projection.dart';
 import 'sync_merge.dart' show syncDeepEq;
 
@@ -177,31 +178,67 @@ bool clanCanWriteItem(
     return branchKeyOf(branchOfPerson(pid)) == myBranch;
   }
 
+  bool isMinorBirthYear(Object? raw) {
+    if (raw == null) return true;
+    final year = raw is int ? raw : int.tryParse(raw.toString());
+    if (year == null) return true;
+    return hubNow().year - year < 16;
+  }
+
   switch (collection) {
     case 'clanPersons':
-      if (me.hasDuty('secretary')) return true;
+      String titleOf(Map<String, dynamic> d) =>
+          d['traditionalTitle']?.toString() ?? '';
+      if (me.hasDuty('secretary')) {
+        if (before == null && titleOf(after!).isNotEmpty) return false;
+        if (before != null &&
+            after != null &&
+            titleOf(before) != titleOf(after)) {
+          return false;
+        }
+        return true;
+      }
       if (me.isManager) {
         final beforeOk = before == null ||
             (myBranch.isNotEmpty && _personBranchKey(before) == myBranch);
         final afterOk = after == null ||
             (myBranch.isNotEmpty && _personBranchKey(after) == myBranch);
-        if (beforeOk && afterOk) return true;
+        final titleOk = before == null
+            ? titleOf(after!).isEmpty
+            : (after == null || titleOf(before) == titleOf(after));
+        if (beforeOk && afterOk && titleOk) return true;
       }
       if (before == null || after == null || me.personId.isEmpty) return false;
       final id = before['id']?.toString() ?? '';
       if (id.isEmpty || after['id']?.toString() != id) return false;
-      final isOwnOrChild =
-          id == me.personId || before['parentId']?.toString() == me.personId;
+      final isLivingMinorChild =
+          (before['parentId']?.toString() == me.personId ||
+                  before['motherId']?.toString() == me.personId) &&
+              before['isAlive'] != false &&
+              before['lifecycleStatus']?.toString() != 'claimed' &&
+              (before['claimedByAccountId']?.toString() ?? '').isEmpty &&
+              isMinorBirthYear(before['birthYear']);
+      final isOwnOrChild = id == me.personId || isLivingMinorChild;
       if (!isOwnOrChild) return false;
       return _onlyChangedKeys(before, after, _selfEditableClanPersonFields);
 
     case 'clanEdges':
       if (me.hasDuty('secretary')) return true;
       if (!me.isManager) return false;
-      if (before != null && !branchMatchesPerson(before['from']?.toString())) {
+      if (before != null &&
+          (!branchMatchesPerson(before['from']?.toString()) ||
+              !branchMatchesPerson(before['to']?.toString()))) {
         return false;
       }
-      if (after != null && !branchMatchesPerson(after['from']?.toString())) {
+      if (after != null &&
+          (!branchMatchesPerson(after['from']?.toString()) ||
+              !branchMatchesPerson(after['to']?.toString()))) {
+        return false;
+      }
+      if (before != null &&
+          after != null &&
+          (before['from']?.toString() != after['from']?.toString() ||
+              before['to']?.toString() != after['to']?.toString())) {
         return false;
       }
       return true;
@@ -229,14 +266,7 @@ bool clanCanWriteItem(
             after['status'] == 'pending' &&
             after['requesterAccountId'] == me.uid;
       }
-      final pid = before['targetPersonId']?.toString();
-      if (pid == null || pid.isEmpty) return false;
-      final canResolve = me.hasDuty('secretary') ||
-          (me.isManager && branchMatchesPerson(pid));
-      if (!canResolve) return false;
-      return before['status'] == 'pending' &&
-          (after['status'] == 'approved' || after['status'] == 'rejected') &&
-          _onlyChangedKeys(before, after, const {'status'});
+      return false;
 
     case 'scholarshipSubmissions':
       if (before == null && after != null) {

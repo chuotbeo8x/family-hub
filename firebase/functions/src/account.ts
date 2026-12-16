@@ -98,18 +98,27 @@ export async function handleDeleteMyAccount(params: {
     throw userError('unauthenticated', 'errSignInFirst');
   }
   const userRef = params.db.doc(`users/${uid}`);
-  const userSnap = await userRef.get();
+  const [userSnap, adminUserSnap] = await Promise.all([
+    userRef.get(),
+    params.db.doc(`adminUsers/${uid}`).get(),
+  ]);
   const data = (userSnap.exists ? userSnap.data() : undefined) ?? {};
-  const familyId = cleanId(data.familyId);
+  const adminData = (adminUserSnap.exists ? adminUserSnap.data() : undefined) ?? {};
+  const validId = (raw: unknown): string => {
+    const s = cleanId(raw);
+    return s && !s.includes('/') && s !== '.' && s !== '..' ? s : '';
+  };
+  const familyId = validId(data.familyId);
+  const adminFamilyId = validId(adminData.familyId);
   const rawFamilyIds = Array.isArray(data.familyIds) ? data.familyIds : [];
   const allFamilyIds = Array.from(
     new Set(
-      [familyId, ...rawFamilyIds.map((v) => cleanId(v))].filter(
-        (id): id is string => Boolean(id),
+      [familyId, adminFamilyId, ...rawFamilyIds.map((v) => validId(v))].filter(
+        Boolean,
       ),
     ),
   );
-  const clanId = cleanId(data.clanId);
+  const clanId = validId(data.clanId) || validId(adminData.clanId);
 
   for (const fid of allFamilyIds) {
     await assertCanLeave(params.db, uid, 'families', fid);

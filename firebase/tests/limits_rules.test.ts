@@ -197,10 +197,26 @@ describe('Giấy tờ Két', () => {
   });
 
   it('nhà đang ở có gói Gia đình thì không giới hạn', async () => {
+    await seed('families/F1/members/u1', familyMemberDoc('member', 'p_u1'));
     await seed('users/u1', { familyId: 'F1' });
     await seed('userUsage/u1', { vaultDocs: 50 });
     await seed('spacePlans/families_F1', { plan: 'plus', untilMs: 0 });
     await assertSucceeds(setDoc(doc(db('u1'), 'users/u1/vaultDocs/v51'), vaultDoc('v51')));
+  });
+
+  it('con trỏ familyId cũ (stale, không còn là thành viên F1) không được hưởng gói Két của F1; gói userPlans cá nhân vẫn mở khoá', async () => {
+    // u_stale vẫn giữ users/u_stale.familyId = F1 nhưng không có families/F1/members/u_stale.
+    await seed('users/u_stale', { familyId: 'F1' });
+    await seed('userUsage/u_stale', { vaultDocs: 10 });
+    await seed('spacePlans/families_F1', { plan: 'plus', untilMs: 0 });
+    await assertFails(setDoc(doc(db('u_stale'), 'users/u_stale/vaultDocs/v11'), vaultDoc('v11')));
+
+    // Có userPlans/u_personal_paid (plan: plus) thì không cần nhà vẫn không bị giới hạn.
+    await seed('userUsage/u_personal_paid', { vaultDocs: 50 });
+    await seed('userPlans/u_personal_paid', { plan: 'plus', untilMs: 0 });
+    await assertSucceeds(
+      setDoc(doc(db('u_personal_paid'), 'users/u_personal_paid/vaultDocs/v51'), vaultDoc('v51')),
+    );
   });
 });
 

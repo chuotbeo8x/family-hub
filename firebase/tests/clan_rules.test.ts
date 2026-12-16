@@ -935,40 +935,64 @@ describe('Thành viên họ, Chỉ xem (viewer) và tự sửa tên / hồ sơ',
 
 describe('Nếp giỗ của họ (DEC-036)', () => {
   it('Ban lễ nghi chỉ đổi được nếp giỗ trong cài đặt họ, không đổi gì khác', async () => {
+    const baseValue = {
+      name: 'Họ Nguyễn',
+      anniversaryRemindDaysBefore: 3,
+      anniversaryLeapRule: 'regular',
+      anniversaryObserve: 'exact',
+    };
     await env.withSecurityRulesDisabled(async (ctx) => {
-      await setDoc(doc(ctx.firestore(), 'clans/C1/spaceSettings/flat'), {
-        name: 'Họ Nguyễn',
-        anniversaryRemindDaysBefore: 3,
-        anniversaryLeapRule: 'regular',
-        anniversaryObserve: 'exact',
+      await setDoc(doc(ctx.firestore(), 'clans/C1/spaceSettings/value'), {
+        value: baseValue,
       });
     });
-    const ref = (uid: string) => doc(db(uid), 'clans/C1/spaceSettings/flat');
+    const ref = (uid: string) => doc(db(uid), 'clans/C1/spaceSettings/value');
     await assertSucceeds(
       updateDoc(ref('rites'), {
-        anniversaryLeapRule: 'leap',
-        anniversaryObserve: 'both',
+        value: {
+          ...baseValue,
+          anniversaryLeapRule: 'leap',
+          anniversaryObserve: 'both',
+        },
         ...stamp(),
       }),
     );
     await assertFails(
-      updateDoc(ref('rites'), { name: 'Hack', ...stamp() }),
-    );
-    await assertFails(
       updateDoc(ref('rites'), {
-        anniversaryObserve: 'exact',
-        anniversaryRemindDaysBefore: 7,
+        value: { ...baseValue, name: 'Hack' },
         ...stamp(),
       }),
     );
     await assertFails(
-      updateDoc(ref('member'), { anniversaryObserve: 'exact', ...stamp() }),
+      updateDoc(ref('rites'), {
+        value: {
+          ...baseValue,
+          anniversaryObserve: 'exact',
+          anniversaryRemindDaysBefore: 7,
+        },
+        ...stamp(),
+      }),
     );
     await assertFails(
-      updateDoc(ref('viewer'), { anniversaryObserve: 'exact', ...stamp() }),
+      updateDoc(ref('rites'), { extraTopLevel: true, ...stamp() }),
+    );
+    await assertFails(
+      updateDoc(ref('member'), {
+        value: { ...baseValue, anniversaryObserve: 'exact' },
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(ref('viewer'), {
+        value: { ...baseValue, anniversaryObserve: 'exact' },
+        ...stamp(),
+      }),
     );
     await assertSucceeds(
-      updateDoc(ref('admin'), { anniversaryObserve: 'dayBefore', ...stamp() }),
+      updateDoc(ref('admin'), {
+        value: { ...baseValue, anniversaryObserve: 'dayBefore' },
+        ...stamp(),
+      }),
     );
   });
 });
@@ -1033,7 +1057,17 @@ describe('Biên tập chi (manager) và Thư ký gia phả (secretary)', () => {
     );
   });
 
-  it('biên tập chi tạo/sửa/xoá clanEdges có from thuộc chi mình, bị chặn ở chi khác', async () => {
+  it('biên tập chi tạo/sửa/xoá clanEdges khi cả hai đầu thuộc chi mình, bị chặn khi chạm chi khác', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'clans/C1/clanPersons/p_kid'), {
+        id: 'p_kid',
+        name: 'Bé Chi 2',
+        branch: 'Chi 2',
+        branchKey: 'chi 2',
+        parentId: 'p_c2',
+      });
+    });
+
     const m = db('mgr2');
     await assertSucceeds(
       setDoc(doc(m, 'clans/C1/clanEdges/PC_p_c2_p_kid'), {
@@ -1054,7 +1088,35 @@ describe('Biên tập chi (manager) và Thư ký gia phả (secretary)', () => {
       deleteDoc(doc(m, 'clans/C1/clanEdges/PC_p_c2_p_kid')),
     );
 
-    // Chặn from ở chi 3 hoặc đổi from khi update.
+    // Cùng lô writeBatch thêm người chi 2 và nối cạnh tới người đó vẫn được phép.
+    const b = writeBatch(m);
+    b.set(doc(m, 'clans/C1/clanPersons/p_kid_batch'), {
+      id: 'p_kid_batch',
+      name: 'Bé Trong Lô',
+      branch: 'Chi 2',
+      branchKey: 'chi 2',
+      parentId: 'p_c2',
+      ...stamp(),
+    });
+    b.set(doc(m, 'clans/C1/clanEdges/PC_p_c2_p_kid_batch'), {
+      id: 'PC_p_c2_p_kid_batch',
+      from: 'p_c2',
+      to: 'p_kid_batch',
+      type: 'PARENT_CHILD',
+      ...stamp(),
+    });
+    await assertSucceeds(b.commit());
+
+    // Chặn đầu kia (to) ở chi khác hoặc không tồn tại, và chặn đổi from/to khi update.
+    await assertFails(
+      setDoc(doc(m, 'clans/C1/clanEdges/PC_p_c2_p_c3'), {
+        id: 'PC_p_c2_p_c3',
+        from: 'p_c2',
+        to: 'p_c3',
+        type: 'PARENT_CHILD',
+        ...stamp(),
+      }),
+    );
     await assertFails(
       setDoc(doc(m, 'clans/C1/clanEdges/PC_p_c3_p_kid'), {
         id: 'PC_p_c3_p_kid',
@@ -1071,6 +1133,12 @@ describe('Biên tập chi (manager) và Thư ký gia phả (secretary)', () => {
       }),
     );
     await assertFails(
+      updateDoc(doc(m, 'clans/C1/clanEdges/PC_p_c2_p_mem'), {
+        to: 'p_c3',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
       updateDoc(doc(m, 'clans/C1/clanEdges/PC_p_c3_p_other'), {
         adopted: true,
         ...stamp(),
@@ -1078,6 +1146,17 @@ describe('Biên tập chi (manager) và Thư ký gia phả (secretary)', () => {
     );
     await assertFails(
       deleteDoc(doc(m, 'clans/C1/clanEdges/PC_p_c3_p_other')),
+    );
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'clans/C1/clanEdges/PC_p_c2_p_c3_seeded'), {
+        id: 'PC_p_c2_p_c3_seeded',
+        from: 'p_c2',
+        to: 'p_c3',
+        type: 'PARENT_CHILD',
+      });
+    });
+    await assertFails(
+      deleteDoc(doc(m, 'clans/C1/clanEdges/PC_p_c2_p_c3_seeded')),
     );
     await assertFails(
       setDoc(doc(db('member'), 'clans/C1/clanEdges/PC_p_mem_p_kid'), {
@@ -1090,7 +1169,7 @@ describe('Biên tập chi (manager) và Thư ký gia phả (secretary)', () => {
     );
   });
 
-  it('biên tập chi duyệt treeChanges & claimRequests thuộc chi mình; không sửa trường khác hay chi khác', async () => {
+  it('biên tập chi duyệt treeChanges thuộc chi mình; claimRequests chỉ admin được duyệt', async () => {
     const m = db('mgr2');
     await assertSucceeds(
       updateDoc(doc(m, 'clans/C1/treeChanges/tc_c2'), {
@@ -1098,7 +1177,7 @@ describe('Biên tập chi (manager) và Thư ký gia phả (secretary)', () => {
         ...stamp(),
       }),
     );
-    await assertSucceeds(
+    await assertFails(
       updateDoc(doc(m, 'clans/C1/claimRequests/cl_c2'), {
         status: 'rejected',
         ...stamp(),
@@ -1150,7 +1229,7 @@ describe('Biên tập chi (manager) và Thư ký gia phả (secretary)', () => {
     await assertFails(deleteDoc(doc(m, 'clans/C1/claimRequests/cl_done')));
   });
 
-  it('thư ký gia phả (secretary) ghi được mọi chi trên clanPersons/clanEdges và duyệt treeChanges/claimRequests mọi chi', async () => {
+  it('thư ký gia phả (secretary) ghi được mọi chi trên clanPersons/clanEdges và duyệt treeChanges mọi chi; không duyệt claimRequests', async () => {
     const s = db('sec');
     await assertSucceeds(
       updateDoc(doc(s, 'clans/C1/clanPersons/p_c3'), {
@@ -1183,13 +1262,13 @@ describe('Biên tập chi (manager) và Thư ký gia phả (secretary)', () => {
         ...stamp(),
       }),
     );
-    await assertSucceeds(
+    await assertFails(
       updateDoc(doc(s, 'clans/C1/claimRequests/cl_c3'), {
         status: 'approved',
         ...stamp(),
       }),
     );
-    // Thư ký không phải admin nên không sửa được note/matchReason khi duyệt, không xoá được request.
+    // Thư ký không phải admin nên không sửa được note khi duyệt treeChanges, không sửa/xoá claimRequests.
     await assertFails(
       updateDoc(doc(s, 'clans/C1/treeChanges/tc_c2'), {
         status: 'approved',
@@ -1206,7 +1285,7 @@ describe('Biên tập chi (manager) và Thư ký gia phả (secretary)', () => {
     );
     await assertFails(deleteDoc(doc(s, 'clans/C1/claimRequests/cl_done')));
 
-    // Admin xoá và sửa mọi trường được.
+    // Admin xoá và sửa mọi trường được (gồm duyệt claimRequests).
     await assertSucceeds(
       updateDoc(doc(db('admin'), 'clans/C1/claimRequests/cl_c2'), {
         status: 'approved',
@@ -2030,7 +2109,7 @@ describe('Tạo họ, mã mời clanInvites và vào họ', () => {
 });
 
 describe('Con trỏ users/{uid} hai không gian', () => {
-  it('thêm clanId mà giữ familyId, và rời một bên (null) mà giữ bên kia được phép', async () => {
+  it('thêm clanId mà giữ familyId được phép; chặn tự xoá con trỏ khi vẫn đang là thành viên hoạt động', async () => {
     // Sau khi callable thêm famOnly vào clans/C1/members, user cập nhật users/famOnly với merge: true -> giữ nguyên familyId: 'F1'.
     await env.withSecurityRulesDisabled(async (ctx) => {
       const f = ctx.firestore() as unknown as Firestore;
@@ -2051,30 +2130,37 @@ describe('Con trỏ users/{uid} hai không gian', () => {
       throw new Error('Phải giữ nguyên familyId khi merge clanId');
     }
 
-    // dual (có cả F1 và C1): xoá familyId: null mà giữ clanId được; xoá clanId: null mà giữ familyId được.
-    await assertSucceeds(
+    // dual vẫn đang là thành viên hoạt động ở cả F1 và C1 -> không được tự xoá familyId/clanId thành null hay ghi đè clanId.
+    await assertFails(
       setDoc(
         doc(db('dual'), 'users/dual'),
         { familyId: null, ...stamp() },
         { merge: true },
       ),
     );
-
-    // Khôi phục và thử chiều ngược lại (xoá clanId: null giữ familyId).
-    await env.withSecurityRulesDisabled(async (ctx) => {
-      const f = ctx.firestore() as unknown as Firestore;
-      await setDoc(doc(f, 'users/dual'), { familyId: 'F1', clanId: 'C1' });
-    });
-    await assertSucceeds(
+    await assertFails(
       setDoc(
         doc(db('dual'), 'users/dual'),
         { clanId: null, ...stamp() },
         { merge: true },
       ),
     );
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(
+        doc(ctx.firestore() as unknown as Firestore, 'clans/C2/members/dual'),
+        clanMemberDoc('member', { personId: 'p_dual_c2' }),
+      );
+    });
+    await assertFails(
+      setDoc(
+        doc(db('dual'), 'users/dual'),
+        { clanId: 'C2', ...stamp() },
+        { merge: true },
+      ),
+    );
   });
 
-  it('chặn đặt cả hai null bằng update, chặn trỏ vào họ không thuộc, chặn trường lạ; cho phép delete', async () => {
+  it('chặn đặt cả hai null, chặn trỏ vào họ không thuộc, chặn trường lạ và chặn xoá từ client', async () => {
     const d = db('dual');
     await assertFails(
       updateDoc(doc(d, 'users/dual'), {
@@ -2097,21 +2183,36 @@ describe('Con trỏ users/{uid} hai không gian', () => {
         { merge: true },
       ),
     );
-    await assertSucceeds(deleteDoc(doc(d, 'users/dual')));
+    await assertFails(deleteDoc(doc(d, 'users/dual')));
   });
 
-  it('khi con trỏ bên kia đã bị admin xoá khỏi members (stale), user vẫn cập nhật/xoá được bên còn lại qua merge: true', async () => {
-    // Admin nhà xoá dual khỏi families/F1/members -> users/dual.familyId = 'F1' bị stale.
+  it('khi con trỏ đã bị admin xoá khỏi members (stale), user tự dọn hoặc chuyển sang không gian mới qua merge: true', async () => {
+    const d = db('dual');
+
+    // Admin nhà xoá dual khỏi families/F1/members -> dual dọn được familyId: null trong khi vẫn giữ clanId: 'C1'.
     await env.withSecurityRulesDisabled(async (ctx) => {
       const f = ctx.firestore() as unknown as Firestore;
       await deleteDoc(doc(f, 'families/F1/members/dual'));
     });
+    await assertSucceeds(
+      setDoc(
+        doc(d, 'users/dual'),
+        { familyId: null, ...stamp() },
+        { merge: true },
+      ),
+    );
 
-    // dual vẫn xoá clanId (rời họ giữ familyId stale) hoặc nối sang C2 (sau khi được adminC2/callable thêm vào C2) qua merge: true được.
-    const d = db('dual');
+    // Khôi phục familyId: 'F1', admin họ xoá dual khỏi clans/C1/members và thêm vào clans/C2 -> chuyển sang C2 hoặc đặt clanId: null đều được.
     await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore() as unknown as Firestore;
       await setDoc(
-        doc(ctx.firestore() as unknown as Firestore, 'clans/C2/members/dual'),
+        doc(f, 'families/F1/members/dual'),
+        familyMemberDoc('member', 'p_dual_fam'),
+      );
+      await setDoc(doc(f, 'users/dual'), { familyId: 'F1', clanId: 'C1' });
+      await deleteDoc(doc(f, 'clans/C1/members/dual'));
+      await setDoc(
+        doc(f, 'clans/C2/members/dual'),
         clanMemberDoc('member', { personId: 'p_dual_c2' }),
       );
     });
@@ -2122,6 +2223,16 @@ describe('Con trỏ users/{uid} hai không gian', () => {
         { merge: true },
       ),
     );
+    await assertFails(
+      setDoc(
+        doc(d, 'users/dual'),
+        { clanId: null, ...stamp() },
+        { merge: true },
+      ),
+    );
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await deleteDoc(doc(ctx.firestore() as unknown as Firestore, 'clans/C2/members/dual'));
+    });
     await assertSucceeds(
       setDoc(
         doc(d, 'users/dual'),
@@ -2129,23 +2240,197 @@ describe('Con trỏ users/{uid} hai không gian', () => {
         { merge: true },
       ),
     );
+  });
+});
 
-    // Chiều ngược lại: admin họ xoá dual khỏi clans/C1/members, khôi phục family membership -> rời nhà giữ clanId stale.
+describe('Bảo vệ Wave 9 trên Dòng họ và Cá nhân', () => {
+  it('traditionalTitle chỉ admin được tạo hoặc sửa; secretary & manager chỉ giữ nguyên', async () => {
+    const sec = db('sec');
+    const mgr = db('mgr2');
+    const adm = db('admin');
+
+    // Secretary và manager không được tạo mới người có traditionalTitle khác rỗng.
+    await assertFails(
+      setDoc(doc(sec, 'clans/C1/clanPersons/p_title_sec'), {
+        id: 'p_title_sec',
+        name: 'Tạo Chức Danh',
+        branchKey: 'chi 2',
+        traditionalTitle: 'Tộc trưởng',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(mgr, 'clans/C1/clanPersons/p_title_mgr'), {
+        id: 'p_title_mgr',
+        name: 'Tạo Chức Danh 2',
+        branchKey: 'chi 2',
+        traditionalTitle: 'Trưởng chi',
+        ...stamp(),
+      }),
+    );
+    // Tạo với null hoặc rỗng vẫn được.
+    await assertSucceeds(
+      setDoc(doc(mgr, 'clans/C1/clanPersons/p_no_title'), {
+        id: 'p_no_title',
+        name: 'Không Chức Danh',
+        branchKey: 'chi 2',
+        traditionalTitle: null,
+        ...stamp(),
+      }),
+    );
+
+    // Không được thêm/đổi traditionalTitle khi update; giữ nguyên thì được (kể cả rỗng <-> null).
+    await assertSucceeds(
+      updateDoc(doc(mgr, 'clans/C1/clanPersons/p_no_title'), {
+        name: 'Đổi Tên Giữ Title Null',
+        traditionalTitle: '',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(sec, 'clans/C1/clanPersons/p_c2'), {
+        traditionalTitle: 'Trưởng họ',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(mgr, 'clans/C1/clanPersons/p_c2'), {
+        traditionalTitle: 'Trưởng chi',
+        ...stamp(),
+      }),
+    );
+
+    // Admin đặt/đổi được traditionalTitle, và sau đó secretary sửa ô khác mà giữ nguyên title vẫn được.
+    await assertSucceeds(
+      updateDoc(doc(adm, 'clans/C1/clanPersons/p_c2'), {
+        traditionalTitle: 'Trưởng chi 2',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(sec, 'clans/C1/clanPersons/p_c2'), {
+        name: 'Ông Hai Chi 2 (giữ chức danh)',
+        traditionalTitle: 'Trưởng chi 2',
+        ...stamp(),
+      }),
+    );
+  });
+
+  it('mẹ (motherId) sửa được ô nhỏ của con nhỏ còn sống chưa claim; chặn con đã mất, >=16 tuổi, hoặc đã claim', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       const f = ctx.firestore() as unknown as Firestore;
-      await setDoc(
-        doc(f, 'families/F1/members/dual'),
-        familyMemberDoc('member', 'p_dual_fam'),
-      );
-      await setDoc(doc(f, 'users/dual'), { familyId: 'F1', clanId: 'C1' });
-      await deleteDoc(doc(f, 'clans/C1/members/dual'));
+      await setDoc(doc(f, 'clans/C1/clanPersons/p_mother_kid'), {
+        id: 'p_mother_kid',
+        name: 'Bé Theo Mẹ',
+        branchKey: 'chi 2',
+        motherId: 'p_mem',
+        isAlive: true,
+        birthYear: 2020,
+      });
+      await setDoc(doc(f, 'clans/C1/clanPersons/p_dead_kid'), {
+        id: 'p_dead_kid',
+        name: 'Bé Đã Mất',
+        branchKey: 'chi 2',
+        parentId: 'p_mem',
+        isAlive: false,
+        birthYear: 2020,
+      });
+      await setDoc(doc(f, 'clans/C1/clanPersons/p_adult_kid'), {
+        id: 'p_adult_kid',
+        name: 'Con Đã Lớn',
+        branchKey: 'chi 2',
+        parentId: 'p_mem',
+        isAlive: true,
+        birthYear: 2000,
+      });
+      await setDoc(doc(f, 'clans/C1/clanPersons/p_claimed_kid'), {
+        id: 'p_claimed_kid',
+        name: 'Con Đã Có Tài Khoản',
+        branchKey: 'chi 2',
+        parentId: 'p_mem',
+        isAlive: true,
+        birthYear: 2020,
+        lifecycleStatus: 'claimed',
+      });
+      await setDoc(doc(f, 'clans/C1/clanPersons/p_uid_kid'), {
+        id: 'p_uid_kid',
+        name: 'Con Gắn UID',
+        branchKey: 'chi 2',
+        parentId: 'p_mem',
+        isAlive: true,
+        birthYear: 2020,
+        claimedByAccountId: 'u_other',
+      });
     });
+
+    const mem = db('member');
     await assertSucceeds(
-      setDoc(
-        doc(d, 'users/dual'),
-        { familyId: null, ...stamp() },
-        { merge: true },
-      ),
+      updateDoc(doc(mem, 'clans/C1/clanPersons/p_mother_kid'), {
+        phone: '0909888777',
+        ...stamp(),
+      }),
+    );
+    for (const blockedPid of ['p_dead_kid', 'p_adult_kid', 'p_claimed_kid', 'p_uid_kid']) {
+      await assertFails(
+        updateDoc(doc(mem, `clans/C1/clanPersons/${blockedPid}`), {
+          phone: '0909888777',
+          ...stamp(),
+        }),
+      );
+    }
+  });
+
+  it('bắt buộc _at là giờ máy chủ trên dữ liệu họ và Sổ Cá Nhân', async () => {
+    const future = new Date('2099-01-01T00:00:00.000Z');
+    await assertFails(
+      setDoc(doc(db('admin'), 'clans/C1/tasks/t_nostamp'), {
+        id: 't_nostamp',
+        title: 'Thiếu _at',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('admin'), 'clans/C1/tasks/t_future'), {
+        id: 't_future',
+        title: 'Giờ tương lai',
+        _at: future,
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('member'), 'users/member/personal/v1/notes/n_nostamp'), {
+        id: 'n_nostamp',
+        title: 'Thiếu _at',
+      }),
+    );
+    await assertSucceeds(
+      setDoc(doc(db('member'), 'users/member/personal/v1/notes/n_ok'), {
+        id: 'n_ok',
+        title: 'Hợp lệ',
+        ...stamp(),
+      }),
+    );
+  });
+
+  it('clanInvites.targetPersonId: biên tập chi chỉ gắn người thuộc chi mình, bị chặn chi khác hoặc không tồn tại', async () => {
+    await assertSucceeds(
+      setDoc(doc(db('mgr2'), 'clanInvites/CMGR_OK'), {
+        ...clanInviteDoc('C1', { createdBy: 'mgr2', presetLevel: 'member' }),
+        targetPersonId: 'p_c2',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('mgr2'), 'clanInvites/CMGR_CHI3'), {
+        ...clanInviteDoc('C1', { createdBy: 'mgr2', presetLevel: 'member' }),
+        targetPersonId: 'p_c3',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('mgr2'), 'clanInvites/CMGR_GHOST'), {
+        ...clanInviteDoc('C1', { createdBy: 'mgr2', presetLevel: 'member' }),
+        targetPersonId: 'p_nonexistent',
+        ...stamp(),
+      }),
     );
   });
 });
