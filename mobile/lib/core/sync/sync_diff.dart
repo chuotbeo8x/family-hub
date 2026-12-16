@@ -162,10 +162,12 @@ Map<String, dynamic> mergeUndo({
   required Map<String, dynamic> after,
   required Map<String, dynamic> current,
 }) {
-  final out = <String, dynamic>{...before};
+  final out = <String, dynamic>{...current};
+  final syncedKeys = <String>{};
   for (final r in syncRoutes.values) {
     if (r.defaultScope == SyncScope.localOnly) continue;
     final k = r.jsonKey;
+    syncedKeys.add(k);
     if (!current.containsKey(k)) continue;
     switch (r.shape) {
       case RouteShape.list:
@@ -176,6 +178,30 @@ Map<String, dynamic> mergeUndo({
         out[k] = r.spaceSubKey
             ? _mergeUndoMap(before[k], after[k], current[k])
             : (syncDeepEq(current[k], after[k]) ? before[k] : current[k]);
+    }
+  }
+  const protectedKeys = {
+    'appSettings',
+    'emergencyGrant',
+    'vaultAuditLogs',
+    'authAccount',
+    'activeSpace',
+    'isSeniorMode',
+    'actingMemberId',
+    'directMessages',
+  };
+  final otherKeys = <String>{...before.keys, ...after.keys};
+  for (final k in otherKeys) {
+    if (syncedKeys.contains(k) || protectedKeys.contains(k)) continue;
+    final bVal = before[k];
+    final aVal = after[k];
+    final cVal = current[k];
+    if (!syncDeepEq(bVal, aVal) && syncDeepEq(cVal, aVal)) {
+      if (before.containsKey(k)) {
+        out[k] = bVal;
+      } else {
+        out.remove(k);
+      }
     }
   }
   return out;

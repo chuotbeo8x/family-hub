@@ -2278,7 +2278,16 @@ class NotesModuleView extends StatefulWidget {
 class _NotesModuleViewState extends State<NotesModuleView> {
   String? _selectedNoteId;
   String? _unlockedNoteId;
+  int _unlockedNoteEpoch = -1;
   AppSpace? _lastSpace;
+
+  bool _isSplitNoteUnlocked(FamilyHubState state, SharedNote note) {
+    if (!note.isSensitive) return true;
+    if (state.isSecuritySessionUnlocked) return true;
+    return state.appSettings.autoLockMinutes == 0 &&
+        _unlockedNoteId == note.id &&
+        _unlockedNoteEpoch == state.securityLockEpoch;
+  }
 
   String _noteSpaceLabel(BuildContext context, String rawSpaceOwner) =>
       switch (ownerCodeToSpace(rawSpaceOwner)) {
@@ -2295,7 +2304,7 @@ class _NotesModuleViewState extends State<NotesModuleView> {
   }) async {
     if (note.isSensitive &&
         !state.isSecuritySessionUnlocked &&
-        (!isSplit || _unlockedNoteId != note.id)) {
+        (!isSplit || !_isSplitNoteUnlocked(state, note))) {
       final verified = await verifySensitiveAccess(
         context,
         state,
@@ -2304,10 +2313,16 @@ class _NotesModuleViewState extends State<NotesModuleView> {
       );
       if (!verified || !context.mounted) return;
       if (isSplit) {
-        setState(() => _unlockedNoteId = note.id);
+        setState(() {
+          _unlockedNoteId = note.id;
+          _unlockedNoteEpoch = state.securityLockEpoch;
+        });
       }
     } else if (isSplit && _unlockedNoteId != note.id) {
-      setState(() => _unlockedNoteId = null);
+      setState(() {
+        _unlockedNoteId = null;
+        _unlockedNoteEpoch = -1;
+      });
     }
     if (isSplit) {
       setState(() => _selectedNoteId = note.id);
@@ -2322,25 +2337,46 @@ class _NotesModuleViewState extends State<NotesModuleView> {
     SharedNote note,
   ) {
     final canEdit = state.canEditSharedNotes(ownerCodeToSpace(note.spaceOwner));
+    final openLockEpoch = state.securityLockEpoch;
+    final unlockedByVisitOnly =
+        note.isSensitive && !state.isSecuritySessionUnlocked;
+    var poppedForLock = false;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(ctx).height * 0.9,
-          ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              HubSpacing.lg,
-              HubSpacing.md,
-              HubSpacing.lg,
-              HubSpacing.lg,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+      builder: (ctx) => AnimatedBuilder(
+        animation: state,
+        builder: (ctx, _) {
+          final stillAllowed = !note.isSensitive ||
+              (state.securityLockEpoch == openLockEpoch &&
+                  (state.isSecuritySessionUnlocked ||
+                      (unlockedByVisitOnly &&
+                          state.appSettings.autoLockMinutes == 0)));
+          if (!stillAllowed) {
+            if (!poppedForLock) {
+              poppedForLock = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (ctx.mounted) Navigator.of(ctx).maybePop();
+              });
+            }
+            return const SizedBox.shrink();
+          }
+          return SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(ctx).height * 0.9,
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  HubSpacing.lg,
+                  HubSpacing.md,
+                  HubSpacing.lg,
+                  HubSpacing.lg,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -2495,6 +2531,8 @@ class _NotesModuleViewState extends State<NotesModuleView> {
             ),
           ),
         ),
+      );
+        },
       ),
     );
   }
@@ -2715,9 +2753,7 @@ class _NotesModuleViewState extends State<NotesModuleView> {
       );
     }
 
-    final locked = note.isSensitive &&
-        !state.isSecuritySessionUnlocked &&
-        _unlockedNoteId != note.id;
+    final locked = !_isSplitNoteUnlocked(state, note);
     final canEdit = state.canEditSharedNotes(ownerCodeToSpace(note.spaceOwner));
     return ListView(
       padding: hubPagePadding(
@@ -2906,9 +2942,12 @@ class _NotesModuleViewState extends State<NotesModuleView> {
     return AnimatedBuilder(
       animation: state,
       builder: (context, _) {
-        if (_lastSpace != state.activeSpace) {
+        if (_lastSpace != state.activeSpace ||
+            (_unlockedNoteId != null &&
+                _unlockedNoteEpoch != state.securityLockEpoch)) {
           _lastSpace = state.activeSpace;
           _unlockedNoteId = null;
+          _unlockedNoteEpoch = -1;
         }
         final canAdd = state.canEditSharedNotes(state.activeSpace);
         final notes = state.visibleNotes;
@@ -2976,9 +3015,7 @@ class _NotesModuleViewState extends State<NotesModuleView> {
                         final isSelected = split && selectedNote?.id == note.id;
                         final noteCanEdit = state.canEditSharedNotes(
                             ownerCodeToSpace(note.spaceOwner));
-                        final noteLocked = note.isSensitive &&
-                            !state.isSecuritySessionUnlocked &&
-                            _unlockedNoteId != note.id;
+                        final noteLocked = !_isSplitNoteUnlocked(state, note);
                         return Padding(
                           padding: const EdgeInsets.only(bottom: HubSpacing.sm),
                           child: HubSwipeRow(

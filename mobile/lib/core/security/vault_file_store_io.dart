@@ -95,19 +95,35 @@ class IoVaultFileStore implements VaultFileStore {
     }
   }
 
+  File? _resolveValidatedVaultFile(Directory dir, String fileRef) {
+    if (fileRef.isEmpty || fileRef.contains('\x00')) return null;
+    final dirPath = p.normalize(dir.path);
+    if (p.isAbsolute(fileRef)) {
+      final norm = p.normalize(fileRef);
+      if (!norm.toLowerCase().endsWith('.enc')) return null;
+      if (p.isWithin(dirPath, norm)) {
+        return File(norm);
+      }
+      if (p.basename(p.dirname(norm)) == _subdirectory) {
+        final candidate = p.normalize(p.join(dirPath, p.basename(norm)));
+        if (p.isWithin(dirPath, candidate)) {
+          return File(candidate);
+        }
+      }
+      return null;
+    }
+    final resolved = _resolveRelativeFile(dir, fileRef);
+    if (!resolved.path.toLowerCase().endsWith('.enc')) return null;
+    return resolved;
+  }
+
   @override
   Future<Uint8List?> readEncryptedBytes(String fileRef) async {
     if (fileRef.isEmpty) return null;
-    final File file;
-    if (p.isAbsolute(fileRef)) {
-      // Hỗ trợ đọc trực tiếp đường dẫn tuyệt đối của tệp `.enc` v1 cũ (hoặc tệp v2 đã lưu full path).
-      file = File(fileRef);
-    } else {
-      final dir = await _tryResolveDirectoryForCleanup();
-      if (dir == null || !await dir.exists()) return null;
-      file = _resolveRelativeFile(dir, fileRef);
-    }
-    if (!await file.exists()) return null;
+    final dir = await _tryResolveDirectoryForCleanup();
+    if (dir == null || !await dir.exists()) return null;
+    final file = _resolveValidatedVaultFile(dir, fileRef);
+    if (file == null || !await file.exists()) return null;
     try {
       return await file.readAsBytes();
     } on PathNotFoundException {
@@ -118,14 +134,10 @@ class IoVaultFileStore implements VaultFileStore {
   @override
   Future<void> deleteEncryptedFile(String? fileRef) async {
     if (fileRef == null || fileRef.isEmpty) return;
-    final File file;
-    if (p.isAbsolute(fileRef)) {
-      file = File(fileRef);
-    } else {
-      final dir = await _tryResolveDirectoryForCleanup();
-      if (dir == null || !await dir.exists()) return;
-      file = _resolveRelativeFile(dir, fileRef);
-    }
+    final dir = await _tryResolveDirectoryForCleanup();
+    if (dir == null || !await dir.exists()) return;
+    final file = _resolveValidatedVaultFile(dir, fileRef);
+    if (file == null) return;
     try {
       if (await file.exists()) {
         await file.delete();

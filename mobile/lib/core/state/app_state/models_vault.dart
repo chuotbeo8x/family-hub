@@ -151,12 +151,14 @@ class VaultAuditEntry {
 }
 
 class EmergencyBreakGlassGrant {
+  final String grantedToPersonId;
   final String grantedToName;
   final String grantedToRelation;
   final bool active;
   final DateTime expiresAt;
 
   const EmergencyBreakGlassGrant({
+    this.grantedToPersonId = '',
     required this.grantedToName,
     required this.grantedToRelation,
     required this.active,
@@ -166,6 +168,8 @@ class EmergencyBreakGlassGrant {
   bool isValidAt(DateTime now) => active && expiresAt.isAfter(now);
 
   Map<String, dynamic> toJson() => {
+        if (grantedToPersonId.isNotEmpty)
+          'grantedToPersonId': grantedToPersonId,
         'grantedToName': grantedToName,
         'grantedToRelation': grantedToRelation,
         'active': active,
@@ -174,6 +178,7 @@ class EmergencyBreakGlassGrant {
 
   factory EmergencyBreakGlassGrant.fromJson(Map<String, dynamic> j) =>
       EmergencyBreakGlassGrant(
+        grantedToPersonId: j['grantedToPersonId'] as String? ?? '',
         grantedToName: j['grantedToName'] as String,
         grantedToRelation: j['grantedToRelation'] as String,
         active: j['active'] as bool? ?? false,

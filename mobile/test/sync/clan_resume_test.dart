@@ -5,6 +5,9 @@ import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/cloud/cloud_clan_service.dart';
 import 'package:family_hub/core/cloud/cloud_family_service.dart';
 import 'package:family_hub/core/cloud/cloud_scope.dart';
+import 'package:family_hub/core/security/vault_crypto_service.dart';
+import 'package:family_hub/core/security/vault_file_store_io.dart';
+import 'package:family_hub/core/security/vault_key_storage.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
@@ -107,8 +110,12 @@ class _Device {
     _wire();
   }
 
-  void withLocalBook({String? fullName, String? familyName}) {
-    state = FamilyHubState(storage: store);
+  void withLocalBook({
+    String? fullName,
+    String? familyName,
+    VaultCryptoService? cryptoService,
+  }) {
+    state = FamilyHubState(storage: store, cryptoService: cryptoService);
     state.completeOnboardingCreateNew(
       fullName: fullName ?? 'Người $id',
       familyName: familyName ?? 'Nhà $id',
@@ -554,10 +561,18 @@ void main() {
       final pageFile = File('${tempDir.path}/vault_p2.enc')
         ..writeAsBytesSync([5, 6, 7, 8]);
 
+      final crypto = VaultCryptoService(
+        keyStorage: MemoryVaultKeyStorage(),
+        fileStore: IoVaultFileStore(directoryPath: tempDir.path),
+      );
       final clock = _Clock();
       final backend = MemoryBackend(clock: clock.call);
       final a = _Device(backend, 'A', clock)
-        ..withLocalBook(fullName: 'Phạm Văn A', familyName: 'Nhà Phạm');
+        ..withLocalBook(
+          fullName: 'Phạm Văn A',
+          familyName: 'Nhà Phạm',
+          cryptoService: crypto,
+        );
       final u = await a.auth.signInWithGoogle();
       final fid = await a.family.createFamily(u);
       a.state.createClan(name: 'Họ Phạm');

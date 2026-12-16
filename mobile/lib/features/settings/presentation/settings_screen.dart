@@ -1028,8 +1028,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
                   value: cfg.biometricVaultEnabled,
                   activeTrackColor: AppTheme.primaryEmerald,
-                  onChanged: (v) => state.updateAppSettings(
-                      cfg.copyWith(biometricVaultEnabled: v)),
+                  onChanged: (v) async {
+                    if (v && !state.needsInitialPinSetup) {
+                      final ok = await verifySensitiveAccess(
+                        context,
+                        state,
+                        title: context.l10n.settingsBiometricUnlock,
+                        forcePrompt: true,
+                      );
+                      if (!ok || !context.mounted) return;
+                    }
+                    state.updateAppSettings(
+                      state.appSettings.copyWith(biometricVaultEnabled: v),
+                    );
+                  },
                 )
               else
                 Padding(
@@ -2576,7 +2588,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   prefixIcon: Icon(Icons.lock_outline_rounded),
                 ),
               ),
-              if (PlatformCapabilities.canUseBiometrics) ...[
+              if (PlatformCapabilities.canUseBiometrics &&
+                  state.appSettings.biometricVaultEnabled &&
+                  state.appPinLockRemaining == Duration.zero) ...[
                 const SizedBox(height: HubSpacing.xs),
                 Align(
                   alignment: Alignment.centerRight,
@@ -2655,21 +2669,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _exportBackup(BuildContext context, FamilyHubState state) async {
-    final jsonStr = state.exportBackupJson();
-    await Clipboard.setData(ClipboardData(text: jsonStr));
+    var includeSensitive = false;
+    if (!state.needsInitialPinSetup) {
+      final ok = await verifySensitiveAccess(
+        context,
+        state,
+        title: context.l10n.settingsExportBackup,
+        forcePrompt: true,
+      );
+      if (!ok || !context.mounted) return;
+      includeSensitive = PlatformCapabilities.canAccessVault;
+    }
+    final jsonStr = state.exportBackupJson(includeSensitive: includeSensitive);
+    var copiedFallback = false;
     try {
       await NativeActionsService.shareBackupJsonFile(jsonStr);
     } catch (_) {
-      // Fallback already copied to clipboard
+      await Clipboard.setData(ClipboardData(text: jsonStr));
+      copiedFallback = true;
     }
     if (!context.mounted) return;
-    showHubSnackBar(context, context.l10n.settingsBackupCopied);
+    if (copiedFallback) {
+      showHubSnackBar(context, context.l10n.settingsBackupCopied);
+    }
   }
 
-  void _showImportBackupDialog(BuildContext context, FamilyHubState state) {
-    if (_blockSampleWhileCloud(context, state,
-        message: context.l10n.settingsSignOutBeforeRestore)) {
+  Future<void> _showImportBackupDialog(
+      BuildContext context, FamilyHubState state) async {
+    final vaultSyncEnabled =
+        CloudScope.maybeOf(context)?.vaultSync?.isSyncEnabled ?? false;
+    if (state.isAnyCloudBound || vaultSyncEnabled) {
+      if (state.isAnyCloudBound &&
+          _blockSampleWhileCloud(context, state,
+              message: context.l10n.settingsSignOutBeforeRestore)) {
+        return;
+      }
+      showHubSnackBar(
+        context,
+        context.l10n.settingsSignOutBeforeRestore,
+        icon: Icons.info_outline_rounded,
+        accentColor: AppTheme.primaryAmber,
+      );
       return;
+    }
+    if (!state.needsInitialPinSetup) {
+      final ok = await verifySensitiveAccess(
+        context,
+        state,
+        title: context.l10n.settingsRestoreData,
+        forcePrompt: true,
+      );
+      if (!ok || !context.mounted) return;
     }
     final ctrl = TextEditingController();
     openFullScreenForm(

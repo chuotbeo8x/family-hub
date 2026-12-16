@@ -35,6 +35,7 @@ import 'core/notifications/push_token_service.dart';
 import 'core/platform/platform_capabilities.dart';
 import 'core/platform/platform_runtime.dart';
 import 'core/security/vault_crypto_v2.dart';
+import 'core/services/platform_file_share.dart';
 import 'core/state/app_state.dart';
 import 'core/storage/local_database.dart';
 import 'core/storage/local_database_factory.dart';
@@ -71,6 +72,7 @@ part 'app/session_expired_banner.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  unawaited(PlatformFileShare.cleanupStaleTempFiles());
   // Show the bundled font's licence in Settings → licences.
   LicenseRegistry.addLicense(() async* {
     final text = await rootBundle

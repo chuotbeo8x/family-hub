@@ -10,6 +10,8 @@ import 'package:family_hub/core/cloud/cloud_family_service.dart';
 import 'package:family_hub/core/cloud/invite_redeem_client.dart';
 import 'package:family_hub/core/notifications/local_alarm_service.dart';
 import 'package:family_hub/core/security/vault_crypto_service.dart';
+import 'package:family_hub/core/security/vault_file_store_io.dart';
+import 'package:family_hub/core/security/vault_key_storage.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
@@ -78,8 +80,12 @@ class _Device {
   }
 
   /// Máy mới: tạo gia đình trống.
-  void createFresh({Random? random, bool withSpouse = false}) {
-    state = FamilyHubState(storage: store);
+  void createFresh({
+    Random? random,
+    bool withSpouse = false,
+    VaultCryptoService? cryptoService,
+  }) {
+    state = FamilyHubState(storage: store, cryptoService: cryptoService);
     state.completeOnboardingCreateNew(
       fullName: 'Người $id',
       familyName: 'Nhà $id',
@@ -670,7 +676,13 @@ void main() {
       addTearDown(() {
         if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
       });
-      final crypto = VaultCryptoService();
+      final crypto = VaultCryptoService(
+        keyStorage: MemoryVaultKeyStorage(),
+        fileStore: IoVaultFileStore(directoryPath: tempDir.path),
+      );
+      await a.engine.stop();
+      a.state.dispose();
+      a.createFresh(cryptoService: crypto);
       final enc = crypto.encryptBytes(Uint8List.fromList([10, 20, 30, 40]));
       final encFile = File('${tempDir.path}/doc_main.enc')
         ..writeAsBytesSync(enc.cipherBytes);

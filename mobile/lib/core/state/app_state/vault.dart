@@ -5,11 +5,11 @@ extension FamilyHubVault on FamilyHubState {
   List<VaultDocument> get vaultDocs => List.unmodifiable(_vaultDocs);
 
   List<VaultDocument> vaultDocsForSpace([AppSpace? space]) {
-    final code = spaceToOwnerCode(space ?? _activeSpace);
+    final code = spaceToOwnerCode(space ?? activeSpace);
     return _vaultDocs.where((d) => d.spaceOwner == code).toList();
   }
 
-  List<VaultDocument> get visibleVaultDocs => vaultDocsForSpace(_activeSpace);
+  List<VaultDocument> get visibleVaultDocs => vaultDocsForSpace(activeSpace);
 
   List<VaultAuditEntry> get vaultAuditLogs =>
       List.unmodifiable(_vaultAuditLogs);

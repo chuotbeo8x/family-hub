@@ -20,7 +20,7 @@ class IoVaultKeyStorage implements VaultKeyStorage {
   })  : _storageKey = storageKey,
         _secureStorage = secureStorage ??
             const FlutterSecureStorage(
-              aOptions: AndroidOptions(),
+              aOptions: AndroidOptions(resetOnError: true),
               iOptions: IOSOptions(
                 accessibility: KeychainAccessibility.unlocked_this_device,
                 synchronizable: false,
@@ -79,6 +79,11 @@ class IoVaultKeyStorage implements VaultKeyStorage {
         // Bỏ qua trong test VM không có plugin native.
       } on FlutterError {
         // Binding chưa khởi tạo trong unit test thuần Dart VM.
+      } on PlatformException {
+        try {
+          await _secureStorage.delete(key: _storageKey);
+        } catch (_) {}
+        return null;
       } on FormatException {
         return null;
       }
@@ -97,6 +102,8 @@ class IoVaultKeyStorage implements VaultKeyStorage {
       // Môi trường test không có plugin native.
     } on FlutterError {
       // Binding chưa khởi tạo trong unit test thuần Dart VM.
+    } on PlatformException {
+      // Bỏ qua lỗi giải mã Keystore khi dọn dẹp khoá cũ.
     }
   }
 

@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
+    <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+    <exclude domain="file" path="vault_encrypted" />
+    <exclude domain="database" path="family_hub_v1.db" />
+    <exclude domain="database" path="family_hub_v1.db-journal" />
+    <exclude domain="database" path="family_hub_v1.db-wal" />
+    <exclude domain="database" path="family_hub_v1.db-shm" />
     <exclude domain="database" path="family_hub_sync.db" />
     <exclude domain="database" path="family_hub_sync.db-journal" />
     <exclude domain="database" path="family_hub_sync.db-wal" />

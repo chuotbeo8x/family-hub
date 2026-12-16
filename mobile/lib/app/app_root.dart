@@ -157,10 +157,14 @@ class _FamilyHubAppState extends State<FamilyHubApp>
           !_state.isExploreMode &&
           (!_state.needsOnboarding || _state.isAnyCloudBound)) {
         final expectedUid = _state.authAccount.cloudUid;
-        if (!_state.isAnyCloudBound ||
-            expectedUid == null ||
-            expectedUid.isEmpty ||
-            current.uid == expectedUid) {
+        final hasLockedUid =
+            (_state.isAnyCloudBound || !_state.needsOnboarding) &&
+            expectedUid != null &&
+            expectedUid.isNotEmpty;
+        if (hasLockedUid && current.uid != expectedUid) {
+          _state.setCloudSessionExpired(true);
+          _state.lockSecurityNow();
+        } else {
           _state.syncFromFirebaseUser(current);
           _attachWebSession(cloud, current);
           if (_state.isCloudBound) {
@@ -172,11 +176,15 @@ class _FamilyHubAppState extends State<FamilyHubApp>
         if (!mounted || _state.isExploreMode) return;
         if (user != null) {
           final expectedUid = _state.authAccount.cloudUid;
-          if (_state.isAnyCloudBound &&
+          final hasLockedUid =
+              (_state.isAnyCloudBound || !_state.needsOnboarding) &&
               expectedUid != null &&
-              expectedUid.isNotEmpty &&
-              user.uid != expectedUid) {
+              expectedUid.isNotEmpty;
+          if (hasLockedUid && user.uid != expectedUid) {
             _state.setCloudSessionExpired(true);
+            _state.lockSecurityNow();
+            final webSessions = cloud.webSessions;
+            if (webSessions != null) unawaited(webSessions.detach());
             unawaited(cloud.sync.stop());
             final clanSync = cloud.clanSync;
             if (clanSync != null) unawaited(clanSync.stop());
@@ -194,14 +202,25 @@ class _FamilyHubAppState extends State<FamilyHubApp>
             _state.setCloudSessionExpired(false);
             unawaited(_resumeSync());
           } else {
+            if (hasLockedUid && _state.cloudSessionExpired) {
+              _state.setCloudSessionExpired(false);
+            }
             unawaited(_resumeVaultSync(cloud));
             unawaited(_resumePersonalSync(cloud));
           }
         } else {
           final webSessions = cloud.webSessions;
           if (webSessions != null) unawaited(webSessions.detach());
-          if (_state.isAnyCloudBound) {
+          _state.lockSecurityNow();
+          final expectedUid = _state.authAccount.cloudUid;
+          final hasLockedUid =
+              (_state.isAnyCloudBound || !_state.needsOnboarding) &&
+              expectedUid != null &&
+              expectedUid.isNotEmpty;
+          if (_state.isAnyCloudBound || hasLockedUid) {
             _state.setCloudSessionExpired(true);
+          }
+          if (_state.isAnyCloudBound) {
             unawaited(cloud.sync.stop());
             final clanSync = cloud.clanSync;
             if (clanSync != null) unawaited(clanSync.stop());
@@ -735,10 +754,13 @@ class _FamilyHubAppState extends State<FamilyHubApp>
       }
     }
     if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
       _clockTickTimer?.cancel();
       _clockTickTimer = null;
-      if (_state.appSettings.autoLockMinutes == 0) {
+      unawaited(_state.flushPersistence());
+      if (_state.appSettings.autoLockMinutes == 0 ||
+          !_state.isSecuritySessionUnlocked) {
         _state.lockSecurityNow();
       }
     }

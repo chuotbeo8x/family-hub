@@ -80,7 +80,8 @@ void main() {
 
   test('saved and read back unchanged', () {
     final s = FamilyHubState.sample();
-    final back = FamilyHubState()..importBackupJson(s.exportBackupJson());
+    final back =
+        FamilyHubState()..importBackupJson(s.exportBackupJson(includeSensitive: true));
     expect(back.expenses.length, s.expenses.length);
     expect(back.splits.length, s.splits.length);
     expect(back.invitations.map((i) => i.kind), s.invitations.map((i) => i.kind));

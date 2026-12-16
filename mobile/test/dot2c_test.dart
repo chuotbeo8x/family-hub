@@ -83,7 +83,8 @@ void main() {
       // 30 days before the passport expires, and the day itself.
       expect(s.unifiedEventsForDate(DateTime(2026, 11, 20)).any((i) => i.id == 'u_docexp_v6_30'), isTrue);
       expect(s.unifiedEventsForDate(DateTime(2026, 12, 20)).any((i) => i.id == 'u_docexp_v6_0'), isTrue);
-      final back = FamilyHubState()..importBackupJson(s.exportBackupJson());
+      final back =
+          FamilyHubState()..importBackupJson(s.exportBackupJson(includeSensitive: true));
       expect(back.vaultDocs.firstWhere((d) => d.id == 'v6').expiryDate, '20/12/2026');
     });
 
