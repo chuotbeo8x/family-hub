@@ -8,16 +8,24 @@ extension FamilyHubAppliances on FamilyHubState {
       _appliances.where((a) => a.id == id).firstOrNull;
 
   void saveAppliance(HomeAppliance a) {
-    final i = _appliances.indexWhere((x) => x.id == a.id);
+    if (!canEditAssets(AppSpace.family)) return;
+    final next = a.id.isEmpty
+        ? HomeAppliance.fromJson({
+            ...a.toJson(),
+            'id': _newUniqueId('ap', _appliances.map((x) => x.id)),
+          })
+        : a;
+    final i = _appliances.indexWhere((x) => x.id == next.id);
     if (i == -1) {
-      _appliances.add(a);
+      _appliances.add(next);
     } else {
-      _appliances[i] = a;
+      _appliances[i] = next;
     }
     _commit();
   }
 
   void removeAppliance(String id) {
+    if (!canEditAssets(AppSpace.family)) return;
     _appliances.removeWhere((a) => a.id == id);
     _applianceRepairs.removeWhere((r) => r.applianceId == id);
     _commit();
@@ -29,7 +37,7 @@ extension FamilyHubAppliances on FamilyHubState {
         ..sort((a, b) => (parseDdMmYyyy(b.date) ?? DateTime(2000))
             .compareTo(parseDdMmYyyy(a.date) ?? DateTime(2000)));
 
-  ApplianceRepair addApplianceRepair({
+  ApplianceRepair? addApplianceRepair({
     required String applianceId,
     required String issue,
     String repairer = '',
@@ -40,35 +48,40 @@ extension FamilyHubAppliances on FamilyHubState {
     bool toFinance = false,
   }) {
     final a = applianceById(applianceId);
-    final exp = (toFinance && cost > 0 && a != null)
+    if (a == null || !canEditAssets(AppSpace.family)) return null;
+    final day = at ?? hubNow();
+    final exp = (toFinance && cost > 0 && canEditFinance(AppSpace.family))
         ? _assetExpense(
             isCare
                 ? appL10n.applianceCareExpense(issue, a.name)
                 : appL10n.applianceRepairExpense(issue, a.name),
             cost,
             AppSpace.family,
-            'Hóa đơn') // l10n-ignore: saved category
+            'Hóa đơn', // l10n-ignore: saved category
+            at: day)
         : null;
     final r = ApplianceRepair(
-      id: 'rp_${hubNow().microsecondsSinceEpoch}',
+      id: _newUniqueId('rp', _applianceRepairs.map((x) => x.id)),
       applianceId: applianceId,
-      date: formatDdMmYyyy(at ?? hubNow()),
+      date: formatDdMmYyyy(day),
       issue: issue,
       repairer: repairer,
       cost: cost,
       note: note,
       isCare: isCare,
       expenseId: exp?.id,
-      prevValue: a?.lastCareDate ?? '',
+      prevValue: a.lastCareDate,
     );
     _applianceRepairs.add(r);
-    if (isCare && a != null) {
+    if (isCare) {
       // A care written late (older date) does not move the date back.
       final last = parseDdMmYyyy(a.lastCareDate);
       final d = parseDdMmYyyy(r.date);
       if (last == null || (d != null && d.isAfter(last))) {
         final i = _appliances.indexWhere((x) => x.id == applianceId);
-        _appliances[i] = a.copyWith(lastCareDate: r.date);
+        if (i != -1) {
+          _appliances[i] = a.copyWith(lastCareDate: r.date);
+        }
       }
     }
     _commit();
@@ -78,8 +91,10 @@ extension FamilyHubAppliances on FamilyHubState {
   /// Deletes a repair or care and its Thu chi entry; a care puts the
   /// appliance's last care date back to the one before it.
   void removeApplianceRepair(String id) {
+    if (!canEditAssets(AppSpace.family)) return;
     final r = _applianceRepairs.where((x) => x.id == id).firstOrNull;
     if (r == null) return;
+    if (r.expenseId != null && !canEditFinance(AppSpace.family)) return;
     _applianceRepairs.remove(r);
     if (r.expenseId != null) _expenses.removeWhere((e) => e.id == r.expenseId);
     if (r.isCare) {

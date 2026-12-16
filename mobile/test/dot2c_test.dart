@@ -92,7 +92,7 @@ void main() {
       // Mazda at 34.200 km, oil due at 34.500.
       final due = s.servicesDue;
       expect(due.any((d) => d.vehicle.id == 'veh_1' && d.kmLeft == 300), isTrue);
-      final log = s.addMaintenance(vehicleId: 'veh_1', kind: 'Thay dầu', km: 34600);
+      final log = s.addMaintenance(vehicleId: 'veh_1', kind: 'Thay dầu', km: 34600)!;
       // A car: next oil change 5.000 km or 6 months later.
       expect(log.nextKm, 39600);
       expect(log.nextDate, isNotEmpty);

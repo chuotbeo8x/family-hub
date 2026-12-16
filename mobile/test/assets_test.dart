@@ -118,19 +118,19 @@ void main() {
       issue: 'Vệ sinh 1',
       isCare: true,
       at: DateTime(2026, 2, 1),
-    );
+    )!;
     final r2 = s.addApplianceRepair(
       applianceId: 'ap_chain',
       issue: 'Vệ sinh 2',
       isCare: true,
       at: DateTime(2026, 5, 1),
-    );
+    )!;
     final r3 = s.addApplianceRepair(
       applianceId: 'ap_chain',
       issue: 'Vệ sinh 3',
       isCare: true,
       at: DateTime(2026, 8, 1),
-    );
+    )!;
     expect(s.applianceById('ap_chain')!.lastCareDate, '01/08/2026');
 
     // Xoá bản ghi giữa (r2) rồi xoá tiếp bản ghi mới nhất (r3) -> phải lùi về r1 (01/02/2026).

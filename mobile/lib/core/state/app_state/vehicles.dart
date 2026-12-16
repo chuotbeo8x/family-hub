@@ -20,33 +20,44 @@ extension FamilyHubVehicles on FamilyHubState {
   }
 
   void addVehicle(VehicleRecord v) {
-    _vehicles.insert(0, v);
+    if (!canEditAssets(v.spaceOwner)) return;
+    final next = v.id.isEmpty
+        ? VehicleRecord.fromJson({
+            ...v.toJson(),
+            'id': _newUniqueId('veh', _vehicles.map((x) => x.id)),
+          })
+        : v;
+    _vehicles.insert(0, next);
     _commit();
   }
 
   void updateVehicle(VehicleRecord updated) {
     final idx = _vehicles.indexWhere((v) => v.id == updated.id);
-    if (idx != -1) {
-      _vehicles[idx] = updated;
-      _commit();
+    if (idx == -1) return;
+    if (!canEditAssets(_vehicles[idx].spaceOwner) ||
+        !canEditAssets(updated.spaceOwner)) {
+      return;
     }
+    _vehicles[idx] = updated;
+    _commit();
   }
 
   /// Removes the vehicle and its log. What was already written in Thu chi
   /// stays: that money was spent.
   void removeVehicle(String id) {
-    _vehicles.removeWhere((v) => v.id == id);
+    final idx = _vehicles.indexWhere((v) => v.id == id);
+    if (idx == -1 || !canEditAssets(_vehicles[idx].spaceOwner)) return;
+    _vehicles.removeAt(idx);
     _maintenanceLogs.removeWhere((m) => m.vehicleId == id);
     _commit();
   }
 
   void toggleInspectionBooked(String id) {
     final idx = _vehicles.indexWhere((v) => v.id == id);
-    if (idx != -1) {
-      _vehicles[idx] = _vehicles[idx].copyWith(
-        inspectionBooked: !_vehicles[idx].inspectionBooked,
-      );
-      _commit();
-    }
+    if (idx == -1 || !canEditAssets(_vehicles[idx].spaceOwner)) return;
+    _vehicles[idx] = _vehicles[idx].copyWith(
+      inspectionBooked: !_vehicles[idx].inspectionBooked,
+    );
+    _commit();
   }
 }

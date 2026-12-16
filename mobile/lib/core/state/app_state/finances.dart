@@ -130,7 +130,9 @@ extension FamilyHubFinances on FamilyHubState {
 
   /// Sets one category's budget; 0 removes it.
   void setCategoryBudget(String category, int amount, {AppSpace? space}) {
-    final key = (space ?? _activeSpace).name;
+    final target = space ?? _activeSpace;
+    if (!canEditFinance(target)) return;
+    final key = target.name;
     final map = _categoryBudgets.putIfAbsent(key, () => {});
     if (amount <= 0) {
       map.remove(category);
@@ -170,6 +172,7 @@ extension FamilyHubFinances on FamilyHubState {
   }
 
   void addExpense(ExpenseRecord record) {
+    if (!canEditFinance(record.spaceOwner)) return;
     final r = record.id.isEmpty
         ? ExpenseRecord.fromJson({
             ...record.toJson(),
@@ -182,21 +185,31 @@ extension FamilyHubFinances on FamilyHubState {
 
   void updateExpense(ExpenseRecord updated) {
     final idx = _expenses.indexWhere((e) => e.id == updated.id);
-    if (idx != -1) {
-      _expenses[idx] = updated;
-      _commit();
+    if (idx == -1) return;
+    if (!canEditFinance(_expenses[idx].spaceOwner) ||
+        !canEditFinance(updated.spaceOwner)) {
+      return;
     }
+    _expenses[idx] = updated;
+    _commit();
   }
 
   void removeExpense(String id) {
-    _expenses.removeWhere((e) => e.id == id);
+    final idx = _expenses.indexWhere((e) => e.id == id);
+    if (idx == -1 || !canEditFinance(_expenses[idx].spaceOwner)) return;
+    _expenses.removeAt(idx);
     _commit();
   }
 
   bool promoteExpenseToFamily(String expenseId,
       {String targetFamilyId = 'fam-100'}) {
+    if (!canEditFinance(AppSpace.family)) return false;
     final idx = _expenses.indexWhere((e) => e.id == expenseId);
-    if (idx == -1 || _expenses[idx].isShared) return false;
+    if (idx == -1 ||
+        _expenses[idx].isShared ||
+        _expenses[idx].spaceOwner != AppSpace.personal) {
+      return false;
+    }
     _expenses[idx] = _expenses[idx].promoteToFamily(targetFamilyId);
     _commit();
     return true;
@@ -223,6 +236,7 @@ extension FamilyHubFinances on FamilyHubState {
     DateTime onDate, {
     DateTime? now,
   }) =>
+      bill.spaceOwner != AppSpace.clan &&
       canEditFinance(bill.spaceOwner) &&
       !isBillLockedForDate(bill, onDate, now: now);
 
@@ -233,7 +247,9 @@ extension FamilyHubFinances on FamilyHubState {
     final idx = _recurringBills.indexWhere((b) => b.id == id);
     if (idx == -1) return;
     final bill = _recurringBills[idx];
-    if (!canEditFinance(bill.spaceOwner)) return;
+    if (bill.spaceOwner == AppSpace.clan || !canEditFinance(bill.spaceOwner)) {
+      return;
+    }
     final at = now ?? hubNow();
     if (onDate != null && isBillLockedForDate(bill, onDate, now: at)) return;
     final key = RecurringBill.monthKey(at);
@@ -254,7 +270,7 @@ extension FamilyHubFinances on FamilyHubState {
           id: expenseId,
           title: bill.title,
           amount: pay,
-          category: 'Hóa đơn',
+          category: 'Hóa đơn', // l10n-ignore: saved value
           isShared: bill.spaceOwner == AppSpace.family,
           date: FamilyHubState.expenseDateStamp(at),
           note: appL10n.financeBillMonthNote(at.month, at.year),
@@ -268,11 +284,12 @@ extension FamilyHubFinances on FamilyHubState {
 
   /// Bills not paid this month whose due day is within [days] or passed.
   List<({RecurringBill bill, int daysLeft})> billsDue(
-      {DateTime? now, int days = 3}) {
+      {DateTime? now, int days = 3, AppSpace? space}) {
     final t = now ?? hubNow();
     final today = dateOnly(t);
     final out = <({RecurringBill bill, int daysLeft})>[];
     for (final b in _recurringBills) {
+      if (space != null && b.spaceOwner != space) continue;
       if (b.paidIn(t)) continue;
       final due = clampedMonthDay(t.year, t.month, b.dueDayOfMonth);
       final left = daysBetween(today, due);
@@ -283,14 +300,21 @@ extension FamilyHubFinances on FamilyHubState {
   }
 
   void updateRecurringBill(RecurringBill b) {
+    if (b.spaceOwner == AppSpace.clan) return;
     final i = _recurringBills.indexWhere((x) => x.id == b.id);
     if (i == -1) return;
+    if (!canEditFinance(_recurringBills[i].spaceOwner) ||
+        !canEditFinance(b.spaceOwner)) {
+      return;
+    }
     _recurringBills[i] = b;
     _commit();
   }
 
   void removeRecurringBill(String id) {
-    _recurringBills.removeWhere((b) => b.id == id);
+    final i = _recurringBills.indexWhere((b) => b.id == id);
+    if (i == -1 || !canEditFinance(_recurringBills[i].spaceOwner)) return;
+    _recurringBills.removeAt(i);
     _commit();
   }
 }

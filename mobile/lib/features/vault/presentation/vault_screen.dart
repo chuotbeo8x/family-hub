@@ -547,7 +547,7 @@ class _VaultScreenState extends State<VaultScreen> {
                     style: HubText.caption(pageCtx)),
               ),
             const SizedBox(height: HubSpacing.sm),
-            if (!isClan)
+            if (!isClan && state.canEditVault(AppSpace.family))
             HubChoiceChips<String>(
               label: pageCtx.l10n.vaultStorageSpace,
               value: spaceOwner,

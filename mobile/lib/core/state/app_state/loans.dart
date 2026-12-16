@@ -9,20 +9,35 @@ extension FamilyHubLoans on FamilyHubState {
   }
 
   void addLoan(LoanRecord loan) {
-    _loans.insert(0, loan);
+    if (loan.spaceOwner == AppSpace.clan || !canEditFinance(loan.spaceOwner)) {
+      return;
+    }
+    final next = loan.id.isEmpty
+        ? LoanRecord.fromJson({
+            ...loan.toJson(),
+            'id': _newUniqueId('loan', _loans.map((l) => l.id)),
+          })
+        : loan;
+    _loans.insert(0, next);
     _commit();
   }
 
   void updateLoan(LoanRecord updated) {
+    if (updated.spaceOwner == AppSpace.clan) return;
     final idx = _loans.indexWhere((l) => l.id == updated.id);
-    if (idx != -1) {
-      _loans[idx] = updated;
-      _commit();
+    if (idx == -1) return;
+    if (!canEditFinance(_loans[idx].spaceOwner) ||
+        !canEditFinance(updated.spaceOwner)) {
+      return;
     }
+    _loans[idx] = updated;
+    _commit();
   }
 
   void removeLoan(String id) {
-    _loans.removeWhere((l) => l.id == id);
+    final idx = _loans.indexWhere((l) => l.id == id);
+    if (idx == -1 || !canEditFinance(_loans[idx].spaceOwner)) return;
+    _loans.removeAt(idx);
     _commit();
   }
 
@@ -62,7 +77,9 @@ extension FamilyHubLoans on FamilyHubState {
     DateTime? now,
     DateTime? onDate,
   }) {
-    if (!canEditFinance(loan.spaceOwner)) return false;
+    if (loan.spaceOwner == AppSpace.clan || !canEditFinance(loan.spaceOwner)) {
+      return false;
+    }
     final t = now ?? hubNow();
     if (isLoanLockedForDate(loan, now: t, onDate: onDate)) return false;
     if (loan.paidIn(t)) return true;
@@ -76,7 +93,10 @@ extension FamilyHubLoans on FamilyHubState {
     final idx = _loans.indexWhere((l) => l.id == id);
     if (idx == -1) return;
     final current = _loans[idx];
-    if (!canEditFinance(current.spaceOwner)) return;
+    if (current.spaceOwner == AppSpace.clan ||
+        !canEditFinance(current.spaceOwner)) {
+      return;
+    }
     final at = now ?? hubNow();
     if (onDate != null && isLoanLockedForDate(current, now: at, onDate: onDate)) {
       return;
@@ -106,13 +126,14 @@ extension FamilyHubLoans on FamilyHubState {
               ? appL10n.loanCollectTitle(current.title)
               : appL10n.loanPayTitle(current.title),
           amount: pay,
-          category: current.isLend ? 'Thu khác' : 'Trả nợ',
+          category: current.isLend ? 'Thu khác' : 'Trả nợ', // l10n-ignore: saved value
           isShared: current.spaceOwner == AppSpace.family,
           isIncome: current.isLend,
           date: FamilyHubState.expenseDateStamp(at),
           note: current.isLend
               ? appL10n.loanCollectNote(current.lender, at.month, at.year)
               : appL10n.loanPayNote(at.month, at.year, current.lender),
+          familyId: current.spaceOwner == AppSpace.family ? 'fam-100' : null,
           spaceOwner: current.spaceOwner,
         ),
       );
@@ -121,9 +142,14 @@ extension FamilyHubLoans on FamilyHubState {
       final back = current.paidPrincipal > 0 || current.interestRate > 0
           ? current.paidPrincipal
           : (logged.isEmpty ? current.monthlyPayment : logged.first.amount);
+      final nextRem = current.remainingAmount + back;
+      final clampedRem =
+          current.originalAmount > 0 && nextRem > current.originalAmount
+              ? current.originalAmount
+              : nextRem;
       _loans[idx] = current.copyWith(
         paidMonth: '',
-        remainingAmount: current.remainingAmount + back,
+        remainingAmount: clampedRem,
         paidPrincipal: 0,
       );
       _expenses.removeWhere((e) => e.id == expenseId);
@@ -133,11 +159,12 @@ extension FamilyHubLoans on FamilyHubState {
 
   /// Installments not done this month with a due day within [days] or past.
   List<({LoanRecord loan, int daysLeft})> loansDue(
-      {DateTime? now, int days = 3}) {
+      {DateTime? now, int days = 3, AppSpace? space}) {
     final t = now ?? hubNow();
     final today = dateOnly(t);
     final out = <({LoanRecord loan, int daysLeft})>[];
     for (final l in _loans) {
+      if (space != null && l.spaceOwner != space) continue;
       final dueDay = effectiveLoanDueDay(l);
       if (l.isSettled || l.paidIn(t) || dueDay <= 0) continue;
       final due = clampedMonthDay(t.year, t.month, dueDay);

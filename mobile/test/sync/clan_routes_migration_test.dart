@@ -64,7 +64,7 @@ void main() {
       accountNo: '123456',
       accountName: 'QUY HO',
     ));
-    final c = state.createFundCampaign(title: 'Giỗ tổ');
+    final c = state.createFundCampaign(title: 'Giỗ tổ')!;
     state.recordFundContribution(
         campaignId: c.id, personName: 'Bác Cả', amount: 100000);
     await engine.flush();
@@ -98,7 +98,7 @@ void main() {
       accountNo: '123456',
       accountName: 'QUY HO',
     ));
-    final c = state.createFundCampaign(title: 'Giỗ tổ');
+    final c = state.createFundCampaign(title: 'Giỗ tổ')!;
     state.recordFundContribution(
         campaignId: c.id, personName: 'Bác Cả', amount: 100000);
     state.recordFundContribution(
@@ -190,7 +190,7 @@ void main() {
       accountNo: '654321',
       accountName: 'QUY HO',
     ));
-    final c = state.createFundCampaign(title: 'Tu sửa');
+    final c = state.createFundCampaign(title: 'Tu sửa')!;
     state.recordFundContribution(
         campaignId: c.id, personName: 'Chú Hai', amount: 500000);
     state.openScholarshipRoundForTest();

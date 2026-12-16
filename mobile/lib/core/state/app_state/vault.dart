@@ -71,6 +71,7 @@ extension FamilyHubVault on FamilyHubState {
   }
 
   void addVaultDocument(VaultDocument doc) {
+    if (!canEditVault(ownerCodeToSpace(doc.spaceOwner))) return;
     final normalized = doc.updatedAtIso.isEmpty
         ? doc.copyWith(updatedAtIso: hubNow().toUtc().toIso8601String())
         : doc;
@@ -92,26 +93,29 @@ extension FamilyHubVault on FamilyHubState {
 
   void updateVaultDocument(VaultDocument updated) {
     final idx = _vaultDocs.indexWhere((d) => d.id == updated.id);
-    if (idx != -1) {
-      final previous = _vaultDocs[idx];
-      final nextIso = (updated.updatedAtIso.isEmpty ||
-              updated.updatedAtIso == previous.updatedAtIso)
-          ? hubNow().toUtc().toIso8601String()
-          : updated.updatedAtIso;
-      final normalized = updated.copyWith(updatedAtIso: nextIso);
-      _vaultDocs[idx] = normalized;
-      if (!isExploreMode &&
-          _appSettings.notifyBillsAndVehicles &&
-          _hasFutureVaultReminder(normalized)) {
-        unawaited(requestNotificationPermissionIfNeeded());
-      }
-      unawaited(_scheduleVaultDocReminders(normalized));
-      logVaultAudit(appL10n.vaultAuditUpdate(normalized.title));
-      if (!isExploreMode) {
-        final cb = onVaultDocumentUpserted;
-        if (cb != null) {
-          unawaited(cb(normalized).catchError((Object _) {}));
-        }
+    if (idx == -1) return;
+    final previous = _vaultDocs[idx];
+    if (!canEditVault(ownerCodeToSpace(previous.spaceOwner)) ||
+        !canEditVault(ownerCodeToSpace(updated.spaceOwner))) {
+      return;
+    }
+    final nextIso = (updated.updatedAtIso.isEmpty ||
+            updated.updatedAtIso == previous.updatedAtIso)
+        ? hubNow().toUtc().toIso8601String()
+        : updated.updatedAtIso;
+    final normalized = updated.copyWith(updatedAtIso: nextIso);
+    _vaultDocs[idx] = normalized;
+    if (!isExploreMode &&
+        _appSettings.notifyBillsAndVehicles &&
+        _hasFutureVaultReminder(normalized)) {
+      unawaited(requestNotificationPermissionIfNeeded());
+    }
+    unawaited(_scheduleVaultDocReminders(normalized));
+    logVaultAudit(appL10n.vaultAuditUpdate(normalized.title));
+    if (!isExploreMode) {
+      final cb = onVaultDocumentUpserted;
+      if (cb != null) {
+        unawaited(cb(normalized).catchError((Object _) {}));
       }
     }
   }
@@ -119,6 +123,7 @@ extension FamilyHubVault on FamilyHubState {
   Future<void> removeVaultDocument(String id) async {
     final idx = _vaultDocs.indexWhere((d) => d.id == id);
     if (idx == -1) return;
+    if (!canEditVault(ownerCodeToSpace(_vaultDocs[idx].spaceOwner))) return;
     final removed = _vaultDocs.removeAt(idx);
     if (!isExploreMode) {
       await _cancelVaultDocReminders(removed.id);

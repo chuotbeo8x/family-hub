@@ -38,8 +38,12 @@ String _classWhen(AppLocalizations t, ClassSchedule c) {
 }
 
 String _avgText(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
-bool _isFor(List<String> ids, String name, String child, FamilyHubState s) =>
-    ids.contains(child) || (ids.isEmpty && name == s.spaceMemberNameById(child));
+bool _isFor(List<String> ids, String name, String child, FamilyHubState s) {
+  final m = s.spaceSettings(AppSpace.family).members.where((x) => x.id == child || x.effectivePersonId == child).firstOrNull;
+  return ids.contains(child) ||
+      (m != null && (ids.contains(m.id) || ids.contains(m.effectivePersonId))) ||
+      (ids.isEmpty && name == s.spaceMemberNameById(child));
+}
 
 class EducationView extends StatefulWidget {
   final bool embedded;
@@ -74,7 +78,9 @@ class _EducationViewState extends State<EducationView> {
       personId = fees.where((x) => x.id == id).firstOrNull?.personId;
     }
     if (personId != null && personId.isNotEmpty) {
-      final found = kids.where((k) => k.id == personId).firstOrNull;
+      final found = kids
+          .where((k) => k.id == personId || k.effectivePersonId == personId)
+          .firstOrNull;
       if (found != null) return found;
     }
     return kids.firstOrNull;
@@ -200,6 +206,10 @@ class _EducationViewState extends State<EducationView> {
     List<SchoolFee> fees,
   ) {
     if (key == null) return null;
+    final canEditStudy = state.canEditStudy(AppSpace.family);
+    final canEditFinance = state.canEditFinance(AppSpace.family);
+    final canEditEvents =
+        state.canAddCustomEventIn(AppSpace.family) && !state.isSeniorAccount;
     if (key.startsWith('exam:')) {
       final id = key.substring(5);
       final e = allExams.where((x) => x.id == id).firstOrNull;
@@ -217,16 +227,18 @@ class _EducationViewState extends State<EducationView> {
           if (e.result.isNotEmpty) HubDetailLine(Icons.grade_outlined, context.l10n.eduResult, e.result),
         ],
         note: e.notes.isEmpty ? null : e.notes,
-        primaryLabel: past ? (e.result.isEmpty ? context.l10n.eduAddResult : context.l10n.eduEditResult) : null,
+        primaryLabel: canEditStudy && past ? (e.result.isEmpty ? context.l10n.eduAddResult : context.l10n.eduEditResult) : null,
         primaryIcon: Icons.grade_outlined,
-        onPrimary: past ? () => _resultInput(context, e) : null,
-        onEdit: () => showExamForm(context, existing: e),
-        onDelete: () => deleteWithUndo(
-          context,
-          state: state,
-          message: context.l10n.eduExamDeleted,
-          delete: () => state.removeExamSchedule(e.id),
-        ),
+        onPrimary: canEditStudy && past ? () => _resultInput(context, e) : null,
+        onEdit: canEditStudy ? () => showExamForm(context, existing: e) : null,
+        onDelete: canEditStudy
+            ? () => deleteWithUndo(
+                  context,
+                  state: state,
+                  message: context.l10n.eduExamDeleted,
+                  delete: () => state.removeExamSchedule(e.id),
+                )
+            : null,
       );
     }
     if (key.startsWith('event:')) {
@@ -241,12 +253,14 @@ class _EducationViewState extends State<EducationView> {
         subtitle: context.l10n.eduSchoolEvent,
         lines: [HubDetailLine(Icons.event_outlined, context.l10n.commonDate, ev.solarDate.formatted)],
         note: ev.note.isEmpty ? null : ev.note,
-        onDelete: () => deleteWithUndo(
-          context,
-          state: state,
-          message: context.l10n.commonDeleted,
-          delete: () => state.removeCustomEvent(ev.id),
-        ),
+        onDelete: canEditEvents
+            ? () => deleteWithUndo(
+                  context,
+                  state: state,
+                  message: context.l10n.commonDeleted,
+                  delete: () => state.removeCustomEvent(ev.id),
+                )
+            : null,
       );
     }
     if (key.startsWith('class:')) {
@@ -265,13 +279,15 @@ class _EducationViewState extends State<EducationView> {
           if (c.driver.isNotEmpty) HubDetailLine(Icons.directions_car_outlined, context.l10n.eduDriver, c.driver),
           if (c.monthlyFee > 0) HubDetailLine(Icons.payments_outlined, context.l10n.eduFee, context.l10n.eduPerMonth(state.maskedVnd(c.monthlyFee))),
         ],
-        onEdit: () => showClassForm(context, existing: c),
-        onDelete: () => deleteWithUndo(
-          context,
-          state: state,
-          message: context.l10n.eduClassDeleted,
-          delete: () => state.removeClassSchedule(c.id),
-        ),
+        onEdit: canEditStudy ? () => showClassForm(context, existing: c) : null,
+        onDelete: canEditStudy
+            ? () => deleteWithUndo(
+                  context,
+                  state: state,
+                  message: context.l10n.eduClassDeleted,
+                  delete: () => state.removeClassSchedule(c.id),
+                )
+            : null,
       );
     }
     if (key.startsWith('fee:')) {
@@ -280,7 +296,7 @@ class _EducationViewState extends State<EducationView> {
       if (f == null) return null;
       final canPay = state.canPaySchoolFee(f, now: today);
       final lockedUntilDue = !f.paid &&
-          state.canEditFinance(AppSpace.family) &&
+          canEditFinance &&
           state.isSchoolFeeLockedUntilDueDate(f, now: today);
       final due = parseDdMmYyyy(f.dueDate);
       final unlockTarget = due != null && (f.repeat == 'monthly' || f.repeat == 'term')
@@ -322,13 +338,15 @@ class _EducationViewState extends State<EducationView> {
                 );
               }
             : null,
-        onEdit: () => showFeeForm(context, existing: f),
-        onDelete: () => deleteWithUndo(
-          context,
-          state: state,
-          message: context.l10n.eduFeeDeleted,
-          delete: () => state.removeSchoolFee(f.id),
-        ),
+        onEdit: canEditFinance ? () => showFeeForm(context, existing: f) : null,
+        onDelete: canEditFinance
+            ? () => deleteWithUndo(
+                  context,
+                  state: state,
+                  message: context.l10n.eduFeeDeleted,
+                  delete: () => state.removeSchoolFee(f.id),
+                )
+            : null,
       );
     }
     return null;
@@ -356,15 +374,19 @@ class _EducationViewState extends State<EducationView> {
       fees,
     );
     if (selectedCard == null && focusMember == null) {
+      final canAddAny = state.canEditStudy(AppSpace.family) ||
+          state.canEditFinance(AppSpace.family) ||
+          (state.canAddCustomEventIn(AppSpace.family) && !state.isSeniorAccount);
       return HubEmptyState(
         icon: Icons.school_outlined,
         color: AppTheme.primaryEmerald,
         title: context.l10n.eduEmptyTitle,
         subtitle: context.l10n.eduEmptySubtitle,
-        actionLabel: context.l10n.commonAdd,
-        onAction: () => _addMenu(context, _child),
+        actionLabel: canAddAny ? context.l10n.commonAdd : null,
+        onAction: canAddAny ? () => _addMenu(context, _child) : null,
       );
     }
+    final canEditStudy = state.canEditStudy(AppSpace.family);
     final focusProfile = focusMember == null ? null : state.studentProfileFor(focusMember.id);
     final focusResults = focusMember == null ? const <TermResult>[] : state.termResultsFor(focusMember.id);
     final avgResults = focusResults.where((r) => r.average > 0).toList();
@@ -384,8 +406,10 @@ class _EducationViewState extends State<EducationView> {
         if (focusMember != null) ...[
           SectionHeader(
             title: context.l10n.eduProfileProgress(focusMember.name),
-            actionLabel: context.l10n.eduAddTerm,
-            onAction: () => showTermResultForm(context, personId: focusMember.id),
+            actionLabel: canEditStudy ? context.l10n.eduAddTerm : null,
+            onAction: canEditStudy
+                ? () => showTermResultForm(context, personId: focusMember.id)
+                : null,
           ),
           HubGap.xs,
           _ProfileCard(member: focusMember, profile: focusProfile),
@@ -410,12 +434,14 @@ class _EducationViewState extends State<EducationView> {
                   meta: r.note.isEmpty ? null : r.note,
                   onTap: () => _resultDetail(context, r, focusMember),
                   swipeId: 'result-${r.id}',
-                  swipeLeft: hubSwipeDelete(
-                    context,
-                    state: state,
-                    message: context.l10n.eduResultDeleted,
-                    delete: () => state.removeTermResult(r.id),
-                  ),
+                  swipeLeft: canEditStudy
+                      ? hubSwipeDelete(
+                          context,
+                          state: state,
+                          message: context.l10n.eduResultDeleted,
+                          delete: () => state.removeTermResult(r.id),
+                        )
+                      : null,
                 ),
             ]),
         ],
@@ -447,6 +473,12 @@ class _EducationViewState extends State<EducationView> {
         ? const <ScholarshipAward>[]
         : state.scholarshipsForPerson(childMember.effectivePersonId);
 
+    final canEditStudy = state.canEditStudy(AppSpace.family);
+    final canEditFinance = state.canEditFinance(AppSpace.family);
+    final canEditEvents =
+        state.canAddCustomEventIn(AppSpace.family) && !state.isSeniorAccount;
+    final canAddAny = canEditStudy || canEditFinance || canEditEvents;
+
     final validKeys = <String>[
       for (final e in upcomingExams) 'exam:${e.id}',
       for (final ev in events) 'event:${ev.id}',
@@ -467,8 +499,8 @@ class _EducationViewState extends State<EducationView> {
             : HubLayoutScope.availableWidthOf(context);
         final isWide = availableWidth >= HubBreakpoints.expanded;
         final isSplit = !widget.embedded && isWide;
-        final showFab = !widget.embedded && !isWide;
-        final showInlineAdd = widget.embedded || isWide;
+        final showFab = canAddAny && !widget.embedded && !isWide;
+        final showInlineAdd = canAddAny && (widget.embedded || isWide);
 
         return Scaffold(
           backgroundColor: Colors.transparent,
@@ -537,12 +569,14 @@ class _EducationViewState extends State<EducationView> {
                             ? () => setState(() => _selectedKey = 'exam:${e.id}')
                             : () => _examDetail(listCtx, e),
                         swipeId: 'exam-${e.id}',
-                        swipeLeft: hubSwipeDelete(
-                          listCtx,
-                          state: state,
-                          message: listCtx.l10n.eduExamDeleted,
-                          delete: () => state.removeExamSchedule(e.id),
-                        ),
+                        swipeLeft: canEditStudy
+                            ? hubSwipeDelete(
+                                listCtx,
+                                state: state,
+                                message: listCtx.l10n.eduExamDeleted,
+                                delete: () => state.removeExamSchedule(e.id),
+                              )
+                            : null,
                       ),
                     for (final ev in events)
                       HubListRow(
@@ -558,12 +592,14 @@ class _EducationViewState extends State<EducationView> {
                             ? () => setState(() => _selectedKey = 'event:${ev.id}')
                             : () => _eventDetail(listCtx, ev),
                         swipeId: 'event-${ev.id}',
-                        swipeLeft: hubSwipeDelete(
-                          listCtx,
-                          state: state,
-                          message: listCtx.l10n.commonDeleted,
-                          delete: () => state.removeCustomEvent(ev.id),
-                        ),
+                        swipeLeft: canEditEvents
+                            ? hubSwipeDelete(
+                                listCtx,
+                                state: state,
+                                message: listCtx.l10n.commonDeleted,
+                                delete: () => state.removeCustomEvent(ev.id),
+                              )
+                            : null,
                       ),
                   ]),
                 ],
@@ -595,12 +631,14 @@ class _EducationViewState extends State<EducationView> {
                             ? () => setState(() => _selectedKey = 'class:${c.id}')
                             : () => _classDetail(listCtx, c),
                         swipeId: 'class-${c.id}',
-                        swipeLeft: hubSwipeDelete(
-                          listCtx,
-                          state: state,
-                          message: listCtx.l10n.eduClassDeleted,
-                          delete: () => state.removeClassSchedule(c.id),
-                        ),
+                        swipeLeft: canEditStudy
+                            ? hubSwipeDelete(
+                                listCtx,
+                                state: state,
+                                message: listCtx.l10n.eduClassDeleted,
+                                delete: () => state.removeClassSchedule(c.id),
+                              )
+                            : null,
                       ),
                   ]),
                 if (fees.isNotEmpty) ...[
@@ -632,7 +670,7 @@ class _EducationViewState extends State<EducationView> {
                           trailing: () {
                             final canPay = state.canPaySchoolFee(f, now: today);
                             final lockedUntilDue = !f.paid &&
-                                state.canEditFinance(AppSpace.family) &&
+                                canEditFinance &&
                                 state.isSchoolFeeLockedUntilDueDate(f, now: today);
                             if (canPay) {
                               return HubRowAction(
@@ -675,12 +713,14 @@ class _EducationViewState extends State<EducationView> {
                               ? () => setState(() => _selectedKey = 'fee:${f.id}')
                               : () => _feeDetail(listCtx, f),
                           swipeId: 'fee-${f.id}',
-                          swipeLeft: hubSwipeDelete(
-                            listCtx,
-                            state: state,
-                            message: listCtx.l10n.eduFeeDeleted,
-                            delete: () => state.removeSchoolFee(f.id),
-                          ),
+                          swipeLeft: canEditFinance
+                              ? hubSwipeDelete(
+                                  listCtx,
+                                  state: state,
+                                  message: listCtx.l10n.eduFeeDeleted,
+                                  delete: () => state.removeSchoolFee(f.id),
+                                )
+                              : null,
                           swipeRight: !state.canPaySchoolFee(f, now: today)
                               ? null
                               : HubRowSwipe(
@@ -700,8 +740,10 @@ class _EducationViewState extends State<EducationView> {
                   HubGap.md,
                   SectionHeader(
                     title: listCtx.l10n.eduResultsTitle,
-                    actionLabel: context.l10n.eduAddTerm,
-                    onAction: () => showTermResultForm(listCtx, personId: _child),
+                    actionLabel: canEditStudy ? context.l10n.eduAddTerm : null,
+                    onAction: canEditStudy
+                        ? () => showTermResultForm(listCtx, personId: _child)
+                        : null,
                   ),
                   HubGap.xs,
                   if (results.isEmpty)
@@ -724,12 +766,14 @@ class _EducationViewState extends State<EducationView> {
                           meta: r.note.isEmpty ? null : r.note,
                           onTap: () => _resultDetail(listCtx, r, childMember),
                           swipeId: 'result-${r.id}',
-                          swipeLeft: hubSwipeDelete(
-                            listCtx,
-                            state: state,
-                            message: listCtx.l10n.eduResultDeleted,
-                            delete: () => state.removeTermResult(r.id),
-                          ),
+                          swipeLeft: canEditStudy
+                              ? hubSwipeDelete(
+                                  listCtx,
+                                  state: state,
+                                  message: listCtx.l10n.eduResultDeleted,
+                                  delete: () => state.removeTermResult(r.id),
+                                )
+                              : null,
                         ),
                     ]),
                   ],
@@ -751,19 +795,21 @@ class _EducationViewState extends State<EducationView> {
                           highlight: split && effectiveKey == 'exam:${e.id}'
                               ? HubColors.accent(context, AppTheme.primaryEmerald)
                               : null,
-                          trailing: e.result.isEmpty
+                          trailing: canEditStudy && e.result.isEmpty
                               ? HubRowAction(label: listCtx.l10n.eduAddResult, onPressed: () => _resultInput(context, e))
                               : null,
                           onTap: split
                               ? () => setState(() => _selectedKey = 'exam:${e.id}')
                               : () => _examDetail(context, e),
                           swipeId: 'exam-${e.id}',
-                          swipeLeft: hubSwipeDelete(
-                            context,
-                            state: state,
-                            message: context.l10n.eduExamDeleted,
-                            delete: () => state.removeExamSchedule(e.id),
-                          ),
+                          swipeLeft: canEditStudy
+                              ? hubSwipeDelete(
+                                  context,
+                                  state: state,
+                                  message: context.l10n.eduExamDeleted,
+                                  delete: () => state.removeExamSchedule(e.id),
+                                )
+                              : null,
                         ),
                     ]),
                   ),
@@ -838,10 +884,14 @@ class _ProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final canEditStudy =
+        FamilyHubScope.of(context).canEditStudy(AppSpace.family);
     final p = profile;
     return SoftSurfaceCard(
       padding: const EdgeInsets.all(HubSpacing.md),
-      onTap: () => showStudentProfileForm(context, member: member),
+      onTap: canEditStudy
+          ? () => showStudentProfileForm(context, member: member)
+          : null,
       child: Row(
         children: [
           PersonMonogramAvatar(name: member.name, size: 44),
@@ -954,6 +1004,7 @@ class _ProgressChart extends StatelessWidget {
 
 void _examDetail(BuildContext context, ExamSchedule e) {
   final state = FamilyHubScope.of(context);
+  final canEditStudy = state.canEditStudy(AppSpace.family);
   showHubDetailSheet(
     context,
     icon: Icons.edit_note_rounded,
@@ -966,19 +1017,22 @@ void _examDetail(BuildContext context, ExamSchedule e) {
       if (e.result.isNotEmpty) HubDetailLine(Icons.grade_outlined, context.l10n.eduResult, e.result),
     ],
     note: e.notes.isEmpty ? null : e.notes,
-    primaryLabel: (parseDdMmYyyy(e.examDate) ?? DateTime(2100)).isAfter(hubToday())
+    primaryLabel: !canEditStudy || (parseDdMmYyyy(e.examDate) ?? DateTime(2100)).isAfter(hubToday())
         ? null
         : (e.result.isEmpty ? context.l10n.eduAddResult : context.l10n.eduEditResult),
     primaryIcon: Icons.grade_outlined,
-    onPrimary: () => _resultInput(context, e),
-    onEdit: () => showExamForm(context, existing: e),
-    onDelete: () => deleteWithUndo(context,
-        state: state, message: context.l10n.eduExamDeleted, delete: () => state.removeExamSchedule(e.id)),
+    onPrimary: canEditStudy ? () => _resultInput(context, e) : null,
+    onEdit: canEditStudy ? () => showExamForm(context, existing: e) : null,
+    onDelete: canEditStudy
+        ? () => deleteWithUndo(context,
+            state: state, message: context.l10n.eduExamDeleted, delete: () => state.removeExamSchedule(e.id))
+        : null,
   );
 }
 
 Future<void> _resultInput(BuildContext context, ExamSchedule e) async {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditStudy(AppSpace.family)) return;
   final ctrl = TextEditingController(text: e.result);
   final ok = await showDialog<bool>(
     context: context,
@@ -1001,6 +1055,8 @@ Future<void> _resultInput(BuildContext context, ExamSchedule e) async {
 
 void _eventDetail(BuildContext context, CustomCalendarEvent ev) {
   final state = FamilyHubScope.of(context);
+  final canEditEvents =
+      state.canAddCustomEventIn(AppSpace.family) && !state.isSeniorAccount;
   showHubDetailSheet(
     context,
     icon: Icons.school_outlined,
@@ -1009,13 +1065,16 @@ void _eventDetail(BuildContext context, CustomCalendarEvent ev) {
     subtitle: context.l10n.eduSchoolEvent,
     lines: [HubDetailLine(Icons.event_outlined, context.l10n.commonDate, ev.solarDate.formatted)],
     note: ev.note.isEmpty ? null : ev.note,
-    onDelete: () => deleteWithUndo(context,
-        state: state, message: context.l10n.commonDeleted, delete: () => state.removeCustomEvent(ev.id)),
+    onDelete: canEditEvents
+        ? () => deleteWithUndo(context,
+            state: state, message: context.l10n.commonDeleted, delete: () => state.removeCustomEvent(ev.id))
+        : null,
   );
 }
 
 void _classDetail(BuildContext context, ClassSchedule c) {
   final state = FamilyHubScope.of(context);
+  final canEditStudy = state.canEditStudy(AppSpace.family);
   showHubDetailSheet(
     context,
     icon: Icons.menu_book_outlined,
@@ -1028,18 +1087,21 @@ void _classDetail(BuildContext context, ClassSchedule c) {
       if (c.driver.isNotEmpty) HubDetailLine(Icons.directions_car_outlined, context.l10n.eduDriver, c.driver),
       if (c.monthlyFee > 0) HubDetailLine(Icons.payments_outlined, context.l10n.eduFee, context.l10n.eduPerMonth(state.maskedVnd(c.monthlyFee))),
     ],
-    onEdit: () => showClassForm(context, existing: c),
-    onDelete: () => deleteWithUndo(context,
-        state: state, message: context.l10n.eduClassDeleted, delete: () => state.removeClassSchedule(c.id)),
+    onEdit: canEditStudy ? () => showClassForm(context, existing: c) : null,
+    onDelete: canEditStudy
+        ? () => deleteWithUndo(context,
+            state: state, message: context.l10n.eduClassDeleted, delete: () => state.removeClassSchedule(c.id))
+        : null,
   );
 }
 
 void _feeDetail(BuildContext context, SchoolFee f) {
   final state = FamilyHubScope.of(context);
+  final canEditFinance = state.canEditFinance(AppSpace.family);
   final today = dateOnly(hubNow());
   final canPay = state.canPaySchoolFee(f, now: today);
   final lockedUntilDue = !f.paid &&
-      state.canEditFinance(AppSpace.family) &&
+      canEditFinance &&
       state.isSchoolFeeLockedUntilDueDate(f, now: today);
   final due = parseDdMmYyyy(f.dueDate);
   final unlockTarget = due != null && (f.repeat == 'monthly' || f.repeat == 'term')
@@ -1073,14 +1135,17 @@ void _feeDetail(BuildContext context, SchoolFee f) {
                 icon: Icons.check_rounded, onUndo: () => state.undoSchoolFee(f.id));
           }
         : null,
-    onEdit: () => showFeeForm(context, existing: f),
-    onDelete: () => deleteWithUndo(context,
-        state: state, message: context.l10n.eduFeeDeleted, delete: () => state.removeSchoolFee(f.id)),
+    onEdit: canEditFinance ? () => showFeeForm(context, existing: f) : null,
+    onDelete: canEditFinance
+        ? () => deleteWithUndo(context,
+            state: state, message: context.l10n.eduFeeDeleted, delete: () => state.removeSchoolFee(f.id))
+        : null,
   );
 }
 
 void _resultDetail(BuildContext context, TermResult r, SpaceMember child) {
   final state = FamilyHubScope.of(context);
+  final canEditStudy = state.canEditStudy(AppSpace.family);
   // Chỉ gửi được khi ban khuyến học đang mở đợt và còn hạn.
   final canSend = state.isModuleEnabled(OptionalModule.scholarship, AppSpace.clan) &&
       state.scholarshipSubmitClosedReason() == null;
@@ -1122,9 +1187,11 @@ void _resultDetail(BuildContext context, TermResult r, SpaceMember child) {
                 ),
               ),
             ),
-    onEdit: () => showTermResultForm(context, personId: r.personId, existing: r),
-    onDelete: () => deleteWithUndo(context,
-        state: state, message: context.l10n.eduResultDeleted, delete: () => state.removeTermResult(r.id)),
+    onEdit: canEditStudy ? () => showTermResultForm(context, personId: r.personId, existing: r) : null,
+    onDelete: canEditStudy
+        ? () => deleteWithUndo(context,
+            state: state, message: context.l10n.eduResultDeleted, delete: () => state.removeTermResult(r.id))
+        : null,
   );
 }
 
@@ -1133,22 +1200,34 @@ void _resultDetail(BuildContext context, TermResult r, SpaceMember child) {
 // ===========================================================================
 
 Future<void> _addMenu(BuildContext context, String child) async {
-  final pick = await showHubSelectSheet<String>(
-    context: context,
-    title: context.l10n.commonAdd,
-    selectedValue: null,
-    searchable: false,
-    options: [
+  final state = FamilyHubScope.of(context);
+  final canEditStudy = state.canEditStudy(AppSpace.family);
+  final canEditFinance = state.canEditFinance(AppSpace.family);
+  final canEditEvents =
+      state.canAddCustomEventIn(AppSpace.family) && !state.isSeniorAccount;
+  final options = [
+    if (canEditStudy) ...[
       HubSelectOption(value: 'exam', label: context.l10n.eduExam, icon: Icons.edit_note_rounded),
       HubSelectOption(value: 'class', label: context.l10n.eduExtraClass, icon: Icons.menu_book_outlined),
+    ],
+    if (canEditFinance)
       HubSelectOption(value: 'fee', label: context.l10n.eduFeeOrPayment, icon: Icons.payments_outlined),
+    if (canEditEvents)
       HubSelectOption(
           value: 'event',
           label: context.l10n.eduSchoolEvent,
           subtitle: context.l10n.eduSchoolEventHint,
           icon: Icons.school_outlined),
+    if (canEditStudy)
       HubSelectOption(value: 'result', label: context.l10n.eduTermResult, icon: Icons.assignment_turned_in_outlined),
-    ],
+  ];
+  if (options.isEmpty) return;
+  final pick = await showHubSelectSheet<String>(
+    context: context,
+    title: context.l10n.commonAdd,
+    selectedValue: null,
+    searchable: false,
+    options: options,
   );
   if (pick?.value == null || !context.mounted) return;
   switch (pick!.value) {
@@ -1182,6 +1261,7 @@ Widget _childPicker(BuildContext context, FamilyHubState state, List<String> ids
 
 Future<void> showStudentProfileForm(BuildContext context, {required SpaceMember member}) {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditStudy(AppSpace.family)) return Future.value();
   final p = state.studentProfileFor(member.id);
   final school = TextEditingController(text: p?.school ?? '');
   final cls = TextEditingController(text: p?.className ?? '');
@@ -1232,6 +1312,7 @@ Future<void> showStudentProfileForm(BuildContext context, {required SpaceMember 
 
 Future<void> showExamForm(BuildContext context, {ExamSchedule? existing, String personId = ''}) {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditStudy(AppSpace.family)) return Future.value();
   var ids = <String>[...?existing?.memberIds, if (existing == null && personId.isNotEmpty) personId];
   var name = existing?.studentName ?? (personId.isEmpty ? '' : state.spaceMemberNameById(personId));
   final title = TextEditingController(text: existing?.title ?? '');
@@ -1249,7 +1330,10 @@ Future<void> showExamForm(BuildContext context, {ExamSchedule? existing, String 
       }
       final e = (existing ??
               ExamSchedule(
-                id: 'ex_${hubNow().microsecondsSinceEpoch}',
+                id: state.newUniqueId(
+                  'ex',
+                  state.examSchedules.map((x) => x.id),
+                ),
                 studentName: name,
                 title: '',
                 examDate: date,
@@ -1297,6 +1381,7 @@ Future<void> showExamForm(BuildContext context, {ExamSchedule? existing, String 
 
 Future<void> showClassForm(BuildContext context, {ClassSchedule? existing, String personId = ''}) {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditStudy(AppSpace.family)) return Future.value();
   var ids = <String>[if (existing != null && existing.personId.isNotEmpty) existing.personId, if (existing == null && personId.isNotEmpty) personId];
   var name = existing?.personName ?? (personId.isEmpty ? '' : state.spaceMemberNameById(personId));
   var driverIds = <String>[if (existing != null && existing.driverId.isNotEmpty) existing.driverId];
@@ -1315,7 +1400,8 @@ Future<void> showClassForm(BuildContext context, {ClassSchedule? existing, Strin
         return false;
       }
       state.saveClassSchedule(ClassSchedule(
-        id: existing?.id ?? 'cls_${hubNow().microsecondsSinceEpoch}',
+        id: existing?.id ??
+            state.newUniqueId('cls', state.classSchedules.map((x) => x.id)),
         personId: ids.first,
         personName: state.resolveMemberName(ids.first, name),
         subject: subject.text.trim(),
@@ -1388,6 +1474,7 @@ Future<void> showClassForm(BuildContext context, {ClassSchedule? existing, Strin
 
 Future<void> showFeeForm(BuildContext context, {SchoolFee? existing, String personId = ''}) {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditFinance(AppSpace.family)) return Future.value();
   var ids = <String>[if (existing != null) existing.personId, if (existing == null && personId.isNotEmpty) personId];
   var name = existing == null ? (personId.isEmpty ? '' : state.spaceMemberNameById(personId)) : state.spaceMemberNameById(existing.personId);
   final title = TextEditingController(text: existing?.title ?? '');
@@ -1403,7 +1490,8 @@ Future<void> showFeeForm(BuildContext context, {SchoolFee? existing, String pers
         return false;
       }
       state.saveSchoolFee(SchoolFee(
-        id: existing?.id ?? 'sf_${hubNow().microsecondsSinceEpoch}',
+        id: existing?.id ??
+            state.newUniqueId('sf', state.schoolFeesFor().map((x) => x.id)),
         personId: ids.first,
         title: title.text.trim(),
         amount: parseMoney(amount.text),
@@ -1448,6 +1536,9 @@ Future<void> showFeeForm(BuildContext context, {SchoolFee? existing, String pers
 
 Future<void> showSchoolEventForm(BuildContext context) {
   final state = FamilyHubScope.of(context);
+  if (!state.canAddCustomEventIn(AppSpace.family) || state.isSeniorAccount) {
+    return Future.value();
+  }
   final title = TextEditingController();
   final note = TextEditingController();
   var date = '';
@@ -1490,7 +1581,14 @@ Future<void> showSchoolEventForm(BuildContext context) {
 
 Future<void> showTermResultForm(BuildContext context, {String personId = '', TermResult? existing}) {
   final state = FamilyHubScope.of(context);
-  final resultId = existing?.id ?? 'tr_${hubNow().microsecondsSinceEpoch}';
+  if (!state.canEditStudy(AppSpace.family)) return Future.value();
+  final resultId = existing?.id ??
+      state.newUniqueId(
+        'tr',
+        personId.isEmpty
+            ? const <String>[]
+            : state.termResultsFor(personId).map((x) => x.id),
+      );
   var ids = <String>[if (existing != null) existing.personId, if (existing == null && personId.isNotEmpty) personId];
   var name = ids.isEmpty ? '' : state.spaceMemberNameById(ids.first);
   final thisYear = schoolYearOf(hubNow());

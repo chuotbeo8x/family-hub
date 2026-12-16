@@ -18,8 +18,8 @@ extension FamilyHubVehicleCare on FamilyHubState {
             final k = b.km.compareTo(a.km);
             if (k != 0) return k;
             return _maintenanceLogs
-                .indexOf(a)
-                .compareTo(_maintenanceLogs.indexOf(b));
+                .indexOf(b)
+                .compareTo(_maintenanceLogs.indexOf(a));
           });
     return list;
   }
@@ -96,7 +96,9 @@ extension FamilyHubVehicleCare on FamilyHubState {
   }
 
   bool canPayBatteryRent(VehicleRecord v, {DateTime? now}) =>
-      v.rentsBattery && !isBatteryRentPaidForMonth(v, now: now);
+      v.rentsBattery &&
+      canEditFinance(v.spaceOwner) &&
+      !isBatteryRentPaidForMonth(v, now: now);
 
   /// Dates coming up for vehicles: inspection, insurance, road fee, battery
   /// warranty (owned) and battery rent. [withinDays] ahead, plus overdue.
@@ -145,27 +147,25 @@ extension FamilyHubVehicleCare on FamilyHubState {
   }
 
   ExpenseRecord _assetExpense(
-      String title, int cost, AppSpace space, String category) {
+      String title, int cost, AppSpace space, String category,
+      {DateTime? at}) {
+    final targetSpace = space == AppSpace.clan ? AppSpace.family : space;
     final e = ExpenseRecord(
       id: _newUniqueId('exp', _expenses.map((e) => e.id)),
       title: title,
       amount: cost,
       category: category,
-      isShared: space == AppSpace.family,
-      date: FamilyHubState.expenseDateStamp(),
-      familyId: space == AppSpace.family ? 'fam-100' : null,
-      spaceOwner: space == AppSpace.clan ? AppSpace.family : space,
+      isShared: targetSpace == AppSpace.family,
+      date: FamilyHubState.expenseDateStamp(at ?? hubNow()),
+      familyId: targetSpace == AppSpace.family ? 'fam-100' : null,
+      spaceOwner: targetSpace,
     );
     _expenses.insert(0, e);
     return e;
   }
 
-  /// Logs a service (or a repair, charging…); the vehicle's ODO follows
-  /// when the reading is higher. The next one is set from the vehicle
-  /// kind's interval (km and months) unless given. [toFinance] also puts
-  /// the cost in Thu chi under "Xe cộ".
-  MaintenanceLog addMaintenance({
-    required String vehicleId,
+  MaintenanceLog _insertMaintenance(
+    VehicleRecord v, {
     required String kind,
     required int km,
     int? nextKm,
@@ -176,19 +176,19 @@ extension FamilyHubVehicleCare on FamilyHubState {
     bool toFinance = false,
     String prevValue = '',
   }) {
-    final v = vehicleById(vehicleId);
     final day = at ?? hubNow();
-    final exp = (toFinance && cost > 0 && v != null)
+    final exp = (toFinance && cost > 0 && canEditFinance(v.spaceOwner))
         ? _assetExpense(
-            '$kind: ${v.name}', cost, v.spaceOwner, vehicleExpenseCategory)
+            '$kind: ${v.name}', cost, v.spaceOwner, vehicleExpenseCategory,
+            at: day)
         : null;
-    final gap = v?.kindInfo.services[kind] ??
+    final gap = v.kindInfo.services[kind] ??
         (maintenanceKinds[kind] == null
             ? null
             : (km: maintenanceKinds[kind]!, months: 0));
     final log = MaintenanceLog(
-      id: 'mt_${hubNow().microsecondsSinceEpoch}',
-      vehicleId: vehicleId,
+      id: _newUniqueId('mt', _maintenanceLogs.map((m) => m.id)),
+      vehicleId: v.id,
       kind: kind,
       km: km,
       nextKm:
@@ -204,10 +204,43 @@ extension FamilyHubVehicleCare on FamilyHubState {
       prevValue: prevValue,
     );
     _maintenanceLogs.add(log);
-    final i = _vehicles.indexWhere((v) => v.id == vehicleId);
+    final i = _vehicles.indexWhere((x) => x.id == v.id);
     if (i != -1 && km > _vehicles[i].odometerKm) {
       _vehicles[i] = _vehicles[i].copyWith(odometerKm: km);
     }
+    return log;
+  }
+
+  /// Logs a service (or a repair, charging…); the vehicle's ODO follows
+  /// when the reading is higher. The next one is set from the vehicle
+  /// kind's interval (km and months) unless given. [toFinance] also puts
+  /// the cost in Thu chi under "Xe cộ".
+  MaintenanceLog? addMaintenance({
+    required String vehicleId,
+    required String kind,
+    required int km,
+    int? nextKm,
+    String? nextDate,
+    int cost = 0,
+    String note = '',
+    DateTime? at,
+    bool toFinance = false,
+    String prevValue = '',
+  }) {
+    final v = vehicleById(vehicleId);
+    if (v == null || !canEditAssets(v.spaceOwner)) return null;
+    final log = _insertMaintenance(
+      v,
+      kind: kind,
+      km: km,
+      nextKm: nextKm,
+      nextDate: nextDate,
+      cost: cost,
+      note: note,
+      at: at,
+      toFinance: toFinance,
+      prevValue: prevValue,
+    );
     _commit();
     return log;
   }
@@ -219,9 +252,9 @@ extension FamilyHubVehicleCare on FamilyHubState {
       bool toFinance = false,
       DateTime? at}) {
     final v = vehicleById(vehicleId);
-    if (v == null) return;
-    addMaintenance(
-      vehicleId: vehicleId,
+    if (v == null || !canEditAssets(v.spaceOwner)) return;
+    _insertMaintenance(
+      v,
       kind: 'Đăng kiểm', // l10n-ignore: saved value, shown through its label
       km: v.odometerKm,
       nextKm: 0,
@@ -233,8 +266,10 @@ extension FamilyHubVehicleCare on FamilyHubState {
       prevValue: v.inspectionDue.isEmpty ? '-' : v.inspectionDue,
     );
     final i = _vehicles.indexWhere((x) => x.id == vehicleId);
-    _vehicles[i] = _vehicles[i].copyWith(
-        inspectionDue: formatDdMmYyyy(nextDue), inspectionBooked: false);
+    if (i != -1) {
+      _vehicles[i] = _vehicles[i].copyWith(
+          inspectionDue: formatDdMmYyyy(nextDue), inspectionBooked: false);
+    }
     _commit();
   }
 
@@ -245,8 +280,8 @@ extension FamilyHubVehicleCare on FamilyHubState {
     final v = vehicleById(vehicleId);
     if (v == null || !canPayBatteryRent(v, now: now)) return null;
     final due = batteryRentDue(v, now: now)!;
-    addMaintenance(
-      vehicleId: vehicleId,
+    _insertMaintenance(
+      v,
       kind: 'Thuê pin', // l10n-ignore: saved value, shown through its label
       km: v.odometerKm,
       nextKm: 0,
@@ -258,9 +293,11 @@ extension FamilyHubVehicleCare on FamilyHubState {
       prevValue: v.batteryRentPaidMonth.isEmpty ? '-' : v.batteryRentPaidMonth,
     );
     final i = _vehicles.indexWhere((x) => x.id == vehicleId);
-    _vehicles[i] = _vehicles[i].copyWith(
-        batteryRentPaidMonth:
-            '${due.year}-${due.month.toString().padLeft(2, '0')}');
+    if (i != -1) {
+      _vehicles[i] = _vehicles[i].copyWith(
+          batteryRentPaidMonth:
+              '${due.year}-${due.month.toString().padLeft(2, '0')}');
+    }
     _commit();
     return '${due.month}/${due.year}';
   }
@@ -280,12 +317,40 @@ extension FamilyHubVehicleCare on FamilyHubState {
   void removeMaintenance(String id) {
     final m = _maintenanceLogs.where((x) => x.id == id).firstOrNull;
     if (m == null) return;
-    final latestOfKind =
-        maintenanceFor(m.vehicleId).where((x) => x.kind == m.kind).firstOrNull;
+    final vehicle = vehicleById(m.vehicleId);
+    final targetSpace = vehicle?.spaceOwner ?? _activeSpace;
+    if (!canEditAssets(targetSpace)) return;
+    if (m.expenseId != null && !canEditFinance(targetSpace)) return;
+
+    final sameKind =
+        maintenanceFor(m.vehicleId).where((x) => x.kind == m.kind).toList();
+    final pos = sameKind.indexWhere((x) => x.id == m.id);
+    if (pos > 0 &&
+        (m.kind == 'Đăng kiểm' || m.kind == 'Thuê pin') && // l10n-ignore: saved value
+        m.prevValue.isNotEmpty) {
+      final newer = sameKind[pos - 1];
+      final newerIdx = _maintenanceLogs.indexWhere((x) => x.id == newer.id);
+      if (newerIdx != -1) {
+        _maintenanceLogs[newerIdx] = MaintenanceLog(
+          id: newer.id,
+          vehicleId: newer.vehicleId,
+          kind: newer.kind,
+          km: newer.km,
+          nextKm: newer.nextKm,
+          date: newer.date,
+          cost: newer.cost,
+          note: newer.note,
+          nextDate: newer.nextDate,
+          expenseId: newer.expenseId,
+          prevValue: m.prevValue,
+        );
+      }
+    }
+
     _maintenanceLogs.remove(m);
     if (m.expenseId != null) _expenses.removeWhere((e) => e.id == m.expenseId);
     final i = _vehicles.indexWhere((v) => v.id == m.vehicleId);
-    if (i != -1 && latestOfKind?.id == m.id && m.prevValue.isNotEmpty) {
+    if (i != -1 && pos == 0 && m.prevValue.isNotEmpty) {
       if (m.kind == 'Đăng kiểm') { // l10n-ignore: saved value
         _vehicles[i] = _vehicles[i]
             .copyWith(inspectionDue: m.prevValue == '-' ? '' : m.prevValue);
@@ -322,7 +387,7 @@ extension FamilyHubVehicleCare on FamilyHubState {
   /// Updates the ODO only (e.g. read off the dashboard).
   void setOdometer(String vehicleId, int km) {
     final i = _vehicles.indexWhere((v) => v.id == vehicleId);
-    if (i == -1) return;
+    if (i == -1 || km < 0 || !canEditAssets(_vehicles[i].spaceOwner)) return;
     _vehicles[i] = _vehicles[i].copyWith(odometerKm: km);
     _commit();
   }
@@ -330,7 +395,7 @@ extension FamilyHubVehicleCare on FamilyHubState {
   /// Records the battery health read off the car or the service.
   void setBatteryHealth(String vehicleId, int percent, {DateTime? at}) {
     final i = _vehicles.indexWhere((v) => v.id == vehicleId);
-    if (i == -1) return;
+    if (i == -1 || !canEditAssets(_vehicles[i].spaceOwner)) return;
     _vehicles[i] = _vehicles[i].copyWith(
         batteryHealth: percent.clamp(0, 100),
         batteryCheckedDate: formatDdMmYyyy(at ?? hubNow()));

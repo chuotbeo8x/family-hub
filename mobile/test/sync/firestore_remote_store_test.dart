@@ -512,7 +512,7 @@ void main() {
     test(
         'dong bo 2 may, xac nhan khoan cho, upsertOnly va bao ve confirmed/amount',
         () async {
-      final c = a.state.createFundCampaign(title: 'Giỗ tổ 2027');
+      final c = a.state.createFundCampaign(title: 'Giỗ tổ 2027')!;
       await a.engine.flush();
       await _settleFirestore();
       expect(b.state.fundCampaignById(c.id), isNotNull);

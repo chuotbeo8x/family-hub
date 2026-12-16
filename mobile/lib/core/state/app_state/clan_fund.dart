@@ -93,7 +93,7 @@ extension FamilyHubClanFund on FamilyHubState {
         ],
       );
 
-  FundCampaign createFundCampaign({
+  FundCampaign? createFundCampaign({
     required String title,
     int goal = 0,
     String deadline = '',
@@ -101,6 +101,7 @@ extension FamilyHubClanFund on FamilyHubState {
     int perUnit = 0,
     bool hideAmounts = true,
   }) {
+    if (!canManageFund || title.trim().isEmpty) return null;
     final c = FundCampaign(
       id: _newFundId('fund'),
       title: title.trim(),
@@ -125,6 +126,7 @@ extension FamilyHubClanFund on FamilyHubState {
   }
 
   void setFundAccount(FundAccount a) {
+    if (!canManageFund) return;
     _fundAccount = a;
     _commit();
   }
@@ -143,6 +145,10 @@ extension FamilyHubClanFund on FamilyHubState {
     bool byTransfer = false,
     DateTime? at,
   }) {
+    if (!canManageFund &&
+        currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.viewer) {
+      return null;
+    }
     final c = fundCampaignById(campaignId);
     if (c == null || c.closed || amount <= 0 || personName.trim().isEmpty)
       return null;
@@ -362,13 +368,12 @@ extension FamilyHubClanFund on FamilyHubState {
     final me = actorPersonIdFor(AppSpace.clan);
     final today = dateOnly(now);
     for (final e in _fundEntries) {
-      if (!e.isIn || e.personId != me || e.recordedBy != actingDisplayName)
-        continue;
+      if (!e.isIn || me.isEmpty || e.personId != me) continue;
       final c = fundCampaignById(e.campaignId);
       if (c == null) continue;
       final v = voidOfFundEntry(e.id);
       if (v != null && !e.confirmed) {
-        if (now.difference(v.at).inDays > 14) continue;
+        if (daysBetween(dateOnly(v.at), today) > 14) continue;
         out.add(HubNotification(
           id: 'live_fund_reject_${e.id}',
           space: AppSpace.clan,
@@ -382,7 +387,7 @@ extension FamilyHubClanFund on FamilyHubState {
       } else if (e.confirmed &&
           e.confirmedBy.isNotEmpty &&
           e.confirmedBy != e.recordedBy) {
-        if (now.difference(e.at).inDays > 14) continue;
+        if (daysBetween(dateOnly(e.at), today) > 14) continue;
         out.add(HubNotification(
           id: 'live_fund_ok_${e.id}',
           space: AppSpace.clan,

@@ -89,7 +89,7 @@ extension FamilyHubUrgent on FamilyHubState {
       ));
     }
     if (PlatformCapabilities.canAccessVault) {
-      for (final e in expiringDocs(t)) {
+      for (final e in expiringDocs(t, space)) {
         if (e.daysLeft >= 0) continue;
         out.add((
           kind: 'doc',
@@ -102,11 +102,15 @@ extension FamilyHubUrgent on FamilyHubState {
     return out;
   }
 
-  List<({VaultDocument doc, int daysLeft})> expiringDocs([DateTime? now]) {
+  List<({VaultDocument doc, int daysLeft})> expiringDocs(
+      [DateTime? now, AppSpace? space]) {
     final at = now ?? hubNow();
     final today = dateOnly(at);
     final out = <({VaultDocument doc, int daysLeft})>[];
     for (final d in _vaultDocs) {
+      final docSpace = ownerCodeToSpace(d.spaceOwner);
+      if (space != null && docSpace != space) continue;
+      if (!canAccessSharedVault(docSpace)) continue;
       final exp = parseDdMmYyyy(d.expiryDate);
       if (exp == null) continue;
       final left = daysBetween(today, exp);

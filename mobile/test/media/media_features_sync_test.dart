@@ -1051,7 +1051,7 @@ void main() {
           ], deviceId: 'server'),
         );
 
-        final campaign = state.createFundCampaign(title: 'Giỗ Tổ 2026', goal: 5000000);
+        final campaign = state.createFundCampaign(title: 'Giỗ Tổ 2026', goal: 5000000)!;
         state.recordFundContribution(
           campaignId: campaign.id,
           personName: 'Thủ Quỹ',
@@ -1412,7 +1412,7 @@ void main() {
         );
 
         final camp =
-            state.createFundCampaign(title: 'Quỹ lễ Tết', goal: 1000000);
+            state.createFundCampaign(title: 'Quỹ lễ Tết', goal: 1000000)!;
         final localEntry = state.recordFundExpense(
           campaignId: camp.id,
           title: 'Mua hoa quả',

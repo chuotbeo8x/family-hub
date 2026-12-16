@@ -74,7 +74,7 @@ void main() {
         id: 'a1', name: 'Máy lọc nước', careEveryMonths: 6, careTask: 'Thay lõi', lastCareDate: '01/01/2026'));
     final n0 = s.expenses.length;
     final r = s.addApplianceRepair(
-        applianceId: 'a1', issue: 'Thay lõi', isCare: true, at: today, cost: 400000, toFinance: true);
+        applianceId: 'a1', issue: 'Thay lõi', isCare: true, at: today, cost: 400000, toFinance: true)!;
     expect(s.applianceById('a1')!.lastCareDate, dmy(today));
     expect(s.expenses.length, n0 + 1);
     s.addApplianceRepair(applianceId: 'a1', issue: 'Thay lõi', isCare: true, at: DateTime(2025, 6, 1));

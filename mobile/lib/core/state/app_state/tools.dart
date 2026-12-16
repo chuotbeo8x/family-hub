@@ -14,7 +14,7 @@ extension FamilyHubTools on FamilyHubState {
     DateTime? at,
   }) {
     final r = SplitRecord(
-      id: 'split_${hubNow().microsecondsSinceEpoch}',
+      id: _newUniqueId('split', _splits.map((x) => x.id)),
       title: title.trim().isEmpty ? appL10n.toolsSplit : title.trim(),
       total: total,
       atIso: (at ?? hubNow()).toIso8601String(),
