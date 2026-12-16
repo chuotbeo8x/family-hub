@@ -63,6 +63,9 @@ extension FamilyHubHeritage on FamilyHubState {
   /// Assigns a prayer to an occasion; one prayer per occasion, so it is
   /// taken off any other prayer first.
   void assignPrayer(String articleId, String occasionKey) {
+    final target =
+        _heritageArticles.where((a) => a.id == articleId).firstOrNull;
+    if (target == null || !canEditHeritage(target.spaceOwner)) return;
     for (var i = 0; i < _heritageArticles.length; i++) {
       final a = _heritageArticles[i];
       final has = a.occasions.contains(occasionKey);

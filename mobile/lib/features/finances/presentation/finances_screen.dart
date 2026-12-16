@@ -599,6 +599,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
   }
 
   void _showAddBillDialog(FamilyHubState state, {RecurringBill? existing}) {
+    final targetSpace = existing?.spaceOwner ?? state.activeSpace;
+    if (targetSpace == AppSpace.clan || !state.canEditFinance(targetSpace)) {
+      return;
+    }
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final amtCtrl = TextEditingController(text: existing == null ? '' : '${existing.estimatedAmount}');
     int? dueDay = existing?.dueDayOfMonth;
@@ -993,7 +997,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
           minimumSize: const Size(64, 44),
         ),
         onPressed: () => _submitQuickEntry(state),
-        child: Text(context.l10n.commonLog, maxLines: 1, softWrap: false),
+        child: Text(context.l10n.commonLog, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
     );
 
@@ -1002,7 +1006,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
             context.l10n.financeRoutesToFamily,
             key: const ValueKey('fin-qe-route-hint'),
             maxLines: 1,
-            softWrap: false,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: HubFontSize.caption,
               color: AppTheme.muted(context),
@@ -1017,7 +1021,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
         policy: OrderedTraversalPolicy(),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            if (constraints.maxWidth >= (isFamily ? 960 : 820)) {
+            final isLargeText = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+            final compact = constraints.maxWidth < 420 || isLargeText;
+            if (!compact && constraints.maxWidth >= (isFamily ? 960 : 820)) {
               return Row(
                 children: [
                   toggle,
@@ -1033,6 +1039,54 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   if (routeHint != null) ...[gap, routeHint],
                   gap,
                   submit,
+                ],
+              );
+            }
+            if (compact) {
+              final stackSecondary = isLargeText && constraints.maxWidth < 420;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      toggle,
+                      gap,
+                      Expanded(child: amountField),
+                    ],
+                  ),
+                  const SizedBox(height: HubSpacing.xs),
+                  titleField,
+                  const SizedBox(height: HubSpacing.xs),
+                  if (isFamily && stackSecondary) ...[
+                    categoryField,
+                    const SizedBox(height: HubSpacing.xs),
+                    payerField,
+                  ] else if (isFamily)
+                    Row(
+                      children: [
+                        Expanded(child: categoryField),
+                        gap,
+                        Expanded(child: payerField),
+                      ],
+                    )
+                  else
+                    categoryField,
+                  if (routeHint != null) ...[
+                    const SizedBox(height: HubSpacing.xs),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: routeHint,
+                    ),
+                  ],
+                  const SizedBox(height: HubSpacing.xs),
+                  Row(
+                    children: [
+                      Expanded(child: dateField),
+                      gap,
+                      submit,
+                    ],
+                  ),
                 ],
               );
             }
@@ -1065,7 +1119,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   Row(
                     children: [
                       Expanded(child: dateField),
-                      if (routeHint != null) ...[gap, routeHint],
+                      if (routeHint != null) ...[gap, Flexible(child: routeHint)],
                       gap,
                       submit,
                     ],
@@ -1085,7 +1139,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     gap,
                     SizedBox(width: 136, child: dateField),
                     if (isFamily) ...[gap, Expanded(child: payerField)],
-                    if (routeHint != null) ...[gap, routeHint],
+                    if (routeHint != null) ...[gap, Flexible(child: routeHint)],
                     gap,
                     submit,
                   ],
@@ -1642,11 +1696,18 @@ class _FinancesScreenState extends State<FinancesScreen> {
               ),
               // 4. RECURRING BILLS SECTION
               const SizedBox(height: HubSpacing.md),
-              SectionHeader(
-                title: context.l10n.financeRecurringBills,
-                actionLabel: context.l10n.financeAddBillAction,
-                onAction: () => _showAddBillDialog(state),
-              ),
+              () {
+                final canManageBills = canEditFinance && space != AppSpace.clan;
+                return SectionHeader(
+                  title: context.l10n.financeRecurringBills,
+                  actionLabel: canManageBills
+                      ? context.l10n.financeAddBillAction
+                      : null,
+                  onAction: canManageBills
+                      ? () => _showAddBillDialog(state)
+                      : null,
+                );
+              }(),
               const SizedBox(height: HubSpacing.xs),
               if (spaceBills.isEmpty)
                 Text(

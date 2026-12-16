@@ -1,9 +1,9 @@
 # Tiến độ
 
 ## Đang dở
-- Cập nhật 13/12/2026. Ba gói còn lại của đợt kiểm tra toàn bộ (12/12) đã gộp vào `main` ngày 13/12: #129 Gói B (màn hẹp 360, chữ to; chỉ app), #130 Gói C (giới hạn thử mã mời nhà/họ, luật nhà bắt giờ máy chủ, xoá tài khoản dọn số đếm; `functions` và `firestore:rules`), #131 Gói D (dọn tài liệu, bỏ `backend/` và `prototype/`; không cần deploy).
-- Bản đang chạy (theo các lượt workflow chạy tay đêm 12/12): luật, chỉ mục, Storage, web và APK dựng từ `255611a`; Cloud Functions từ `60d6d52`. Sau đó `main` có thêm #127 (vuốt và nhấn giữ, chỉ app), #128 (Gói A: app và `functions`), #129 (chỉ app) và #130 (`functions` và `firestore:rules`), nên còn thiếu: deploy `functions` và `firestore:rules`, dựng lại web và APK.
-- GitHub Actions của repo không chạy (hết phút miễn phí khi repo để riêng tư), nên CI không tự kiểm PR; mỗi PR ghi rõ đã kiểm gì trên máy cloud.
+- Cập nhật 16/12/2026: toàn bộ 4 workflow triển khai (`Deploy Web`, `Deploy Cloud Functions`, `Deploy Firebase Rules & Indexes`, `Build Android APK`) đã chạy thành công trên GitHub Actions tại `337719e` (13/12/2026); sau đó `main` đã gộp thêm PR #132 cùng các đợt vá rà soát toàn diện (Đợt 1–4).
+- Cần chạy lại thủ công các workflow triển khai (**Deploy Cloud Functions**, **Deploy Web**, **Build Android APK**; không có thay đổi `firestore.rules`/`storage.rules` mới sau `337719e`) để đồng bộ bản đang chạy với `main`.
+- GitHub Actions CI (`App Flutter (analyze + test)` và `Máy chủ Firebase (Functions + luật)`) đang hoạt động bình thường trên mọi PR.
 
 ## Việc tiếp theo
 - Chạy workflow **Deploy Cloud Functions**, **Deploy Rules & Indexes** (khi có đổi luật), **Deploy Web**, **Build Android APK**. Có đổi chỉ mục thì deploy chỉ mục trước, chờ dựng xong rồi mới deploy hàm.

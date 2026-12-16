@@ -251,6 +251,13 @@ extension FamilyHubGovernance on FamilyHubState {
     return target == AppSpace.family && _isValidEmergencyGrantForActor();
   }
 
+  bool canEditVault([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    if (target == AppSpace.personal) return true;
+    final lvl = currentAccessLevel(target);
+    return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
+  }
+
   /// Shows the tree editing tools at all: admins, the secretary and
   /// branch editors (who are then limited by [canEditTreePerson]).
   bool get canEditGenealogy {

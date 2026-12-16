@@ -536,7 +536,8 @@ extension FamilyHubMediaPromote on FamilyHubState {
           } catch (_) {}
         }
         final bRef = m.burialPhotoPath;
-        if (bRef != null &&
+        if (canEditTreePerson(m.id) &&
+            bRef != null &&
             (isLocalCacheRef(bRef) || FamilyHubState._isFamilyStorageRef(bRef))) {
           try {
             final ref = await media.copyOrReuploadRef(

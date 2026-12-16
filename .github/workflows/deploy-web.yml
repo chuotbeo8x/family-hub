@@ -48,8 +48,11 @@ jobs:
 
       - name: Build trang quản trị hệ thống
         working-directory: mobile
+        env:
+          APPCHECK_RECAPTCHA_KEY: ${{ vars.APPCHECK_RECAPTCHA_KEY }}
         run: |
-          flutter build web --release -t lib/main_admin.dart -o build/web_admin
+          flutter build web --release -t lib/main_admin.dart -o build/web_admin \
+            ${APPCHECK_RECAPTCHA_KEY:+--dart-define=APPCHECK_RECAPTCHA_KEY=$APPCHECK_RECAPTCHA_KEY}
           test -f build/web_admin/index.html
           # Tiêu đề tab riêng; bỏ trang chính sách và manifest của app chính.
           sed -i 's#<title>[^<]*</title>#<title>Gia Ký - Quản trị hệ thống</title>#' build/web_admin/index.html

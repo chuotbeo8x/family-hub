@@ -221,6 +221,10 @@ class _VaultScreenState extends State<VaultScreen> {
     VaultDocument? existing,
   }) async {
     if (!PlatformCapabilities.canAccessVault) return;
+    final targetSpace = existing == null
+        ? state.activeSpace
+        : ownerCodeToSpace(existing.spaceOwner);
+    if (!state.canEditVault(targetSpace)) return;
     // Két đang lưu lên máy chủ: đủ số giấy tờ hoặc hết dung lượng thì báo trước.
     if (existing == null &&
         (CloudScope.maybeOf(context)?.vaultSync?.isSyncEnabled ?? false)) {
@@ -873,40 +877,42 @@ class _VaultScreenState extends State<VaultScreen> {
                     ),
                   ),
                 ],
-                const SizedBox(height: HubSpacing.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.edit_outlined, size: 18),
-                        label: hubButtonLabel(ctx.l10n.vaultEditAttach),
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          _showDocumentEditorDialog(state, existing: item);
-                        },
+                if (state.canEditVault(ownerCodeToSpace(item.spaceOwner))) ...[
+                  const SizedBox(height: HubSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          label: hubButtonLabel(ctx.l10n.vaultEditAttach),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _showDocumentEditorDialog(state, existing: item);
+                          },
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: HubSpacing.xs),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: hubDangerOutlinedStyle(ctx),
-                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                        label: hubButtonLabel(ctx.l10n.vaultDeleteForever),
-                        onPressed: () async {
-                          final ok = await confirmDeleteDialog(
-                            ctx,
-                            title: ctx.l10n.vaultDeleteDocQ,
-                            message: ctx.l10n.vaultDeleteDocMsg(item.title),
-                            confirmLabel: ctx.l10n.vaultDeleteForever,
-                          );
-                          if (!ok) return;
-                          await state.removeVaultDocument(item.id);
-                          if (ctx.mounted) Navigator.pop(ctx);
-                        },
+                      const SizedBox(width: HubSpacing.xs),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: hubDangerOutlinedStyle(ctx),
+                          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                          label: hubButtonLabel(ctx.l10n.vaultDeleteForever),
+                          onPressed: () async {
+                            final ok = await confirmDeleteDialog(
+                              ctx,
+                              title: ctx.l10n.vaultDeleteDocQ,
+                              message: ctx.l10n.vaultDeleteDocMsg(item.title),
+                              confirmLabel: ctx.l10n.vaultDeleteForever,
+                            );
+                            if (!ok) return;
+                            await state.removeVaultDocument(item.id);
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          },
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -1352,39 +1358,41 @@ class _VaultScreenState extends State<VaultScreen> {
               ],
             ],
           ],
-          const SizedBox(height: HubSpacing.md),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: hubButtonLabel(t.commonEdit),
-                  onPressed: () =>
-                      _showDocumentEditorDialog(state, existing: item),
+          if (state.canEditVault(ownerCodeToSpace(item.spaceOwner))) ...[
+            const SizedBox(height: HubSpacing.md),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: hubButtonLabel(t.commonEdit),
+                    onPressed: () =>
+                        _showDocumentEditorDialog(state, existing: item),
+                  ),
                 ),
-              ),
-              const SizedBox(width: HubSpacing.xs),
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: hubDangerOutlinedStyle(context),
-                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: hubButtonLabel(t.commonDelete),
-                  onPressed: () async {
-                    final ok = await confirmDeleteDialog(
-                      context,
-                      title: t.vaultDeleteDocQ,
-                      message: t.vaultDeleteDocMsg(item.title),
-                      confirmLabel: t.vaultDeleteForever,
-                    );
-                    if (!ok || !mounted) return;
-                    _decryptGen++;
-                    _wipeDecryptedBuffers();
-                    await state.removeVaultDocument(item.id);
-                  },
+                const SizedBox(width: HubSpacing.xs),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: hubDangerOutlinedStyle(context),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                    label: hubButtonLabel(t.commonDelete),
+                    onPressed: () async {
+                      final ok = await confirmDeleteDialog(
+                        context,
+                        title: t.vaultDeleteDocQ,
+                        message: t.vaultDeleteDocMsg(item.title),
+                        confirmLabel: t.vaultDeleteForever,
+                      );
+                      if (!ok || !mounted) return;
+                      _decryptGen++;
+                      _wipeDecryptedBuffers();
+                      await state.removeVaultDocument(item.id);
+                    },
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -1398,6 +1406,7 @@ class _VaultScreenState extends State<VaultScreen> {
     required bool grantValid,
     required EmergencyBreakGlassGrant grant,
     required bool canManageBreakGlass,
+    required bool canEditVault,
     required bool isSplit,
     VaultDocument? selectedDoc,
   }) =>
@@ -1427,12 +1436,14 @@ class _VaultScreenState extends State<VaultScreen> {
                   tooltip: context.l10n.vaultAccessHistory,
                   onPressed: () => _showAuditLogSheet(state),
                 ),
-                const SizedBox(width: HubSpacing.xxs),
-                IconButton.filledTonal(
-                  icon: const Icon(Icons.add_rounded),
-                  tooltip: context.l10n.vaultAddDocAndPhoto,
-                  onPressed: () => _showDocumentEditorDialog(state),
-                ),
+                if (canEditVault) ...[
+                  const SizedBox(width: HubSpacing.xxs),
+                  IconButton.filledTonal(
+                    icon: const Icon(Icons.add_rounded),
+                    tooltip: context.l10n.vaultAddDocAndPhoto,
+                    onPressed: () => _showDocumentEditorDialog(state),
+                  ),
+                ],
                 const SizedBox(width: HubSpacing.xxs),
                 FilledButton.tonalIcon(
                   style: FilledButton.styleFrom(
@@ -1654,6 +1665,7 @@ class _VaultScreenState extends State<VaultScreen> {
             final canAccessVault = state.canAccessSharedVault();
             final canManageBreakGlass =
                 state.canManageVaultBreakGlass(AppSpace.family);
+            final canEditVault = state.canEditVault();
 
             if (!state.isSecuritySessionUnlocked || !canAccessVault) {
               if (_decryptedPages.isNotEmpty ||
@@ -1880,6 +1892,7 @@ class _VaultScreenState extends State<VaultScreen> {
                   grantValid: grantValid,
                   grant: grant,
                   canManageBreakGlass: canManageBreakGlass,
+                  canEditVault: canEditVault,
                   isSplit: false,
                 ),
               );
@@ -1909,6 +1922,7 @@ class _VaultScreenState extends State<VaultScreen> {
                   grantValid: grantValid,
                   grant: grant,
                   canManageBreakGlass: canManageBreakGlass,
+                  canEditVault: canEditVault,
                   isSplit: split,
                   selectedDoc: selectedDoc,
                 ),
@@ -1921,8 +1935,11 @@ class _VaultScreenState extends State<VaultScreen> {
                       color: AppTheme.accentIndigo,
                       title: detailCtx.l10n.vaultPickOrAdd,
                       subtitle: detailCtx.l10n.vaultEmptyDesc,
-                      actionLabel: detailCtx.l10n.vaultAddDoc,
-                      onAction: () => _showDocumentEditorDialog(state),
+                      actionLabel:
+                          canEditVault ? detailCtx.l10n.vaultAddDoc : null,
+                      onAction: canEditVault
+                          ? () => _showDocumentEditorDialog(state)
+                          : null,
                     );
                   }
                   return ListView(

@@ -482,6 +482,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
   /// Đổi ngôn ngữ: báo máy chủ để thông báo đẩy theo ngôn ngữ mới, đặt lại
   /// các nhắc trên máy để chữ nhắc cũng đổi theo.
   void _onLanguageChanged() {
+    _state.invalidateLanguageCaches();
     unawaited(_syncPushIfReady(widget.cloud));
     unawaited(_state.refreshDeviceAlarms());
   }

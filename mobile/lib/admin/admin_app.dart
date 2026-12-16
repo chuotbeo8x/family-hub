@@ -8,6 +8,8 @@
 /// Không xem nội dung bên trong nhà/họ.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/app_build.dart';
@@ -236,14 +238,21 @@ class _AdminGateState extends State<AdminGate> {
   Future<bool>? _isAdmin;
   String? _error;
   bool _busy = false;
+  StreamSubscription<AuthUser?>? _authSub;
 
   @override
   void initState() {
     super.initState();
     _setUser(widget.auth.currentUser);
-    widget.auth.userChanges.listen((u) {
+    _authSub = widget.auth.userChanges.listen((u) {
       if (mounted && u?.uid != _user?.uid) setState(() => _setUser(u));
     });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_authSub?.cancel());
+    super.dispose();
   }
 
   void _setUser(AuthUser? u) {

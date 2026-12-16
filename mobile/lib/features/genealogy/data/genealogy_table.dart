@@ -26,16 +26,24 @@ const genealogyTableColumns = [ // l10n-ignore: table file format
 
 String _csvCell(Object? v) {
   final s = v?.toString() ?? '';
-  if (s.contains(',') || s.contains('"') || s.contains('\n')) {
+  if (s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r')) {
     return '"${s.replaceAll('"', '""')}"';
   }
   return s;
 }
 
-/// The paternal tree as CSV with a BOM, so Excel reads Vietnamese right.
-String exportGenealogyCsv(GenealogyState state) {
+/// The clan tree as CSV with a BOM, so Excel reads Vietnamese right.
+String exportGenealogyCsv(GenealogyState state, {String clanSide = ''}) {
   final rows = <List<Object?>>[genealogyTableColumns];
-  final tree = state.members.where((m) => m.side != 'MATERNAL').toList()
+  final primary = state.treeMembersForSide(clanSide);
+  final primaryIds = {for (final m in primary) m.id};
+  final tree = state.members.where((m) {
+    if (GenealogyState.isPrimaryTreeSide(m.side, clanSide)) return true;
+    if (m.side != 'SPOUSE') return false;
+    if (GenealogyState.primarySideFor(clanSide) == 'PATERNAL') return true;
+    return (m.spouseId != null && primaryIds.contains(m.spouseId)) ||
+        state.marriagesOf(m.id).any((x) => primaryIds.contains(x.person.id));
+  }).toList()
     ..sort((a, b) {
       final g = a.generation.compareTo(b.generation);
       return g != 0 ? g : a.name.compareTo(b.name);

@@ -13,8 +13,9 @@ import '../data/genealogy_table.dart';
 import '../../../core/utils/date_format.dart';
 
 /// Shares or downloads the tree as a CSV file that Excel and Google Sheets open.
-Future<void> exportGenealogyToExcel(BuildContext context, GenealogyState state) async {
-  final csv = exportGenealogyCsv(state);
+Future<void> exportGenealogyToExcel(BuildContext context, GenealogyState state,
+    {String clanSide = ''}) async {
+  final csv = exportGenealogyCsv(state, clanSide: clanSide);
   await PlatformFileShare.shareGeneratedFile(
     bytes: Uint8List.fromList(utf8.encode(csv)),
     fileName: 'gia_pha.csv',

@@ -32,6 +32,7 @@ extension FamilyHubLoans on FamilyHubState {
     final idx = _loans.indexWhere((l) => l.id == id);
     if (idx == -1) return;
     final current = _loans[idx];
+    if (!canEditFinance(current.spaceOwner)) return;
     final at = now ?? hubNow();
     final key = RecurringBill.monthKey(at);
     final expenseId =

@@ -55,9 +55,9 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
             : const <({String title, String author, String content})>[];
         await NativeActionsService.generateAndShareGenealogyPdf(
           clanName: clanName,
-          members: state.genealogy.bookOrder(),
+          members: state.genealogy.bookOrder(clanCfg.clanSide),
           preface: clanCfg.genealogyBookPreface,
-          clanHeadName: clanCfg.clanHeadName,
+          clanHeadName: state.clanHeadDisplayName,
           hometown: clanCfg.clanHometown,
           heritageAppendix: appendix,
           anniversaryCustom: state.anniversaryCustom,
@@ -66,9 +66,9 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
       } else {
         await NativeActionsService.generateAndShareAnniversaryCalendarPdf(
           clanName: clanName,
-          members: state.genealogy.bookOrder(),
+          members: state.genealogy.bookOrder(clanCfg.clanSide),
           year: _selectedYear,
-          clanHeadName: clanCfg.clanHeadName,
+          clanHeadName: state.clanHeadDisplayName,
           hometown: clanCfg.clanHometown,
           anniversaryCustom: state.anniversaryCustom,
           shareImmediately: true,
@@ -99,7 +99,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
   Widget build(BuildContext context) {
     final state = widget.state;
     final clanCfg = state.spaceSettings(AppSpace.clan);
-    final members = state.genealogy.bookOrder();
+    final members = state.genealogy.bookOrder(clanCfg.clanSide);
     final deceased = members
         .where((m) =>
             !m.isAlive &&
