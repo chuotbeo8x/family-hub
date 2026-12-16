@@ -167,6 +167,7 @@ class VitalPersonRow extends StatelessWidget {
 
 Future<void> showMedicineStockForm(BuildContext context, MedicineDose d) {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditHealth(d.spaceOwner)) return Future.value();
   final st = state.medicineStockFor(d.alarmId);
   final pillsCtrl = TextEditingController(text: st == null ? '' : '${state.medPillsNow(d.groupKey)}');
   final planned = state.medPerDay(d.groupKey);
@@ -233,6 +234,7 @@ Future<void> showMedicineStockForm(BuildContext context, MedicineDose d) {
 /// Ghi chỉ số: who, which kind, the value(s).
 Future<void> showVitalForm(BuildContext context, {String? personId, String? personName}) {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditHealth(AppSpace.family)) return Future.value();
   var ids = personId == null ? <String>[] : [personId];
   var name = personName ?? '';
   var kind = 'bp';
@@ -251,6 +253,7 @@ Future<void> showVitalForm(BuildContext context, {String? personId, String? pers
       }
       final r = state.addVital(
           personId: ids.first, personName: name, kind: kind, value: a, value2: kind == 'bp' ? b : null, note: noteCtrl.text);
+      if (r == null) return false;
       final w = state.warningFor(r);
       showHubSnackBar(pageCtx,
           w == null ? pageCtx.l10n.careVitalSaved(r.display) : pageCtx.l10n.careVitalWarnedFamily(w),
@@ -345,39 +348,43 @@ class _VitalsScreenState extends State<VitalsScreen> {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final list = state.vitalsFor(widget.personId, kind: _kind);
+    final canEdit = state.canEditHealth(AppSpace.family);
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
       appBar: AppBar(
         title: Text(widget.personName),
         actions: [
-          IconButton(
-            tooltip: context.l10n.careDailyReminder,
-            icon: const Icon(Icons.alarm_add_rounded),
-            onPressed: () async {
-              final t = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 7, minute: 0));
-              if (t == null || !context.mounted) return;
-              final hhmm = formatHhMm(t.hour, t.minute);
-              state.addTask(HouseholdTask(
-                id: 'task_vital_${hubNow().millisecondsSinceEpoch}',
-                title: context.l10n.careMeasureTaskTitle(vitalKindLabel(_kind, context.l10n).toLowerCase(), widget.personName),
-                assignee: 'Chưa giao', // l10n-ignore: saved value
-                dueDate: formatDdMmYyyy(hubNow()),
-                dueTime: hhmm,
-                recurrence: 'Hằng ngày', // l10n-ignore: saved value
-                remindBefore: 0,
-                category: 'Việc nhà', // l10n-ignore: saved value
-                spaceOwner: AppSpace.family,
-              ));
-              showHubSnackBar(context, context.l10n.careDailyReminderAdded(hhmm));
-            },
-          ),
+          if (canEdit && state.canAddTaskIn(AppSpace.family))
+            IconButton(
+              tooltip: context.l10n.careDailyReminder,
+              icon: const Icon(Icons.alarm_add_rounded),
+              onPressed: () async {
+                final t = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 7, minute: 0));
+                if (t == null || !context.mounted) return;
+                final hhmm = formatHhMm(t.hour, t.minute);
+                state.addTask(HouseholdTask(
+                  id: 'task_vital_${hubNow().millisecondsSinceEpoch}',
+                  title: context.l10n.careMeasureTaskTitle(vitalKindLabel(_kind, context.l10n).toLowerCase(), widget.personName),
+                  assignee: 'Chưa giao', // l10n-ignore: saved value
+                  dueDate: formatDdMmYyyy(hubNow()),
+                  dueTime: hhmm,
+                  recurrence: 'Hằng ngày', // l10n-ignore: saved value
+                  remindBefore: 0,
+                  category: 'Việc nhà', // l10n-ignore: saved value
+                  spaceOwner: AppSpace.family,
+                ));
+                showHubSnackBar(context, context.l10n.careDailyReminderAdded(hhmm));
+              },
+            ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add_rounded),
-        label: Text(context.l10n.careAddVital),
-        onPressed: () => showVitalForm(context, personId: widget.personId, personName: widget.personName),
-      ),
+      floatingActionButton: canEdit
+          ? FloatingActionButton.extended(
+              icon: const Icon(Icons.add_rounded),
+              label: Text(context.l10n.careAddVital),
+              onPressed: () => showVitalForm(context, personId: widget.personId, personName: widget.personName),
+            )
+          : null,
       body: ListView(
         physics: AppTheme.scrollPhysics,
         padding: hubPagePadding(context, top: 8, bottom: HubSpacing.fabSafe),
@@ -433,16 +440,20 @@ class _VitalsScreenState extends State<VitalsScreen> {
                       lines: [HubDetailLine(Icons.event_outlined, context.l10n.careMeasuredAt, formatDdMmYyyy(r.at))],
                       note: r.note.isEmpty ? null : r.note,
                       deleteLabel: context.l10n.careDeleteReading,
-                      onDelete: () => deleteWithUndo(context,
-                          state: state, message: context.l10n.careReadingDeleted, delete: () => state.removeVital(r.id)),
+                      onDelete: canEdit
+                          ? () => deleteWithUndo(context,
+                              state: state, message: context.l10n.careReadingDeleted, delete: () => state.removeVital(r.id))
+                          : null,
                     ),
                     swipeId: 'vital-${r.id}',
-                    swipeLeft: hubSwipeDelete(
-                      context,
-                      state: state,
-                      message: context.l10n.careReadingDeleted,
-                      delete: () => state.removeVital(r.id),
-                    ),
+                    swipeLeft: canEdit
+                        ? hubSwipeDelete(
+                            context,
+                            state: state,
+                            message: context.l10n.careReadingDeleted,
+                            delete: () => state.removeVital(r.id),
+                          )
+                        : null,
                   );
                 }),
               ]),
@@ -521,14 +532,17 @@ class MedicalVisitsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final visits = state.medicalVisits;
+    final canEdit = state.canEditHealth(AppSpace.family);
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
       appBar: AppBar(title: Text(context.l10n.careVisitsTitle)),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add_rounded),
-        label: Text(context.l10n.careAddVisit),
-        onPressed: () => showMedicalVisitForm(context),
-      ),
+      floatingActionButton: canEdit
+          ? FloatingActionButton.extended(
+              icon: const Icon(Icons.add_rounded),
+              label: Text(context.l10n.careAddVisit),
+              onPressed: () => showMedicalVisitForm(context),
+            )
+          : null,
       body: visits.isEmpty
           ? HubEmptyState(
               icon: Icons.local_hospital_outlined,
@@ -584,61 +598,106 @@ class MedicalVisitRow extends StatelessWidget {
 }
 
 void showMedicalVisitDetail(BuildContext context, FamilyHubState state, MedicalVisit v) {
-  final canEdit = state.canEditHealth(AppSpace.family);
-  final hasNext = parseDdMmYyyy(v.nextVisit) != null;
-  showHubDetailSheet(
-    context,
-    icon: Icons.local_hospital_outlined,
-    accent: AppTheme.loveRose,
-    title: v.diagnosis.isEmpty ? context.l10n.careVisitOn(v.date) : v.diagnosis,
-    subtitle: v.personName,
-    lines: [
-      HubDetailLine(Icons.event_outlined, context.l10n.careVisitDate, v.date),
-      if (v.place.isNotEmpty) HubDetailLine(Icons.place_outlined, context.l10n.carePlace, v.place),
-      if (v.nextVisit.isNotEmpty) HubDetailLine(Icons.event_repeat_rounded, context.l10n.careRevisit, v.nextVisit),
-      if (v.cost > 0) HubDetailLine(Icons.payments_outlined, context.l10n.careVisitCost, formatVnd(v.cost)),
-      if (v.prescriptionPhoto != null)
-        HubDetailLine(Icons.receipt_long_outlined, context.l10n.carePrescription, context.l10n.commonViewPhoto,
-            onTap: () => _showPhoto(context, v.prescriptionPhoto!)),
-    ],
-    note: v.note.isEmpty ? null : v.note,
-    primaryLabel: canEdit ? context.l10n.careAddMedsFromVisit : null,
-    primaryIcon: Icons.medication_outlined,
-    onPrimary: canEdit
-        ? () => showMedicineEditor(
-              context,
-              state,
-              memberIds: v.personId.isEmpty ? const [] : [v.personId],
-              memberName: v.personName,
-              note: context.l10n.careNoteFromVisit(v.date),
-            )
-        : null,
-    secondaryLabel: canEdit && hasNext ? context.l10n.careCreateRevisitTask : null,
-    secondaryIcon: Icons.add_task_rounded,
-    onSecondary: canEdit && hasNext
-        ? () {
-            state.addRevisitTask(v);
-            showHubSnackBar(context, context.l10n.careRevisitTaskCreated(v.nextVisit));
-          }
-        : null,
-    onEdit: canEdit ? () => showMedicalVisitForm(context, existing: v) : null,
-    deleteLabel: context.l10n.careDeleteVisit,
-    onDelete: canEdit
-        ? () => deleteWithUndo(context,
-            state: state, message: context.l10n.careVisitDeleted, delete: () => state.removeMedicalVisit(v.id))
-        : null,
+  showHubAdaptiveSheet<void>(
+    context: context,
+    dialogMaxWidth: 520,
+    sheetMaxWidth: HubBreakpoints.maxFormWidth,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => AnimatedBuilder(
+      animation: state,
+      builder: (liveCtx, _) {
+        final current =
+            state.medicalVisits.where((x) => x.id == v.id).firstOrNull;
+        if (current == null) return const SizedBox.shrink();
+        final l10n = liveCtx.l10n;
+        final canEdit = state.canEditHealth(AppSpace.family);
+        final canTask = canEdit && state.canAddTaskIn(AppSpace.family);
+        final hasNext = parseDdMmYyyy(current.nextVisit) != null;
+        return HubDetailSheetContent(
+          icon: Icons.local_hospital_outlined,
+          accent: AppTheme.loveRose,
+          title: current.diagnosis.isEmpty
+              ? l10n.careVisitOn(current.date)
+              : current.diagnosis,
+          subtitle: current.personName,
+          lines: [
+            HubDetailLine(Icons.event_outlined, l10n.careVisitDate, current.date),
+            if (current.place.isNotEmpty)
+              HubDetailLine(Icons.place_outlined, l10n.carePlace, current.place),
+            if (current.nextVisit.isNotEmpty)
+              HubDetailLine(Icons.event_repeat_rounded, l10n.careRevisit, current.nextVisit),
+            if (current.cost > 0)
+              HubDetailLine(Icons.payments_outlined, l10n.careVisitCost, formatVnd(current.cost)),
+            if (current.prescriptionPhoto != null)
+              HubDetailLine(
+                Icons.receipt_long_outlined,
+                l10n.carePrescription,
+                l10n.commonViewPhoto,
+                onTap: () => _showPhoto(context, current.prescriptionPhoto!),
+              ),
+          ],
+          note: current.note.isEmpty ? null : current.note,
+          primaryLabel: canEdit ? l10n.careAddMedsFromVisit : null,
+          primaryIcon: Icons.medication_outlined,
+          onPrimary: canEdit
+              ? () => showMedicineEditor(
+                    context,
+                    state,
+                    memberIds: current.personId.isEmpty ? const [] : [current.personId],
+                    memberName: current.personName,
+                    note: l10n.careNoteFromVisit(current.date),
+                  )
+              : null,
+          secondaryLabel: canTask && hasNext ? l10n.careCreateRevisitTask : null,
+          secondaryIcon: Icons.add_task_rounded,
+          onSecondary: canTask && hasNext
+              ? () {
+                  final created = state.addRevisitTask(current);
+                  if (created != null) {
+                    showHubSnackBar(
+                      context,
+                      context.l10n.careRevisitTaskCreated(current.nextVisit),
+                    );
+                  }
+                }
+              : null,
+          onEdit: canEdit
+              ? () => showMedicalVisitForm(context, existing: current)
+              : null,
+          deleteLabel: l10n.careDeleteVisit,
+          onDelete: canEdit
+              ? () => deleteWithUndo(
+                    context,
+                    state: state,
+                    message: l10n.careVisitDeleted,
+                    delete: () => state.removeMedicalVisit(current.id),
+                  )
+              : null,
+        );
+      },
+    ),
   );
 }
 
-Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}) {
+Future<void> showMedicalVisitForm(
+  BuildContext context, {
+  MedicalVisit? existing,
+  String? personId,
+  String? personName,
+}) {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditHealth(AppSpace.family)) return Future.value();
   final visitId = existing?.id ?? 'mv_${hubNow().microsecondsSinceEpoch}';
-  var ids = existing == null || existing.personId.isEmpty ? <String>[] : [existing.personId];
-  var name = existing?.personName ?? '';
+  var ids = existing != null
+      ? (existing.personId.isEmpty ? <String>[] : [existing.personId])
+      : (personId == null || personId.isEmpty ? <String>[] : [personId]);
+  var name = existing?.personName ?? personName ?? '';
   var date = existing?.date ?? formatDdMmYyyy(hubNow());
   var next = existing?.nextVisit ?? '';
   final costCtrl = TextEditingController(text: existing == null || existing.cost == 0 ? '' : '${existing.cost}');
-  var toFinance = true;
+  final canFinance = state.canEditFinance(AppSpace.family);
+  var toFinance = canFinance;
   String? photo = existing?.prescriptionPhoto;
   final placeCtrl = TextEditingController(text: existing?.place ?? '');
   final diagCtrl = TextEditingController(text: existing?.diagnosis ?? '');
@@ -662,7 +721,7 @@ Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}
         prescriptionPhoto: photo,
         nextVisit: next,
         cost: parseMoney(costCtrl.text),
-      ), toFinance: toFinance);
+      ), toFinance: canFinance && toFinance);
       return true;
     },
     builder: (ctx, setForm) => [
@@ -722,7 +781,9 @@ Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}
             onChanged: (_) => setForm(() {}),
             decoration: InputDecoration(labelText: ctx.l10n.careCostLabel, suffixText: vndSign),
           ),
-          if (parseMoney(costCtrl.text) > 0 && (existing == null || existing.cost != parseMoney(costCtrl.text)))
+          if (canFinance &&
+              parseMoney(costCtrl.text) > 0 &&
+              (existing == null || existing.cost != parseMoney(costCtrl.text)))
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               title: Text(ctx.l10n.careLogToMoney),
@@ -761,6 +822,7 @@ Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}
 
 Future<void> showDietTagsForm(BuildContext context, {String? personId}) {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditHealth(AppSpace.family)) return Future.value();
   var ids = personId == null ? <String>[] : [personId];
   var tags = [...(personId == null ? const <String>[] : state.dietTags[personId] ?? const <String>[])];
   final addCtrl = TextEditingController();

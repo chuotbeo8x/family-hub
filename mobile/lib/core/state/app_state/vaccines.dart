@@ -9,20 +9,33 @@ extension FamilyHubVaccines on FamilyHubState {
   }
 
   void addVaccine(VaccineShot shot) {
+    if (!canEditHealth(shot.spaceOwner)) return;
     _vaccines.insert(0, shot);
     _commit();
   }
 
   void updateVaccine(VaccineShot updated) {
     final idx = _vaccines.indexWhere((v) => v.id == updated.id);
-    if (idx != -1) {
-      _vaccines[idx] = updated;
-      _commit();
+    if (idx == -1) return;
+    final current = _vaccines[idx];
+    if (!canEditHealth(current.spaceOwner) ||
+        !canEditHealth(updated.spaceOwner)) {
+      return;
     }
+    if (!current.completed &&
+        updated.completed &&
+        isVaccineLockedUntilDueDate(updated.copyWith(completed: false))) {
+      return;
+    }
+    _vaccines[idx] = updated;
+    _commit();
   }
 
   void removeVaccine(String id) {
-    _vaccines.removeWhere((v) => v.id == id);
+    final idx = _vaccines.indexWhere((v) => v.id == id);
+    if (idx == -1) return;
+    if (!canEditHealth(_vaccines[idx].spaceOwner)) return;
+    _vaccines.removeAt(idx);
     _commit();
   }
 

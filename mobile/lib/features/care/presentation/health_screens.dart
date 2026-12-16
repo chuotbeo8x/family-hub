@@ -378,7 +378,8 @@ class MedicineGroupRow extends StatelessWidget {
     final hasStock = state.medicineStockForGroup(d.groupKey) != null;
     final left = state.medDaysLeft(d.groupKey, now);
     final low = hasStock && left <= medicineLowDays;
-    final ended = !d.activeOn(now) && (parseDdMmYyyy(d.endDate)?.isBefore(now) ?? false);
+    final end = parseDdMmYyyy(d.endDate);
+    final ended = end != null && end.isBefore(dateOnly(now));
     return HubListRow(
       icon: Icons.medication_outlined,
       iconColor: low ? HubColors.danger(context).fg : AppTheme.loveRose,
@@ -411,80 +412,122 @@ class MedicineGroupRow extends StatelessWidget {
 
 /// Detail of a medicine: times, course, pills left, the last 7 days.
 void showMedicineGroupDetail(BuildContext context, FamilyHubState state, MedicineDose dose) {
-  final group = state.medicineDoses.where((d) => d.groupKey == dose.groupKey).toList()
-    ..sort((a, b) => a.minuteOfDay.compareTo(b.minuteOfDay));
-  final now = hubNow();
-  final adh = state.medAdherence(dose.groupKey, now: now);
-  final log = state.medLogFor(dose.groupKey, now: now);
-  final hasStock = state.medicineStockForGroup(dose.groupKey) != null;
-  final canEdit = state.canEditHealth(dose.spaceOwner);
-  final dueToday = dose.activeOn(now);
-  String fmtLog(MedTake m) {
-    final at = DateTime.tryParse(m.atIso) ?? now;
-    return '${formatDdMm(at)} ${formatHhMm(at.hour, at.minute)}'
-        '${m.byName.isNotEmpty ? ' · ${m.byName}' : ''}';
-  }
-  final l10n = context.l10n;
-  showHubDetailSheet(
-    context,
-    icon: Icons.medication_rounded,
-    accent: AppTheme.loveRose,
-    title: dose.title,
-    subtitle: dueToday
-        ? l10n.healthDoseLine(
-            dose.memberName,
-            dose.timeLabel,
-            !state.isDoseTakenOn(dose, now)
-                ? l10n.healthStatusNotTaken
-                : (state.doseTakenAtLabelOn(dose, now) != null
-                    ? l10n.healthStatusTakenAt(state.doseTakenAtLabelOn(dose, now)!)
-                    : l10n.healthStatusTaken),
-          )
-        : dose.memberName,
-    tags: [dose.repeatLabel, mealTimingLabel(dose.mealTiming, l10n), if (!dose.alarmEnabled) l10n.healthAlarmOff],
-    lines: [
-      HubDetailLine(Icons.schedule_rounded, l10n.healthTimes, group.map((d) => d.timeLabel).join(', ')),
-      HubDetailLine(Icons.medication_liquid_rounded, l10n.healthPerDose,
-          '${pillCountText(dose.pillsPerDose, l10n)}${dose.dosage.isNotEmpty ? ' · ${dose.dosage}' : ''}'),
-      HubDetailLine(
-        Icons.date_range_rounded,
-        l10n.healthCourse,
-        dose.endDate.isEmpty
-            ? (dose.startDate.isEmpty ? l10n.healthLongTerm : l10n.healthFrom(dose.startDate))
-            : (dose.startDate.isEmpty ? l10n.healthUntil(dose.endDate) : l10n.healthRange(dose.startDate, dose.endDate)),
-      ),
-      HubDetailLine(
-        Icons.inventory_2_outlined,
-        l10n.healthAtHome,
-        hasStock
-            ? l10n.healthStockLine(
-                state.medDaysLeft(dose.groupKey, now), l10n.carePillCount(state.medPillsNow(dose.groupKey, now)))
-            : l10n.healthNotCountedShort,
-      ),
-      if (adh.due > 0)
-        HubDetailLine(Icons.fact_check_outlined, l10n.healthLast7Days, l10n.healthAdherence(adh.taken, adh.due)),
-      for (final m in log.take(5)) HubDetailLine(Icons.check_rounded, l10n.commonMarkTaken, fmtLog(m)),
-    ],
-    // Due today: tick this time from here; otherwise the count comes first.
-    primaryLabel: dueToday && state.canMarkDose(dose)
-        ? (state.isDoseTakenOn(dose, now) ? l10n.healthMarkNotTaken : l10n.commonMarkTaken)
-        : (canEdit ? (hasStock ? l10n.healthRecount : l10n.careCountPills) : null),
-    primaryIcon: dueToday ? (state.isDoseTakenOn(dose, now) ? Icons.undo_rounded : Icons.check_circle_outline_rounded) : Icons.inventory_2_outlined,
-    onPrimary: dueToday && state.canMarkDose(dose)
-        ? () => state.toggleMedicineTaken(dose.alarmId)
-        : (canEdit ? () => showMedicineStockForm(context, dose) : null),
-    secondaryLabel: dueToday && canEdit ? (hasStock ? l10n.healthRecount : l10n.careCountPills) : null,
-    secondaryIcon: Icons.inventory_2_outlined,
-    onSecondary: dueToday && canEdit ? () => showMedicineStockForm(context, dose) : null,
-    onEdit: canEdit ? () => showMedicineEditor(context, state, existing: dose) : null,
-    onDelete: canEdit
-        ? () => deleteWithUndo(
-              context,
-              state: state,
-              message: l10n.healthMedDeleted,
-              delete: () => state.removeMedicine(dose.groupKey),
-            )
-        : null,
+  showHubAdaptiveSheet<void>(
+    context: context,
+    dialogMaxWidth: 520,
+    sheetMaxWidth: HubBreakpoints.maxFormWidth,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => AnimatedBuilder(
+      animation: state,
+      builder: (liveCtx, _) {
+        final group = state.medicineDoses
+            .where((d) => d.groupKey == dose.groupKey)
+            .toList()
+          ..sort((a, b) => a.minuteOfDay.compareTo(b.minuteOfDay));
+        final current = group.where((d) => d.alarmId == dose.alarmId).firstOrNull ??
+            group.firstOrNull;
+        if (current == null) return const SizedBox.shrink();
+        final now = hubNow();
+        final adh = state.medAdherence(current.groupKey, now: now);
+        final log = state.medLogFor(current.groupKey, now: now);
+        final hasStock = state.medicineStockForGroup(current.groupKey) != null;
+        final canEdit = state.canEditHealth(current.spaceOwner);
+        final canMark = state.canMarkDose(current);
+        final dueToday = current.activeOn(now);
+        final taken = state.isDoseTakenOn(current, now);
+        final takenAtLabel = state.doseTakenAtLabelOn(current, now);
+        String fmtLog(MedTake m) {
+          final at = DateTime.tryParse(m.atIso) ?? now;
+          return '${formatDdMm(at)} ${formatHhMm(at.hour, at.minute)}'
+              '${m.byName.isNotEmpty ? ' · ${m.byName}' : ''}';
+        }
+        final l10n = liveCtx.l10n;
+        return HubDetailSheetContent(
+          icon: Icons.medication_rounded,
+          accent: AppTheme.loveRose,
+          title: current.title,
+          subtitle: dueToday
+              ? l10n.healthDoseLine(
+                  current.memberName,
+                  current.timeLabel,
+                  !taken
+                      ? l10n.healthStatusNotTaken
+                      : (takenAtLabel != null
+                          ? l10n.healthStatusTakenAt(takenAtLabel)
+                          : l10n.healthStatusTaken),
+                )
+              : current.memberName,
+          tags: [
+            current.repeatLabel,
+            mealTimingLabel(current.mealTiming, l10n),
+            if (!current.alarmEnabled) l10n.healthAlarmOff,
+          ],
+          lines: [
+            HubDetailLine(Icons.schedule_rounded, l10n.healthTimes,
+                group.map((d) => d.timeLabel).join(', ')),
+            HubDetailLine(
+                Icons.medication_liquid_rounded,
+                l10n.healthPerDose,
+                '${pillCountText(current.pillsPerDose, l10n)}'
+                '${current.dosage.isNotEmpty ? ' · ${current.dosage}' : ''}'),
+            HubDetailLine(
+              Icons.date_range_rounded,
+              l10n.healthCourse,
+              current.endDate.isEmpty
+                  ? (current.startDate.isEmpty
+                      ? l10n.healthLongTerm
+                      : l10n.healthFrom(current.startDate))
+                  : (current.startDate.isEmpty
+                      ? l10n.healthUntil(current.endDate)
+                      : l10n.healthRange(current.startDate, current.endDate)),
+            ),
+            HubDetailLine(
+              Icons.inventory_2_outlined,
+              l10n.healthAtHome,
+              hasStock
+                  ? l10n.healthStockLine(
+                      state.medDaysLeft(current.groupKey, now),
+                      l10n.carePillCount(state.medPillsNow(current.groupKey, now)))
+                  : l10n.healthNotCountedShort,
+            ),
+            if (adh.due > 0)
+              HubDetailLine(Icons.fact_check_outlined, l10n.healthLast7Days,
+                  l10n.healthAdherence(adh.taken, adh.due)),
+            for (final m in log.take(5))
+              HubDetailLine(Icons.check_rounded, l10n.commonMarkTaken, fmtLog(m)),
+          ],
+          // Due today: tick this time from here; otherwise the count comes first.
+          primaryLabel: dueToday && canMark
+              ? (taken ? l10n.healthMarkNotTaken : l10n.commonMarkTaken)
+              : (canEdit ? (hasStock ? l10n.healthRecount : l10n.careCountPills) : null),
+          primaryIcon: dueToday && canMark
+              ? (taken ? Icons.undo_rounded : Icons.check_circle_outline_rounded)
+              : Icons.inventory_2_outlined,
+          onPrimary: dueToday && canMark
+              ? () => state.toggleMedicineTaken(current.alarmId)
+              : (canEdit ? () => showMedicineStockForm(context, current) : null),
+          secondaryLabel: dueToday && canEdit
+              ? (hasStock ? l10n.healthRecount : l10n.careCountPills)
+              : null,
+          secondaryIcon: Icons.inventory_2_outlined,
+          onSecondary: dueToday && canEdit
+              ? () => showMedicineStockForm(context, current)
+              : null,
+          onEdit: canEdit
+              ? () => showMedicineEditor(context, state, existing: current)
+              : null,
+          onDelete: canEdit
+              ? () => deleteWithUndo(
+                    context,
+                    state: state,
+                    message: l10n.healthMedDeleted,
+                    delete: () => state.removeMedicine(current.groupKey),
+                  )
+              : null,
+        );
+      },
+    ),
   );
 }
 
@@ -562,6 +605,7 @@ class _VaccineSummary extends StatelessWidget {
 /// Adds the childhood shots from a birth date.
 void showVaccineSeriesForm(BuildContext context, {List<String> memberIds = const [], String memberName = ''}) {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditHealth(AppSpace.family)) return;
   var ids = [...memberIds];
   var name = memberName;
   var birth = '';
@@ -749,7 +793,13 @@ class PersonHealthBody extends StatelessWidget {
           SectionHeader(
             title: context.l10n.healthVisitsCount(visits.length),
             actionLabel: canEdit ? context.l10n.healthAddLogAction : null,
-            onAction: canEdit ? () => showMedicalVisitForm(context) : null,
+            onAction: canEdit
+                ? () => showMedicalVisitForm(
+                      context,
+                      personId: personId,
+                      personName: name,
+                    )
+                : null,
           ),
           HubGap.xs,
           if (visits.isEmpty)

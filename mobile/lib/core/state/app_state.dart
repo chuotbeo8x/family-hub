@@ -2419,6 +2419,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         preserveLocalSelfAvatar: preserveLocalSelfAvatar,
       );
     }
+    if (partial.containsKey('medTakes') ||
+        partial.containsKey('medicineDoses')) {
+      _reconcileMedicineDosesWithTakes();
+    }
     _reconcileAlarms(alarmsBefore, partial.keys);
     // Giữ bản sao cài đặt trong SpaceInstance khớp, kẻo mở lại app thì
     // bản cũ ghi đè lên cài đặt vừa nhận.
@@ -4164,6 +4168,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     loadList('medicalVisits', _medicalVisits, MedicalVisit.fromJson);
     loadList('medicineStocks', _medicineStocks, MedicineStock.fromJson);
     loadList('medTakes', _medTakes, MedTake.fromJson);
+    if (!partial) {
+      if (!j.containsKey('medTakes')) {
+        _backfillMedTakesFromLegacyDoses();
+      }
+      _reconcileMedicineDosesWithTakes();
+    }
     loadList('vitals', _vitals, VitalReading.fromJson);
     loadList('classSchedules', _classSchedules, ClassSchedule.fromJson);
     loadList('studentProfiles', _studentProfiles, StudentProfile.fromJson);

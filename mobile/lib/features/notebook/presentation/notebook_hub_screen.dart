@@ -369,7 +369,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         hasAlert: state.isModuleEnabled(OptionalModule.health, space) &&
             (pendingVaccines > 0 ||
                 takenMeds < spaceMeds.length ||
-                state.lowMedicines().isNotEmpty ||
+                state.lowMedicines(null, space).isNotEmpty ||
                 (space == AppSpace.family && state.vitalAlerts().isNotEmpty)),
         children: lifeChildren,
       ));

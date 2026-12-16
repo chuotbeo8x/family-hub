@@ -130,6 +130,7 @@ extension FamilyHubCareEngine on FamilyHubState {
 
     final people = <({
       String id,
+      String personId,
       String name,
       String relation,
       String phone,
@@ -140,10 +141,17 @@ extension FamilyHubCareEngine on FamilyHubState {
     })>[];
     final indexByName = <String, int>{};
     final selfNorm = normalizeVietnamese(_userProfile.fullName);
-    final selfIds = <String>{myPersonId, myClanPersonId}..remove('');
+    final famActor =
+        actingMemberId != null ? actingMemberForSpace(AppSpace.family) : null;
+    final selfIds = <String>{
+      myPersonId,
+      myClanPersonId,
+      if (famActor != null) ...[famActor.id, famActor.effectivePersonId],
+    }..remove('');
 
     void addPerson({
       required String id,
+      required String personId,
       required String name,
       required String relation,
       required String phone,
@@ -159,6 +167,7 @@ extension FamilyHubCareEngine on FamilyHubState {
         indexByName[norm] = people.length;
         people.add((
           id: id,
+          personId: personId,
           name: name,
           relation: relation,
           phone: phone,
@@ -173,6 +182,7 @@ extension FamilyHubCareEngine on FamilyHubState {
       final cur = people[at];
       people[at] = (
         id: cur.id,
+        personId: cur.personId.trim().isNotEmpty ? cur.personId : personId,
         name: cur.name,
         relation: cur.relation.trim().isNotEmpty ? cur.relation : relation,
         phone: cur.phone.trim().isNotEmpty ? cur.phone : phone,
@@ -189,10 +199,11 @@ extension FamilyHubCareEngine on FamilyHubState {
       for (final m in spaceSettings(sp).members) {
         if (m.note.toLowerCase().contains('tháng tuổi')) continue;
         final pid = m.effectivePersonId;
-        if (selfIds.contains(pid)) continue;
+        if (selfIds.contains(pid) || selfIds.contains(m.id)) continue;
         final fromTree = treeRelation(pid);
         addPerson(
           id: m.id,
+          personId: pid,
           name: m.name,
           relation: fromTree.isNotEmpty ? fromTree : m.relation,
           phone: m.phone,
@@ -210,6 +221,7 @@ extension FamilyHubCareEngine on FamilyHubState {
       final fromTree = treeRelation(gm.id);
       addPerson(
         id: 'gen_${gm.id}',
+        personId: gm.id,
         name: gm.name,
         relation: fromTree.isNotEmpty ? fromTree : gm.relation,
         phone: gm.phone,
@@ -370,11 +382,15 @@ extension FamilyHubCareEngine on FamilyHubState {
       }
 
       // 6. Pending Medicine Doses for this member
-      final pendingMedsForPerson = dosesOn(now)
+      final personNames = {
+        ..._namesOfPerson(p.personId),
+        p.name.trim().toLowerCase(),
+      }..remove('');
+      final pendingMedsForPerson = dosesOn(now, space: AppSpace.family)
           .where((d) =>
               !isDoseTakenOn(d, now) &&
-              (d.memberIds.contains(p.id) ||
-                  matchesVietnameseQuery(d.memberName, p.name)))
+              (_itemIsFor(d.memberIds, d.memberName, p.personId, personNames) ||
+                  d.memberIds.contains(p.id)))
           .toList();
       if (pendingMedsForPerson.isNotEmpty) {
         score += 32;
@@ -545,9 +561,22 @@ extension FamilyHubCareEngine on FamilyHubState {
     }
   }
 
-  void deleteLoveMessage(String id) {
-    _loveMessages.removeWhere((m) => m.id == id);
-    _familyMessages.removeWhere((m) => m.id == 'msg_$id');
+  bool canDeleteLoveMessage(LoveMessage m) {
+    final linked = messageById('msg_${m.id}') ?? messageById(m.id);
+    if (linked != null) return canDeleteMessage(linked);
+    if (canEditHealth(AppSpace.family)) return true;
+    return m.sender.trim().toLowerCase() ==
+        actingDisplayName.trim().toLowerCase();
+  }
+
+  bool deleteLoveMessage(String id) {
+    final m = _loveMessages.where((x) => x.id == id).firstOrNull;
+    if (m != null && !canDeleteLoveMessage(m)) return false;
+    final linked = messageById('msg_$id') ?? messageById(id);
+    if (linked != null && !canDeleteMessage(linked)) return false;
+    _loveMessages.removeWhere((x) => x.id == id);
+    _familyMessages.removeWhere((x) => x.id == 'msg_$id' || x.id == id);
     _commit();
+    return true;
   }
 }

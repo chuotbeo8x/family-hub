@@ -455,7 +455,10 @@ extension FamilyHubMessaging on FamilyHubState {
     final hh = now.hour.toString().padLeft(2, '0');
     final mm = now.minute.toString().padLeft(2, '0');
     final actorId = actorPersonIdFor(AppSpace.family);
-    final senderName = _userProfile.fullName;
+    final famMember = actingMemberForSpace(AppSpace.family);
+    final senderName = famMember != null && famMember.name.trim().isNotEmpty
+        ? famMember.name.trim()
+        : actingDisplayName;
     final msg = FamilyMessage(
       id: _newUniqueId('sreply', _familyMessages.map((m) => m.id)),
       channel: MessageChannelType.seniorMailbox,
@@ -549,9 +552,11 @@ extension FamilyHubMessaging on FamilyHubState {
   bool deleteFamilyMessage(String messageId) {
     final m = messageById(messageId);
     if (m != null && !canDeleteMessage(m)) return false;
+    final loveId =
+        messageId.startsWith('msg_') ? messageId.substring(4) : messageId;
     _familyMessages
         .removeWhere((x) => x.id == messageId || x.threadRootId == messageId);
-    _loveMessages.removeWhere((x) => x.id == messageId);
+    _loveMessages.removeWhere((x) => x.id == messageId || x.id == loveId);
     _commit();
     return true;
   }

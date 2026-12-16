@@ -176,6 +176,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
     FamilyHubState state, {
     SeniorContact? existing,
   }) {
+    if (!state.canEditHealth(AppSpace.family)) return;
     final l10n = context.l10n;
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     String relation = existing?.relation ?? 'Con trai';
@@ -703,7 +704,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             }),
 
             // 4. BIG TACTILE MEDICINE REMINDER CARDS (forgotten first)
-            ...(state.seniorDosesToday()
+            ...([...state.seniorDosesToday()]
                   ..sort((a, b) {
                     final ma = state.missedDoses().any((d) => d.alarmId == a.alarmId) ? 0 : 1;
                     final mb = state.missedDoses().any((d) => d.alarmId == b.alarmId) ? 0 : 1;
@@ -830,11 +831,12 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                   ),
                 ),
                 const SizedBox(width: HubSpacing.xs),
-                TextButton.icon(
-                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                  label: hubButtonLabel(l10n.seniorAddNumber),
-                  onPressed: () => _showContactEditorDialog(context, state),
-                ),
+                if (state.canEditHealth(AppSpace.family))
+                  TextButton.icon(
+                    icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                    label: hubButtonLabel(l10n.seniorAddNumber),
+                    onPressed: () => _showContactEditorDialog(context, state),
+                  ),
               ],
             ),
             const SizedBox(height: HubSpacing.xs),
@@ -940,17 +942,18 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Positioned(
-            top: -HubSpacing.sm,
-            right: -HubSpacing.sm,
-            child: IconButton(
-              tooltip: context.l10n.seniorEditContact(contact.name),
-              icon: const Icon(Icons.edit_outlined,
-                  size: 20, color: AppTheme.inkMuted),
-              onPressed: () =>
-                  _showContactEditorDialog(context, state, existing: contact),
+          if (state.canEditHealth(AppSpace.family))
+            Positioned(
+              top: -HubSpacing.sm,
+              right: -HubSpacing.sm,
+              child: IconButton(
+                tooltip: context.l10n.seniorEditContact(contact.name),
+                icon: const Icon(Icons.edit_outlined,
+                    size: 20, color: AppTheme.inkMuted),
+                onPressed: () =>
+                    _showContactEditorDialog(context, state, existing: contact),
+              ),
             ),
-          ),
           Center(
             child: Column(
         mainAxisSize: MainAxisSize.min,

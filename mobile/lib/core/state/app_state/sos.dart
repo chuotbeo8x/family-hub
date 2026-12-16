@@ -106,11 +106,13 @@ extension FamilyHubSos on FamilyHubState {
   }
 
   void addSeniorContact(SeniorContact c) {
+    if (!canEditHealth(AppSpace.family)) return;
     _seniorContacts.add(c);
     _commit();
   }
 
   void updateSeniorContact(SeniorContact updated) {
+    if (!canEditHealth(AppSpace.family)) return;
     final idx = _seniorContacts.indexWhere((c) => c.id == updated.id);
     if (idx != -1) {
       _seniorContacts[idx] = updated;
@@ -119,6 +121,7 @@ extension FamilyHubSos on FamilyHubState {
   }
 
   void removeSeniorContact(String id) {
+    if (!canEditHealth(AppSpace.family)) return;
     _seniorContacts.removeWhere((c) => c.id == id);
     _commit();
   }
