@@ -1411,7 +1411,8 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
   ) {
     final loans = state.loansForSpace();
     final totals = state.loanTotals(space: state.activeSpace);
-    final canAdd = state.canEditFinance(state.activeSpace);
+    final canAdd = state.activeSpace != AppSpace.clan &&
+        state.canEditFinance(state.activeSpace);
     final showPanel = HubLedgerLayout.showsPanel(availableWidth);
     final danger = HubColors.danger(context).fg;
     final emerald = AppTheme.onTintEmerald(context);
@@ -1726,6 +1727,10 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
     FamilyHubState state, {
     LoanRecord? existing,
   }) {
+    final targetSpace = existing?.spaceOwner ?? state.activeSpace;
+    if (targetSpace == AppSpace.clan || !state.canEditFinance(targetSpace)) {
+      return;
+    }
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final lenderCtrl = TextEditingController(text: existing?.lender ?? '');
     final origCtrl = TextEditingController(
@@ -1773,7 +1778,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
         final rate = double.tryParse(rateCtrl.text.replaceAll(',', '.')) ?? 0;
         if (existing == null) {
           state.addLoan(LoanRecord(
-            id: 'loan_${hubNow().millisecondsSinceEpoch}',
+            id: state.newUniqueId('loan', state.loans.map((l) => l.id)),
             title: titleCtrl.text.trim(),
             lender: lenderCtrl.text.trim(),
             originalAmount: orig > 0 ? orig : rem,
@@ -1784,7 +1789,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
             direction: direction,
             interestRate: rate,
             dueDay: dueDay ?? 0,
-            spaceOwner: state.activeSpace,
+            spaceOwner: targetSpace,
           ));
         } else {
           state.updateLoan(existing.copyWith(
@@ -2095,7 +2100,8 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
         final owe = loans.where((l) => !l.isLend && !l.isSettled).toList();
         final owed = loans.where((l) => l.isLend && !l.isSettled).toList();
         final done = loans.where((l) => l.isSettled).toList();
-        final canAdd = state.canEditFinance(state.activeSpace);
+        final canAdd = state.activeSpace != AppSpace.clan &&
+            state.canEditFinance(state.activeSpace);
 
         return LayoutBuilder(
           builder: (context, constraints) {

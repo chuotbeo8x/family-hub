@@ -3,8 +3,15 @@ part of '../app_state.dart';
 /// Học tập: tên người trong không gian, lớp học thêm, hồ sơ học sinh, kết quả học kỳ, học phí, nhắc học.
 extension FamilyHubStudy on FamilyHubState {
   String spaceMemberNameById(String id) {
-    final m = _findSpaceMemberById(id);
+    final m = _findSpaceMemberById(id) ?? spaceMemberForPerson(id);
     return m?.name ?? id;
+  }
+
+  bool _studyPersonMatches(String recordPersonId, String queryId) {
+    if (recordPersonId == queryId) return true;
+    final m = _findSpaceMemberById(queryId) ?? spaceMemberForPerson(queryId);
+    if (m == null) return false;
+    return recordPersonId == m.id || recordPersonId == m.effectivePersonId;
   }
 
   // --- Lịch học thêm / đưa đón
@@ -17,16 +24,25 @@ extension FamilyHubStudy on FamilyHubState {
   }
 
   void saveClassSchedule(ClassSchedule c) {
-    final i = _classSchedules.indexWhere((x) => x.id == c.id);
+    if (!canEditStudy(AppSpace.family)) return;
+    final nextId = c.id.isEmpty
+        ? _newUniqueId('cls', _classSchedules.map((x) => x.id))
+        : c.id;
+    final next = ClassSchedule.fromJson({
+      ...c.toJson(),
+      'id': nextId,
+    });
+    final i = _classSchedules.indexWhere((x) => x.id == next.id);
     if (i == -1) {
-      _classSchedules.add(c);
+      _classSchedules.add(next);
     } else {
-      _classSchedules[i] = c;
+      _classSchedules[i] = next;
     }
     _commit();
   }
 
   void removeClassSchedule(String id) {
+    if (!canEditStudy(AppSpace.family)) return;
     _classSchedules.removeWhere((c) => c.id == id);
     _commit();
   }
@@ -38,6 +54,8 @@ extension FamilyHubStudy on FamilyHubState {
     final used = <String>{
       for (final p in _studentProfiles) p.personId,
       for (final c in _classSchedules) c.personId,
+      for (final r in _termResults) r.personId,
+      for (final f in _schoolFees) f.personId,
       for (final e
           in _examSchedules.where((e) => e.spaceOwner == AppSpace.family))
         ...e.memberIds,
@@ -45,46 +63,58 @@ extension FamilyHubStudy on FamilyHubState {
     return members
         .where((m) =>
             used.contains(m.id) ||
+            used.contains(m.effectivePersonId) ||
             RegExp(r'^(con|cháu|bé)', caseSensitive: false)
                 .hasMatch(m.relation.trim()))
         .toList();
   }
 
-  StudentProfile? studentProfileFor(String personId) =>
-      _studentProfiles.where((p) => p.personId == personId).firstOrNull;
+  StudentProfile? studentProfileFor(String personId) => _studentProfiles
+      .where((p) => _studyPersonMatches(p.personId, personId))
+      .firstOrNull;
 
   void saveStudentProfile(StudentProfile p) {
+    if (!canEditStudy(AppSpace.family)) return;
     _studentProfiles.removeWhere((x) => x.personId == p.personId);
     _studentProfiles.add(p);
     _commit();
   }
 
   /// Oldest first (for the progress chart).
-  List<TermResult> termResultsFor(String personId) =>
-      _termResults.where((r) => r.personId == personId).toList()
-        ..sort((a, b) => a.sortKey.compareTo(b.sortKey));
+  List<TermResult> termResultsFor(String personId) => _termResults
+      .where((r) => _studyPersonMatches(r.personId, personId))
+      .toList()
+    ..sort((a, b) => a.sortKey.compareTo(b.sortKey));
 
   /// False when the child already has a result for that term of that
   /// school year (edit that one instead).
   bool saveTermResult(TermResult r) {
+    if (!canEditStudy(AppSpace.family)) return false;
+    final nextId =
+        r.id.isEmpty ? _newUniqueId('tr', _termResults.map((x) => x.id)) : r.id;
+    final next = TermResult.fromJson({
+      ...r.toJson(),
+      'id': nextId,
+    });
     if (_termResults.any((x) =>
-        x.id != r.id &&
-        x.personId == r.personId &&
-        x.schoolYear == r.schoolYear &&
-        x.term == r.term)) {
+        x.id != next.id &&
+        x.personId == next.personId &&
+        x.schoolYear == next.schoolYear &&
+        x.term == next.term)) {
       return false;
     }
-    final i = _termResults.indexWhere((x) => x.id == r.id);
+    final i = _termResults.indexWhere((x) => x.id == next.id);
     if (i == -1) {
-      _termResults.add(r);
+      _termResults.add(next);
     } else {
-      _termResults[i] = r;
+      _termResults[i] = next;
     }
     _commit();
     return true;
   }
 
   void removeTermResult(String id) {
+    if (!canEditStudy(AppSpace.family)) return;
     _termResults.removeWhere((r) => r.id == id);
     _commit();
   }
@@ -92,7 +122,7 @@ extension FamilyHubStudy on FamilyHubState {
   /// Unpaid first, soonest due first.
   List<SchoolFee> schoolFeesFor([String? personId]) {
     final list = _schoolFees
-        .where((f) => personId == null || f.personId == personId)
+        .where((f) => personId == null || _studyPersonMatches(f.personId, personId))
         .toList()
       ..sort((a, b) {
         if (a.paid != b.paid) return a.paid ? 1 : -1;
@@ -103,16 +133,30 @@ extension FamilyHubStudy on FamilyHubState {
   }
 
   void saveSchoolFee(SchoolFee f) {
-    final i = _schoolFees.indexWhere((x) => x.id == f.id);
+    if (!canEditFinance(AppSpace.family)) return;
+    final nextId =
+        f.id.isEmpty ? _newUniqueId('sf', _schoolFees.map((x) => x.id)) : f.id;
+    final i = _schoolFees.indexWhere((x) => x.id == nextId);
+    final wasPaid = i != -1 && _schoolFees[i].paid;
+    var next = SchoolFee.fromJson({
+      ...f.toJson(),
+      'id': nextId,
+    });
+    if (next.paid &&
+        !wasPaid &&
+        isSchoolFeeLockedUntilDueDate(next.copyWith(paid: false))) {
+      next = next.copyWith(paid: false);
+    }
     if (i == -1) {
-      _schoolFees.add(f);
+      _schoolFees.add(next);
     } else {
-      _schoolFees[i] = f;
+      _schoolFees[i] = next;
     }
     _commit();
   }
 
   void removeSchoolFee(String id) {
+    if (!canEditFinance(AppSpace.family)) return;
     _schoolFees.removeWhere((f) => f.id == id);
     _commit();
   }
@@ -145,8 +189,12 @@ extension FamilyHubStudy on FamilyHubState {
     var expenseId = '';
     if (toFinance && f.amount > 0) {
       final who = spaceMemberNameById(f.personId);
-      expenseId = _assetExpense('${f.title}${who.isEmpty ? '' : ' ($who)'}',
-              f.amount, AppSpace.family, 'Học tập')
+      expenseId = _assetExpense(
+              '${f.title}${who.isEmpty ? '' : ' ($who)'}',
+              f.amount,
+              AppSpace.family,
+              'Học tập', // l10n-ignore: saved value
+              at: t)
           .id;
     }
     final due = parseDdMmYyyy(f.dueDate) ?? t;
@@ -195,7 +243,7 @@ extension FamilyHubStudy on FamilyHubState {
 
   void saveExamResult(String examId, String result) {
     final i = _examSchedules.indexWhere((e) => e.id == examId);
-    if (i == -1) return;
+    if (i == -1 || !canEditStudy(_examSchedules[i].spaceOwner)) return;
     _examSchedules[i] = _examSchedules[i].copyWith(result: result.trim());
     _commit();
   }
@@ -269,9 +317,12 @@ extension FamilyHubStudy on FamilyHubState {
         when: f.dueDate,
       ));
     }
-    final me = spaceMemberForPerson(actorPersonIdFor(AppSpace.family))?.id;
+    final actorPid = actorPersonIdFor(AppSpace.family);
+    final me = spaceMemberForPerson(actorPid)?.id;
     for (final c in classesOn(today)) {
-      if (c.driverId.isEmpty || c.driverId != me) continue;
+      if (c.driverId.isEmpty || (c.driverId != actorPid && c.driverId != me)) {
+        continue;
+      }
       out.add((
         id: 'pickup_${c.id}_${today.month}_${today.day}',
         title: appL10n.studyPickupToday(c.personName),

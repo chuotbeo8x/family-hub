@@ -75,10 +75,11 @@ class _VehiclesViewState extends State<VehiclesView> {
         final availableWidth = constraints.hasBoundedWidth
             ? constraints.maxWidth
             : HubLayoutScope.availableWidthOf(context);
+        final canEdit = state.canEditAssets(state.activeSpace);
         final isWide = availableWidth >= HubBreakpoints.expanded;
         final isSplit = !widget.embedded && isWide;
-        final showFab = !widget.embedded && !isWide;
-        final showInlineAdd = widget.embedded || isWide;
+        final showFab = canEdit && !widget.embedded && !isWide;
+        final showInlineAdd = canEdit && (widget.embedded || isWide);
 
         return Scaffold(
           backgroundColor: Colors.transparent,
@@ -157,8 +158,9 @@ class _VehiclesViewState extends State<VehiclesView> {
                         color: AppTheme.accentSky,
                         title: context.l10n.vehicleEmptyTitle,
                         subtitle: context.l10n.vehicleEmptyHint,
-                        actionLabel: context.l10n.vehicleAdd,
-                        onAction: () => showVehicleForm(context),
+                        actionLabel: canEdit ? context.l10n.vehicleAdd : null,
+                        onAction:
+                            canEdit ? () => showVehicleForm(context) : null,
                       )
                     : VehicleDetailBody(
                         key: ValueKey(selectedVehicle.id),
@@ -250,24 +252,28 @@ class VehicleDetailScreen extends StatelessWidget {
       });
       return Scaffold(appBar: AppBar());
     }
+    final canEdit = state.canEditAssets(v.spaceOwner);
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
       appBar: AppBar(
         leading: hubDetailLeading(context),
         title: Text(v.name),
         actions: [
-          IconButton(
-            tooltip: context.l10n.vehicleEdit,
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: () => showVehicleForm(context, existing: v),
-          ),
+          if (canEdit)
+            IconButton(
+              tooltip: context.l10n.vehicleEdit,
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => showVehicleForm(context, existing: v),
+            ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add_rounded),
-        label: Text(context.l10n.vehicleLogAction),
-        onPressed: () => showVehicleLogForm(context, v),
-      ),
+      floatingActionButton: canEdit
+          ? FloatingActionButton.extended(
+              icon: const Icon(Icons.add_rounded),
+              label: Text(context.l10n.vehicleLogAction),
+              onPressed: () => showVehicleLogForm(context, v),
+            )
+          : null,
       body: VehicleDetailBody(vehicleId: vehicleId),
     );
   }
@@ -289,6 +295,8 @@ class VehicleDetailBody extends StatelessWidget {
     if (v == null) {
       return const SizedBox.shrink();
     }
+    final canEdit = state.canEditAssets(v.spaceOwner);
+    final canFinance = state.canEditFinance(v.spaceOwner);
     final k = v.kindInfo;
     final today = hubNow();
     final logs = state.maintenanceFor(v.id);
@@ -342,23 +350,25 @@ class VehicleDetailBody extends StatelessWidget {
                     ),
                   ],
                 ),
-                HubGap.sm,
-                Wrap(
-                  spacing: HubSpacing.xs,
-                  runSpacing: HubSpacing.xs,
-                  children: [
-                    FilledButton.icon(
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: hubButtonLabel(context.l10n.vehicleLogAction),
-                      onPressed: () => showVehicleLogForm(context, v),
-                    ),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: hubButtonLabel(context.l10n.vehicleEdit),
-                      onPressed: () => showVehicleForm(context, existing: v),
-                    ),
-                  ],
-                ),
+                if (canEdit) ...[
+                  HubGap.sm,
+                  Wrap(
+                    spacing: HubSpacing.xs,
+                    runSpacing: HubSpacing.xs,
+                    children: [
+                      FilledButton.icon(
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: hubButtonLabel(context.l10n.vehicleLogAction),
+                        onPressed: () => showVehicleLogForm(context, v),
+                      ),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: hubButtonLabel(context.l10n.vehicleEdit),
+                        onPressed: () => showVehicleForm(context, existing: v),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -375,10 +385,12 @@ class VehicleDetailBody extends StatelessWidget {
             icon: Icons.speed_rounded,
             iconColor: AppTheme.accentIndigo,
             title: v.odometerKm > 0 ? context.l10n.vehicleDriven(_km(v.odometerKm)) : context.l10n.vehicleNoOdometer,
-            trailing: TextButton(
-              onPressed: () => _editOdo(context, state, v),
-              child: Text(context.l10n.commonUpdate),
-            ),
+            trailing: canEdit
+                ? TextButton(
+                    onPressed: () => _editOdo(context, state, v),
+                    child: Text(context.l10n.commonUpdate),
+                  )
+                : null,
           ),
           HubListRow(
             icon: Icons.payments_outlined,
@@ -393,8 +405,13 @@ class VehicleDetailBody extends StatelessWidget {
         HubGap.xs,
         HubListGroup(children: [
           if (k.isCar)
-            dateRow(context.l10n.vehicleInspection, v.inspectionDue, Icons.fact_check_outlined,
-                action: context.l10n.vehicleInspectionDoneAction, onAction: () => showInspectionForm(context, v)),
+            dateRow(
+              context.l10n.vehicleInspection,
+              v.inspectionDue,
+              Icons.fact_check_outlined,
+              action: canEdit ? context.l10n.vehicleInspectionDoneAction : null,
+              onAction: canEdit ? () => showInspectionForm(context, v) : null,
+            ),
           if (k.isCar) dateRow(context.l10n.vehicleRoadFee, v.roadFeeDue, Icons.add_road_rounded),
           dateRow(context.l10n.vehicleInsurance, v.insuranceDue, Icons.verified_user_outlined),
         ]),
@@ -406,6 +423,8 @@ class VehicleDetailBody extends StatelessWidget {
             if (v.rentsBattery) ...[
               Builder(builder: (ctx) {
                 final canPay = state.canPayBatteryRent(v, now: today);
+                final isLockedThisMonth =
+                    canFinance && state.isBatteryRentPaidForMonth(v, now: today);
                 final unlockDate = rentDue ?? DateTime(today.year, today.month + 1, 1);
                 final lockMsg = ctx.l10n.taskLockedUntilDueDate(
                   formatDdMm(DateTime(unlockDate.year, unlockDate.month, 1)),
@@ -424,21 +443,23 @@ class VehicleDetailBody extends StatelessWidget {
                           onPressed: () => _payRent(ctx, state, v),
                           child: Text(ctx.l10n.commonPaid),
                         )
-                      : Tooltip(
-                          message: lockMsg,
-                          child: IconButton(
-                            icon: Icon(
-                              Icons.lock_outline_rounded,
-                              size: 18,
-                              color: AppTheme.muted(ctx),
-                            ),
-                            onPressed: () => showHubSnackBar(
-                              ctx,
-                              lockMsg,
-                              icon: Icons.lock_outline_rounded,
-                            ),
-                          ),
-                        ),
+                      : isLockedThisMonth
+                          ? Tooltip(
+                              message: lockMsg,
+                              child: IconButton(
+                                icon: Icon(
+                                  Icons.lock_outline_rounded,
+                                  size: 18,
+                                  color: AppTheme.muted(ctx),
+                                ),
+                                onPressed: () => showHubSnackBar(
+                                  ctx,
+                                  lockMsg,
+                                  icon: Icons.lock_outline_rounded,
+                                ),
+                              ),
+                            )
+                          : null,
                 );
               }),
             ] else
@@ -468,10 +489,12 @@ class VehicleDetailBody extends StatelessWidget {
                   : context.l10n.vehicleBatteryHealthLine('${v.batteryHealth}'),
               subtitle: v.batteryCheckedDate.isEmpty ? '' : context.l10n.vehicleRecordedOn(v.batteryCheckedDate),
               meta: v.batteryHealth > 0 && v.batteryHealth < 70 ? context.l10n.vehicleCheckBattery : null,
-              trailing: TextButton(
-                onPressed: () => _editBatteryHealth(context, state, v),
-                child: Text(context.l10n.commonLog),
-              ),
+              trailing: canEdit
+                  ? TextButton(
+                      onPressed: () => _editBatteryHealth(context, state, v),
+                      child: Text(context.l10n.commonLog),
+                    )
+                  : null,
             ),
           ]),
         ],
@@ -503,39 +526,57 @@ class VehicleDetailBody extends StatelessWidget {
           HubPaged<MaintenanceLog>(
             items: logs,
             builder: (context, visible) => HubListGroup(children: [
-              for (final m in visible)
-                HubListRow(
-                  icon: switch (m.kind) {
-                    'Đăng kiểm' => Icons.fact_check_outlined, // l10n-ignore: saved value
-                    'Sạc điện' => Icons.ev_station_rounded, // l10n-ignore: saved value
-                    'Thuê pin' => Icons.battery_charging_full_rounded, // l10n-ignore: saved value
-                    'Sửa chữa' => Icons.handyman_outlined, // l10n-ignore: saved value
-                    _ => Icons.build_outlined,
-                  },
-                  iconColor: AppTheme.muted(context),
-                  title: vehicleServiceLabel(m.kind, context.l10n),
-                  subtitle: [
-                    m.date,
-                    if (m.km > 0 && m.isService) '${_km(m.km)} km',
-                    if (m.note.isNotEmpty) m.note,
-                  ].join(' · '),
-                  meta: m.cost > 0 ? state.maskedVnd(m.cost) : null,
-                  onTap: () => _logDetail(context, state, v, m),
-                  swipeId: 'maint-${m.id}',
-                  swipeLeft: hubSwipeDelete(
-                    context,
-                    state: state,
-                    message: context.l10n.commonDeleted,
-                    delete: () => state.removeMaintenance(m.id),
-                  ),
-                ),
-            ]),
-          ),
-      ],
-    );
+                  for (final m in visible)
+                    Builder(builder: (_) {
+                      final canDeleteLog =
+                          canEdit && (m.expenseId == null || canFinance);
+                      return HubListRow(
+                        icon: switch (m.kind) {
+                          'Đăng kiểm' => Icons.fact_check_outlined, // l10n-ignore: saved value
+                          'Sạc điện' => Icons.ev_station_rounded, // l10n-ignore: saved value
+                          'Thuê pin' => Icons.battery_charging_full_rounded, // l10n-ignore: saved value
+                          'Sửa chữa' => Icons.handyman_outlined, // l10n-ignore: saved value
+                          _ => Icons.build_outlined,
+                        },
+                        iconColor: AppTheme.muted(context),
+                        title: vehicleServiceLabel(m.kind, context.l10n),
+                        subtitle: [
+                          m.date,
+                          if (m.km > 0 && m.isService) '${_km(m.km)} km',
+                          if (m.note.isNotEmpty) m.note,
+                        ].join(' · '),
+                        meta: m.cost > 0 ? state.maskedVnd(m.cost) : null,
+                        onTap: () => _logDetail(
+                          context,
+                          state,
+                          v,
+                          m,
+                          canDelete: canDeleteLog,
+                        ),
+                        swipeId: 'maint-${m.id}',
+                        swipeLeft: canDeleteLog
+                            ? hubSwipeDelete(
+                                context,
+                                state: state,
+                                message: context.l10n.commonDeleted,
+                                delete: () => state.removeMaintenance(m.id),
+                              )
+                            : null,
+                      );
+                    }),
+                ]),
+              ),
+          ],
+        );
   }
 
-  void _logDetail(BuildContext context, FamilyHubState state, VehicleRecord v, MaintenanceLog m) {
+  void _logDetail(
+    BuildContext context,
+    FamilyHubState state,
+    VehicleRecord v,
+    MaintenanceLog m, {
+    required bool canDelete,
+  }) {
     final t = context.l10n;
     showHubDetailSheet(
       context,
@@ -553,12 +594,15 @@ class VehicleDetailBody extends StatelessWidget {
       ],
       note: m.note.isEmpty ? null : m.note,
       deleteLabel: t.vehicleRemoveFromLog,
-      onDelete: () => deleteWithUndo(context,
-          state: state, message: t.commonDeleted, delete: () => state.removeMaintenance(m.id)),
+      onDelete: canDelete
+          ? () => deleteWithUndo(context,
+              state: state, message: t.commonDeleted, delete: () => state.removeMaintenance(m.id))
+          : null,
     );
   }
 
   Future<void> _editOdo(BuildContext context, FamilyHubState state, VehicleRecord v) async {
+    if (!state.canEditAssets(v.spaceOwner)) return;
     final ctrl = TextEditingController(text: v.odometerKm > 0 ? '${v.odometerKm}' : '');
     final ok = await showDialog<bool>(
       context: context,
@@ -591,6 +635,7 @@ class VehicleDetailBody extends StatelessWidget {
   }
 
   Future<void> _editBatteryHealth(BuildContext context, FamilyHubState state, VehicleRecord v) async {
+    if (!state.canEditAssets(v.spaceOwner)) return;
     final ctrl = TextEditingController(text: v.batteryHealth > 0 ? '${v.batteryHealth}' : '');
     final ok = await showDialog<bool>(
       context: context,
@@ -616,7 +661,8 @@ class VehicleDetailBody extends StatelessWidget {
   }
 
   Future<void> _payRent(BuildContext context, FamilyHubState state, VehicleRecord v) async {
-    var toFinance = true;
+    if (!state.canPayBatteryRent(v)) return;
+    var toFinance = state.canEditFinance(v.spaceOwner);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -633,12 +679,13 @@ class VehicleDetailBody extends StatelessWidget {
                     ? ctx.l10n.vehicleRentPaidFor(amount, v.name)
                     : ctx.l10n.vehicleRentPaidForMonth(amount, v.name, '${due.month}/${due.year}'));
               }),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                value: toFinance,
-                onChanged: (x) => setD(() => toFinance = x),
-                title: Text(ctx.l10n.commonLogToMoney),
-              ),
+              if (state.canEditFinance(v.spaceOwner))
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  value: toFinance,
+                  onChanged: (x) => setD(() => toFinance = x),
+                  title: Text(ctx.l10n.commonLogToMoney),
+                ),
             ],
           ),
           actions: [
@@ -665,6 +712,7 @@ class VehicleDetailBody extends StatelessWidget {
 Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
   final state = FamilyHubScope.of(context);
   final space = existing?.spaceOwner ?? state.activeSpace;
+  if (!state.canEditAssets(space)) return Future.value();
   var kind = existing?.kind ?? '';
   final nameCtrl = TextEditingController(text: existing?.name ?? '');
   final plateCtrl = TextEditingController(text: existing?.plate ?? '');
@@ -712,7 +760,8 @@ Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
         return false;
       }
       final v = VehicleRecord(
-        id: existing?.id ?? 'veh_${hubNow().microsecondsSinceEpoch}',
+        id: existing?.id ??
+            state.newUniqueId('veh', state.vehicles.map((x) => x.id)),
         name: nameCtrl.text.trim(),
         plate: plateCtrl.text.trim(),
         driver: driverIds.isEmpty ? '' : state.resolveMemberName(driverIds.first, driverName),
@@ -888,6 +937,8 @@ Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
 /// Log a service, a repair or (electric) a charge.
 Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditAssets(v.spaceOwner)) return Future.value();
+  final canFinance = state.canEditFinance(v.spaceOwner);
   final k = v.kindInfo;
   final kinds = [
     ...k.services.keys,
@@ -899,7 +950,7 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
   final nextCtrl = TextEditingController();
   final costCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
-  var toFinance = true;
+  var toFinance = canFinance;
   final t = context.l10n;
   return openFullScreenForm(
     context: context,
@@ -938,7 +989,7 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
         nextKm: next > 0 ? next : null,
         cost: cost,
         note: noteCtrl.text.trim(),
-        toFinance: toFinance,
+        toFinance: canFinance && toFinance,
       );
       return true;
     },
@@ -991,13 +1042,14 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
               keyboardType: TextInputType.number,
               decoration: InputDecoration(labelText: t.commonCost, suffixText: vndSign),
             ),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              value: toFinance,
-              onChanged: (x) => setForm(() => toFinance = x),
-              title: Text(t.commonLogToMoney),
-              subtitle: Text(t.vehicleToCategory(vehicleExpenseCategory)),
-            ),
+            if (canFinance)
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                value: toFinance,
+                onChanged: (x) => setForm(() => toFinance = x),
+                title: Text(t.commonLogToMoney),
+                subtitle: Text(t.vehicleToCategory(vehicleExpenseCategory)),
+              ),
             TextField(
               controller: noteCtrl,
               textCapitalization: TextCapitalization.sentences,
@@ -1013,9 +1065,11 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
 /// A finished inspection: the new due date replaces the old one.
 Future<void> showInspectionForm(BuildContext context, VehicleRecord v) {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditAssets(v.spaceOwner)) return Future.value();
+  final canFinance = state.canEditFinance(v.spaceOwner);
   var next = '';
   final costCtrl = TextEditingController();
-  var toFinance = true;
+  var toFinance = canFinance;
   final t = context.l10n;
   return openFullScreenForm(
     context: context,
@@ -1026,7 +1080,12 @@ Future<void> showInspectionForm(BuildContext context, VehicleRecord v) {
         showHubSnackBar(pageCtx, t.vehicleNeedNewInspection);
         return false;
       }
-      state.recordInspection(v.id, nextDue: d, cost: parseMoney(costCtrl.text), toFinance: toFinance);
+      state.recordInspection(
+        v.id,
+        nextDue: d,
+        cost: parseMoney(costCtrl.text),
+        toFinance: canFinance && toFinance,
+      );
       return true;
     },
     builder: (ctx, setForm) => [
@@ -1045,12 +1104,13 @@ Future<void> showInspectionForm(BuildContext context, VehicleRecord v) {
             keyboardType: TextInputType.number,
             decoration: InputDecoration(labelText: t.vehicleInspectionFee, suffixText: vndSign),
           ),
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            value: toFinance,
-            onChanged: (x) => setForm(() => toFinance = x),
-            title: Text(t.commonLogToMoney),
-          ),
+          if (canFinance)
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              value: toFinance,
+              onChanged: (x) => setForm(() => toFinance = x),
+              title: Text(t.commonLogToMoney),
+            ),
         ],
       ),
     ],

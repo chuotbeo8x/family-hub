@@ -40,7 +40,7 @@ void main() {
     test('khớp tổng của bản PDF, bỏ khoản chờ xác nhận và khoản đã huỷ', () {
       final s = newState();
       expect(s.canManageFund, isTrue);
-      final c = s.createFundCampaign(title: 'Giỗ Tổ 2027');
+      final c = s.createFundCampaign(title: 'Giỗ Tổ 2027')!;
       s.recordFundContribution(
           campaignId: c.id, personName: 'An', amount: 5000000);
       s.recordFundContribution(
@@ -74,7 +74,7 @@ void main() {
 
     test('7 khoản chi: chỉ lấy 5 khoản lớn nhất, lớn trước', () {
       final s = newState();
-      final c = s.createFundCampaign(title: 'Tu sửa từ đường');
+      final c = s.createFundCampaign(title: 'Tu sửa từ đường')!;
       s.recordFundContribution(
           campaignId: c.id, personName: 'An', amount: 100000000);
       for (var i = 1; i <= 7; i++) {
@@ -89,7 +89,7 @@ void main() {
 
     test('đợt chưa có khoản nào', () {
       final s = newState();
-      final c = s.createFundCampaign(title: 'Tảo mộ');
+      final c = s.createFundCampaign(title: 'Tảo mộ')!;
       final sum = summaryOf(s, c);
       expect(sum.empty, isTrue);
       expect(sum.collected, 0);
@@ -126,7 +126,7 @@ void main() {
     testWidgets('thủ quỹ thấy mục trong menu và mở được ảnh', (t) async {
       final s = newState();
       addTearDown(s.dispose);
-      final c = s.createFundCampaign(title: 'Giỗ Tổ 2027');
+      final c = s.createFundCampaign(title: 'Giỗ Tổ 2027')!;
       s.recordFundContribution(
           campaignId: c.id, personName: 'An', amount: 5000000);
       s.recordFundExpense(campaignId: c.id, title: 'Cỗ', amount: 1500000);
@@ -148,7 +148,7 @@ void main() {
     testWidgets('thành viên không quản lý quỹ không thấy mục này', (t) async {
       final s = newState();
       addTearDown(s.dispose);
-      final c = s.createFundCampaign(title: 'Giỗ Tổ 2027');
+      final c = s.createFundCampaign(title: 'Giỗ Tổ 2027')!;
       s.setClanDuty('cm2', ClanDuty.treasurer, false);
       s.setActingMember('cm2');
       expect(s.canManageFund, isFalse);
@@ -163,7 +163,7 @@ void main() {
     testWidgets('đợt trống, đóng sổ, mất mạng hiện đúng câu', (t) async {
       final s = newState();
       addTearDown(s.dispose);
-      final c = s.createFundCampaign(title: 'Tảo mộ');
+      final c = s.createFundCampaign(title: 'Tảo mộ')!;
       s.updateFundCampaign(c.copyWith(closed: true));
       await pump(
         t,
@@ -185,7 +185,7 @@ void main() {
     testWidgets('chưa có khoản chi', (t) async {
       final s = newState();
       addTearDown(s.dispose);
-      final c = s.createFundCampaign(title: 'Tảo mộ');
+      final c = s.createFundCampaign(title: 'Tảo mộ')!;
       s.recordFundContribution(campaignId: c.id, personName: 'An', amount: 1000);
       await pump(
         t,
@@ -205,7 +205,7 @@ void main() {
     testWidgets('bấm Chia sẻ gửi đi một ảnh PNG', (t) async {
       final s = newState();
       addTearDown(s.dispose);
-      final c = s.createFundCampaign(title: 'Giỗ Tổ 2027');
+      final c = s.createFundCampaign(title: 'Giỗ Tổ 2027')!;
       s.recordFundContribution(
           campaignId: c.id, personName: 'An', amount: 5000000);
       Uint8List? sent;

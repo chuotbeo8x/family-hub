@@ -46,10 +46,11 @@ class _AppliancesViewState extends State<AppliancesView> {
         final availableWidth = constraints.hasBoundedWidth
             ? constraints.maxWidth
             : HubLayoutScope.availableWidthOf(context);
+        final canEdit = state.canEditAssets(AppSpace.family);
         final isWide = availableWidth >= HubBreakpoints.expanded;
         final isSplit = !widget.embedded && isWide;
-        final showFab = !widget.embedded && !isWide;
-        final showInlineAdd = widget.embedded || isWide;
+        final showFab = canEdit && !widget.embedded && !isWide;
+        final showInlineAdd = canEdit && (widget.embedded || isWide);
 
         return Scaffold(
           backgroundColor: Colors.transparent,
@@ -154,8 +155,9 @@ class _AppliancesViewState extends State<AppliancesView> {
                         color: AppTheme.royalIndigo,
                         title: context.l10n.applianceNone,
                         subtitle: context.l10n.applianceNoneHint,
-                        actionLabel: context.l10n.applianceAdd,
-                        onAction: () => showApplianceForm(context),
+                        actionLabel: canEdit ? context.l10n.applianceAdd : null,
+                        onAction:
+                            canEdit ? () => showApplianceForm(context) : null,
                       )
                     : ApplianceDetailBody(
                         key: ValueKey(selectedAppliance.id),
@@ -187,24 +189,28 @@ class ApplianceDetailScreen extends StatelessWidget {
       });
       return Scaffold(appBar: AppBar());
     }
+    final canEdit = state.canEditAssets(AppSpace.family);
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
       appBar: AppBar(
         leading: hubDetailLeading(context),
         title: Text(a.name),
         actions: [
-          IconButton(
-            tooltip: context.l10n.applianceEdit,
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: () => showApplianceForm(context, existing: a),
-          ),
+          if (canEdit)
+            IconButton(
+              tooltip: context.l10n.applianceEdit,
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => showApplianceForm(context, existing: a),
+            ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.handyman_outlined),
-        label: Text(context.l10n.applianceLogRepair),
-        onPressed: () => showRepairForm(context, a),
-      ),
+      floatingActionButton: canEdit
+          ? FloatingActionButton.extended(
+              icon: const Icon(Icons.handyman_outlined),
+              label: Text(context.l10n.applianceLogRepair),
+              onPressed: () => showRepairForm(context, a),
+            )
+          : null,
       body: ApplianceDetailBody(applianceId: applianceId),
     );
   }
@@ -226,6 +232,8 @@ class ApplianceDetailBody extends StatelessWidget {
     if (a == null) {
       return const SizedBox.shrink();
     }
+    final canEdit = state.canEditAssets(AppSpace.family);
+    final canFinance = state.canEditFinance(AppSpace.family);
     final today = hubToday();
     final w = parseDdMmYyyy(a.warrantyUntil);
     final wLeft = w == null ? null : daysBetween(today, w);
@@ -265,23 +273,25 @@ class ApplianceDetailBody extends StatelessWidget {
                     ),
                   ],
                 ),
-                HubGap.sm,
-                Wrap(
-                  spacing: HubSpacing.xs,
-                  runSpacing: HubSpacing.xs,
-                  children: [
-                    FilledButton.icon(
-                      icon: const Icon(Icons.handyman_outlined, size: 18),
-                      label: hubButtonLabel(context.l10n.applianceLogRepair),
-                      onPressed: () => showRepairForm(context, a),
-                    ),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: hubButtonLabel(context.l10n.applianceEdit),
-                      onPressed: () => showApplianceForm(context, existing: a),
-                    ),
-                  ],
-                ),
+                if (canEdit) ...[
+                  HubGap.sm,
+                  Wrap(
+                    spacing: HubSpacing.xs,
+                    runSpacing: HubSpacing.xs,
+                    children: [
+                      FilledButton.icon(
+                        icon: const Icon(Icons.handyman_outlined, size: 18),
+                        label: hubButtonLabel(context.l10n.applianceLogRepair),
+                        onPressed: () => showRepairForm(context, a),
+                      ),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: hubButtonLabel(context.l10n.applianceEdit),
+                        onPressed: () => showApplianceForm(context, existing: a),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -346,10 +356,12 @@ class ApplianceDetailBody extends StatelessWidget {
                 if (a.lastCareDate.isNotEmpty) context.l10n.applianceLastCare(a.lastCareDate),
                 if (care != null) context.l10n.applianceNextCare(formatDdMmYyyy(care)),
               ].join(', '),
-              trailing: TextButton(
-                onPressed: () => showRepairForm(context, a, care: true),
-                child: Text(context.l10n.applianceDidIt),
-              ),
+              trailing: canEdit
+                  ? TextButton(
+                      onPressed: () => showRepairForm(context, a, care: true),
+                      child: Text(context.l10n.applianceDidIt),
+                    )
+                  : null,
             ),
           ]),
         ],
@@ -376,38 +388,46 @@ class ApplianceDetailBody extends StatelessWidget {
             items: repairs,
             builder: (context, visible) => HubListGroup(children: [
               for (final r in visible)
-                HubListRow(
-                  icon: r.isCare ? Icons.cleaning_services_outlined : Icons.handyman_outlined,
-                  iconColor: AppTheme.muted(context),
-                  title: r.issue,
-                  subtitle: [r.date, if (r.repairer.isNotEmpty) r.repairer].join(' · '),
-                  meta: r.cost > 0 ? state.maskedVnd(r.cost) : null,
-                  onTap: () => showHubDetailSheet(
-                    context,
+                Builder(builder: (_) {
+                  final canDeleteRepair =
+                      canEdit && (r.expenseId == null || canFinance);
+                  return HubListRow(
                     icon: r.isCare ? Icons.cleaning_services_outlined : Icons.handyman_outlined,
-                    accent: AppTheme.royalIndigo,
+                    iconColor: AppTheme.muted(context),
                     title: r.issue,
-                    subtitle: a.name,
-                    lines: [
-                      HubDetailLine(Icons.event_outlined, context.l10n.commonDate, r.date),
-                      if (r.repairer.isNotEmpty)
-                        HubDetailLine(Icons.engineering_outlined, context.l10n.applianceWho, r.repairer),
-                      if (r.cost > 0)
-                        HubDetailLine(Icons.payments_outlined, context.l10n.commonCost, state.maskedVnd(r.cost)),
-                    ],
-                    note: r.note.isEmpty ? null : r.note,
-                    deleteLabel: context.l10n.commonRemoveFromHistory,
-                    onDelete: () => deleteWithUndo(context,
-                        state: state, message: context.l10n.commonDeleted, delete: () => state.removeApplianceRepair(r.id)),
-                  ),
-                  swipeId: 'repair-${r.id}',
-                  swipeLeft: hubSwipeDelete(
-                    context,
-                    state: state,
-                    message: context.l10n.commonDeleted,
-                    delete: () => state.removeApplianceRepair(r.id),
-                  ),
-                ),
+                    subtitle: [r.date, if (r.repairer.isNotEmpty) r.repairer].join(' · '),
+                    meta: r.cost > 0 ? state.maskedVnd(r.cost) : null,
+                    onTap: () => showHubDetailSheet(
+                      context,
+                      icon: r.isCare ? Icons.cleaning_services_outlined : Icons.handyman_outlined,
+                      accent: AppTheme.royalIndigo,
+                      title: r.issue,
+                      subtitle: a.name,
+                      lines: [
+                        HubDetailLine(Icons.event_outlined, context.l10n.commonDate, r.date),
+                        if (r.repairer.isNotEmpty)
+                          HubDetailLine(Icons.engineering_outlined, context.l10n.applianceWho, r.repairer),
+                        if (r.cost > 0)
+                          HubDetailLine(Icons.payments_outlined, context.l10n.commonCost, state.maskedVnd(r.cost)),
+                      ],
+                      note: r.note.isEmpty ? null : r.note,
+                      deleteLabel: context.l10n.commonRemoveFromHistory,
+                      onDelete: canDeleteRepair
+                          ? () => deleteWithUndo(context,
+                              state: state, message: context.l10n.commonDeleted, delete: () => state.removeApplianceRepair(r.id))
+                          : null,
+                    ),
+                    swipeId: 'repair-${r.id}',
+                    swipeLeft: canDeleteRepair
+                        ? hubSwipeDelete(
+                            context,
+                            state: state,
+                            message: context.l10n.commonDeleted,
+                            delete: () => state.removeApplianceRepair(r.id),
+                          )
+                        : null,
+                  );
+                }),
             ]),
           ),
       ],
@@ -440,6 +460,7 @@ class _PhotoStrip extends StatelessWidget {
 
   Future<void> _add(BuildContext context, ImageSource src) async {
     final state = FamilyHubScope.of(context);
+    if (!state.canEditAssets(AppSpace.family)) return;
     final ref = await MediaPickHelper.pickAndStageImage(
       context,
       state: state,
@@ -457,6 +478,7 @@ class _PhotoStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
+    final canEdit = state.canEditAssets(AppSpace.family);
     return SizedBox(
       height: 96,
       child: ListView(
@@ -483,16 +505,17 @@ class _PhotoStrip extends StatelessWidget {
                             ),
                           ),
                         ),
-                        TextButton.icon(
-                          style: TextButton.styleFrom(foregroundColor: HubColors.danger(ctx).fg),
-                          icon: const Icon(Icons.delete_outline_rounded),
-                          label: Text(ctx.l10n.applianceDeletePhoto),
-                          onPressed: () {
-                            state.saveAppliance(appliance.copyWith(
-                                photos: [...appliance.photos]..remove(p)));
-                            Navigator.pop(ctx);
-                          },
-                        ),
+                        if (canEdit)
+                          TextButton.icon(
+                            style: TextButton.styleFrom(foregroundColor: HubColors.danger(ctx).fg),
+                            icon: const Icon(Icons.delete_outline_rounded),
+                            label: Text(ctx.l10n.applianceDeletePhoto),
+                            onPressed: () {
+                              state.saveAppliance(appliance.copyWith(
+                                  photos: [...appliance.photos]..remove(p)));
+                              Navigator.pop(ctx);
+                            },
+                          ),
                       ],
                     ),
                   ),
@@ -512,9 +535,11 @@ class _PhotoStrip extends StatelessWidget {
                 ),
               ),
             ),
-          _AddTile(icon: Icons.photo_camera_outlined, label: context.l10n.commonTakePhoto, onTap: () => _add(context, ImageSource.camera)),
-          HubGap.xs,
-          _AddTile(icon: Icons.photo_library_outlined, label: context.l10n.commonChoosePhoto, onTap: () => _add(context, ImageSource.gallery)),
+          if (canEdit) ...[
+            _AddTile(icon: Icons.photo_camera_outlined, label: context.l10n.commonTakePhoto, onTap: () => _add(context, ImageSource.camera)),
+            HubGap.xs,
+            _AddTile(icon: Icons.photo_library_outlined, label: context.l10n.commonChoosePhoto, onTap: () => _add(context, ImageSource.gallery)),
+          ],
         ],
       ),
     );
@@ -553,13 +578,15 @@ class _AddTile extends StatelessWidget {
 /// A repair, or the periodic care when [care] is true.
 Future<void> showRepairForm(BuildContext context, HomeAppliance a, {bool care = false}) {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditAssets(AppSpace.family)) return Future.value();
+  final canFinance = state.canEditFinance(AppSpace.family);
   final issueCtrl =
       TextEditingController(text: care ? (a.careTask.isEmpty ? context.l10n.applianceDefaultCare : a.careTask) : '');
   final whoCtrl = TextEditingController(text: a.repairerName);
   final costCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
   var date = formatDdMmYyyy(hubNow());
-  var toFinance = true;
+  var toFinance = canFinance;
   return openFullScreenForm(
     context: context,
     title: care ? context.l10n.applianceCareDone : context.l10n.applianceLogRepair,
@@ -576,7 +603,7 @@ Future<void> showRepairForm(BuildContext context, HomeAppliance a, {bool care = 
         note: noteCtrl.text.trim(),
         at: parseDdMmYyyy(date),
         isCare: care,
-        toFinance: toFinance,
+        toFinance: canFinance && toFinance,
       );
       return true;
     },
@@ -608,12 +635,13 @@ Future<void> showRepairForm(BuildContext context, HomeAppliance a, {bool care = 
             keyboardType: TextInputType.number,
             decoration: InputDecoration(labelText: ctx.l10n.commonCost, suffixText: vndSign),
           ),
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            value: toFinance,
-            onChanged: (x) => setForm(() => toFinance = x),
-            title: Text(ctx.l10n.commonLogToMoney),
-          ),
+          if (canFinance)
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              value: toFinance,
+              onChanged: (x) => setForm(() => toFinance = x),
+              title: Text(ctx.l10n.commonLogToMoney),
+            ),
           TextField(
             controller: noteCtrl,
             textCapitalization: TextCapitalization.sentences,
@@ -627,6 +655,7 @@ Future<void> showRepairForm(BuildContext context, HomeAppliance a, {bool care = 
 
 Future<void> showApplianceForm(BuildContext context, {HomeAppliance? existing}) {
   final state = FamilyHubScope.of(context);
+  if (!state.canEditAssets(AppSpace.family)) return Future.value();
   final nameCtrl = TextEditingController(text: existing?.name ?? '');
   final brandCtrl = TextEditingController(text: existing?.brand ?? '');
   final repName = TextEditingController(text: existing?.repairerName ?? '');
@@ -657,7 +686,8 @@ Future<void> showApplianceForm(BuildContext context, {HomeAppliance? existing}) 
         return false;
       }
       state.saveAppliance(HomeAppliance(
-        id: existing?.id ?? 'ap_${hubNow().microsecondsSinceEpoch}',
+        id: existing?.id ??
+            state.newUniqueId('ap', state.appliances.map((x) => x.id)),
         name: nameCtrl.text.trim(),
         brand: brandCtrl.text.trim(),
         boughtDate: bought,

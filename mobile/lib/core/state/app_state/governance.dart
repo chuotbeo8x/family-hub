@@ -218,9 +218,10 @@ extension FamilyHubGovernance on FamilyHubState {
   }
 
   bool canEditFinance([AppSpace? space]) {
-    if ((space ?? _activeSpace) == AppSpace.clan)
-      return hasClanDuty(ClanDuty.treasurer);
-    final lvl = currentAccessLevel(space);
+    final target = space ?? _activeSpace;
+    if (target == AppSpace.clan) return hasClanDuty(ClanDuty.treasurer);
+    if (target == AppSpace.family && isSeniorAccount) return false;
+    final lvl = currentAccessLevel(target);
     return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
   }
 
@@ -254,8 +255,25 @@ extension FamilyHubGovernance on FamilyHubState {
   bool canEditVault([AppSpace? space]) {
     final target = space ?? _activeSpace;
     if (target == AppSpace.personal) return true;
+    if (target == AppSpace.family && isSeniorAccount) return false;
     final lvl = currentAccessLevel(target);
     return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
+  }
+
+  bool canEditAssets([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    if (target == AppSpace.personal) return true;
+    if (target == AppSpace.clan) return false;
+    if (isSeniorAccount) return false;
+    return currentAccessLevel(target) != SpaceAccessLevel.viewer;
+  }
+
+  bool canEditStudy([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    if (target == AppSpace.personal) return true;
+    if (target == AppSpace.clan) return false;
+    if (isSeniorAccount) return false;
+    return currentAccessLevel(target) != SpaceAccessLevel.viewer;
   }
 
   /// Shows the tree editing tools at all: admins, the secretary and

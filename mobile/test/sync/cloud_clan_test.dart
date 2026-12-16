@@ -1038,7 +1038,7 @@ void main() {
           side: 'PATERNAL',
         ),
       );
-      final camp = a.state.createFundCampaign(title: 'Giỗ Tổ 2026');
+      final camp = a.state.createFundCampaign(title: 'Giỗ Tổ 2026')!;
       a.state.recordFundContribution(
         campaignId: camp.id,
         personName: 'Người A',
@@ -1085,12 +1085,16 @@ void main() {
         spaceOwner: 'PERSONAL',
         encryptedFilePath: encFile.path,
       ));
-      b.state.setCategoryBudget('Lễ tết', 2000000, space: AppSpace.clan);
-      b.state.setCategoryBudget('Ăn uống', 3000000, space: AppSpace.family);
+      a.state.setCategoryBudget('Lễ tết', 2000000, space: AppSpace.clan);
+      a.state.setCategoryBudget('Ăn uống', 3000000, space: AppSpace.family);
       b.state.setSpace(AppSpace.clan);
+      await a.clanSync.flush();
+      await a.familySync.flush();
       await b.clanSync.flush();
       await b.familySync.flush();
       await _settle();
+      expect(b.state.categoryBudgetsFor(AppSpace.clan)['Lễ tết'], 2000000);
+      expect(b.state.categoryBudgetsFor(AppSpace.family)['Ăn uống'], 3000000);
 
       final clanTaskAlarmId = FamilyHubState.taskAlarmId('t_b_clan_alarm');
       expect(
@@ -1499,17 +1503,17 @@ void main() {
       expect(rsvp?.personId, 'pC');
       expect(state.myRsvpForEvent('ev_ext_clan', space: AppSpace.family), isNull);
 
+      final camp = state.createFundCampaign(
+        title: 'Quỹ Đền',
+        hideAmounts: true,
+        deadline: awardDayStr,
+      )!;
       // Quỹ họ & quyền xem SĐT dùng pC (thử khi member để không phải treasurer).
       state.bindCloudClan(
         uid: 'uid_dual',
         clanId: 'c_1',
         personId: 'pC',
         level: SpaceAccessLevel.member,
-      );
-      final camp = state.createFundCampaign(
-        title: 'Quỹ Đền',
-        hideAmounts: true,
-        deadline: awardDayStr,
       );
       final entryByPc = FundEntry(
         id: 'fe_pc',

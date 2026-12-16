@@ -334,7 +334,7 @@ void main() {
       () async {
     await setupClanBoardAndMember();
 
-    final campaign = a.state.createFundCampaign(title: 'Quỹ Khuyến học 2026');
+    final campaign = a.state.createFundCampaign(title: 'Quỹ Khuyến học 2026')!;
     a.state.recordFundContribution(
       campaignId: campaign.id,
       personName: 'Bác Cả',

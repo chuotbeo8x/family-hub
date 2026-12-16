@@ -105,13 +105,15 @@ class _FinancesScreenState extends State<FinancesScreen> {
       return;
     }
 
-    final targetSpace = parsed.isFamily
+    final canRouteFamily = state.canEditFinance(AppSpace.family);
+    final targetSpace = parsed.isFamily && canRouteFamily
         ? AppSpace.family
         : (state.activeSpace == AppSpace.clan
             ? AppSpace.clan
-            : (state.userProfile.defaultExpenseShared
+            : (canRouteFamily && state.userProfile.defaultExpenseShared
                 ? AppSpace.family
                 : state.activeSpace));
+    if (!state.canEditFinance(targetSpace)) return;
 
     final created = ExpenseRecord(
       id: state.newUniqueId('exp', state.expenses.map((e) => e.id)),
@@ -281,17 +283,20 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 ],
                 const SizedBox(height: HubSpacing.md),
                 if (canEditFinance &&
+                    state.canEditFinance(AppSpace.family) &&
                     !item.isShared &&
                     !item.isIncome &&
-                    item.spaceOwner != AppSpace.clan) ...[
+                    item.spaceOwner == AppSpace.personal) ...[
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.tonalIcon(
                       icon: const Icon(Icons.share_rounded, size: 18),
                       label: Text(context.l10n.financePromoteToFamily),
                       onPressed: () {
-                        state.promoteExpenseToFamily(item.id);
-                        Navigator.pop(ctx);
+                        if (state.promoteExpenseToFamily(item.id) &&
+                            ctx.mounted) {
+                          Navigator.pop(ctx);
+                        }
                       },
                     ),
                   ),
@@ -341,21 +346,25 @@ class _FinancesScreenState extends State<FinancesScreen> {
     FamilyHubState state, {
     ExpenseRecord? existing,
   }) {
+    final editSpace = existing?.spaceOwner ?? state.activeSpace;
+    if (!state.canEditFinance(editSpace)) return;
+    final canShareFamily =
+        editSpace != AppSpace.clan && state.canEditFinance(AppSpace.family);
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final amountCtrl = TextEditingController(
       text: existing != null ? '${existing.amount}' : '',
     );
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
     bool isIncome = existing?.isIncome ?? false;
-    final editSpace = existing?.spaceOwner ?? state.activeSpace;
     List<HubSelectOption<String>> optionsNow() =>
         financeCategoryOptions(editSpace, income: isIncome);
     String category = existing != null &&
             optionsNow().any((o) => o.value == existing.category)
         ? existing.category
         : optionsNow().first.value;
-    bool isShared =
-        existing?.isShared ?? (state.activeSpace != AppSpace.personal);
+    bool isShared = canShareFamily
+        ? (existing?.isShared ?? (state.activeSpace == AppSpace.family))
+        : false;
     String date = existing == null
         ? FamilyHubState.expenseDateStamp()
         : FamilyHubState.expenseDateStamp(FamilyHubState.parseExpenseDate(existing.date));
@@ -376,34 +385,39 @@ class _FinancesScreenState extends State<FinancesScreen> {
           return false;
         }
 
+        final targetSpace = editSpace == AppSpace.clan
+            ? AppSpace.clan
+            : (canShareFamily && isShared
+                ? AppSpace.family
+                : AppSpace.personal);
+        final sharedTarget = targetSpace == AppSpace.family;
+
         if (existing == null) {
-          final targetSpace = state.activeSpace == AppSpace.clan
-              ? AppSpace.clan
-              : (isShared ? AppSpace.family : AppSpace.personal);
           state.addExpense(ExpenseRecord(
             id: state.newUniqueId('exp', state.expenses.map((e) => e.id)),
             title: titleCtrl.text.trim(),
             amount: amt,
             category: category,
-            isShared: targetSpace == AppSpace.family,
+            isShared: sharedTarget,
             isIncome: isIncome,
             date: date,
             note: noteCtrl.text.trim(),
-            familyId: targetSpace == AppSpace.family ? 'fam-100' : null,
+            familyId: sharedTarget ? 'fam-100' : null,
             spaceOwner: targetSpace,
-            paidBy: targetSpace == AppSpace.family ? payer : '',
+            paidBy: sharedTarget ? payer : '',
           ));
         } else {
           state.updateExpense(existing.copyWith(
             title: titleCtrl.text.trim(),
             amount: amt,
             category: category,
-            isShared: isShared,
+            isShared: sharedTarget,
             isIncome: isIncome,
             date: date,
             note: noteCtrl.text.trim(),
-            familyId: isShared ? 'fam-100' : null,
-            paidBy: isShared ? payer : '',
+            familyId: sharedTarget ? 'fam-100' : null,
+            spaceOwner: targetSpace,
+            paidBy: sharedTarget ? payer : '',
           ));
         }
         return true;
@@ -459,7 +473,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
               showQuickChips: true,
               onChanged: (v) => setFormState(() => date = v),
             ),
-            if (isShared && state.activeSpace == AppSpace.family) ...[
+            if (isShared && editSpace == AppSpace.family) ...[
               const SizedBox(height: HubSpacing.sm),
               HubMemberPicker(
                 state: state,
@@ -491,7 +505,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 alignLabelWithHint: true,
               ),
             ),
-            if (state.activeSpace != AppSpace.clan) ...[
+            if (canShareFamily) ...[
               const SizedBox(height: HubSpacing.xs),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
@@ -628,7 +642,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
           return true;
         }
         state.addRecurringBill(RecurringBill(
-          id: 'bill_${hubNow().millisecondsSinceEpoch}',
+          id: state.newUniqueId('bill', state.recurringBills.map((b) => b.id)),
           title: titleCtrl.text.trim(),
           estimatedAmount: amt,
           dueDayOfMonth: dueDay!,
@@ -717,6 +731,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
             icon: Icon(Icons.tune_rounded, size: 19, color: AppTheme.muted(context)),
             onPressed: () {
               final parsed = FamilyHubState.parseQuickExpense(_quickLogCtrl.text);
+              final targetSpace = parsed != null &&
+                      parsed.isFamily &&
+                      state.canEditFinance(AppSpace.family)
+                  ? AppSpace.family
+                  : state.activeSpace;
               _showExpenseEditorDialog(
                 state,
                 existing: parsed == null
@@ -729,10 +748,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
                         title: parsed.description,
                         amount: parsed.amount,
                         category: 'Sinh hoạt', // l10n-ignore: saved value
-                        isShared:
-                            parsed.isFamily || state.activeSpace == AppSpace.family,
+                        isShared: targetSpace == AppSpace.family,
                         date: FamilyHubState.expenseDateStamp(),
-                        spaceOwner: state.activeSpace,
+                        spaceOwner: targetSpace,
                       ),
               );
             },
@@ -773,7 +791,8 @@ class _FinancesScreenState extends State<FinancesScreen> {
   bool _quickRoutesToFamily(FamilyHubState state) =>
       !_qeIncome &&
       state.activeSpace == AppSpace.personal &&
-      state.userProfile.defaultExpenseShared;
+      state.userProfile.defaultExpenseShared &&
+      state.canEditFinance(AppSpace.family);
 
   void _submitQuickEntry(FamilyHubState state) {
     final amount = parseMoney(_qeAmountCtrl.text);
@@ -1271,22 +1290,24 @@ class _FinancesScreenState extends State<FinancesScreen> {
           ],
           if (canEditFinance) ...[
             const SizedBox(height: HubSpacing.md),
-            if (!item.isShared &&
+            if (state.canEditFinance(AppSpace.family) &&
+                !item.isShared &&
                 !item.isIncome &&
-                item.spaceOwner != AppSpace.clan) ...[
+                item.spaceOwner == AppSpace.personal) ...[
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.tonalIcon(
                   icon: const Icon(Icons.share_rounded, size: 18),
                   label: hubButtonLabel(context.l10n.financePromoteShort),
                   onPressed: () {
-                    HubHaptics.light();
-                    state.promoteExpenseToFamily(item.id);
-                    showHubSnackBar(
-                      context,
-                      context.l10n.financePromoted(item.title),
-                      icon: Icons.share_rounded,
-                    );
+                    if (state.promoteExpenseToFamily(item.id)) {
+                      HubHaptics.light();
+                      showHubSnackBar(
+                        context,
+                        context.l10n.financePromoted(item.title),
+                        icon: Icons.share_rounded,
+                      );
+                    }
                   },
                 ),
               ),
@@ -1721,12 +1742,13 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 HubListGroup(children: [
                   for (final bill in spaceBills)
                     Builder(builder: (_) {
-                      final paid = bill.paidThisMonth;
+                      final paid =
+                          isThisMonth ? bill.paidThisMonth : bill.paidIn(_month);
                       final due = clampedMonthDay(
-                          now.year, now.month, bill.dueDayOfMonth);
+                          _month.year, _month.month, bill.dueDayOfMonth);
                       final left =
                           daysBetween(now, due);
-                      final late = !paid && left < 0;
+                      final late = isThisMonth && !paid && left < 0;
                       final last = bill.lastPaidAmount > 0
                           ? bill.lastPaidAmount
                           : bill.estimatedAmount;
@@ -1843,15 +1865,21 @@ class _FinancesScreenState extends State<FinancesScreen> {
                               ),
                               onTap: () =>
                                   _showExpenseDetailSheet(state, visible[i]),
-                              onPromote: () {
-                                HubHaptics.light();
-                                state.promoteExpenseToFamily(visible[i].id);
-                                showHubSnackBar(
-                                  context,
-                                  context.l10n.financePromoted(visible[i].title),
-                                  icon: Icons.share_rounded,
-                                );
-                              },
+                              onPromote: state.canEditFinance(AppSpace.family) &&
+                                      visible[i].spaceOwner == AppSpace.personal
+                                  ? () {
+                                      if (state.promoteExpenseToFamily(
+                                          visible[i].id)) {
+                                        HubHaptics.light();
+                                        showHubSnackBar(
+                                          context,
+                                          context.l10n
+                                              .financePromoted(visible[i].title),
+                                          icon: Icons.share_rounded,
+                                        );
+                                      }
+                                    }
+                                  : null,
                             ),
                             ),
                           ],
@@ -2199,6 +2227,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
   }
 
   void _showCategoryBudgets(FamilyHubState state, AppSpace space) {
+    if (!state.canEditFinance(space)) return;
     final categories = [
       for (final o in financeCategoryOptions(space, income: false)) o.value,
     ];
@@ -2440,7 +2469,7 @@ class _TransactionRow extends StatelessWidget {
   final ExpenseRecord item;
   final String displayAmount;
   final VoidCallback onTap;
-  final VoidCallback onPromote;
+  final VoidCallback? onPromote;
 
   const _TransactionRow({
     required this.item,
@@ -2532,31 +2561,32 @@ class _TransactionRow extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    Semantics(
-                      container: true,
-                      button: true,
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: GestureDetector(
-                          onTap: onPromote,
-                          child: Row(
-                            children: [
-                              Icon(Icons.share_rounded,
-                                  size: 14, color: AppTheme.onTintEmerald(context)),
-                              const SizedBox(width: HubSpacing.xxs),
-                              Text(
-                                context.l10n.financePromoteShort,
-                                style: TextStyle(
-                                  fontSize: HubFontSize.caption,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTheme.onTintEmerald(context),
+                    if (onPromote != null)
+                      Semantics(
+                        container: true,
+                        button: true,
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: GestureDetector(
+                            onTap: onPromote,
+                            child: Row(
+                              children: [
+                                Icon(Icons.share_rounded,
+                                    size: 14, color: AppTheme.onTintEmerald(context)),
+                                const SizedBox(width: HubSpacing.xxs),
+                                Text(
+                                  context.l10n.financePromoteShort,
+                                  style: TextStyle(
+                                    fontSize: HubFontSize.caption,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.onTintEmerald(context),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),

@@ -124,11 +124,12 @@ class ExpenseRecord {
     AppSpace? spaceOwner,
     String? paidBy,
   }) {
-    final nextShared = isShared ?? this.isShared;
     final nextSpace = spaceOwner ??
-        (isShared != null
-            ? (nextShared ? AppSpace.family : AppSpace.personal)
+        (isShared != null && this.spaceOwner != AppSpace.clan
+            ? (isShared ? AppSpace.family : AppSpace.personal)
             : this.spaceOwner);
+    final nextShared =
+        nextSpace == AppSpace.clan ? false : (isShared ?? this.isShared);
     return ExpenseRecord(
       id: id,
       title: title ?? this.title,
@@ -138,7 +139,9 @@ class ExpenseRecord {
       isIncome: isIncome ?? this.isIncome,
       date: date ?? this.date,
       note: note ?? this.note,
-      familyId: familyId ?? this.familyId,
+      familyId: nextSpace == AppSpace.family
+          ? (familyId ?? this.familyId ?? 'fam-100')
+          : null,
       spaceOwner: nextSpace,
       paidBy: paidBy ?? this.paidBy,
     );

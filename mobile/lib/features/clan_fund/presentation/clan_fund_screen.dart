@@ -408,7 +408,10 @@ class FundCampaignBody extends StatelessWidget {
             ],
           ),
         ),
-        if (!c.closed) ...[
+        if (!c.closed &&
+            (state.canManageFund ||
+                state.currentAccessLevel(AppSpace.clan) !=
+                    SpaceAccessLevel.viewer)) ...[
           HubGap.sm,
           if (context.hubUsesSplitView)
             Align(
@@ -768,6 +771,11 @@ Future<void> showContributeForm(BuildContext context, FundCampaign c, {bool cash
     return;
   }
   final state = FamilyHubScope.of(context);
+  if (cash && !state.canManageFund) return;
+  if (!state.canManageFund &&
+      state.currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.viewer) {
+    return;
+  }
   final l10n = context.l10n;
   final nameCtrl = TextEditingController(text: cash ? '' : state.actingDisplayName);
   final amountCtrl = TextEditingController();
@@ -999,6 +1007,7 @@ Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}
     return;
   }
   final state = FamilyHubScope.of(context);
+  if (!state.canManageFund) return;
   final l10n = context.l10n;
   final titleCtrl = TextEditingController(text: existing?.title ?? '');
   final goalCtrl = TextEditingController(text: (existing?.goal ?? 0) > 0 ? '${existing!.goal}' : '');
@@ -1041,6 +1050,7 @@ Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}
         perUnit: parseMoney(perCtrl.text),
         hideAmounts: hide,
       );
+      if (c == null) return false;
       Navigator.pop(pageCtx);
       openFundCampaign(context, c.id);
       return false;
@@ -1112,6 +1122,7 @@ Future<void> showFundExpenseForm(BuildContext context, FundCampaign c) async {
     return;
   }
   final state = FamilyHubScope.of(context);
+  if (!state.canManageFund) return;
   final l10n = context.l10n;
   final entryId = state.nextFundEntryId();
   final titleCtrl = TextEditingController();
@@ -1246,6 +1257,7 @@ Future<void> showFundAccountForm(BuildContext context) async {
     return;
   }
   final state = FamilyHubScope.of(context);
+  if (!state.canManageFund) return;
   final l10n = context.l10n;
   final cur = state.fundAccount;
   var bin = cur.bankBin.isEmpty ? null : cur.bankBin;

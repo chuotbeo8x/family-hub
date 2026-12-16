@@ -122,7 +122,7 @@ void main() {
     test('campaign and ledger survive save and load', () {
       final s = FamilyHubState.sample();
       final c = s.createFundCampaign(
-          title: 'Tu sửa từ đường', goal: 50000000, mode: 'dinh', perUnit: 200000);
+          title: 'Tu sửa từ đường', goal: 50000000, mode: 'dinh', perUnit: 200000)!;
       s.recordFundExpense(campaignId: c.id, title: 'Mua ngói', amount: 3000000);
       final back = FamilyHubState()..importBackupJson(s.exportBackupJson());
       expect(back.fundCampaignById(c.id)!.modeLabel, 'Theo đinh');

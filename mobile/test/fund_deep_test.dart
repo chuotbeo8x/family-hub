@@ -7,7 +7,7 @@ import 'package:family_hub/core/state/app_state.dart';
 void main() {
   test('no zero amounts, nothing new on a closed campaign', () {
     final s = FamilyHubState.sample();
-    final c = s.createFundCampaign(title: 'Giỗ Tổ 2027');
+    final c = s.createFundCampaign(title: 'Giỗ Tổ 2027')!;
     expect(s.recordFundContribution(campaignId: c.id, personName: 'An', amount: 0), isNull);
     expect(s.recordFundContribution(campaignId: c.id, personName: ' ', amount: 1000), isNull);
     expect(s.recordFundContribution(campaignId: c.id, personName: 'An', amount: 1000), isNotNull);
@@ -18,7 +18,7 @@ void main() {
 
   test('a transfer the treasurer never saw is sent back to the sender', () {
     final s = FamilyHubState.sample();
-    final c = s.createFundCampaign(title: 'Tu sửa từ đường');
+    final c = s.createFundCampaign(title: 'Tu sửa từ đường')!;
     final e = s.recordFundContribution(
         campaignId: c.id,
         personName: s.actingDisplayName,
@@ -38,7 +38,7 @@ void main() {
     final now = DateTime.now();
     final d = now.add(const Duration(days: 3));
     final dl = '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-    final c = s.createFundCampaign(title: 'Tảo mộ', deadline: dl);
+    final c = s.createFundCampaign(title: 'Tảo mộ', deadline: dl)!;
     expect(s.fundNotifications(now).any((n) => n.id == 'live_fund_due_${c.id}'), isTrue);
     s.recordFundContribution(
         campaignId: c.id, personName: s.actingDisplayName, personId: s.currentActorPersonId, amount: 200000);
@@ -51,7 +51,7 @@ void main() {
     final now = DateTime.now();
     final d = now.add(const Duration(days: 3));
     final dl = '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-    final c = s.createFundCampaign(title: 'Tảo mộ', deadline: dl);
+    final c = s.createFundCampaign(title: 'Tảo mộ', deadline: dl)!;
     final e = s.recordFundContribution(
         campaignId: c.id,
         personName: s.actingDisplayName,
@@ -74,8 +74,8 @@ void main() {
 
   test('carry what is left into the next campaign', () {
     final s = FamilyHubState.sample();
-    final a = s.createFundCampaign(title: 'Giỗ Tổ 2026');
-    final b = s.createFundCampaign(title: 'Giỗ Tổ 2027');
+    final a = s.createFundCampaign(title: 'Giỗ Tổ 2026')!;
+    final b = s.createFundCampaign(title: 'Giỗ Tổ 2027')!;
     s.recordFundContribution(campaignId: a.id, personName: 'An', amount: 1000000);
     s.recordFundExpense(campaignId: a.id, title: 'Cỗ', amount: 700000);
     expect(s.carryFundBalance(a.id, b.id), isTrue);
@@ -87,11 +87,11 @@ void main() {
 
   test('per đinh: expected from the tree, đinh paid counted', () {
     final s = FamilyHubState.sample();
-    final c = s.createFundCampaign(title: 'Đóng đinh', mode: 'dinh', perUnit: 100000);
+    final c = s.createFundCampaign(title: 'Đóng đinh', mode: 'dinh', perUnit: 100000)!;
     expect(s.fundExpected(c), 100000 * s.genealogy.dinhCount());
     s.recordFundContribution(campaignId: c.id, personName: 'An', amount: 300000, units: 3);
     expect(s.fundUnitsPaid(c.id), 3);
-    expect(s.fundExpected(s.createFundCampaign(title: 'Tuỳ tâm')), isNull);
+    expect(s.fundExpected(s.createFundCampaign(title: 'Tuỳ tâm')!), isNull);
   });
 
   test('cash written down by name counts for that person', () {
@@ -99,7 +99,7 @@ void main() {
     final now = DateTime.now();
     final d = now.add(const Duration(days: 3));
     final dl = '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-    final c = s.createFundCampaign(title: 'Tảo mộ', deadline: dl);
+    final c = s.createFundCampaign(title: 'Tảo mộ', deadline: dl)!;
     // Thủ quỹ ghi tiền mặt chỉ có tên, không gắn người.
     s.recordFundContribution(
         campaignId: c.id, personName: s.actingDisplayName.toUpperCase(), amount: 200000);
@@ -110,8 +110,8 @@ void main() {
 
   test('voiding one side of a carried balance voids the other', () {
     final s = FamilyHubState.sample();
-    final a = s.createFundCampaign(title: 'Giỗ Tổ 2026');
-    final b = s.createFundCampaign(title: 'Giỗ Tổ 2027');
+    final a = s.createFundCampaign(title: 'Giỗ Tổ 2026')!;
+    final b = s.createFundCampaign(title: 'Giỗ Tổ 2027')!;
     s.recordFundContribution(campaignId: a.id, personName: 'An', amount: 1000000);
     expect(s.carryFundBalance(a.id, b.id), isTrue);
     expect(s.fundTotals(a.id).balance, 0);

@@ -121,7 +121,7 @@ void main() {
   });
 
   test('hai thủ quỹ cùng ghi lúc mất mạng', () async {
-    final c = a.state.createFundCampaign(title: 'Giỗ tổ 2027');
+    final c = a.state.createFundCampaign(title: 'Giỗ tổ 2027')!;
     await a.engine.flush();
     await _settle();
     expect(b.state.fundCampaignById(c.id), isNotNull);
@@ -192,7 +192,7 @@ void main() {
   });
 
   test('khoản chờ rồi xác nhận', () async {
-    final c = a.state.createFundCampaign(title: 'Tu sửa từ đường');
+    final c = a.state.createFundCampaign(title: 'Tu sửa từ đường')!;
     await a.engine.flush();
     await _settle();
 
@@ -229,7 +229,7 @@ void main() {
   });
 
   test('hai thủ quỹ cùng huỷ một khoản', () async {
-    final c = a.state.createFundCampaign(title: 'Lễ giỗ tổ');
+    final c = a.state.createFundCampaign(title: 'Lễ giỗ tổ')!;
     final keep = a.state.recordFundContribution(
       campaignId: c.id,
       personName: 'Bác Cả',
@@ -283,8 +283,8 @@ void main() {
   });
 
   test('không bao giờ xoá', () async {
-    final c1 = a.state.createFundCampaign(title: 'Đợt 1');
-    final c2 = a.state.createFundCampaign(title: 'Đợt 2');
+    final c1 = a.state.createFundCampaign(title: 'Đợt 1')!;
+    final c2 = a.state.createFundCampaign(title: 'Đợt 2')!;
     await a.engine.flush();
     await _settle();
     final e1 = a.state.recordFundContribution(
@@ -336,7 +336,7 @@ void main() {
   });
 
   test('số tiền không đổi từ xa và bảo vệ trường bất biến', () async {
-    final c = a.state.createFundCampaign(title: 'Khuyến học');
+    final c = a.state.createFundCampaign(title: 'Khuyến học')!;
     await a.engine.flush();
     await _settle();
     final x = a.state.recordFundContribution(
@@ -483,7 +483,7 @@ void main() {
   });
 
   test('200 khoản liền nhau có id khác nhau và id mẫu cũ giữ nguyên', () async {
-    final c = a.state.createFundCampaign(title: 'Đợt lớn');
+    final c = a.state.createFundCampaign(title: 'Đợt lớn')!;
     expect(c.id, matches(RegExp(r'^fund_\d+_[0-9a-z]{6}$')));
 
     final ids = <String>[];
@@ -512,7 +512,7 @@ void main() {
     final voided = a.state.voidFundEntry(expense.id, reason: 'Huỷ thử')!;
     expect(voided.id, matches(RegExp(r'^fe_\d+_[0-9a-z]{6}$')));
 
-    final c2 = a.state.createFundCampaign(title: 'Đợt kế tiếp');
+    final c2 = a.state.createFundCampaign(title: 'Đợt kế tiếp')!;
     expect(a.state.carryFundBalance(c.id, c2.id), isTrue);
     final carryOut = a.state.fundEntriesFor(c.id).where((e) => e.isOut).toList();
     final carryIn = a.state.fundEntriesFor(c2.id);
@@ -529,7 +529,7 @@ void main() {
     final store = MemoryKeyValueStore();
     final s = FamilyHubState(storage: store)
       ..completeOnboardingCreateNew(fullName: 'Thủ quỹ', familyName: 'Nhà');
-    final c = s.createFundCampaign(title: 'Quỹ năm nay');
+    final c = s.createFundCampaign(title: 'Quỹ năm nay')!;
     final e1 = s.recordFundContribution(
       campaignId: c.id,
       personName: 'Người 1',

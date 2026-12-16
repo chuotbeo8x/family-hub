@@ -16,20 +16,32 @@ extension FamilyHubExams on FamilyHubState {
   }
 
   void addExamSchedule(ExamSchedule exam) {
-    _examSchedules.insert(0, exam);
+    if (!canEditStudy(exam.spaceOwner)) return;
+    final next = exam.id.isEmpty
+        ? ExamSchedule.fromJson({
+            ...exam.toJson(),
+            'id': _newUniqueId('ex', _examSchedules.map((e) => e.id)),
+          })
+        : exam;
+    _examSchedules.insert(0, next);
     _commit();
   }
 
   void updateExamSchedule(ExamSchedule updated) {
     final idx = _examSchedules.indexWhere((e) => e.id == updated.id);
-    if (idx != -1) {
-      _examSchedules[idx] = updated;
-      _commit();
+    if (idx == -1) return;
+    if (!canEditStudy(_examSchedules[idx].spaceOwner) ||
+        !canEditStudy(updated.spaceOwner)) {
+      return;
     }
+    _examSchedules[idx] = updated;
+    _commit();
   }
 
   void removeExamSchedule(String id) {
-    _examSchedules.removeWhere((e) => e.id == id);
+    final idx = _examSchedules.indexWhere((e) => e.id == id);
+    if (idx == -1 || !canEditStudy(_examSchedules[idx].spaceOwner)) return;
+    _examSchedules.removeAt(idx);
     _commit();
   }
 
