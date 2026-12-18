@@ -201,8 +201,8 @@ class _Chaos {
     String what;
     if (roll < 14) {
       final id = _fresh('t', d);
-      s.addTask(HouseholdTask(
-          id: id, title: 'Việc $id', assignee: '', dueDate: ''));
+      s.addTask(
+          HouseholdTask(id: id, title: 'Việc $id', assignee: '', dueDate: ''));
       what = 'thêm việc $id';
     } else if (roll < 26 && s.tasks.isNotEmpty) {
       final t = _pick(s.tasks);
@@ -340,88 +340,103 @@ class _Chaos {
   String get trace => 'seed $seed\n${log.join('\n')}';
 }
 
+/// Các kịch bản đã từng bắt được lỗi đồng bộ thật (số kịch bản, số bước),
+/// giữ lại để lỗi cũ không quay lại:
+/// - 3, 120: dòng sổ xoá tới lúc mất mạng, dòng sau dời mốc qua mặt nó.
+/// - 108, 120: tắt app lúc đang hỏi "giữ hay bỏ" mục bị xoá ở máy khác.
+/// - 175, 150: dòng sổ xoá cũ xoá mất bản máy này vừa tạo lại (gửi chồng).
+/// - 437, 150: tải phần đổi bỏ bản tạo lại sau lần xoá khi mốc sổ xoá đi sau.
+const _caught = [(3, 120), (108, 120), (175, 150), (437, 150)];
+
 void main() {
   for (var seed = 0; seed < _seeds; seed++) {
-    test('ba máy, kịch bản ngẫu nhiên số $seed: hội tụ, không sống lại, không rò',
-        () async {
-      final chaos = _Chaos(seed);
-      await chaos.setUp();
-      addTearDown(chaos.tearDown);
-      for (var i = 0; i < _steps; i++) {
-        await chaos.step(i);
-      }
-      await chaos.heal();
-      final devices = chaos.devices;
+    test(
+        'ba máy, kịch bản ngẫu nhiên số $seed: hội tụ, không sống lại, không rò',
+        () => _runScenario(seed, _steps));
+  }
+  for (final (seed, steps) in _caught) {
+    test('ba máy, kịch bản từng bắt lỗi số $seed ($steps bước)',
+        () => _runScenario(seed, steps));
+  }
+}
 
-      // 1. Hội tụ. Bỏ hồ sơ "bản thân" mà mỗi máy tự tạo lúc onboarding: ở
-      // đây ba máy cùng tạo nhà mới rồi gắn vào một nhà, không qua mã mời như
-      // thật, nên hồ sơ đó không phải dữ liệu chung.
-      final selfKeys = {
-        for (final d in devices) 'S/persons|${d.state.myPersonId}',
-      };
-      final views = [
-        for (final d in devices)
-          _sharedView(d.state)..removeWhere((k, _) => selfKeys.contains(k)),
-      ];
-      for (var i = 1; i < views.length; i++) {
-        final a = views[0];
-        final b = views[i];
-        final diff = {
-          for (final k in {...a.keys, ...b.keys})
-            if (a[k] != b[k]) k: 'A=${a[k]}\n${devices[i].id}=${b[k]}',
-        };
-        expect(diff, isEmpty,
-            reason: 'Máy A và ${devices[i].id} lệch nhau.\n${chaos.trace}');
-      }
-      for (final d in devices) {
-        expect(d.engine.status.value, SyncStatus.synced,
-            reason: '${d.id}\n${chaos.trace}');
-      }
+Future<void> _runScenario(int seed, int steps) async {
+  final chaos = _Chaos(seed);
+  await chaos.setUp();
+  addTearDown(chaos.tearDown);
+  for (var i = 0; i < steps; i++) {
+    await chaos.step(i);
+  }
+  await chaos.heal();
+  final devices = chaos.devices;
 
-      // 2. Không sống lại.
-      final gone = chaos.mustStayDeleted;
-      for (final key in gone) {
-        for (var i = 0; i < devices.length; i++) {
-          expect(views[i].keys, isNot(contains('S/$key')),
-              reason: '$key đã xoá mà còn trên máy ${devices[i].id}.\n'
-                  '${chaos.trace}');
-        }
-      }
-      final server = MemoryRemoteStore.client(chaos.backend, 'probe');
-      for (final coll in ['tasks', 'expenses']) {
-        final docs = await server.fetchAll('families/$_family/$coll');
-        for (final key in gone) {
-          final parts = key.split('|');
-          if (parts[0] != coll) continue;
-          expect(docs.keys, isNot(contains(parts[1])),
-              reason: '$key đã xoá mà còn trên server.\n${chaos.trace}');
-        }
-      }
+  // 1. Hội tụ. Bỏ hồ sơ "bản thân" mà mỗi máy tự tạo lúc onboarding: ở
+  // đây ba máy cùng tạo nhà mới rồi gắn vào một nhà, không qua mã mời như
+  // thật, nên hồ sơ đó không phải dữ liệu chung.
+  final selfKeys = {
+    for (final d in devices) 'S/persons|${d.state.myPersonId}',
+  };
+  final views = [
+    for (final d in devices)
+      _sharedView(d.state)..removeWhere((k, _) => selfKeys.contains(k)),
+  ];
+  for (var i = 1; i < views.length; i++) {
+    final a = views[0];
+    final b = views[i];
+    final diff = {
+      for (final k in {...a.keys, ...b.keys})
+        if (a[k] != b[k]) k: 'A=${a[k]}\n${devices[i].id}=${b[k]}',
+    };
+    expect(diff, isEmpty,
+        reason: 'Máy A và ${devices[i].id} lệch nhau.\n${chaos.trace}');
+  }
+  for (final d in devices) {
+    expect(d.engine.status.value, SyncStatus.synced,
+        reason: '${d.id}\n${chaos.trace}');
+  }
 
-      // 3. Không gửi qua gửi lại mãi.
-      final opsBefore = chaos.backend.opsApplied;
-      for (var round = 0; round < 3; round++) {
-        for (final d in devices) {
-          await d.engine.flush();
-        }
-        await _settle();
-      }
-      expect(chaos.backend.opsApplied, opsBefore,
-          reason: 'Không sửa gì mà server vẫn nhận thêm.\n${chaos.trace}');
+  // 2. Không sống lại.
+  final gone = chaos.mustStayDeleted;
+  for (final key in gone) {
+    for (var i = 0; i < devices.length; i++) {
+      expect(views[i].keys, isNot(contains('S/$key')),
+          reason: '$key đã xoá mà còn trên máy ${devices[i].id}.\n'
+              '${chaos.trace}');
+    }
+  }
+  final server = MemoryRemoteStore.client(chaos.backend, 'probe');
+  for (final coll in ['tasks', 'expenses']) {
+    final docs = await server.fetchAll('families/$_family/$coll');
+    for (final key in gone) {
+      final parts = key.split('|');
+      if (parts[0] != coll) continue;
+      expect(docs.keys, isNot(contains(parts[1])),
+          reason: '$key đã xoá mà còn trên server.\n${chaos.trace}');
+    }
+  }
 
-      // 4. Không rò dữ liệu chỉ ở máy và dữ liệu cá nhân.
-      for (final d in devices) {
-        final ids = _allIds(d.state);
-        chaos.privateOf.forEach((id, owner) {
-          if (owner == d.id) return;
-          expect(ids, isNot(contains(id)),
-              reason: '$id của máy $owner rò sang máy ${d.id}.\n${chaos.trace}');
-        });
-      }
-      for (final key in [...vaultPrivateKeys, 'sosLog']) {
-        final docs = await server.fetchAll('families/$_family/$key');
-        expect(docs, isEmpty, reason: '$key lên server.\n${chaos.trace}');
-      }
+  // 3. Không gửi qua gửi lại mãi.
+  final opsBefore = chaos.backend.opsApplied;
+  for (var round = 0; round < 3; round++) {
+    for (final d in devices) {
+      await d.engine.flush();
+    }
+    await _settle();
+  }
+  expect(chaos.backend.opsApplied, opsBefore,
+      reason: 'Không sửa gì mà server vẫn nhận thêm.\n${chaos.trace}');
+
+  // 4. Không rò dữ liệu chỉ ở máy và dữ liệu cá nhân.
+  for (final d in devices) {
+    final ids = _allIds(d.state);
+    chaos.privateOf.forEach((id, owner) {
+      if (owner == d.id) return;
+      expect(ids, isNot(contains(id)),
+          reason: '$id của máy $owner rò sang máy ${d.id}.\n${chaos.trace}');
     });
+  }
+  for (final key in [...vaultPrivateKeys, 'sosLog']) {
+    final docs = await server.fetchAll('families/$_family/$key');
+    expect(docs, isEmpty, reason: '$key lên server.\n${chaos.trace}');
   }
 }

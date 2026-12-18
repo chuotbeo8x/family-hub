@@ -402,6 +402,12 @@ class SyncEngine {
   /// chờ người dùng chọn. Khoá là `route|mã`.
   final Set<String> _heldDeletes = {};
 
+  /// Dòng sổ xoá đã nhận mà chưa áp được (mất mạng hay lỗi khi hỏi server).
+  /// Thử lại ở lần gửi sau; còn dòng chờ thì không dời mốc sổ xoá, kẻo dòng
+  /// sau dời mốc qua mặt dòng này và máy giữ mãi mục đã bị xoá. Khoá là
+  /// `collection|mã`.
+  final Map<String, RemoteChange> _pendingDeleteLog = {};
+
   final ValueNotifier<List<SyncConflict>> _conflicts = ValueNotifier(const []);
 
   /// Các báo về mục bị sửa hay xoá ở máy khác, chờ người dùng xem.
@@ -656,6 +662,7 @@ class SyncEngine {
     _baseline.clear();
     _lastLocalChangeAt = null;
     _heldDeletes.clear();
+    _pendingDeleteLog.clear();
     _conflicts.value = const [];
     // Lần gửi cuối có thể đã hẹn thêm một lần gửi.
     _debounceTimer?.cancel();
@@ -947,7 +954,15 @@ class SyncEngine {
   /// Áp các dòng sổ xoá. Bản ghi có thể đã được tạo lại cùng mã sau lần xoá
   /// (lượt nghe của route tới trước sổ xoá): hỏi server trước, bản đang có
   /// mới hơn dòng sổ thì bỏ qua dòng đó.
-  Future<void> _applyDeleteLog(List<RemoteChange> changes, int gen) async {
+  Future<void> _applyDeleteLog(List<RemoteChange> incoming, int gen) async {
+    // Dòng chờ từ lần trước đi cùng lượt này (dòng mới cùng mã thay dòng cũ).
+    final byKey = <String, RemoteChange>{..._pendingDeleteLog};
+    for (final c in incoming) {
+      final data = c.data;
+      if (data == null) continue;
+      byKey['${data['coll']}|${data['docId']}'] = c;
+    }
+    final changes = byKey.values.toList();
     final entries = <(SyncRoute, String, String?, bool)>[];
     for (final c in changes) {
       final data = c.data;
@@ -962,7 +977,10 @@ class SyncEngine {
     }
     final byRoute = <SyncRoute, List<RemoteChange>>{};
     var allResolved = true;
+    final unresolved = <String>{};
     for (final (r, docId, at, mine) in entries) {
+      // Đã giữ lại chờ người dùng chọn: dòng xoá này đã được xử lý.
+      if (_heldDeletes.contains('${r.jsonKey}|$docId')) continue;
       final isFiltered = r.requiresFilter || _filterFor(r) != null;
       if (isFiltered && _pulled && !_shadowHasDoc(r, docId)) {
         continue;
@@ -991,10 +1009,17 @@ class SyncEngine {
       } on RemoteOfflineException {
         if (gen != _gen || _spaceId == null) return;
         allResolved = false;
+        // Dòng này và mọi dòng sau nó chờ lần thử lại.
+        var after = false;
+        for (final (r2, id2, _, _) in entries) {
+          if (r2 == r && id2 == docId) after = true;
+          if (after) unresolved.add('${r2.collection}|$id2');
+        }
         break;
       } catch (_) {
         if (gen != _gen || _spaceId == null) return;
         allResolved = false;
+        unresolved.add('${r.collection}|$docId');
         continue;
       }
       if (gen != _gen || _spaceId == null) return;
@@ -1011,6 +1036,12 @@ class SyncEngine {
           ));
     }
     if (gen != _gen || _spaceId == null) return;
+    _pendingDeleteLog
+      ..clear()
+      ..addAll({
+        for (final k in unresolved)
+          if (byKey[k] case final c?) k: c,
+      });
     // Chỉ dời mốc sổ xoá khi các lệnh xoá được áp ngay (không phải chờ hay
     // bị bỏ để tải lại).
     final appliesNow = _hold == 0 && _pulled;
@@ -1215,6 +1246,10 @@ class SyncEngine {
           (!_shadowFromDisk || _status.value != SyncStatus.offline)) {
         return;
       }
+    }
+    if (_pulled && _pendingDeleteLog.isNotEmpty) {
+      await _applyDeleteLog(const [], pushGen);
+      if (pushGen != _gen || _spaceId != pushSpaceId) return;
     }
     final after = _writableOnly(_space.project(_state.toJson()));
     _dropHeldDeletes(after);
@@ -1734,13 +1769,29 @@ class SyncEngine {
         final path = '$_base/${r.collection}';
         final useDelta = logOk && canDelta && _hasMark(r);
         Map<String, Map<String, dynamic>> docs;
+        Map<String, Map<String, dynamic>>? changed;
         if (useDelta) {
           final since = old.routes[r.jsonKey];
-          final changed = await delta!.fetchChangedSince(
+          changed = await delta!.fetchChangedSince(
             path,
             since: since,
             filter: _filterFor(r),
           );
+          // Dòng xoá cũ hơn mốc của route mà bản ghi không đổi từ mốc đó: bản
+          // trong shadow có thể là bản tạo lại sau lần xoá (mốc sổ xoá đi sau
+          // mốc route, ví dụ dòng xoá tới lúc mất mạng chưa áp được). Shadow
+          // không ghi giờ từng bản ghi nên không biết: tải hết route này.
+          final routeChanged = changed;
+          final unsure = since != null &&
+              deletions.values.any((d) =>
+                  d['coll'] == r.collection &&
+                  d['docId'] is String &&
+                  !routeChanged.containsKey(d['docId']) &&
+                  '${d['_at']}'.compareTo(since) <= 0);
+          if (unsure) changed = null;
+        }
+        if (changed != null) {
+          final since = old!.routes[r.jsonKey];
           docs = _remoteFromShadow(r, saved![r.jsonKey]);
           for (final d in deletions.values) {
             if (d['coll'] != r.collection) continue;
