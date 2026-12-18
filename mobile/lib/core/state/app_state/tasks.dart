@@ -39,21 +39,32 @@ extension FamilyHubTasks on FamilyHubState {
   Map<TaskGroup, List<HouseholdTask>> groupTasks(Iterable<HouseholdTask> list,
       [DateTime? now]) {
     final t0 = now ?? hubNow();
-    final out = {for (final g in TaskGroup.values) g: <HouseholdTask>[]};
+    // Ngày tới của mỗi việc tính một lần rồi mới xếp: tính trong hàm so
+    // sánh thì mỗi việc bị tính lại nhiều lần (việc lặp quét tới 62 ngày,
+    // việc theo ngày âm đổi lịch từng ngày), 500 việc mất cả trăm mili giây.
+    final keyed = {
+      for (final g in TaskGroup.values)
+        g: <({HouseholdTask task, DateTime next})>[],
+    };
     for (final t in list) {
-      out[taskGroup(t, t0)]!.add(t);
+      final due = parseDdMmYyyy(t.dueDate);
+      keyed[t.groupAt(t0, due)]!.add((
+        task: t,
+        next: t.nextOccurrence(t0, due) ?? DateTime(9999),
+      ));
     }
-    DateTime key(HouseholdTask t) =>
-        t.nextOccurrence(t0, parseDdMmYyyy(t.dueDate)) ?? DateTime(9999);
-    int cmp(HouseholdTask a, HouseholdTask b) {
-      final c = key(a).compareTo(key(b));
-      return c != 0 ? c : (a.dueTime ?? '99').compareTo(b.dueTime ?? '99');
+    int cmp(({HouseholdTask task, DateTime next}) a,
+        ({HouseholdTask task, DateTime next}) b) {
+      final c = a.next.compareTo(b.next);
+      return c != 0
+          ? c
+          : (a.task.dueTime ?? '99').compareTo(b.task.dueTime ?? '99');
     }
 
-    for (final g in out.values) {
-      g.sort(cmp);
-    }
-    return out;
+    return {
+      for (final e in keyed.entries)
+        e.key: [for (final k in e.value..sort(cmp)) k.task],
+    };
   }
 
   /// Family and personal tasks: anyone but a viewer. Clan tasks: admins

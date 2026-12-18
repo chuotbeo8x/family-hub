@@ -62,18 +62,28 @@ class PatrilinealTreeWidget extends StatelessWidget {
   });
 
   /// Everyone below [id] in the tree.
-  static int descendantCount(String id, List<ClanMember> all) {
+  static int descendantCount(String id, List<ClanMember> all) =>
+      _descendants(id, _childrenById(all));
+
+  static Map<String, List<ClanMember>> _childrenById(List<ClanMember> all) {
+    final out = <String, List<ClanMember>>{};
+    for (final m in all) {
+      final p = m.parentId;
+      if (p != null) (out[p] ??= []).add(m);
+    }
+    return out;
+  }
+
+  static int _descendants(String id, Map<String, List<ClanMember>> kids) {
     var n = 0;
     final stack = [id];
     final seen = <String>{};
     while (stack.isNotEmpty) {
       final cur = stack.removeLast();
       if (!seen.add(cur)) continue;
-      for (final m in all) {
-        if (m.parentId == cur) {
-          n++;
-          stack.add(m.id);
-        }
+      for (final m in kids[cur] ?? const <ClanMember>[]) {
+        n++;
+        stack.add(m.id);
       }
     }
     return n;
@@ -116,6 +126,13 @@ class PatrilinealTreeWidget extends StatelessWidget {
     final roots = patrilineal
         .where((m) => m.parentId == null || !ids.contains(m.parentId))
         .toList();
+    // Look everything up once per build: scanning the whole list for each
+    // card made a 500-person tree slow.
+    final index = _TreeIndex(
+      kids: _childrenById(patrilineal),
+      byId: {for (final m in members.reversed) m.id: m},
+      marriagesOf: marriagesOf,
+    );
 
     return Padding(
       padding: const EdgeInsets.all(28),
@@ -125,37 +142,29 @@ class PatrilinealTreeWidget extends StatelessWidget {
         children: [
           for (var i = 0; i < roots.length; i++) ...[
             if (i > 0) const SizedBox(width: 40),
-            _buildSubTree(context, roots[i], patrilineal, <String>{}),
+            _buildSubTree(context, roots[i], index, <String>{}),
           ],
         ],
       ),
     );
   }
 
-  ClanMember? _findSpouse(ClanMember member) {
-    if (member.spouseId == null) return null;
-    for (final m in members) {
-      if (m.id == member.spouseId) return m;
-    }
-    return null;
-  }
-
   Widget _buildSubTree(
     BuildContext context,
     ClanMember node,
-    List<ClanMember> all,
+    _TreeIndex index,
     Set<String> visited, {
     Color? motherColor,
   }) {
     if (!visited.add(node.id)) return const SizedBox.shrink();
-    final children = GenealogyState.sortSiblings(all.where((m) => m.parentId == node.id).toList());
+    final children = GenealogyState.sortSiblings([...?index.kids[node.id]]);
     final cardWidth = wideCards
         ? (largeText ? wideCardWidthLarge : wideCardWidth)
         : (largeText ? 216.0 : 192.0);
     final folded = collapsedIds.contains(node.id);
     final lineColor = AppTheme.isDark(context) ? AppTheme.inkSecondary : AppTheme.darkInkMuted;
     // With two or more wives, each child is marked in its mother's colour.
-    final wives = marriagesOf?.call(node.id) ?? const [];
+    final wives = marriagesOf != null ? index.marriages(node.id) : const <({ClanMember person, String status})>[];
     final motherColors = <String?, Color>{
       if (wives.length > 1)
         for (var k = 0; k < wives.length; k++)
@@ -165,7 +174,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildNodeCard(context, node, cardWidth, motherColor: motherColor),
+        _buildNodeCard(context, node, index, cardWidth, motherColor: motherColor),
         if (children.isNotEmpty && onToggleCollapse != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
@@ -189,7 +198,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                           size: 16, color: AppTheme.muted(context)),
                       const SizedBox(width: 2),
                       Text(
-                        folded ? context.l10n.commonPeopleCount(descendantCount(node.id, all)) : context.l10n.commonCollapse,
+                        folded ? context.l10n.commonPeopleCount(index.descendants(node.id)) : context.l10n.commonCollapse,
                         style: TextStyle(
                           fontSize: HubFontSize.caption,
                           fontWeight: FontWeight.w700,
@@ -227,7 +236,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                     child: _buildSubTree(
                       context,
                       children[i],
-                      all,
+                      index,
                       Set<String>.from(visited),
                       motherColor: motherColors[children[i].motherId],
                     ),
@@ -240,13 +249,14 @@ class PatrilinealTreeWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildNodeCard(BuildContext context, ClanMember member, double cardWidth,
+  Widget _buildNodeCard(BuildContext context, ClanMember member,
+      _TreeIndex index, double cardWidth,
       {Color? motherColor}) {
     final isRoot = member.generation == 1;
     final isSelf = member.side == 'SELF';
-    final spouse = _findSpouse(member);
+    final spouse = member.spouseId == null ? null : index.byId[member.spouseId];
     final allMarriages = marriagesOf != null
-        ? marriagesOf!(member.id)
+        ? index.marriages(member.id)
         : [
             if (spouse != null) (person: spouse, status: ''),
           ];
@@ -603,4 +613,20 @@ class _DashedBorderPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DashedBorderPainter old) => old.color != color;
+}
+
+/// What one build of the tree looks up, gathered once.
+class _TreeIndex {
+  final Map<String, List<ClanMember>> kids;
+  final Map<String, ClanMember> byId;
+  final List<({ClanMember person, String status})> Function(String id)?
+      marriagesOf;
+  final _marriages = <String, List<({ClanMember person, String status})>>{};
+
+  _TreeIndex({required this.kids, required this.byId, this.marriagesOf});
+
+  List<({ClanMember person, String status})> marriages(String id) =>
+      _marriages[id] ??= marriagesOf?.call(id) ?? const [];
+
+  int descendants(String id) => PatrilinealTreeWidget._descendants(id, kids);
 }
