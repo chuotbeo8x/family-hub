@@ -941,11 +941,35 @@ class _HubDesktopScrollBehavior extends MaterialScrollBehavior {
     if (!isVertical || !showDesktopBar) {
       return child;
     }
+    // Trên điện thoại và máy tính bảng, danh sách không tự đặt controller sẽ
+    // dùng chung controller chính của màn. Khi màn rộng chia hai cột, hai danh
+    // sách cùng bám một controller: thanh cuộn kéo được sẽ lỗi khi kéo. Những
+    // danh sách đó chỉ hiện thanh cuộn để nhìn, không kéo.
+    if (_usesSharedPrimary(context, details.controller)) {
+      return Scrollbar(thumbVisibility: false, interactive: false, child: child);
+    }
     return Scrollbar(
       controller: details.controller,
       thumbVisibility: false,
       interactive: true,
       child: child,
     );
+  }
+
+  static bool _usesSharedPrimary(
+    BuildContext context,
+    ScrollController? controller,
+  ) {
+    if (controller == null) return false;
+    var shared = false;
+    context.visitAncestorElements((element) {
+      final widget = element.widget;
+      if (widget is PrimaryScrollController && widget.controller != null) {
+        shared = identical(widget.controller, controller);
+        return false;
+      }
+      return true;
+    });
+    return shared;
   }
 }

@@ -864,19 +864,13 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
               ],
             ),
             const SizedBox(height: HubSpacing.sm),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              // Height follows the text size so names never get cut off when
-              // text is enlarged; width is capped so tablets show more tiles
-              // instead of stretching two huge ones.
-              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 260,
-                crossAxisSpacing: HubSpacing.sm,
-                mainAxisSpacing: HubSpacing.sm,
-                mainAxisExtent:
-                    120 + 90 * MediaQuery.textScalerOf(context).scale(16) / 16,
-              ),
+            // Height follows the content so names never get cut off when text
+            // is enlarged; width is capped so tablets show more tiles instead
+            // of stretching two huge ones.
+            HubEqualHeightGrid(
+              maxCrossAxisExtent: 260,
+              minItemHeight:
+                  120 + 90 * MediaQuery.textScalerOf(context).scale(16) / 16,
               itemCount: state.seniorContacts.length,
               itemBuilder: (ctx, idx) {
                 final c = state.seniorContacts[idx];
