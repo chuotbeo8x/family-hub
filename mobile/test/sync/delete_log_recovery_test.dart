@@ -114,7 +114,7 @@ void main() {
     expect(b.has('e1'), isFalse);
   });
 
-  test('tắt app lúc đang hỏi giữ hay bỏ: mở lại hai máy vẫn khớp nhau',
+  test('tắt app lúc đang hỏi giữ hay bỏ: mở lại vẫn hỏi, chưa gửi gì',
       () async {
     // B sửa mà chưa gửi (chưa tới lượt gửi), A xoá: B giữ lại và hỏi.
     b.state.updateExpense(b.expense('e1').copyWith(note: 'Tháng 11'));
@@ -125,20 +125,65 @@ void main() {
     expect(b.engine.conflicts.value.single.kind,
         SyncConflictKind.deletedElsewhere);
 
-    await b.reopen();
-    await _settle();
-    await b.engine.flush();
-    await a.engine.flush();
-    await _settle();
-    expect(b.has('e1'), a.has('e1'),
-        reason: 'A có e1: ${a.has('e1')}, B có e1: ${b.has('e1')}');
+    for (var round = 0; round < 2; round++) {
+      await b.reopen();
+      await _settle();
+      await b.engine.flush();
+      await a.engine.flush();
+      await _settle();
+      final c = b.engine.conflicts.value.single;
+      expect(c.kind, SyncConflictKind.deletedElsewhere);
+      expect(c.id, 'e1');
+      expect(c.label, 'Khoản e1');
+      expect(b.has('e1'), isTrue, reason: 'mục vẫn còn trên B chờ chọn');
+      expect(a.has('e1'), isFalse, reason: 'B chưa gửi lại e1');
+    }
 
-    // Mở lại lần nữa vẫn khớp.
+    b.engine.dropDeleted(b.engine.conflicts.value.single);
+    await b.engine.flush();
+    await _settle();
+    expect(b.has('e1'), isFalse);
+    expect(a.has('e1'), isFalse);
     await b.reopen();
     await _settle();
-    await b.engine.flush();
+    expect(b.engine.conflicts.value, isEmpty);
+    expect(b.has('e1'), isFalse);
+  });
+
+  test('tắt app lúc đang hỏi, mở lại rồi chọn giữ: cả nhà có lại mục',
+      () async {
+    b.state.updateExpense(b.expense('e1').copyWith(note: 'Tháng 11'));
+    a.state.removeExpense('e1');
     await a.engine.flush();
     await _settle();
-    expect(b.has('e1'), a.has('e1'));
+
+    await b.reopen();
+    await _settle();
+    b.engine.keepDeleted(b.engine.conflicts.value.single);
+    await b.engine.flush();
+    await _settle();
+    expect(a.has('e1'), isTrue);
+    expect(a.expense('e1').note, 'Tháng 11');
+    await b.reopen();
+    await _settle();
+    expect(b.engine.conflicts.value, isEmpty);
+  });
+
+  test('người khác tạo lại mục lúc B đang hỏi và đã tắt app: B không hỏi nữa',
+      () async {
+    b.state.updateExpense(b.expense('e1').copyWith(note: 'Tháng 11'));
+    a.state.removeExpense('e1');
+    await a.engine.flush();
+    await _settle();
+    await b.engine.stop();
+
+    a.state.addExpense(_bill('e1'));
+    await a.engine.flush();
+    await _settle();
+
+    await b.reopen();
+    await _settle();
+    expect(b.engine.conflicts.value, isEmpty);
+    expect(b.has('e1'), isTrue);
   });
 }

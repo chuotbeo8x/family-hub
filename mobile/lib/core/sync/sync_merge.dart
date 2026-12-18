@@ -139,6 +139,10 @@ enum SyncConflictKind {
   /// Máy khác xoá mục máy này đang sửa dở. Mục được giữ trên máy, chưa gửi,
   /// chờ người dùng chọn giữ lại hay xoá theo.
   deletedElsewhere,
+
+  /// Máy này đã xoá mục, rồi một lần sửa từ máy khác tới server sau nên mục
+  /// có lại cho cả nhà. Hỏi người dùng xoá lần nữa hay giữ lại.
+  returnedAfterDelete,
 }
 
 /// Một báo về mục bị sửa hay xoá ở máy khác.

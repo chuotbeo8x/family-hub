@@ -139,6 +139,28 @@
   "@syncDeleteToo": {
     "description": "Nút xoá luôn mục trên máy này"
   },
+  "syncReturnedAfterDeleteTitle": "Mục bạn đã xoá có lại",
+  "@syncReturnedAfterDeleteTitle": {
+    "description": "Tiêu đề hộp hỏi khi mục bạn đã xoá có lại vì người khác cũng sửa"
+  },
+  "syncReturnedAfterDeleteMessage": "Bạn đã xoá \"{name}\", nhưng người khác cũng sửa mục này nên nó có lại. Bạn muốn xoá lần nữa hay giữ lại?",
+  "@syncReturnedAfterDeleteMessage": {
+    "description": "Nội dung hộp hỏi khi mục bạn đã xoá có lại vì người khác cũng sửa",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Tiền điện"
+      }
+    }
+  },
+  "syncReturnedAfterDeleteMessageNoName": "Bạn đã xoá một mục, nhưng người khác cũng sửa mục đó nên nó có lại. Bạn muốn xoá lần nữa hay giữ lại?",
+  "@syncReturnedAfterDeleteMessageNoName": {
+    "description": "Như syncReturnedAfterDeleteMessage khi mục không có tên"
+  },
+  "syncDeleteAgain": "Xoá lần nữa",
+  "@syncDeleteAgain": {
+    "description": "Nút xoá lần nữa mục đã xoá vừa có lại (xoá cho cả nhà)"
+  },
   "anniversaryVietnamTimeNote": "Ngày giỗ tính theo giờ Việt Nam.",
   "@anniversaryVietnamTimeNote": {
     "description": "Ghi chú dưới ngày giỗ sắp tới khi máy đặt múi giờ khác Việt Nam"
