@@ -837,7 +837,7 @@ void main() {
 
         // Cuộn xuống lưới liên hệ Người cao tuổi và kiểm tra không có overflow hay tràn card
         await tester.scrollUntilVisible(
-          find.byType(GridView),
+          find.byType(HubEqualHeightGrid),
           250,
           scrollable: find.byType(Scrollable).first,
         );
@@ -845,7 +845,7 @@ void main() {
         expect(tester.takeException(), isNull);
 
         final callPills = find.descendant(
-          of: find.byType(GridView),
+          of: find.byType(HubEqualHeightGrid),
           matching: find.byType(StatusPill),
         );
         expect(callPills, findsNWidgets(state.seniorContacts.length));

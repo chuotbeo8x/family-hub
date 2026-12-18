@@ -92,9 +92,8 @@ class HubAdaptiveScaffold extends StatelessWidget {
   Widget _buildScopedBody(double fallbackWidth) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.hasBoundedWidth
-            ? constraints.maxWidth
-            : fallbackWidth;
+        final width =
+            constraints.hasBoundedWidth ? constraints.maxWidth : fallbackWidth;
         return HubLayoutScope(
           availableWidth: width,
           child: body,
@@ -419,8 +418,8 @@ class _HubClickableState extends State<HubClickable> {
   Widget build(BuildContext context) {
     final enabled = _enabled;
     final radius = widget.borderRadius;
-    final resolvedHoverColor = widget.hoverColor ??
-        AppTheme.ink(context).withValues(alpha: 0.05);
+    final resolvedHoverColor =
+        widget.hoverColor ?? AppTheme.ink(context).withValues(alpha: 0.05);
 
     return Semantics(
       container: true,
@@ -530,6 +529,68 @@ class HubEscShortcut extends StatelessWidget {
       includeSemantics: false,
       onKeyEvent: _handleKeyEvent,
       child: scopedChild,
+    );
+  }
+}
+
+/// Lưới thẻ có chiều cao theo nội dung: các thẻ cùng hàng cao bằng thẻ cao
+/// nhất, nên chữ to hay màn hẹp không làm tràn thẻ. Số cột tính như
+/// [SliverGridDelegateWithMaxCrossAxisExtent]. [minItemHeight] giữ thẻ không
+/// thấp hơn cỡ thiết kế khi nội dung ít.
+class HubEqualHeightGrid extends StatelessWidget {
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+  final double maxCrossAxisExtent;
+  final double spacing;
+  final double minItemHeight;
+
+  const HubEqualHeightGrid({
+    super.key,
+    required this.itemCount,
+    required this.itemBuilder,
+    required this.maxCrossAxisExtent,
+    this.spacing = HubSpacing.sm,
+    this.minItemHeight = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = math.max(
+          1,
+          (constraints.maxWidth / (maxCrossAxisExtent + spacing)).ceil(),
+        );
+        final rows = <Widget>[];
+        for (var start = 0; start < itemCount; start += columns) {
+          if (rows.isNotEmpty) rows.add(SizedBox(height: spacing));
+          rows.add(
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var col = 0; col < columns; col++) ...[
+                    if (col > 0) SizedBox(width: spacing),
+                    Expanded(
+                      child: start + col < itemCount
+                          ? ConstrainedBox(
+                              constraints:
+                                  BoxConstraints(minHeight: minItemHeight),
+                              child: itemBuilder(context, start + col),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: rows,
+        );
+      },
     );
   }
 }

@@ -786,20 +786,14 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   const SizedBox(height: HubSpacing.md),
 
                   // 3. 2-Column Tier-1 Functional Group Grid (4-6 clean cards, never overwhelming)
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
+                  // Card height follows its content (no clipping with large text
+                  // or narrow screens); width is capped so tablets show 3 columns
+                  // instead of 2 giant cards.
+                  HubEqualHeightGrid(
                     itemCount: groups.length,
-                    // Card height follows the text size (no clipping with large text);
-                    // width is capped so tablets show 3 columns instead of 2 giant
-                    // cards with the content pushed to the bottom.
-                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 280,
-                      crossAxisSpacing: HubSpacing.sm,
-                      mainAxisSpacing: HubSpacing.sm,
-                      mainAxisExtent:
-                          92 + 108 * MediaQuery.textScalerOf(listCtx).scale(16) / 16,
-                    ),
+                    maxCrossAxisExtent: 280,
+                    minItemHeight:
+                        92 + 108 * MediaQuery.textScalerOf(listCtx).scale(16) / 16,
                     itemBuilder: (ctx, idx) {
                       final group = groups[idx];
                       return SoftSurfaceCard(

@@ -48,6 +48,10 @@ Dù logic state đã vững, lỗi thực tế trên thiết bị hay nằm ở 
 - **Điều kiện đạt:**
   - Mở lần lượt mọi tab chính, màn hình con và sheet/dialog phổ biến.
   - **Không phát sinh** `FlutterError`, không lỗi `RenderFlex overflow`, không cắt cụt chữ nút bấm, và không có màn hình trắng do null/index out-of-range khi danh sách trống.
+- **Đã làm (18/12/2026):** `mobile/test/ui_audit/ui_sweep_test.dart`, đủ 24 tổ hợp của ma trận trên. Mỗi tổ hợp mở 4 tab của cả ba không gian (cuộn xuống, bấm nút thêm nếu có), rồi 16 màn con (Thu chi, Két, Hộp thư, Tin nhắn, Cài đặt, Quỹ họ, Việc, Kế hoạch, Di sản, Chăm sóc, Bếp, Xe, Học tập, Khuyến học, Gia phả, Hồ sơ thành viên). Chạy riêng, không nằm trong `flutter test` thường (mất khoảng 3 phút):
+  `flutter test test/ui_audit/ui_sweep_test.dart --dart-define=UI_SWEEP=true` (thêm `--dart-define=UI_SWEEP_VERBOSE=true` để in đủ chi tiết lỗi).
+- **Lỗi tìm ra và đã sửa:** (1) thẻ nhóm ở tab Sổ tay tràn chân 9–41 điểm ảnh ở màn 360 và 390 khi chữ ×1.6 (nhất là tiếng Anh): lưới đặt chiều cao cố định. Nay dùng lưới chung `HubEqualHeightGrid` (`core/widgets/hub_adaptive.dart`), thẻ cùng hàng cao bằng thẻ cao nhất; lưới danh bạ ở màn Người cao tuổi cũng đổi sang. (2) Ở màn rộng từ 1280 trên điện thoại/máy tính bảng, hai danh sách cạnh nhau (danh sách và chi tiết) cùng dùng controller cuộn chính của màn, thanh cuộn kéo được báo lỗi khi cuộn và có thể lỗi khi kéo thanh (Bếp, Hộp thư, Chăm sóc, Két, Học tập, Di sản, Khuyến học). Nay những danh sách đó chỉ hiện thanh cuộn để nhìn (`_HubDesktopScrollBehavior` trong `app/app_root.dart`).
+- **Chưa phủ:** bật hẳn chế độ Người cao tuổi (màn riêng), sheet và hộp thoại mở từ từng dòng, màn của tài khoản xem họ.
 
 ### 3. Đối chiếu truy vấn Firestore ↔ `firebase/firestore.indexes.json` (Invariant #8) & Idempotency cho Cloud Functions
 - **Đã làm (18/12/2026):** truy vấn của Cloud Functions được ghi lại khi chạy test và so với tệp chỉ mục (`npm run test:indexes`, chạy cùng `npm test`); truy vấn đồng bộ của app kiểm ở bất biến 8; test gọi lặp ở `firebase/functions/tests/idempotency.test.ts`. Truy vấn trong `src/` mà chưa test nào chạy tới thì bước so chỉ mục chưa thấy.
