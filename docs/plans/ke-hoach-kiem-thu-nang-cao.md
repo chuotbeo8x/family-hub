@@ -47,6 +47,7 @@ Dù logic state đã vững, lỗi thực tế trên thiết bị hay nằm ở 
   - **Không phát sinh** `FlutterError`, không lỗi `RenderFlex overflow`, không cắt cụt chữ nút bấm, và không có màn hình trắng do null/index out-of-range khi danh sách trống.
 
 ### 3. Đối chiếu truy vấn Firestore ↔ `firebase/firestore.indexes.json` (Invariant #8) & Idempotency cho Cloud Functions
+- **Đã làm (18/12/2026):** truy vấn của Cloud Functions được ghi lại khi chạy test và so với tệp chỉ mục (`npm run test:indexes`, chạy cùng `npm test`); truy vấn đồng bộ của app kiểm ở bất biến 8; test gọi lặp ở `firebase/functions/tests/idempotency.test.ts`. Truy vấn trong `src/` mà chưa test nào chạy tới thì bước so chỉ mục chưa thấy.
 - **Invariant #8 (bổ sung vào `mobile/tool/check_invariants.dart`):**
   - Quét các truy vấn Firestore có kết hợp `.where(...)` trên nhiều trường hoặc `.where(...)` + `.orderBy(...)` trong cả `mobile/lib/` lẫn `firebase/functions/src/`.
   - Đối chiếu tự động với `firebase/firestore.indexes.json` để chặn lỗi kinh điển: emulator chạy xanh nhưng production báo `FAILED_PRECONDITION: The query requires an index`.

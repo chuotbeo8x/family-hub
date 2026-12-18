@@ -22,6 +22,7 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import type { HttpsError } from 'firebase-functions/v2/https';
 import type { MessageKey } from './messages';
 import { userError } from './user_errors';
+import { eventMarkerData, eventMarkerRef } from './once';
 import { onObjectDeleted, onObjectFinalized } from 'firebase-functions/v2/storage';
 
 const region = 'asia-southeast1';
@@ -633,16 +634,15 @@ export async function handleStorageChange(params: {
   const target = usageTargetOf(path);
   if (!target || !Number.isFinite(size) || size <= 0) return { removed: false };
   const ref = db.doc(target.doc);
-  const marker = db.doc(`usageEvents/${eventId.replace(/\//g, '_')}`);
+  const marker = eventMarkerRef(db, 'usage', eventId);
   const fresh = await db.runTransaction(async (tx) => {
     if ((await tx.get(marker)).exists) return false;
     const refSnap = await tx.get(ref);
     // Trừ dung lượng khi chưa có dòng đếm (tài khoản/nhà vừa xoá đã dọn dòng
     // này) thì bỏ qua, không tạo lại dòng với số âm.
     const skip = sign < 0 && !refSnap.exists;
-    // expireAt: bật chính sách TTL cho usageEvents để Firestore tự dọn.
     const nowMs = params.nowMs ?? Date.now();
-    tx.set(marker, { path, at: nowMs, expireAt: new Date(nowMs + 7 * 86_400_000) });
+    tx.set(marker, eventMarkerData(nowMs, { path }));
     if (!skip) {
       const current = Number(refSnap.data()?.[target.field] ?? 0);
       const safeCurrent = Number.isFinite(current) ? current : 0;

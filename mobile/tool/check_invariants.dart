@@ -3,7 +3,7 @@
 //
 //   dart run tool/check_invariants.dart
 //
-// 7 bất biến được kiểm tự động trên CI:
+// 8 bất biến được kiểm tự động trên CI:
 // 1. Không gọi `DateTime.now()` trực tiếp trong `lib/core/state/**` và `lib/features/**`
 //    (dùng `hubNow()`; ngoại lệ tường minh gắn `// invariant-ignore: ...`).
 // 2. Đồng nhất `UsageLimits.defaults` (Dart), `DEFAULT_LIMITS` (Cloud Functions),
@@ -18,6 +18,10 @@
 // 6. Không log thông tin nhạy cảm (`vaultPin`, `recoveryCode`, `passphrase`,
 //    `fcmToken`, `customToken`, `dek`) bằng `print`/`debugPrint` trong `mobile/lib`.
 // 7. `exportBackupJson` luôn xoá sạch bí mật/khoá cục bộ và cổng Két theo nền tảng.
+// 8. Truy vấn đồng bộ của app có chỉ mục trong `firebase/firestore.indexes.json`:
+//    route lọc theo người (`queryFilterFor` trong `sync_space.dart`) cần chỉ mục
+//    ghép [trường lọc, `_at` tăng dần]; khai báo lại `_at` ở fieldOverrides phải
+//    giữ chỉ mục tăng và giảm phạm vi collection.
 import 'dart:convert';
 import 'dart:io';
 
@@ -27,7 +31,7 @@ Future<void> main(List<String> args) async {
   final root = resolveRepoRoot(args);
   final problems = checkAllInvariants(root);
   if (problems.isEmpty) {
-    stdout.writeln('Kiểm tra bất biến hệ thống: ổn (7/7).');
+    stdout.writeln('Kiểm tra bất biến hệ thống: ổn (8/8).');
     return;
   }
   stderr.writeln(
@@ -61,6 +65,10 @@ List<String> checkAllInvariants(Directory repoRoot) {
       File('$root/mobile/lib/core/notifications/notification_deep_link.dart');
   final appStateFile = File('$root/mobile/lib/core/state/app_state.dart');
   final functionsSrcDir = Directory('$root/firebase/functions/src');
+  final syncSpaceFile = File('$root/mobile/lib/core/sync/sync_space.dart');
+  final remoteStoreFile =
+      File('$root/mobile/lib/core/sync/firestore_remote_store.dart');
+  final indexesFile = File('$root/firebase/firestore.indexes.json');
 
   final missingFiles = <String>[
     for (final f in [
@@ -70,6 +78,9 @@ List<String> checkAllInvariants(Directory repoRoot) {
       syncRoutesFile,
       deepLinkFile,
       appStateFile,
+      syncSpaceFile,
+      remoteStoreFile,
+      indexesFile,
     ])
       if (!f.existsSync()) 'Thiếu tệp kiểm tra bất biến: ${f.path}',
     if (!mobileLib.existsSync()) 'Thiếu thư mục: ${mobileLib.path}',
@@ -102,6 +113,11 @@ List<String> checkAllInvariants(Directory repoRoot) {
     ...checkPushTypesHandled(fnSources, deepLinkFile.readAsStringSync()),
     ...checkNoSecretLogging(mobileLib),
     ...checkBackupStripsSecrets(appStateFile.readAsStringSync()),
+    ...checkSyncQueryIndexes(
+      syncSpaceFile.readAsStringSync(),
+      remoteStoreFile.readAsStringSync(),
+      indexesFile.readAsStringSync(),
+    ),
   ];
 }
 
@@ -525,6 +541,128 @@ List<String> checkBackupStripsSecrets(String appStateSource) {
     problems.add(
       'exportBackupJson thiếu kiểm tra PlatformCapabilities.canAccessVault cho vaultDocs.',
     );
+  }
+  return problems;
+}
+
+// ---------------------------------------------------------------------------
+// 8. Truy vấn đồng bộ của app ↔ firestore.indexes.json
+// ---------------------------------------------------------------------------
+
+/// Một route lọc theo người: tải `collection` với điều kiện trên `field`.
+class SyncQueryFilter {
+  const SyncQueryFilter(this.collection, this.field, {required this.contains});
+  final String collection;
+  final String field;
+
+  /// `arrayContains` (true) hay `isEqualTo` (false).
+  final bool contains;
+}
+
+/// Đọc các cặp (route, trường lọc) trong mọi `queryFilterFor:` của sync_space.dart.
+List<SyncQueryFilter> parseSyncQueryFilters(String syncSpaceSource) {
+  final out = <SyncQueryFilter>[];
+  for (final m in RegExp(r'queryFilterFor:\s*\([^)]*\)\s*\{')
+      .allMatches(syncSpaceSource)) {
+    final body = _extractBalancedBraces(syncSpaceSource, m.end - 1);
+    if (body == null) continue;
+    final route = RegExp(r"""jsonKey\s*!=\s*['"]([A-Za-z0-9_]+)['"]""")
+        .firstMatch(body)
+        ?.group(1);
+    final filter = RegExp(
+      r"""QueryFilter(\.equals)?\(\s*['"]([A-Za-z0-9_.]+)['"]""",
+    ).firstMatch(body);
+    if (route == null || filter == null) continue;
+    out.add(SyncQueryFilter(
+      route,
+      filter.group(2)!,
+      contains: filter.group(1) == null,
+    ));
+  }
+  return out;
+}
+
+List<String> checkSyncQueryIndexes(
+  String syncSpaceSource,
+  String remoteStoreSource,
+  String indexesJson,
+) {
+  final problems = <String>[];
+  final timeField =
+      RegExp(r"""\.where\(\s*['"]([A-Za-z0-9_]+)['"]\s*,\s*isGreaterThan:""")
+          .firstMatch(remoteStoreSource)
+          ?.group(1);
+  if (timeField == null) {
+    return [
+      'Không tìm thấy truy vấn "đổi từ lúc" (.where(..., isGreaterThan:)) '
+          'trong firestore_remote_store.dart để kiểm chỉ mục.',
+    ];
+  }
+  final filters = parseSyncQueryFilters(syncSpaceSource);
+  final usesFilter =
+      RegExp(r'\bQueryFilter(\.equals)?\(').allMatches(syncSpaceSource).length;
+  if (filters.length != usesFilter) {
+    problems.add(
+      'sync_space.dart có $usesFilter chỗ tạo QueryFilter nhưng chỉ đọc được '
+      '${filters.length} cặp route/trường trong queryFilterFor: cần sửa '
+      'checkSyncQueryIndexes cho cách viết mới.',
+    );
+  }
+
+  final Map<String, dynamic> config;
+  try {
+    config = jsonDecode(indexesJson) as Map<String, dynamic>;
+  } on FormatException catch (e) {
+    return ['firestore.indexes.json không đọc được: ${e.message}'];
+  }
+  final indexes =
+      (config['indexes'] as List? ?? const []).cast<Map<String, dynamic>>();
+  final overrides = (config['fieldOverrides'] as List? ?? const [])
+      .cast<Map<String, dynamic>>();
+
+  for (final f in filters) {
+    final ok = indexes.any((ix) {
+      if (ix['collectionGroup'] != f.collection ||
+          ix['queryScope'] != 'COLLECTION') {
+        return false;
+      }
+      final fields = (ix['fields'] as List)
+          .cast<Map<String, dynamic>>()
+          .where((x) => x['fieldPath'] != '__name__')
+          .toList();
+      return fields.length == 2 &&
+          fields[0]['fieldPath'] == f.field &&
+          (f.contains
+              ? fields[0]['arrayConfig'] == 'CONTAINS'
+              : fields[0]['order'] != null) &&
+          fields[1]['fieldPath'] == timeField &&
+          fields[1]['order'] == 'ASCENDING';
+    });
+    if (!ok) {
+      final kind = f.contains ? 'CONTAINS' : 'ASCENDING';
+      problems.add(
+        'Route "${f.collection}" lọc theo ${f.field} khi đồng bộ nhưng '
+        'firestore.indexes.json chưa có chỉ mục ghép '
+        '[${f.field} $kind, $timeField ASCENDING] phạm vi COLLECTION.',
+      );
+    }
+  }
+
+  // Đồng bộ đọc "đổi từ lúc" (tăng) và "đổi gần nhất" (giảm) trên trường thời
+  // gian của mọi collection; khai báo lại trường này thì phải giữ cả hai.
+  for (final o in overrides.where((o) => o['fieldPath'] == timeField)) {
+    final kept =
+        (o['indexes'] as List? ?? const []).cast<Map<String, dynamic>>();
+    for (final dir in const ['ASCENDING', 'DESCENDING']) {
+      final has =
+          kept.any((i) => i['queryScope'] == 'COLLECTION' && i['order'] == dir);
+      if (!has) {
+        problems.add(
+          'fieldOverrides khai báo lại ${o['collectionGroup']}.$timeField nhưng '
+          'bỏ chỉ mục $dir phạm vi COLLECTION mà đồng bộ cần.',
+        );
+      }
+    }
   }
   return problems;
 }

@@ -7,6 +7,7 @@ import {
 import type { BatchResponse, MulticastMessage } from 'firebase-admin/messaging';
 import { toVnDateComponents } from './lunar';
 import { resolveLang, type Lang } from './messages';
+import { claimEventOnce } from './once';
 
 /** Địa chỉ bản web; bấm thông báo trên trình duyệt thì mở trang này. */
 export const WEB_APP_URL = 'https://gia-ky.web.app/';
@@ -67,6 +68,11 @@ export interface SendPushParams {
    * không xét `categoryKey` chung nữa: hàm tự lọc theo bật/tắt của máy.
    */
   perDevice?: (lang: Lang, device: DeviceDoc) => DevicePush | null;
+  /**
+   * Mã sự kiện đã gây ra tin này (`event.id`). Có mã thì chỉ gửi một lần cho
+   * mỗi mã: sự kiện bị giao lặp thì lần sau không gửi nữa.
+   */
+  dedupeKey?: string;
 }
 
 /** Thông báo cho một máy khi dùng `perDevice`. */
@@ -273,6 +279,17 @@ export async function sendPushToUids(
 
   const isEmergency = params.isEmergency === true;
   const nowDate = params.nowDate ?? new Date();
+  if (
+    params.dedupeKey &&
+    !(await claimEventOnce(db, 'push', params.dedupeKey, nowDate.getTime()))
+  ) {
+    return {
+      attemptedTokens: 0,
+      successCount: 0,
+      failureCount: 0,
+      removedTokenCount: 0,
+    };
+  }
   let deferredTokens = 0;
 
   const deviceSnaps = await Promise.all(
