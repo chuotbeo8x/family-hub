@@ -7,6 +7,7 @@ import {
   FieldValue,
   getFirestore,
   Timestamp,
+  type DocumentReference,
   type Firestore,
 } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
@@ -29,6 +30,8 @@ const BATCH_LIMIT = 200;
 const MAX_AGE_MS = 2 * 24 * 60 * 60 * 1000;
 const RETRY_DELAY_MS = 15 * 60 * 1000;
 const MAX_SEND_ATTEMPTS = 5;
+/** Một lượt giữ quyền gửi một tin trong bao lâu (đủ cho một lần gửi). */
+const CLAIM_MS = 5 * 60 * 1000;
 
 export interface PendingPushesResult {
   sent: number;
@@ -97,6 +100,33 @@ function asStringMap(raw: unknown): Record<string, string> {
   return out;
 }
 
+/**
+ * Giành quyền gửi một tin hẹn. Hai lượt chạy chồng nhau (lượt trước chạy lâu,
+ * hoặc lịch chạy bị giao lặp) cùng đọc thấy một tin; chỉ lượt giành được mới
+ * gửi, lượt kia bỏ qua. Lượt giành được mà dừng giữa chừng thì sau
+ * [CLAIM_MS] lượt sau được giành lại. Trả nội dung tin, hoặc `null` nếu tin đã
+ * mất, chưa tới giờ hoặc đang có lượt khác giữ.
+ */
+async function claimPendingPush(
+  db: Firestore,
+  ref: DocumentReference,
+  now: Date,
+): Promise<Record<string, unknown> | null> {
+  const nowMs = now.getTime();
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return null;
+    const data = (snap.data() ?? {}) as Record<string, unknown>;
+    const dueMs = data.dueAt instanceof Timestamp ? data.dueAt.toMillis() : 0;
+    if (dueMs > nowMs) return null;
+    const claimedMs =
+      data.claimedUntil instanceof Timestamp ? data.claimedUntil.toMillis() : 0;
+    if (claimedMs > nowMs) return null;
+    tx.update(ref, { claimedUntil: Timestamp.fromMillis(nowMs + CLAIM_MS) });
+    return data;
+  });
+}
+
 export async function runDuePendingPushes(
   db: Firestore,
   messaging: MessagingLike,
@@ -110,7 +140,9 @@ export async function runDuePendingPushes(
     .get();
 
   for (const doc of snap.docs) {
-    const data = (doc.data() ?? {}) as Record<string, unknown>;
+    const data = await claimPendingPush(db, doc.ref, now);
+    // Lượt chạy khác đang gửi tin này (hoặc vừa gửi, vừa hẹn lại): bỏ qua.
+    if (data === null) continue;
     const uid = doc.ref.parent.parent?.id ?? '';
     const deviceId = asString(data.deviceId);
     const created =
@@ -151,6 +183,7 @@ export async function runDuePendingPushes(
     if (shouldSuppressByQuietHours(device, deviceMinutesOfDay(device, now))) {
       await doc.ref.update({
         dueAt: Timestamp.fromDate(quietHoursEndAt(device, now)),
+        claimedUntil: FieldValue.delete(),
       });
       result.rescheduled += 1;
       continue;
@@ -203,6 +236,7 @@ export async function runDuePendingPushes(
     await doc.ref.update({
       attempts: nextAttempts,
       dueAt: Timestamp.fromDate(new Date(now.getTime() + RETRY_DELAY_MS)),
+      claimedUntil: FieldValue.delete(),
     });
     result.rescheduled += 1;
   }

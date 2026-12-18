@@ -375,6 +375,8 @@ export async function handleFamilyMessageCreated(params: {
   msgId: string;
   message: MessageDoc;
   nowDate?: Date;
+  /** `event.id` của sự kiện gây ra tin: giao lặp thì không gửi lại. */
+  eventId?: string;
 }): Promise<SendPushResult> {
   const familyId = params.familyId.trim();
   const msgId = params.msgId.trim();
@@ -404,6 +406,7 @@ export async function handleFamilyMessageCreated(params: {
   const preview = truncatePreview(params.message.content, 120);
 
   return sendPushToUids(params.db, params.messaging, {
+    dedupeKey: params.eventId,
     uids: recipientUids,
     text: (lang) => {
       const name = savedName || t('commonFamilyMember', {}, lang);
@@ -438,6 +441,8 @@ export async function handleDirectMessageCreated(params: {
   msgId: string;
   message: MessageDoc;
   nowDate?: Date;
+  /** `event.id` của sự kiện gây ra tin: giao lặp thì không gửi lại. */
+  eventId?: string;
 }): Promise<SendPushResult> {
   const familyId = params.familyId.trim();
   const msgId = params.msgId.trim();
@@ -474,6 +479,7 @@ export async function handleDirectMessageCreated(params: {
   const targetId = directConversationKey(senderPersonId, recipientPersonIds[0]);
 
   return sendPushToUids(params.db, params.messaging, {
+    dedupeKey: params.eventId,
     uids: recipientUids,
     text: (lang, device) => {
       const name = savedName || t('commonFamilyMember', {}, lang);
@@ -509,6 +515,8 @@ export async function handleClanMessageCreated(params: {
   msgId: string;
   message: MessageDoc;
   nowDate?: Date;
+  /** `event.id` của sự kiện gây ra tin: giao lặp thì không gửi lại. */
+  eventId?: string;
 }): Promise<SendPushResult> {
   const clanId = params.clanId.trim();
   const msgId = params.msgId.trim();
@@ -538,6 +546,7 @@ export async function handleClanMessageCreated(params: {
   const preview = truncatePreview(params.message.content, 120);
 
   return sendPushToUids(params.db, params.messaging, {
+    dedupeKey: params.eventId,
     uids: recipientUids,
     text: (lang) => ({
       title: t(
@@ -570,6 +579,8 @@ export async function handleEventInvitationCreated(params: {
   invId: string;
   invitation: EventInvitationDoc;
   nowDate?: Date;
+  /** `event.id` của sự kiện gây ra tin: giao lặp thì không gửi lại. */
+  eventId?: string;
 }): Promise<SendPushResult> {
   const spaceId = params.spaceId.trim();
   const invId = params.invId.trim();
@@ -592,6 +603,7 @@ export async function handleEventInvitationCreated(params: {
   const dateLabel = cleanText(params.invitation.dateLabel);
 
   return sendPushToUids(params.db, params.messaging, {
+    dedupeKey: params.eventId,
     uids: recipientUids,
     text: (lang) => ({
       title: t(
@@ -637,6 +649,8 @@ export async function handleScholarshipRoundWritten(params: {
   before: ScholarshipRoundDoc | null;
   after: ScholarshipRoundDoc | null;
   nowDate?: Date;
+  /** `event.id` của sự kiện gây ra tin: giao lặp thì không gửi lại. */
+  eventId?: string;
 }): Promise<SendPushResult> {
   const clanId = params.clanId.trim();
   const roundId = params.roundId.trim();
@@ -653,6 +667,7 @@ export async function handleScholarshipRoundWritten(params: {
   const year = cleanText(params.after.schoolYear);
   const deadline = cleanText(params.after.deadline);
   return sendPushToUids(params.db, params.messaging, {
+    dedupeKey: params.eventId,
     uids: recipientUids,
     text: (lang) => ({
       title: year
@@ -686,6 +701,8 @@ export async function handleTaskWritten(params: {
   before: TaskDoc | null;
   after: TaskDoc | null;
   nowDate?: Date;
+  /** `event.id` của sự kiện gây ra tin: giao lặp thì không gửi lại. */
+  eventId?: string;
 }): Promise<SendPushResult> {
   const spaceId = params.spaceId.trim();
   const taskId = params.taskId.trim();
@@ -772,6 +789,7 @@ export async function handleTaskWritten(params: {
   const dueDate = cleanText(after.dueDate);
 
   return sendPushToUids(params.db, params.messaging, {
+    dedupeKey: params.eventId,
     uids: recipientUids,
     text: (lang) => {
       const task = savedTaskTitle || t('pushTaskDefaultTitle', {}, lang);
@@ -809,6 +827,8 @@ async function handleMemberJoined(params: {
   uid: string;
   member: SpaceMemberDoc;
   nowDate?: Date;
+  /** `event.id` của sự kiện gây ra tin: giao lặp thì không gửi lại. */
+  eventId?: string;
 }): Promise<SendPushResult> {
   const spaceId = params.spaceId.trim();
   const joinedUid = params.uid.trim();
@@ -828,6 +848,7 @@ async function handleMemberJoined(params: {
   const isFamily = params.space === 'family';
 
   return sendPushToUids(params.db, params.messaging, {
+    dedupeKey: params.eventId,
     uids: recipientUids,
     text: (lang) => {
       const name = savedName || t('pushMemberDefaultName', {}, lang);
@@ -863,6 +884,8 @@ export async function handleFamilyMemberJoined(params: {
   uid: string;
   member: SpaceMemberDoc;
   nowDate?: Date;
+  /** `event.id` của sự kiện gây ra tin: giao lặp thì không gửi lại. */
+  eventId?: string;
 }): Promise<SendPushResult> {
   return handleMemberJoined({
     db: params.db,
@@ -872,6 +895,7 @@ export async function handleFamilyMemberJoined(params: {
     uid: params.uid,
     member: params.member,
     nowDate: params.nowDate,
+    eventId: params.eventId,
   });
 }
 
@@ -882,6 +906,8 @@ export async function handleClanMemberJoined(params: {
   uid: string;
   member: SpaceMemberDoc;
   nowDate?: Date;
+  /** `event.id` của sự kiện gây ra tin: giao lặp thì không gửi lại. */
+  eventId?: string;
 }): Promise<SendPushResult> {
   return handleMemberJoined({
     db: params.db,
@@ -891,6 +917,7 @@ export async function handleClanMemberJoined(params: {
     uid: params.uid,
     member: params.member,
     nowDate: params.nowDate,
+    eventId: params.eventId,
   });
 }
 
@@ -906,6 +933,7 @@ export const onFamilyMessageCreated = onDocumentCreated(
     await handleFamilyMessageCreated({
       db: getFirestore(),
       messaging: getMessaging(),
+      eventId: event.id,
       familyId: event.params.fid,
       msgId: event.params.msgId,
       message: (snap.data() ?? {}) as MessageDoc,
@@ -925,6 +953,7 @@ export const onDirectMessageCreated = onDocumentCreated(
     await handleDirectMessageCreated({
       db: getFirestore(),
       messaging: getMessaging(),
+      eventId: event.id,
       familyId: event.params.fid,
       msgId: event.params.msgId,
       message: (snap.data() ?? {}) as MessageDoc,
@@ -944,6 +973,7 @@ export const onClanMessageCreated = onDocumentCreated(
     await handleClanMessageCreated({
       db: getFirestore(),
       messaging: getMessaging(),
+      eventId: event.id,
       clanId: event.params.cid,
       msgId: event.params.msgId,
       message: (snap.data() ?? {}) as MessageDoc,
@@ -963,6 +993,7 @@ export const onFamilyEventInvitationCreated = onDocumentCreated(
     await handleEventInvitationCreated({
       db: getFirestore(),
       messaging: getMessaging(),
+      eventId: event.id,
       space: 'family',
       spaceId: event.params.fid,
       invId: event.params.invId,
@@ -983,6 +1014,7 @@ export const onClanEventInvitationCreated = onDocumentCreated(
     await handleEventInvitationCreated({
       db: getFirestore(),
       messaging: getMessaging(),
+      eventId: event.id,
       space: 'clan',
       spaceId: event.params.cid,
       invId: event.params.invId,
@@ -1003,6 +1035,7 @@ export const onFamilyTaskWritten = onDocumentWritten(
     await handleTaskWritten({
       db: getFirestore(),
       messaging: getMessaging(),
+      eventId: event.id,
       space: 'family',
       spaceId: event.params.fid,
       taskId: event.params.taskId,
@@ -1024,6 +1057,7 @@ export const onClanTaskWritten = onDocumentWritten(
     await handleTaskWritten({
       db: getFirestore(),
       messaging: getMessaging(),
+      eventId: event.id,
       space: 'clan',
       spaceId: event.params.cid,
       taskId: event.params.taskId,
@@ -1045,6 +1079,7 @@ export const onFamilyMemberJoined = onDocumentCreated(
     await handleFamilyMemberJoined({
       db: getFirestore(),
       messaging: getMessaging(),
+      eventId: event.id,
       familyId: event.params.fid,
       uid: event.params.uid,
       member: (snap.data() ?? {}) as SpaceMemberDoc,
@@ -1064,6 +1099,7 @@ export const onClanMemberJoined = onDocumentCreated(
     await handleClanMemberJoined({
       db: getFirestore(),
       messaging: getMessaging(),
+      eventId: event.id,
       clanId: event.params.cid,
       uid: event.params.uid,
       member: (snap.data() ?? {}) as SpaceMemberDoc,
@@ -1083,6 +1119,7 @@ export const onClanScholarshipRoundWritten = onDocumentWritten(
     await handleScholarshipRoundWritten({
       db: getFirestore(),
       messaging: getMessaging(),
+      eventId: event.id,
       clanId: event.params.cid,
       roundId: event.params.roundId,
       before: beforeSnap?.exists

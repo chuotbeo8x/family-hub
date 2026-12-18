@@ -53,7 +53,7 @@ Máy chủ chặn thật; app đọc số để **báo trước** bằng một b
 1. Kho ảnh `gia-ky.firebasestorage.app` ở `us-east1`, nên 2 hàm theo dõi Storage (`limitsStorageFinalized`, `limitsStorageDeleted`) đặt ở `us-east1`; các hàm khác ở `asia-southeast1`.
 2. Bật gói cho nhà và họ của chủ dự án ở trang quản trị **trước** khi deploy luật, để Quỹ họ, Khuyến học không bị khoá.
 3. `npx firebase deploy --only functions,firestore:rules,storage --project gia-ky`.
-4. (Nên làm) Bật chính sách TTL cho collection `usageEvents`, trường `expireAt`, để Firestore tự dọn dấu sự kiện Storage đã xử lý.
+4. Deploy `firestore:indexes`: tệp chỉ mục đã khai báo TTL cho collection `processedEvents`, trường `expireAt`, để Firestore tự dọn dấu sự kiện đã xử lý (đếm dung lượng, gửi thông báo) sau 7 ngày. Collection `usageEvents` cũ không còn dùng, xoá tay được.
 5. Gọi lệnh quản trị `recountUsage` / `recountAllUsage` (hàm `systemAdmin`) để đếm dữ liệu đã có trước đó. Chưa đếm thì số cũ coi như 0. Trang quản trị: nút **Đếm lại tất cả** ở trang Giới hạn miễn phí.
 
 **Bản có phần app (PR phần app):** cần deploy lại `functions` (lệnh `getLimits`, `setLimits`) và `firestore:rules` (app đọc gói của nhà/họ mình, tài khoản quản trị của mình), rồi build lại web quản trị và app. Chưa deploy luật mới thì app vẫn chạy, chỉ không báo trước các giới hạn cần biết gói (mời người, gia phả, Quỹ họ, Khuyến học) và giới hạn theo tài khoản.

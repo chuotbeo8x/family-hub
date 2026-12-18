@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,7 +7,7 @@ import '../tool/check_invariants.dart';
 
 void main() {
   group('Wave 13 CI Invariants', () {
-    test('repository passes all 7 invariant checks cleanly', () {
+    test('repository passes all 8 invariant checks cleanly', () {
       final problems = checkAllInvariants(Directory('..'));
       expect(problems, isEmpty);
     });
@@ -148,6 +149,44 @@ void f(String vaultPin, String recoveryCode, String dek) {
       final problems = checkBackupStripsSecrets(broken);
       expect(problems, hasLength(1));
       expect(problems.first, contains('cloudUid'));
+    });
+
+    test('8. checkSyncQueryIndexes catches a filtered sync route without its composite index', () {
+      final syncSpace = File('lib/core/sync/sync_space.dart').readAsStringSync();
+      final remoteStore = File('lib/core/sync/firestore_remote_store.dart').readAsStringSync();
+      final indexes = File('../firebase/firestore.indexes.json').readAsStringSync();
+      expect(checkSyncQueryIndexes(syncSpace, remoteStore, indexes), isEmpty);
+
+      final filters = parseSyncQueryFilters(syncSpace);
+      expect(
+        filters.map((f) => '${f.collection}.${f.field}.${f.contains}'),
+        containsAll(['directMessages.participantIds.true', 'scholarshipSubmissions.submittedById.false']),
+      );
+
+      // Bỏ chỉ mục ghép của tin nhắn riêng: phải báo thiếu.
+      final config = jsonDecode(indexes) as Map<String, dynamic>;
+      (config['indexes'] as List).removeWhere((ix) => (ix as Map)['collectionGroup'] == 'directMessages');
+      final missing = checkSyncQueryIndexes(syncSpace, remoteStore, jsonEncode(config));
+      expect(missing, hasLength(1));
+      expect(missing.first, contains('directMessages'));
+      expect(missing.first, contains('participantIds CONTAINS'));
+
+      // Khai báo lại _at mà bỏ chiều giảm: phải báo.
+      final config2 = jsonDecode(indexes) as Map<String, dynamic>;
+      final syncDeletesAt = (config2['fieldOverrides'] as List)
+          .cast<Map<String, dynamic>>()
+          .firstWhere((o) => o['collectionGroup'] == 'syncDeletes' && o['fieldPath'] == '_at');
+      (syncDeletesAt['indexes'] as List).removeWhere((i) => (i as Map)['order'] == 'DESCENDING');
+      final dropped = checkSyncQueryIndexes(syncSpace, remoteStore, jsonEncode(config2));
+      expect(dropped, hasLength(1));
+      expect(dropped.first, contains('DESCENDING'));
+
+      // Cách viết QueryFilter mới mà bộ kiểm không đọc được: phải báo, không im lặng bỏ qua.
+      final unreadable = '$syncSpace\nfinal extra = QueryFilter.equals(\'x\', 1);\n';
+      expect(
+        checkSyncQueryIndexes(unreadable, remoteStore, indexes).single,
+        contains('cần sửa checkSyncQueryIndexes'),
+      );
     });
   });
 }
