@@ -3,6 +3,8 @@
 /// - Máy khác sửa sau cùng một chỗ: hiện một dòng báo ngắn.
 /// - Máy khác xoá mục đang sửa dở: hỏi Giữ lại hay Xoá theo. Mục vẫn còn
 ///   trên máy và chưa gửi cho tới khi người dùng chọn.
+/// - Mục máy này đã xoá có lại do người khác cũng sửa: hỏi Xoá lần nữa hay
+///   Giữ lại.
 library;
 
 import 'dart:async';
@@ -108,7 +110,8 @@ class SyncConflictPrompter {
     if (_asking) return;
     for (final e in _engines) {
       for (final c in e.conflicts.value) {
-        if (c.kind == SyncConflictKind.deletedElsewhere) {
+        if (c.kind == SyncConflictKind.deletedElsewhere ||
+            c.kind == SyncConflictKind.returnedAfterDelete) {
           unawaited(_askDeleted(ctx, e, c));
           return;
         }
@@ -125,21 +128,30 @@ class SyncConflictPrompter {
     final gen = _attachGen;
     try {
       final l10n = ctx.l10n;
+      final returned = c.kind == SyncConflictKind.returnedAfterDelete;
       final keep = await showDialog<bool>(
         context: ctx,
         barrierDismissible: false,
         builder: (dCtx) => PopScope(
           canPop: false,
           child: AlertDialog(
-            title: Text(l10n.syncDeletedElsewhereTitle),
+            title: Text(
+              returned
+                  ? l10n.syncReturnedAfterDeleteTitle
+                  : l10n.syncDeletedElsewhereTitle,
+            ),
             content: Text(
-              c.label.isEmpty
-                  ? l10n.syncDeletedElsewhereMessageNoName
-                  : l10n.syncDeletedElsewhereMessage(c.label),
+              returned
+                  ? (c.label.isEmpty
+                      ? l10n.syncReturnedAfterDeleteMessageNoName
+                      : l10n.syncReturnedAfterDeleteMessage(c.label))
+                  : (c.label.isEmpty
+                      ? l10n.syncDeletedElsewhereMessageNoName
+                      : l10n.syncDeletedElsewhereMessage(c.label)),
             ),
             actions: [
               HubButton(
-                label: l10n.syncDeleteToo,
+                label: returned ? l10n.syncDeleteAgain : l10n.syncDeleteToo,
                 kind: HubButtonKind.text,
                 onPressed: () => Navigator.of(dCtx).pop(false),
               ),
@@ -158,7 +170,13 @@ class SyncConflictPrompter {
           !engine.conflicts.value.contains(c)) {
         return;
       }
-      if (keep) {
+      if (returned) {
+        if (keep) {
+          engine.dismissConflict(c);
+        } else {
+          engine.deleteReturned(c);
+        }
+      } else if (keep) {
         engine.keepDeleted(c);
       } else {
         engine.dropDeleted(c);

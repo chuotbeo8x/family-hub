@@ -402,6 +402,13 @@ class SyncEngine {
   /// chờ người dùng chọn. Khoá là `route|mã`.
   final Set<String> _heldDeletes = {};
 
+  /// Mục máy này đã xoá và gửi đi (`routeKey|id` -> giờ gửi). Mục quay lại
+  /// từ máy khác thì hỏi người dùng (xem [SyncConflictKind.returnedAfterDelete]).
+  /// Lưu trên máy cùng các câu hỏi chưa trả lời ([_questionsKey]).
+  final Map<String, DateTime> _recentDeletes = {};
+  static const _recentDeleteKeep = Duration(days: 30);
+  static const _recentDeleteMax = 500;
+
   /// Dòng sổ xoá đã nhận mà chưa áp được (mất mạng hay lỗi khi hỏi server).
   /// Thử lại ở lần gửi sau; còn dòng chờ thì không dời mốc sổ xoá, kẻo dòng
   /// sau dời mốc qua mặt dòng này và máy giữ mãi mục đã bị xoá. Khoá là
@@ -444,6 +451,7 @@ class SyncEngine {
   }
 
   String get _marksKey => 'sync_marks_$_spaceId';
+  String get _questionsKey => 'sync_questions_$_spaceId';
 
   /// Chữ ký bộ lọc của route để biết mốc đã lưu còn dùng được không.
   String _sigString(SyncRoute r) {
@@ -578,6 +586,7 @@ class SyncEngine {
     try {
       await _loadSavedShadow(gen);
       await _loadMarks(gen);
+      await _loadQuestions(gen);
       _routeFilterSig.clear();
       for (final r in _space.routes) {
         _routeFilterSig[r.jsonKey] = _filterSig(r);
@@ -602,6 +611,7 @@ class SyncEngine {
     }
     // stop() (hoặc start khác) chen vào lúc đang tải: dừng ở đây.
     if (gen != _gen || _spaceId != spaceId) return;
+    if (_pulled) _pruneQuestions();
     await _runProvinceMigrationIfNeeded(gen, spaceId);
     if (gen != _gen || _spaceId != spaceId) return;
     _localSub = _state.localChanges.listen((_) {
@@ -662,6 +672,7 @@ class SyncEngine {
     _baseline.clear();
     _lastLocalChangeAt = null;
     _heldDeletes.clear();
+    _recentDeletes.clear();
     _pendingDeleteLog.clear();
     _conflicts.value = const [];
     // Lần gửi cuối có thể đã hẹn thêm một lần gửi.
@@ -854,6 +865,7 @@ class SyncEngine {
     await _local.deleteKey('sync_shadow_$spaceId');
     await _local.deleteKey('sync_member_name_$spaceId');
     await _local.deleteKey('sync_marks_$spaceId');
+    await _local.deleteKey('sync_questions_$spaceId');
     await _local.deleteKey('$_localCopyPrefix$spaceId');
     final ids = await _localCopyIds();
     if (ids.remove(spaceId)) await _writeLocalCopyIds(ids);
@@ -1333,6 +1345,7 @@ class SyncEngine {
         };
         await _remote.apply(chunk, deviceId: _deviceId);
         if (pushGen != _gen || _spaceId != pushSpaceId) return;
+        _noteSentOps(chunk);
         final chunkQueued = _queued > queuedBefore;
         if (chunkQueued) {
           _confirmedShadowBase ??=
@@ -2148,6 +2161,13 @@ class SyncEngine {
                   (!hasShadow || !shadowById.containsKey(e.key)))
                 e.value,
           ];
+          if (hasShadow) {
+            for (final e in remote.entries) {
+              if (!seen.contains(e.key) && !shadowById.containsKey(e.key)) {
+                _noticeReturned(r, e.key, e.value);
+              }
+            }
+          }
           out.insertAll(0, fresh);
           if (r.jsonKey == 'clanPersons' && hasShadow) {
             final outIds = <String>{
@@ -2238,6 +2258,7 @@ class SyncEngine {
             if (lm.containsKey(e.key)) continue;
             if (hasShadow && sm.containsKey(e.key)) continue;
             out[e.key] = _unwrap(e.value);
+            if (hasShadow) _noticeReturned(r, e.key, out[e.key]);
           }
           if (!_deepEq(out, lm)) partial[r.jsonKey] = out;
           shadow[r.jsonKey] = <String, dynamic>{
@@ -2795,6 +2816,7 @@ class SyncEngine {
             settled.add(c.id);
           }
           if (li == -1) {
+            _noticeReturned(r, c.id, n);
             list.insert(insertAt++, n);
           } else {
             list[li] = n;
@@ -2842,6 +2864,7 @@ class SyncEngine {
             localChanged = true;
           } else {
             _releaseHeldDelete(key, c.id);
+            if (!map.containsKey(c.id)) _noticeReturned(r, c.id, rem);
             final n = map.containsKey(c.id) && oldS.containsKey(c.id)
                 ? _mergeEdited(r, c,
                     local: map[c.id], shadow: oldS[c.id], remote: rem)
@@ -3038,6 +3061,7 @@ class SyncEngine {
       id: id,
       label: syncItemLabel(local),
     ));
+    _saveQuestions();
   }
 
   /// Bản ghi đang giữ lại vừa có lại trên server (ví dụ người khác tạo lại):
@@ -3045,6 +3069,161 @@ class SyncEngine {
   void _releaseHeldDelete(String key, String id) {
     if (!_heldDeletes.remove('$key|$id')) return;
     _removeConflict(key, id, SyncConflictKind.deletedElsewhere);
+    _saveQuestions();
+  }
+
+  // ---- Mục đã xoá quay lại, và lưu các câu hỏi chưa trả lời ----
+
+  /// Ghi lại các lệnh xoá máy này vừa gửi (kể cả gửi lúc mất mạng, chờ
+  /// mạng): mục đó quay lại thì hỏi. Gửi lại chính mục đó thì thôi.
+  void _noteSentOps(List<RemoteOp> chunk) {
+    final prefix = '$_base/';
+    var changed = false;
+    final now = DateTime.now();
+    for (final op in chunk) {
+      if (op is! DeleteOp && op is! UpsertOp) continue;
+      if (!op.path.startsWith(prefix)) continue;
+      final r = _routeByCollection[op.path.substring(prefix.length)];
+      if (r == null || r.upsertOnly) continue;
+      final k = '${r.jsonKey}|${op.id}';
+      if (op is DeleteOp) {
+        _recentDeletes[k] = now;
+        changed = true;
+      } else if (_recentDeletes.remove(k) != null) {
+        changed = true;
+      }
+    }
+    if (changed) _saveQuestions();
+  }
+
+  /// Mục máy này đã xoá vừa có lại từ máy khác: hỏi xoá lần nữa hay giữ.
+  void _noticeReturned(SyncRoute r, String id, Object? item) {
+    if (_recentDeletes.remove('${r.jsonKey}|$id') == null) return;
+    _addConflict(SyncConflict(
+      kind: SyncConflictKind.returnedAfterDelete,
+      routeKey: r.jsonKey,
+      id: id,
+      label: syncItemLabel(item),
+    ));
+    _saveQuestions();
+  }
+
+  /// Lưu các câu hỏi chưa trả lời và các lệnh xoá gần đây, để tắt mở lại app
+  /// vẫn còn.
+  void _saveQuestions() {
+    final spaceId = _spaceId;
+    if (spaceId == null) return;
+    final now = DateTime.now();
+    _recentDeletes.removeWhere(
+      (_, t) => now.difference(t) > _recentDeleteKeep || t.isAfter(now),
+    );
+    if (_recentDeletes.length > _recentDeleteMax) {
+      final newest = _recentDeletes.entries.toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+      _recentDeletes
+        ..clear()
+        ..addEntries(newest.take(_recentDeleteMax));
+    }
+    final held = <String, String>{};
+    final returned = <String, String>{};
+    for (final c in _conflicts.value) {
+      final k = '${c.routeKey}|${c.id}';
+      if (c.kind == SyncConflictKind.deletedElsewhere &&
+          _heldDeletes.contains(k)) {
+        held[k] = c.label;
+      } else if (c.kind == SyncConflictKind.returnedAfterDelete) {
+        returned[k] = c.label;
+      }
+    }
+    final key = 'sync_questions_$spaceId';
+    final data = <String, dynamic>{
+      'v': 1,
+      'deletes': {
+        for (final e in _recentDeletes.entries)
+          e.key: e.value.toUtc().toIso8601String(),
+      },
+      'held': held,
+      'returned': returned,
+    };
+    final empty = _recentDeletes.isEmpty && held.isEmpty && returned.isEmpty;
+    _saveChain = _saveChain.then((_) async {
+      try {
+        if (empty) {
+          await _local.deleteKey(key);
+        } else {
+          await _local.writeJson(key, data);
+        }
+      } catch (_) {}
+    });
+  }
+
+  Future<void> _loadQuestions(int gen) async {
+    Map<String, dynamic>? j;
+    try {
+      j = await _local.readJson(_questionsKey);
+    } catch (_) {}
+    if (gen != _gen || j == null || j['v'] != 1) return;
+    (String, String)? split(String k) {
+      final sep = k.lastIndexOf('|');
+      if (sep <= 0 || sep == k.length - 1) return null;
+      final key = k.substring(0, sep);
+      if (_routeFor(key) == null) return null;
+      return (key, k.substring(sep + 1));
+    }
+
+    final deletes = j['deletes'];
+    if (deletes is Map) {
+      for (final e in deletes.entries) {
+        final t = DateTime.tryParse('${e.value}');
+        if (t != null && split('${e.key}') != null) {
+          _recentDeletes['${e.key}'] = t;
+        }
+      }
+    }
+    for (final (field, kind) in const [
+      ('held', SyncConflictKind.deletedElsewhere),
+      ('returned', SyncConflictKind.returnedAfterDelete),
+    ]) {
+      final m = j[field];
+      if (m is! Map) continue;
+      for (final e in m.entries) {
+        final parts = split('${e.key}');
+        if (parts == null) continue;
+        if (kind == SyncConflictKind.deletedElsewhere) {
+          _heldDeletes.add('${e.key}');
+        }
+        _addConflict(SyncConflict(
+          kind: kind,
+          routeKey: parts.$1,
+          id: parts.$2,
+          label: e.value is String ? e.value as String : '',
+        ));
+      }
+    }
+  }
+
+  /// Sau lần tải đầu: bỏ câu hỏi về mục không còn trên máy.
+  void _pruneQuestions() {
+    if (_conflicts.value.isEmpty) return;
+    final json = _workingJson();
+    var changed = false;
+    for (final c in [..._conflicts.value]) {
+      if (c.kind == SyncConflictKind.editedElsewhere) continue;
+      if (_hasLocalItem(json, c.routeKey, c.id)) continue;
+      _heldDeletes.remove('${c.routeKey}|${c.id}');
+      _removeConflict(c.routeKey, c.id, c.kind);
+      changed = true;
+    }
+    if (changed) _saveQuestions();
+  }
+
+  bool _hasLocalItem(Map<String, dynamic> json, String key, String id) {
+    final r = _routeFor(key);
+    final cur = json[key];
+    if (r == null) return false;
+    if (cur is List) return cur.any((x) => _idOf(r, x) == id);
+    if (cur is Map) return cur.containsKey(id);
+    return false;
   }
 
   void _addConflict(SyncConflict c) {
@@ -3091,14 +3270,18 @@ class SyncEngine {
     }
   }
 
-  /// Người dùng đã xem báo "vừa được người khác sửa".
-  void dismissConflict(SyncConflict c) =>
-      _removeConflict(c.routeKey, c.id, c.kind);
+  /// Người dùng đã xem báo "vừa được người khác sửa", hoặc chọn giữ lại mục
+  /// đã xoá vừa quay lại.
+  void dismissConflict(SyncConflict c) {
+    _removeConflict(c.routeKey, c.id, c.kind);
+    if (c.kind == SyncConflictKind.returnedAfterDelete) _saveQuestions();
+  }
 
   /// Mục bị xoá ở máy khác: giữ lại, tạo lại cho cả nhà.
   void keepDeleted(SyncConflict c) {
     _heldDeletes.remove('${c.routeKey}|${c.id}');
     _removeConflict(c.routeKey, c.id, SyncConflictKind.deletedElsewhere);
+    _saveQuestions();
     _schedulePush();
   }
 
@@ -3106,33 +3289,48 @@ class SyncEngine {
   void dropDeleted(SyncConflict c) {
     _heldDeletes.remove('${c.routeKey}|${c.id}');
     _removeConflict(c.routeKey, c.id, SyncConflictKind.deletedElsewhere);
-    final r = _routeFor(c.routeKey);
-    if (r == null || _spaceId == null) return;
-    final cur = _workingJson()[c.routeKey];
+    _saveQuestions();
+    _removeLocalItem(c.routeKey, c.id);
+  }
+
+  /// Mục máy này đã xoá vừa quay lại: xoá lần nữa cho cả nhà.
+  void deleteReturned(SyncConflict c) {
+    _removeConflict(c.routeKey, c.id, SyncConflictKind.returnedAfterDelete);
+    _saveQuestions();
+    if (_removeLocalItem(c.routeKey, c.id)) _schedulePush();
+  }
+
+  /// Bỏ bản ghi [id] khỏi dữ liệu trên máy (không qua lệnh sửa của người
+  /// dùng). Trả về true nếu có bỏ.
+  bool _removeLocalItem(String routeKey, String id) {
+    final r = _routeFor(routeKey);
+    if (r == null || _spaceId == null) return false;
+    final cur = _workingJson()[routeKey];
     Object? next;
     if (cur is List) {
       next = [
         for (final x in cur)
-          if (_idOf(r, x) != c.id) _deepCopy(x),
+          if (_idOf(r, x) != id) _deepCopy(x),
       ];
     } else if (cur is Map) {
       next = <String, dynamic>{
         for (final e in cur.entries)
-          if (e.key.toString() != c.id) e.key.toString(): _deepCopy(e.value),
+          if (e.key.toString() != id) e.key.toString(): _deepCopy(e.value),
       };
     }
-    if (next == null || _deepEq(next, cur)) return;
+    if (next == null || _deepEq(next, cur)) return false;
     try {
       _state.applyRemoteJson(
-        {c.routeKey: next},
+        {routeKey: next},
         scope: _space.scope,
         preserveLocalSelfAvatar:
             _space.scope == SyncScope.family && _hasPendingLocalSelfAvatar,
       );
     } catch (_) {
-      return;
+      return false;
     }
     _saveAll();
+    return true;
   }
 
   /// Khi xoá một người trong `clanPersons`, `mergeRemote` có thể tự gỡ
