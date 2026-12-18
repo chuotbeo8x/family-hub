@@ -24,6 +24,8 @@ Tài liệu này ghi lại **6 hạng mục kiểm thử nâng cao còn lại** 
 ## Chi tiết 6 hạng mục
 
 ### 1. Fuzzer đồng bộ nhiều máy (Multi-device Sync Chaos / Convergence Fuzzer)
+- **Đã làm (18/12/2026):** `mobile/test/sync/three_devices_chaos_test.dart`, 12 kịch bản × 70 bước (đã chạy thử 150 × 120): ba máy cùng nhà thêm, sửa, xoá việc và khoản chi, uống thuốc, thêm giấy tờ Két riêng, mất mạng, đứt mạng giữa lúc gửi, tắt rồi mở lại app, gửi theo thứ tự ngẫu nhiên, rồi kiểm 4 bất biến trên. Tắt sổ xoá trong `SyncEngine` thì test báo lỗi. Bất biến 2 theo luật hiện có: sửa đến máy chủ sau thì thắng, nên mục đã xoá chỉ không được quay lại khi không ai sửa nó sau lần xoá hoặc lúc chưa biết lần xoá. Chưa có: đổi vai trò, rời nhà/họ giữa chừng, máy ông bà hoặc người xem họ. Máy giả lập `MemoryRemoteStore` khi mất mạng vẫn nhận thay đổi từ máy khác, khác Firestore thật.
+- **Điều thấy được, chưa sửa:** máy A xoá một mục khi mất mạng, máy B sửa mục đó (kể cả sửa trước lúc A xoá) nhưng gửi lên sau A, thì mục quay lại ở cả ba máy và A không được báo. Chiều ngược lại (B sửa khi chưa biết A xoá) thì app hỏi B giữ hay bỏ.
 Wave 13 hiện mới fuzz trên một instance `FamilyHubState` đơn lẻ. Với kiến trúc đồng bộ offline-first qua `SyncEngine`, lớp lỗi khó thấy nhất xảy ra khi nhiều thiết bị thao tác đồng thời:
 - **Kịch bản mô phỏng:**
   - Khởi tạo **2–3 máy** (`admin`, `member`, `senior` hoặc `clan viewer`) dùng chung một `MemoryBackend`.
