@@ -1,6 +1,5 @@
 // Test luật Cloud Storage cho Gia đình, Dòng họ và Két mã hoá trên emulator.
 // Chạy: `npm test` (tự bật cả Firestore và Storage emulator).
-import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, test } from 'vitest';
 import {
   assertFails,
@@ -18,7 +17,12 @@ import {
   type FirebaseStorage,
   type StorageReference,
 } from 'firebase/storage';
-import { clanMemberDoc, familyMemberDoc } from './helpers.js';
+import {
+  clanMemberDoc,
+  familyMemberDoc,
+  firestoreRules,
+  storageRules,
+} from './helpers.js';
 
 const MB = 1024 * 1024;
 const SMALL_IMG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
@@ -66,15 +70,8 @@ async function clearStorageRecursive(): Promise<void> {
 beforeAll(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-familyhub',
-    firestore: {
-      rules: readFileSync(
-        new URL('../firestore.rules', import.meta.url),
-        'utf8',
-      ),
-    },
-    storage: {
-      rules: readFileSync(new URL('../storage.rules', import.meta.url), 'utf8'),
-    },
+    firestore: { rules: firestoreRules() },
+    storage: { rules: storageRules() },
   });
 });
 

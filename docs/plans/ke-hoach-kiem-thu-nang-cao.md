@@ -85,6 +85,17 @@ Tạo bộ test đo thời gian chạy ở quy mô gia đình / dòng họ lớn
   - Bảo đảm không xảy ra đệ quy vòng lặp vô hạn hoặc suy giảm bậc bình phương/mũ làm giật trên máy Android tầm trung và Web IndexedDB.
 
 ### 6. Chạy thử Web build thật (Browser E2E) & Mutation Check bảo mật
+- **Đã làm (18/12/2026), bản web:** `flutter build web --release` dựng được (thử dựng Wasm cũng qua). `dart:io` chỉ được import trong các tệp `*_io.dart`, mà các tệp này đều nạp có điều kiện, nên bản web không gọi nhầm. Máy cloud không có trình duyệt (tải Chromium, Firefox bị chặn), nên chưa mở được bản build trong trình duyệt thật. Phần đó làm tay:
+  1. Dựng `flutter build web --release`, mở `build/web` qua một máy chủ tĩnh (ví dụ `npx serve build/web`).
+  2. Thêm vài việc, khoản chi, thành viên; bấm F5: dữ liệu còn nguyên (lưu trong IndexedDB).
+  3. Mở Két: trên web chỉ thấy thẻ báo Két chỉ mở trên điện thoại, không thấy giấy tờ nào.
+  4. Kéo co cửa sổ qua khoảng 360, 768, 1280 điểm ảnh: không tràn chữ, không màn trắng.
+- **Đã làm (18/12/2026), nới luật:** `npm run test:mutation` (trong `firebase/`, mất khoảng 45 phút; chạy hai emulator song song thì chia hai nửa bằng `MUTANT_FROM`, `MUTANT_TO`, thử một chỗ bằng `MUTANT_ONLY=...`). Lệnh tự nới lần lượt 214 chỗ trong `firestore.rules` và `storage.rules`: mỗi điều kiện `allow ...: if ...` thành `true`, và thân từng hàm kiểm quyền (như `seniorWritable`, `serverStampedOrDelete`, `isClanMember`) thành `return true`, rồi chạy cả bộ test luật; chỗ nào test vẫn xanh là "sót".
+  - Lần đầu sót hơn 20 chỗ: luật đọc của gần như mọi mục trong họ (người ngoài đọc được mà không test nào bắt), luật xoá các mục quỹ và khuyến học, luật cấm ghi gói và số đã dùng, kiểm đợt góp quỹ còn mở (test đợt đã đóng đỏ vì thiếu trường khác, không phải vì đợt đóng), danh sách nhà `familyIds`, và con trỏ rỗng của tài khoản mới. Đã thêm `tests/read_access_rules.test.ts` (ai được đọc gì, chỉ máy chủ ghi gì), `tests/delete_access_rules.test.ts` (ai được xoá gì trong họ) và sửa, thêm test ở `tests/clan_rules.test.ts`. Không có luật nào sai, chỉ thiếu test. Lần chạy cuối: 214 chỗ, 211 bị test bắt, 3 không tính, 0 sót.
+  - Còn 3 chỗ không tính, ghi lý do trong `tests/mutation/run.mjs`: hàm `signedIn` của Firestore và của Storage (mọi chỗ dùng đều đọc thêm mã người dùng, chưa đăng nhập là bị chặn sẵn) và luật `update` ảnh họ (emulator Storage xét lần ghi đè theo luật `create`, không bao giờ xét `update`, nên chỉ thử được trên máy chủ thật).
+- **Đã làm (18/12/2026), nới quyền trong app:** `dart run tool/mutate_governance.dart` (trong `mobile/`, khoảng 30 phút) lần lượt cho từng hàm quyền trong `governance.dart` trả `true` rồi chạy các test có nhắc tới hàm đó; xong thì trả tệp về như cũ. Cả 23 hàm đều bị test bắt.
+- **Chưa phủ:** nới từng vế nhỏ bên trong một điều kiện (mới nới cả điều kiện và cả hàm); kiểm quyền trong mã Cloud Functions; chạy trong trình duyệt thật ở trên.
+
 - **Web Build thật:**
   - Chạy `flutter build web` và mở bản build thật trong trình duyệt (headless Chrome/Playwright hoặc kiểm thủ công có kịch bản).
   - Kiểm chứng những điểm VM test không bao phủ: `IndexedDbKeyValueStore` lưu & đọc lại qua F5/reload, không gọi nhầm `dart:io`, chặn Két an toàn trên Web, và bố cục responsive khi kéo co cửa sổ trình duyệt.

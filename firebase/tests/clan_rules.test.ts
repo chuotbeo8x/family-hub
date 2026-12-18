@@ -1454,14 +1454,18 @@ describe('Quỹ họ (fundAccount, fundCampaigns, expenses, categoryBudgets, fun
       }),
     );
 
-    // Đợt đã đóng -> chặn.
+    // Đợt đã đóng -> chặn (khoản đủ trường như khoản hợp lệ ở trên, chỉ khác đợt).
     await assertFails(
       setDoc(doc(m, 'clans/C1/fundEntries/fe_in_closed'), {
         id: 'fe_in_closed',
         campaignId: 'camp_closed',
         kind: 'in',
+        personName: 'Thành Viên',
+        personId: 'p_mem',
         amount: 200000,
+        voidOf: null,
         confirmed: false,
+        confirmedBy: '',
         ...stamp(),
       }),
     );
@@ -1471,8 +1475,12 @@ describe('Quỹ họ (fundAccount, fundCampaigns, expenses, categoryBudgets, fun
         id: 'fe_in_missing',
         campaignId: 'camp_missing',
         kind: 'in',
+        personName: 'Thành Viên',
+        personId: 'p_mem',
         amount: 200000,
+        voidOf: null,
         confirmed: false,
+        confirmedBy: '',
         ...stamp(),
       }),
     );
@@ -2184,6 +2192,47 @@ describe('Con trỏ users/{uid} hai không gian', () => {
       ),
     );
     await assertFails(deleteDoc(doc(d, 'users/dual')));
+  });
+
+  it('danh sách nhà (familyIds): chỉ thêm nhà đang vào, không tự bỏ nhà mình còn ở', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore() as unknown as Firestore;
+      await setDoc(doc(f, 'families/F2'), { name: 'Nhà 2', createdBy: 'x', createdAt: '2026-12-01' });
+      await setDoc(doc(f, 'families/F2/members/famOnly'), familyMemberDoc('member', 'p_fam_only_2'));
+      await setDoc(doc(f, 'users/famOnly'), { familyId: 'F1', familyIds: ['F1', 'F2'] });
+    });
+    const d = db('famOnly');
+    // Thêm nhà F9 mình không ở -> chặn.
+    await assertFails(
+      setDoc(doc(d, 'users/famOnly'), { familyIds: ['F1', 'F2', 'F9'], ...stamp() }, { merge: true }),
+    );
+    // Bỏ F2 khi vẫn còn là người trong F2 -> chặn.
+    await assertFails(
+      setDoc(doc(d, 'users/famOnly'), { familyIds: ['F1'], ...stamp() }, { merge: true }),
+    );
+    // Nhà đang mở phải nằm trong danh sách.
+    await assertFails(
+      setDoc(doc(d, 'users/famOnly'), { familyId: 'F2', familyIds: ['F1'], ...stamp() }, { merge: true }),
+    );
+    // Chuyển sang F2 (mình có ở) và giữ đủ danh sách -> được.
+    await assertSucceeds(
+      setDoc(doc(d, 'users/famOnly'), { familyId: 'F2', familyIds: ['F1', 'F2'], ...stamp() }, { merge: true }),
+    );
+    // Bị xoá khỏi F1 rồi thì tự bỏ F1 khỏi danh sách được.
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await deleteDoc(doc(ctx.firestore() as unknown as Firestore, 'families/F1/members/famOnly'));
+    });
+    await assertSucceeds(
+      setDoc(doc(d, 'users/famOnly'), { familyIds: ['F2'], ...stamp() }, { merge: true }),
+    );
+  });
+
+  it('tài khoản chưa ở nhà hay họ nào không tạo được con trỏ rỗng', async () => {
+    await assertFails(setDoc(doc(db('newbie'), 'users/newbie'), { ...stamp() }));
+    await assertFails(
+      setDoc(doc(db('newbie'), 'users/newbie'), { familyId: null, clanId: null, ...stamp() }),
+    );
+    await assertFails(setDoc(doc(db('newbie'), 'users/newbie'), { familyIds: [], ...stamp() }));
   });
 
   it('khi con trỏ đã bị admin xoá khỏi members (stale), user tự dọn hoặc chuyển sang không gian mới qua merge: true', async () => {
