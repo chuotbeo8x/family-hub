@@ -70,6 +70,14 @@ Thư mục `test-fixtures/` hiện mới có `lunar_anniversary_cases.json`; c�
 - **Khẳng định:** nạp qua `importBackupJson` và khởi tạo storage không crash, giữ nguyên dữ liệu cũ hợp lệ, không tự mở khoá AppLock / Két, và không ghi đè mất cloud identity.
 
 ### 5. Stress test quy mô lớn & hiệu năng (Scale & Performance)
+- **Đã làm (18/12/2026):** `mobile/test/scale/scale_test.dart` (dữ liệu dựng ở `scale_fixture.dart`), chạy cùng `flutter test`, khoảng 15 giây. Đo trên máy cloud với 500 / 1.000 / 2.000 người rồi sửa 4 chỗ chậm:
+  - Xếp việc (`groupTasks`, tài liệu cũ gọi là `tasksGrouped()`): ngày tới của mỗi việc bị tính lại trong mỗi lần so sánh; 500 việc mất ~200 ms, nay ~30 ms.
+  - Xưng hô (`relativeRelationFor`, `kinshipCall`): mỗi dòng danh sách dựng lại bảng cha con, vợ chồng của cả cây; 2.000 người mất ~2,3 giây cho cả danh sách, nay vài mili giây. Bảng giữ trong `kinshipGraph()`, cây đổi (số `revision` của gia phả tăng) thì dựng lại.
+  - Tìm người theo mã (`findMember`) quét cả danh sách; nay có bảng tra, mỗi lần trúng đều kiểm lại nên bảng cũ không trả sai người. Gộp từ máy khác (`mergeRemote`) cũng tra một lượt.
+  - Cây gia phả và thứ tự in: mỗi ô quét cả danh sách tìm con, vợ chồng, con nuôi, số người dưới nhánh; nay dựng bảng tra một lần mỗi lần vẽ (`marriagesLookup`, `adoptedLookup`, `childrenByParentId`).
+  - Bộ test so từng kết quả của cách mới với cách cũ (thứ tự việc ở nhiều mốc giờ, thứ tự in gia phả, đời vợ, con nuôi, số người dưới nhánh, xưng hô trước và sau khi đổi cây), đặt mức trần thời gian rộng, và so dữ liệu gấp 4 không được chậm gần gấp 16 (bỏ bảng xưng hô thì test này đỏ). Dữ liệu hỏng (cha con thành vòng, tự làm cha mình, cha không tồn tại, tự lấy mình) không làm treo phép tính nào, cây vẫn vẽ.
+  - Chưa phủ: vẽ cây 500 người mở hết mất khoảng 2 giây trong máy test (tăng theo số người, không theo bình phương; app mở sẵn gập nhánh khi cây lớn); thời gian thật trên Android tầm trung và Web IndexedDB không đo được ở máy cloud.
+
 Tạo bộ test đo thời gian chạy ở quy mô gia đình / dòng họ lớn dùng nhiều năm:
 - **Quy mô thử:** 500 thành viên gia phả (8–10 đời, có hôn nhân nhiều lần và nhánh phụ), 1.000 khoản thu chi, 500 công việc, 300 thông báo.
 - **Chỉ số cần đo & ngưỡng chặn `O(n²)`:**

@@ -2555,8 +2555,8 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                         members: state.members,
                                         clanSide: clanSide,
                                         emptyAction: emptyTreeAction,
-                                        marriagesOf: state.marriagesOf,
-                                        isAdopted: state.isAdopted,
+                                        marriagesOf: state.marriagesLookup(),
+                                        isAdopted: state.adoptedLookup(),
                                         hideDivorced:
                                             FamilyHubScope.maybeOf(context)
                                                     ?.spaceSettings(

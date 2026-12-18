@@ -77,10 +77,9 @@ String kinshipCall(FamilyHubState state, String from, String to) =>
     RelativeKinshipResolver.resolve(
       egoId: from,
       targetId: to,
-      members: state.genealogy.members,
-      edges: state.genealogy.edges,
       persons: {for (final p in state.allPersons) p.id: p},
       fallbackRelation: appL10n.kinshipFallbackRelative,
+      graph: state.kinshipGraph(),
     );
 
 class KinshipLookupScreen extends StatefulWidget {

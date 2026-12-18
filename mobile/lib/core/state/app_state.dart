@@ -216,6 +216,10 @@ class FamilyHubState extends ChangeNotifier {
   int _calendarCacheRevision = -1;
   final Map<String, List<UnifiedCalendarItem>> _calendarCache = {};
 
+  // Kinship graph, rebuilt only when the tree changes (see kinshipGraph).
+  KinshipGraph? _kinshipGraph;
+  int _kinshipGraphRevision = -1;
+
   void _invalidateComputedCaches() {
     _stateRevision++;
     _careCache = null;

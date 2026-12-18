@@ -591,10 +591,23 @@ extension FamilyHubIdentity on FamilyHubState {
     return RelativeKinshipResolver.resolve(
       egoId: egoId,
       targetId: targetPersonId,
-      members: genealogy.members,
-      edges: genealogy.edges,
       persons: _persons,
       fallbackRelation: fallback,
+      graph: kinshipGraph(),
     );
+  }
+
+  /// Who is whose parent / child / spouse in the tree, kept until the tree
+  /// changes, so a list of 500 people does not rebuild it for every row.
+  KinshipGraph kinshipGraph() {
+    final rev = genealogy.revision;
+    if (_kinshipGraph == null || _kinshipGraphRevision != rev) {
+      _kinshipGraph = KinshipGraph.build(
+        members: genealogy.members,
+        edges: genealogy.edges,
+      );
+      _kinshipGraphRevision = rev;
+    }
+    return _kinshipGraph!;
   }
 }

@@ -9,90 +9,26 @@ class RelativeKinshipResolver {
   static String resolve({
     required String? egoId,
     required String? targetId,
-    required List<ClanMember> members,
-    required List<RelationEdge> edges,
+    // Not needed when [graph] is given: it already holds them.
+    List<ClanMember> members = const [],
+    List<RelationEdge> edges = const [],
     Map<String, PersonRecord> persons = const {},
     String fallbackRelation = 'Thành viên',
+    KinshipGraph? graph,
   }) {
     if (egoId == null || targetId == null || egoId.isEmpty || targetId.isEmpty) {
       return fallbackRelation;
     }
     if (egoId == targetId) return 'Bản thân';
 
-    final memberMap = {for (final m in members) m.id: m};
+    final g = graph ?? KinshipGraph.build(members: members, edges: edges);
+    final memberMap = g.memberMap;
     final ego = memberMap[egoId];
     final target = memberMap[targetId];
     if (ego == null || target == null) return fallbackRelation;
-
-    // Build adjacency helpers from both edges and member fields for resilience
-    final parentsOf = <String, Set<String>>{};
-    final childrenOf = <String, Set<String>>{};
-    final activeSpousesOf = <String, List<String>>{};
-    final divorcedPairs = <String>{};
-
-    String pairKey(String a, String b) =>
-        a.compareTo(b) <= 0 ? '$a|$b' : '$b|$a';
-
-    void addActiveSpouse(String a, String b) {
-      if (a.isEmpty || b.isEmpty || a == b) return;
-      if (divorcedPairs.contains(pairKey(a, b))) return;
-      final listA = activeSpousesOf.putIfAbsent(a, () => <String>[]);
-      if (!listA.contains(b)) listA.add(b);
-      final listB = activeSpousesOf.putIfAbsent(b, () => <String>[]);
-      if (!listB.contains(a)) listB.add(a);
-    }
-
-    for (final e in edges) {
-      if (e.type == 'PARENT_CHILD') {
-        childrenOf.putIfAbsent(e.from, () => <String>{}).add(e.to);
-        parentsOf.putIfAbsent(e.to, () => <String>{}).add(e.from);
-      } else if (e.type == 'SPOUSE') {
-        if (e.status == 'divorced') {
-          divorcedPairs.add(pairKey(e.from, e.to));
-        } else if (e.status.isEmpty) {
-          addActiveSpouse(e.from, e.to);
-        }
-      }
-    }
-    for (final m in members) {
-      if (m.parentId != null && m.parentId!.isNotEmpty) {
-        parentsOf.putIfAbsent(m.id, () => <String>{}).add(m.parentId!);
-        childrenOf.putIfAbsent(m.parentId!, () => <String>{}).add(m.id);
-      }
-      if (m.motherId != null && m.motherId!.isNotEmpty) {
-        parentsOf.putIfAbsent(m.id, () => <String>{}).add(m.motherId!);
-        childrenOf.putIfAbsent(m.motherId!, () => <String>{}).add(m.id);
-      }
-      if (m.spouseId != null && m.spouseId!.isNotEmpty) {
-        addActiveSpouse(m.id, m.spouseId!);
-      }
-      for (final cid in m.childrenIds) {
-        childrenOf.putIfAbsent(m.id, () => <String>{}).add(cid);
-        parentsOf.putIfAbsent(cid, () => <String>{}).add(m.id);
-      }
-    }
-
-    // Co-parent inference: only when a person has a single active spouse and
-    // the child doesn't already record both parents (e.g. explicit motherId).
-    final coParentAdds = <String, Set<String>>{};
-    for (final entry in activeSpousesOf.entries) {
-      final a = entry.key;
-      if (entry.value.length != 1) continue;
-      final b = entry.value.single;
-      for (final childId in childrenOf[a] ?? const <String>{}) {
-        final knownParents = parentsOf[childId] ?? const <String>{};
-        if (knownParents.length <= 1) {
-          coParentAdds.putIfAbsent(b, () => <String>{}).add(childId);
-        }
-      }
-    }
-    for (final entry in coParentAdds.entries) {
-      final coParent = entry.key;
-      childrenOf.putIfAbsent(coParent, () => <String>{}).addAll(entry.value);
-      for (final childId in entry.value) {
-        parentsOf.putIfAbsent(childId, () => <String>{}).add(coParent);
-      }
-    }
+    final parentsOf = g.parentsOf;
+    final childrenOf = g.childrenOf;
+    final activeSpousesOf = g.activeSpousesOf;
 
     PersonGender genderOf(String id) {
       final p = persons[id];
@@ -292,5 +228,96 @@ class RelativeKinshipResolver {
           : 'Chắt (Đời ${target.generation})'; // l10n-ignore: kinship label
     }
     return fallbackRelation;
+  }
+}
+
+/// Who is whose parent, child and current spouse, worked out once from the
+/// tree. It only depends on people and edges, so a list that asks for many
+/// relations can build it once and pass it to every
+/// [RelativeKinshipResolver.resolve] call instead of `members` and `edges`.
+class KinshipGraph {
+  final Map<String, ClanMember> memberMap;
+  final Map<String, Set<String>> parentsOf;
+  final Map<String, Set<String>> childrenOf;
+  final Map<String, List<String>> activeSpousesOf;
+
+  KinshipGraph._(this.memberMap, this.parentsOf, this.childrenOf, this.activeSpousesOf);
+
+  factory KinshipGraph.build({
+    required List<ClanMember> members,
+    required List<RelationEdge> edges,
+  }) {
+    final memberMap = {for (final m in members) m.id: m};
+    // Build adjacency helpers from both edges and member fields for resilience
+    final parentsOf = <String, Set<String>>{};
+    final childrenOf = <String, Set<String>>{};
+    final activeSpousesOf = <String, List<String>>{};
+    final divorcedPairs = <String>{};
+
+    String pairKey(String a, String b) =>
+        a.compareTo(b) <= 0 ? '$a|$b' : '$b|$a';
+
+    void addActiveSpouse(String a, String b) {
+      if (a.isEmpty || b.isEmpty || a == b) return;
+      if (divorcedPairs.contains(pairKey(a, b))) return;
+      final listA = activeSpousesOf.putIfAbsent(a, () => <String>[]);
+      if (!listA.contains(b)) listA.add(b);
+      final listB = activeSpousesOf.putIfAbsent(b, () => <String>[]);
+      if (!listB.contains(a)) listB.add(a);
+    }
+
+    for (final e in edges) {
+      if (e.type == 'PARENT_CHILD') {
+        childrenOf.putIfAbsent(e.from, () => <String>{}).add(e.to);
+        parentsOf.putIfAbsent(e.to, () => <String>{}).add(e.from);
+      } else if (e.type == 'SPOUSE') {
+        if (e.status == 'divorced') {
+          divorcedPairs.add(pairKey(e.from, e.to));
+        } else if (e.status.isEmpty) {
+          addActiveSpouse(e.from, e.to);
+        }
+      }
+    }
+    for (final m in members) {
+      if (m.parentId != null && m.parentId!.isNotEmpty) {
+        parentsOf.putIfAbsent(m.id, () => <String>{}).add(m.parentId!);
+        childrenOf.putIfAbsent(m.parentId!, () => <String>{}).add(m.id);
+      }
+      if (m.motherId != null && m.motherId!.isNotEmpty) {
+        parentsOf.putIfAbsent(m.id, () => <String>{}).add(m.motherId!);
+        childrenOf.putIfAbsent(m.motherId!, () => <String>{}).add(m.id);
+      }
+      if (m.spouseId != null && m.spouseId!.isNotEmpty) {
+        addActiveSpouse(m.id, m.spouseId!);
+      }
+      for (final cid in m.childrenIds) {
+        childrenOf.putIfAbsent(m.id, () => <String>{}).add(cid);
+        parentsOf.putIfAbsent(cid, () => <String>{}).add(m.id);
+      }
+    }
+
+    // Co-parent inference: only when a person has a single active spouse and
+    // the child doesn't already record both parents (e.g. explicit motherId).
+    final coParentAdds = <String, Set<String>>{};
+    for (final entry in activeSpousesOf.entries) {
+      final a = entry.key;
+      if (entry.value.length != 1) continue;
+      final b = entry.value.single;
+      for (final childId in childrenOf[a] ?? const <String>{}) {
+        final knownParents = parentsOf[childId] ?? const <String>{};
+        if (knownParents.length <= 1) {
+          coParentAdds.putIfAbsent(b, () => <String>{}).add(childId);
+        }
+      }
+    }
+    for (final entry in coParentAdds.entries) {
+      final coParent = entry.key;
+      childrenOf.putIfAbsent(coParent, () => <String>{}).addAll(entry.value);
+      for (final childId in entry.value) {
+        parentsOf.putIfAbsent(childId, () => <String>{}).add(coParent);
+      }
+    }
+
+    return KinshipGraph._(memberMap, parentsOf, childrenOf, activeSpousesOf);
   }
 }

@@ -1044,11 +1044,18 @@ class GenealogyState extends ChangeNotifier {
   }
 
   /// Every marriage of [id], current one first (DEC-006).
-  List<({ClanMember person, String status})> marriagesOf(String id) {
+  List<({ClanMember person, String status})> marriagesOf(String id) =>
+      marriagesVia(id, _edges);
+
+  /// [marriagesOf] reading only [edges]: pass the slice of [spouseEdgesById]
+  /// for this person when walking the whole tree, to skip scanning every
+  /// edge for every person.
+  List<({ClanMember person, String status})> marriagesVia(
+      String id, Iterable<RelationEdge> edges) {
     final out = <({ClanMember person, String status})>[];
     final seen = <String>{};
     final me = findMember(id);
-    for (final e in _edges) {
+    for (final e in edges) {
       if (e.type != 'SPOUSE' || (e.from != id && e.to != id)) continue;
       final otherId = e.from == id ? e.to : e.from;
       final other = findMember(otherId);
@@ -1065,6 +1072,37 @@ class GenealogyState extends ChangeNotifier {
       ...out.where((m) => m.status.isEmpty),
       ...out.where((m) => m.status.isNotEmpty),
     ];
+  }
+
+  /// Marriage edges by person, in the stored order. Build once per walk over
+  /// the tree and hand each slice to [marriagesVia].
+  Map<String, List<RelationEdge>> spouseEdgesById() {
+    final out = <String, List<RelationEdge>>{};
+    for (final e in _edges) {
+      if (e.type != 'SPOUSE') continue;
+      (out[e.from] ??= []).add(e);
+      if (e.to != e.from) (out[e.to] ??= []).add(e);
+    }
+    return out;
+  }
+
+  /// [marriagesOf] for a whole-tree view: reads the edges once, then each
+  /// lookup only sees that person's own marriages.
+  List<({ClanMember person, String status})> Function(String id)
+      marriagesLookup() {
+    final byId = spouseEdgesById();
+    return (id) => marriagesVia(id, byId[id] ?? const []);
+  }
+
+  /// Children by father id, in the stored order (not yet sorted). Build once
+  /// per walk instead of calling [childrenOf] for every person.
+  Map<String, List<ClanMember>> childrenByParentId() {
+    final out = <String, List<ClanMember>>{};
+    for (final m in _members) {
+      final p = m.parentId;
+      if (p != null) (out[p] ??= []).add(m);
+    }
+    return out;
   }
 
   /// Children of [id] with each spouse, in the order of [marriagesOf];
@@ -1137,6 +1175,15 @@ class GenealogyState extends ChangeNotifier {
   bool isAdopted(String childId) => _edges.any(
       (e) => e.type == 'PARENT_CHILD' && e.to == childId && e.adopted);
 
+  /// [isAdopted] for a whole-tree view: one pass over the edges.
+  bool Function(String childId) adoptedLookup() {
+    final adopted = {
+      for (final e in _edges)
+        if (e.type == 'PARENT_CHILD' && e.adopted) e.to,
+    };
+    return adopted.contains;
+  }
+
   void setAdopted(String childId, bool adopted) {
     final m = findMember(childId);
     if (m?.parentId == null) return;
@@ -1151,11 +1198,35 @@ class GenealogyState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Where each id sits in [_members]. Built on first lookup, dropped on
+  /// every change, and checked on every hit, so a stale entry only costs a
+  /// rebuild, never a wrong answer.
+  Map<String, int>? _idIndex;
+
   ClanMember? findMember(String id) {
-    for (final m in _members) {
-      if (m.id == id) return m;
+    final hit = _idIndex?[id];
+    if (hit != null && hit < _members.length && _members[hit].id == id) {
+      return _members[hit];
     }
-    return null;
+    final index = <String, int>{};
+    for (var i = 0; i < _members.length; i++) {
+      index.putIfAbsent(_members[i].id, () => i);
+    }
+    _idIndex = index;
+    final i = index[id];
+    return i == null ? null : _members[i];
+  }
+
+  /// Goes up by one on every change, so callers can keep work that only
+  /// depends on the tree (kinship graph, book order) until it moves.
+  int _revision = 0;
+  int get revision => _revision;
+
+  @override
+  void notifyListeners() {
+    _revision++;
+    _idIndex = null;
+    super.notifyListeners();
   }
 
   /// Children eldest first: by the stored order, then birth year.
@@ -1394,13 +1465,16 @@ class GenealogyState extends ChangeNotifier {
       ..sort((a, b) => a.generation.compareTo(b.generation));
     final out = <ClanMember>[];
     final seen = <String>{};
+    // Looked up once for the whole walk, so a big tree stays fast.
+    final spouseEdges = spouseEdgesById();
+    final kids = childrenByParentId();
     void visit(ClanMember m) {
       if (!seen.add(m.id)) return;
       out.add(m);
-      for (final sp in spousesOf(m.id)) {
-        if (seen.add(sp.id)) out.add(sp);
+      for (final sp in marriagesVia(m.id, spouseEdges[m.id] ?? const [])) {
+        if (seen.add(sp.person.id)) out.add(sp.person);
       }
-      for (final c in childrenOf(m.id)) {
+      for (final c in sortSiblings([...?kids[m.id]])) {
         visit(c);
       }
     }
@@ -1661,10 +1735,16 @@ class GenealogyState extends ChangeNotifier {
     }
 
     if (parsedPersons != null) {
+      // One map up front instead of a scan per incoming person.
+      final at = <String, int>{};
+      for (var i = 0; i < _members.length; i++) {
+        at.putIfAbsent(_members[i].id, () => i);
+      }
       for (final incoming in parsedPersons) {
         if (protectedLocalIds.contains(incoming.id)) continue;
-        final idx = _members.indexWhere((m) => m.id == incoming.id);
+        final idx = at[incoming.id] ?? -1;
         if (idx == -1) {
+          at[incoming.id] = _members.length;
           _members.add(incoming);
         } else {
           final existing = _members[idx];
