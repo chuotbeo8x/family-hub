@@ -1,6 +1,5 @@
 // Test giới hạn miễn phí (DEC-034) ở luật Firestore và Storage, trên emulator.
 // Số đã dùng (spaceUsage, userUsage) do Cloud Function ghi; ở đây ghi tay để thử luật.
-import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import {
   assertFails,
@@ -18,7 +17,13 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import { ref, uploadBytes, type FirebaseStorage } from 'firebase/storage';
-import { clanMemberDoc, familyMemberDoc, stamp } from './helpers.js';
+import {
+  clanMemberDoc,
+  familyMemberDoc,
+  firestoreRules,
+  stamp,
+  storageRules,
+} from './helpers.js';
 
 const MB = 1024 * 1024;
 const IMG = new Uint8Array(1024);
@@ -76,8 +81,8 @@ const vaultDoc = (id: string, deleted = false) => ({
 beforeAll(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-familyhub',
-    firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') },
-    storage: { rules: readFileSync(new URL('../storage.rules', import.meta.url), 'utf8') },
+    firestore: { rules: firestoreRules() },
+    storage: { rules: storageRules() },
   });
 });
 

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "firebase emulators:exec --only firestore,storage --project demo-familyhub \"vitest run --no-file-parallelism\"",
-    "test:only": "vitest run --no-file-parallelism"
+    "test:only": "vitest run --no-file-parallelism",
+    "test:mutation": "firebase emulators:exec --only firestore,storage --project demo-familyhub \"node tests/mutation/run.mjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",

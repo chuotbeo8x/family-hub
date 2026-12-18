@@ -8,12 +8,25 @@ import { serverTimestamp, type Firestore } from 'firebase/firestore';
 
 export const DAY = 24 * 60 * 60 * 1000;
 
+/// Luật đang thử. Bước thử nới luật (`npm run test:mutation`) đặt
+/// FIRESTORE_RULES_FILE / STORAGE_RULES_FILE trỏ tới bản đã nới; chạy thường
+/// thì đọc tệp luật thật.
+export const firestoreRules = (): string =>
+  readFileSync(
+    process.env.FIRESTORE_RULES_FILE ?? new URL('../firestore.rules', import.meta.url),
+    'utf8',
+  );
+
+export const storageRules = (): string =>
+  readFileSync(
+    process.env.STORAGE_RULES_FILE ?? new URL('../storage.rules', import.meta.url),
+    'utf8',
+  );
+
 export const createRulesTestEnv = (): Promise<RulesTestEnvironment> =>
   initializeTestEnvironment({
     projectId: 'demo-familyhub',
-    firestore: {
-      rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'),
-    },
+    firestore: { rules: firestoreRules() },
   });
 
 /// Dấu máy ghi mà app thêm vào mọi bản ghi.
